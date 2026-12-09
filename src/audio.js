@@ -223,6 +223,7 @@ const VOICES = {
   v8: { cyl: 8, idle: 750, red: 5800, gears: [3.2, 2.1, 1.5, 1.12, .9], wave: 'sawtooth', sub: .55, lope: .35, grit: 2.2, cut: [380, 2400], whine: 0, clatter: 0 },
   diesel: { cyl: 6, idle: 600, red: 3400, gears: [4.2, 2.6, 1.7, 1.2, .95], wave: 'square', sub: .7, lope: .1, grit: 3.2, cut: [260, 1300], whine: .05, clatter: .4 },
   whine: { cyl: 4, idle: 950, red: 7200, gears: [3.6, 2.3, 1.6, 1.2], wave: 'sawtooth', sub: .2, lope: .05, grit: 1.4, cut: [600, 3800], whine: .5, clatter: 0 },
+  pumper: { cyl: 8, idle: 520, red: 3000, gears: [5, 3, 1.9, 1.3, 1.0], wave: 'square', sub: .8, lope: .3, grit: 3.4, cut: [220, 1200], whine: .15, clatter: .25 },
   stepvan: { cyl: 6, idle: 620, red: 4000, gears: [4.4, 2.6, 1.6, 1.0], wave: 'square', sub: .6, lope: .25, grit: 2.8, cut: [300, 1700], whine: .3, clatter: .1 },
   inline6: { cyl: 6, idle: 700, red: 5200, gears: [3.0, 1.9, 1.3, 1.0], wave: 'sawtooth', sub: .4, lope: .18, grit: 1.6, cut: [480, 3000], whine: 0, clatter: .18 },
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
@@ -363,6 +364,10 @@ export const SONGS = {
   school: { bpm: 116, swing: .0, prog: [[53, 'M'], [58, 'M'], [60, '7'], [53, 'M'], [50, 'm'], [58, 'M'], [60, '7'], [60, '7']],
     calm: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', r: '...............x', bass: 'x.....x...x...x.', pad: 'brass', stab: 'x.....x.........' },
     heat: { s: '..x...xx.x..x..x', k: 'x..x..x...x..x..', mel: 'x.xx.x..x.xx.x..', melOct: 77, melType: 'sawtooth', c: 'x...............' } },
+  // "Back Row Slow Dance": doo-wop 12/8 shuffle with organ, then a rock-and-roll sax-ish lead when it heats up
+  drivein: { bpm: 84, swing: .33, prog: [[48, 'M'], [45, 'm'], [53, 'M'], [55, '7']],
+    calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', bass: 'x...x...x...x...', bassWalk: true, pad: 'organ', mel: '..x.....x.x.....', melOct: 72, melType: 'triangle' },
+    heat: { k: 'x..x..x.x..x..x.', s: '....x.......x...', c: 'x...............', mel: 'x.x.xx.xx.x.x...', melOct: 74, melType: 'sawtooth' } },
   // "Low Tide Stomp": reverb-soaked surf rock, tremolo guitar and a galloping beat, for the pier
   pier: { bpm: 158, swing: 0, prog: [[52, 'm'], [52, 'm'], [57, 'm'], [52, 'm'], [60, 'M'], [59, '7'], [52, 'm'], [59, '7']],
     calm: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: null, gtr: 'x.xxx.xxx.xxx.xx' },

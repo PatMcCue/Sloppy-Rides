@@ -1,6 +1,6 @@
 # Fry Hard
 
-A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: four food trucks fighting in places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
+A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: seven food trucks fighting in places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
 
 ## Play
 ```
@@ -30,7 +30,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/app.js`: menus, the garage showroom, chase camera, HUD, main loop
 - `src/game.js`: a match: physics world, fighters, respawns, scoring, explosions
 - `src/truck.js`: drivable, dentable truck; parts loosen, swing and rip off; repairs; respawn ghosting
-- `src/vehicles/`: the six trucks (`eljefe`, `sprinkles`, `brisket`, `glaze`, `dill`, `kernel`) on a shared parts kit (`vkit.js`)
+- `src/vehicles/`: the seven trucks (`eljefe`, `sprinkles`, `brisket`, `glaze`, `dill`, `kernel`, `wurst`) on a shared parts kit (`vkit.js`)
 - `src/roster.js`: drivers, bios, stats, signature moves
 - `src/weapons.js`: the 12 weapons, mounting, and the per-truck loadout
 - `src/bot.js`: rival drivers
@@ -40,6 +40,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/levels/school.js`: Fightin' Frycooks High (stadium, drivable bleachers, three-level school with roof access, student lot, auto shop)
 - `src/levels/rally.js`: Mudlick Hollow (rolling terrain, crest jumps, creek ford, farm, picnic ground, forest)
 - `src/levels/pier.js`: Vinegar Pier (boardwalk shops, wooden roller coaster, carousel, bumper cars, a pier on stilts over open water that wrecks anything that falls in)
+- `src/levels/drivein.js`: Twin Spud Drive-In (two working movie screens, humped parking rows with speaker posts, snack shack, projector booth, playground)
 - `src/levels/lkit.js`: level helpers: blocks, ramps at any height, painted facades, terrain (heightfield + height lookup)
 - `src/audio.js`: all sound, synthesised live: positional effects, reverb, per-truck engines with a gearbox, tyre squeal, original music per level
 - `src/bake.js`: welds static meshes that share a look into one, to keep draw calls down

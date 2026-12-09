@@ -7,6 +7,7 @@ import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
+const bratGeo = new THREE.CapsuleGeometry(.4, 2.6, 6, 12).rotateX(Math.PI / 2), bratMat = toon('#9a4a2a');
 const barrelGeo = new THREE.CylinderGeometry(.3, .3, .8, 12), barrelMat = toon('#7a5230');
 const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(4) });
 const o = m => { m.castShadow = true; addOutline(m, .015); return m; };
@@ -175,6 +176,14 @@ export class Loadout {
       for (let k = 0; k < 8; k++) g.fx.chunk(at.clone().add(V(0, .4, 0)), V(rnd(-5, 5), rnd(3, 7), rnd(-5, 5)));
       for (const br of g.hittables(this.truck)) { const c = br.center(), d = c.distanceTo(at); if (d < 4 + br.size) br.hit(c, c.clone().sub(at).setY(.4).normalize(), 22 * (1 - d / 8), .3, 'brine', this.truck); }
     };
+  }
+  wienerTakesAll() { // the spare bratwurst, fired like a battering ram: big hit, big shove
+    const g = this.game, from = this.nose(3.2, 1.0), f = this.fwd().setY(.02).normalize();
+    const m = new THREE.Group(); m.add(new THREE.Mesh(bratGeo, bratMat)); const mz = new THREE.Mesh(new THREE.TorusGeometry(.2, .05, 6, 12, Math.PI), toon('#e8b020')); mz.position.y = .42; m.add(mz);
+    m.position.copy(from); m.lookAt(from.clone().add(f)); g.S.add(m); sfx.launch(from); sfx.horn(from);
+    g.shots.push({ m, by: this.truck, v: f.multiplyScalar(36).add(V().copy(this.truck.body.velocity).multiplyScalar(.4)), life: 2.2, home: true, trail: 'smoke',
+      onHit: (at, dir, hit) => { g.blastAt(at, 1.25, null, this.truck); const t = hit?.object.userData.truck; if (t) { t.push(at, dir.clone().setY(.4).normalize(), 5200); t.hit(at, dir, 30, .9, 'ram', this.truck); } },
+      onEnd: at => g.blastAt(at, .8, null, this.truck) });
   }
   kernelPanic() { // the popper overheats: a dozen kernels the size of beach balls rain down all around
     const g = this.game, by = this.truck, c0 = by.center();

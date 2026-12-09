@@ -14,6 +14,7 @@ import { school } from './levels/school.js';
 import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
 import { pier } from './levels/pier.js';
+import { drivein } from './levels/drivein.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
@@ -25,6 +26,7 @@ const LEVELS = [
   { ...school, art: paintSchool, ready: true },
   { ...rally, art: paintRally, ready: true },
   { ...pier, art: paintPier, ready: true },
+  { ...drivein, art: paintDriveIn, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -156,6 +158,16 @@ function paintSchool(g, w, h) {
   g.strokeStyle = '#ffc928'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * .9, h * .95); g.lineTo(w * .9, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .96, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .84, h * .55); g.moveTo(w * .96, h * .72); g.lineTo(w * .96, h * .55); g.stroke();
   for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#c8c8c8' : '#a8a8a8'; g.fillRect(w * .02, h * .9 - i * 12, w * .2 - i * 10, 10); }
   postcardTitle(g, w, h, "FRYCOOKS HIGH", "Go Fightin'", '#fff6e6', '#8a1d12');
+}
+function paintDriveIn(g, w, h) {
+  sky(g, w, h, [[0, '#02030c'], [.6, '#1a1f44'], [1, '#2a2448']]);
+  g.fillStyle = '#fff'; for (let i = 0; i < 120; i++) g.fillRect((i * 97) % w, (i * 53) % (h * .5), 1.5, 1.5);
+  g.fillStyle = 'rgba(200,220,255,.12)'; g.beginPath(); g.moveTo(w * .5, h * .78); g.lineTo(w * .12, h * .2); g.lineTo(w * .78, h * .2); g.fill();
+  g.fillStyle = '#d8d2c4'; g.fillRect(w * .14, h * .14, w * .62, h * .36); g.fillStyle = '#000'; g.fillRect(w * .16, h * .16, w * .58, h * .32);
+  g.fillStyle = '#ffd24a'; g.fillRect(w * .42, h * .2, w * .05, h * .26); g.fillStyle = '#fff'; g.fillRect(w * .43, h * .23, 6, 6); g.fillRect(w * .455, h * .23, 6, 6);
+  g.fillStyle = '#3a3a40'; for (let k = 0; k < 6; k++) g.fillRect(w * (.16 + k * .11), h * .5, 6, h * .2);
+  for (let r = 0; r < 3; r++) { g.fillStyle = '#4a443c'; g.beginPath(); g.ellipse(w / 2, h * (.78 + r * .08), w * .7, h * .04, 0, Math.PI, 0); g.fill(); for (let k = 0; k < 5; k++) { g.fillStyle = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a'][(k + r) % 5]; g.fillRect(w * (.1 + k * .18), h * (.73 + r * .08), 34, 12); } }
+  postcardTitle(g, w, h, 'TWIN SPUD', 'Double feature at the', '#ffd84a', '#c4161c');
 }
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);
@@ -408,7 +420,7 @@ function frame(ts) {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
     if (screen === 'title' || screen === 'levels' || screen === 'controls') {
-      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 5.6, s.m.lift, -2 - k * k * .9); s.m.root.rotation.set(0, .55 - k * .3 + Math.sin(menuT * .4 + i) * .04, 0); });
+      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 5, s.m.lift, -2 - k * k * .75); s.m.root.rotation.set(0, .55 - k * .3 + Math.sin(menuT * .4 + i) * .04, 0); });
       const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.6, 22 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
     } else {
       sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;

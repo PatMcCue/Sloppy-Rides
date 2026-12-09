@@ -6,6 +6,7 @@ import { buildBrisket } from './vehicles/brisket.js';
 import { buildGlaze } from './vehicles/glaze.js';
 import { buildDill } from './vehicles/dill.js';
 import { buildKernel } from './vehicles/kernel.js';
+import { buildWurst } from './vehicles/wurst.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -70,6 +71,16 @@ export const ROSTER = [
     sig: { name: 'Kernel Panic', blurb: 'The popper overheats. A dozen exploding kernels rain down all around him for a second and a half.', cd: 14,
       fn(L) { L.kernelPanic(); L.game.shout(L.truck, 'FATAL EXCEPTION!'); } },
     taunts: ['Have you tried rebooting?', 'Error 404: your bumper.', 'That\'s a feature.', 'Buffering...'],
+  },
+  {
+    id: 'wurst', truck: 'Wurst Case Scenario', driver: 'Gunther "Wurst Case" Hoffmeyer', color: '#b81d18', accent: '#e8b84a',
+    build: buildWurst, voice: 'pumper', engine: .95, grip: 1, armor: .75,
+    stats: { speed: 2, armor: 5, handling: 2 },
+    bio: 'Thirty-one years with Engine Company No. 9, the last eleven as the guy who cooked at the station. When the county auctioned off the old pumper, he was the only bidder. He still rings the bell at every intersection. He still slides down a pole to get to work; he installed one in his kitchen.',
+    menu: [['Bratwurst', '$7'], ['Currywurst', '$8'], ['Pretzel (Head-Size)', '$9']],
+    sig: { name: 'Wiener Takes All', blurb: 'Fires the spare bratwurst off the ladder like a battering ram. Whatever it hits gets blown up and shoved across the lot.', cd: 12,
+      fn(L) { L.wienerTakesAll(); L.game.shout(L.truck, 'WIENER TAKES ALL!'); } },
+    taunts: ['Stop, drop and roll!', 'You\'re toast. Grilled toast.', 'Mustard? No? Too late.', 'Engine Nine, on scene!'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);
