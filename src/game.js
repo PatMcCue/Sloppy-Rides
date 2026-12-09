@@ -184,7 +184,7 @@ export class Game {
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human === 1) this.rumble?.(1, 400); }
-      if (killer.kills >= this.fragLimit) this.end(killer);
+      if (killer.kills >= this.fragLimit) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
     if (f.human === 1) this.rumble?.(1, 600);
   }

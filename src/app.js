@@ -469,6 +469,14 @@ function introCam(dt) {
   return false;
 }
 
+// the finishing blow: time drops to a crawl and the camera circles the wreck, letterboxed, until the results card
+function finaleCam(dt) {
+  const O = game.over; if (!O.cam) { const c = gameCam.position.clone().sub(O.pos); O.cam = { a: Math.atan2(c.x, c.z), t: 0 }; sfx.horn?.(); input.rumble(.9, 500); }
+  O.cam.t += dt; O.cam.a += dt * .45;
+  const r = 21 - Math.min(6, O.cam.t * 1.5), h = 8 - Math.min(3, O.cam.t), p = O.pos;
+  gameCam.position.set(p.x + Math.sin(O.cam.a) * r, Math.max(p.y + h, game.heightAt(p.x + Math.sin(O.cam.a) * r, p.z + Math.cos(O.cam.a) * r) + 1.2), p.z + Math.cos(O.cam.a) * r);
+  gameCam.lookAt(p.x, p.y + .8, p.z);
+}
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
 let camStates = [null, null];
 function chaseCam(dt, inp, k = 0) {
@@ -616,12 +624,14 @@ function frame(ts) {
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results') {
-      inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp, input.p2); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.p2); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
-    if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); if (game.player2) chaseCam(paused ? 0 : dt, input.p2 || {}, 1); }
-    const two = !!game.player2 && intro?.phase !== 'fly'; if (two !== splitOn) layout(two);
+    const fin = !!game.over?.pos && screen !== 'results'; $('hud').classList.toggle('finale', fin);
+    if (fin) finaleCam(Math.min(rawDt, .1));
+    else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); if (game.player2) chaseCam(paused ? 0 : dt, input.p2 || {}, 1); }
+    const two = !!game.player2 && intro?.phase !== 'fly' && !fin; if (two !== splitOn) layout(two);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
     if (screen === 'hud' && !intro) { radar(game.player, '', gameCam); if (game.player2) radar(game.player2, '2', gameCam2); }
