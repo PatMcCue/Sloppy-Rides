@@ -28,7 +28,8 @@ const LEVELS = [
 ];
 
 // ---------- renderer and post ----------
-const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
+const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
 $('stage').appendChild(R.domElement); R.info.autoReset = false;
@@ -37,6 +38,19 @@ const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 50
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
+// Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
+// for a moment instead of stuttering; creep back up once things calm down.
+const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: .6, acc: 0, n: 0, calm: 0, cap: 2, capUntil: 0 };
+function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp.setSize(innerWidth, innerHeight); }
+function adaptRes(rawDt) {
+  if (document.hidden || rawDt > .25) return; // tab switches and hitches from loading don't count
+  res.acc += rawDt; res.n++; if (res.acc < .4) return;
+  const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
+  const now = performance.now(), ceil = now < res.capUntil ? res.cap - .1 : res.max; // don't climb straight back to the level that was too slow
+  if (ms > 21 && res.pr > res.min) { res.cap = res.pr; res.capUntil = now + 15000; applyRes(Math.max(res.min, +(res.pr - (ms > 30 ? .3 : .15)).toFixed(2))); res.calm = 0; }
+  else if (ms < 18 && res.pr < ceil) { if (++res.calm >= 6) { applyRes(Math.min(ceil, +(res.pr + .1).toFixed(2))); res.calm = 0; } } // 18 ms: a 60 Hz screen at full speed counts as calm
+  else res.calm = 0;
+}
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight); for (const c of [menuCam, gameCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } });
 
 // ---------- button labels that match the controller in your hands ----------
@@ -375,7 +389,8 @@ let hudT = 0, menuT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
-  clock.update(ts); const dt = Math.min(clock.getDelta(), sim.dtMax);
+  clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs();
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
@@ -413,4 +428,4 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
-window.__fh = { st, sim, perf, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };
+window.__fh = { st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };

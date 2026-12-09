@@ -99,7 +99,7 @@ export class FX {
   // kind: fire | smoke | spark | flash | dust | steam | water | mist
   emit(kind, pos, o = {}) {
     const additive = kind === 'fire' || kind === 'spark' || kind === 'flash', L = additive ? this.glow : this.puff;
-    if (this.parts.length > 5200) return null;
+    const n = this.parts.length, cap = this.budget || 5200; if (n > cap || (n > cap * .6 && kind === 'smoke' && Math.random() < (n / cap - .6) * 2.5)) return null; // thin the smoke before hitting the cap
     const k = KIND[kind] || KIND.smoke, v = o.vel;
     const p = { L, kind, x: pos.x, y: pos.y, z: pos.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, age: 0, life: o.life ?? 1, s0: o.size ?? 1, s1: o.grow ?? (o.size ?? 1),
       rot: Math.random() * 6, spin: (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' };
