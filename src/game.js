@@ -161,10 +161,10 @@ export class Game {
   end(winner) { if (this.over) return; this.over = { winner, at: this.time }; }
 
   // ---------- explosions hit everything ----------
-  blastAt(p, power, src, by) {
+  blastAt(p, power, src, by, spare) {
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
-    for (const t of this.trucks) t.blast(p, power, 6, by);
+    for (const t of this.trucks) if (t !== spare) t.blast(p, power, 6, by);
     for (const w of this.wrecks) w.truck.blast(p, power, 6);
     const R = 8 * power, P = new CANNON.Vec3(p.x, p.y, p.z);
     for (const d of [...this.dyn, ...this.debris]) {

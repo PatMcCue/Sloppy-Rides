@@ -7,6 +7,9 @@ import { buildGlaze } from './vehicles/glaze.js';
 import { buildDill } from './vehicles/dill.js';
 import { buildKernel } from './vehicles/kernel.js';
 import { buildWurst } from './vehicles/wurst.js';
+import { buildLobster } from './vehicles/lobster.js';
+import { buildCurry } from './vehicles/curry.js';
+import { buildBrunch } from './vehicles/brunch.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -81,6 +84,36 @@ export const ROSTER = [
     sig: { name: 'Wiener Takes All', blurb: 'Fires the spare bratwurst off the ladder like a battering ram. Whatever it hits gets blown up and shoved across the lot.', cd: 12,
       fn(L) { L.wienerTakesAll(); L.game.shout(L.truck, 'WIENER TAKES ALL!'); } },
     taunts: ['Stop, drop and roll!', 'You\'re toast. Grilled toast.', 'Mustard? No? Too late.', 'Engine Nine, on scene!'],
+  },
+  {
+    id: 'lobster', truck: 'Big Claw Lobster Co.', driver: 'Captain Marguerite "Mags" Thibodeaux', color: '#d8361e', accent: '#1c2f55',
+    build: buildLobster, voice: 'marine', engine: .98, grip: .98, armor: .85,
+    stats: { speed: 3, armor: 4, handling: 2 },
+    bio: 'Hauled traps out of Stonington for twenty-six years until the boat sprang a leak she could not afford to fix. So she put the boat on a truck instead. She calls every other driver "sternman," does not explain it, and has never once been seen without a thermos of chowder.',
+    menu: [['Lobster Roll', '$28'], ['Chowda', '$9'], ['Butter (Cup)', '$2']],
+    sig: { name: 'Pinch & Pull', blurb: 'Fires a giant claw on a line. Whatever it grabs gets reeled in hard, then squeezed.', cd: 11,
+      fn(L) { L.pinchAndPull(); L.game.shout(L.truck, 'Get over here, sternman!'); } },
+    taunts: ['You\'re in hot water now.', 'Shell-shocked!', 'Pinch me, I\'m winning.', 'Back to the bottom with you.'],
+  },
+  {
+    id: 'curry', truck: 'Curry Up!', driver: 'Priya "Ghost Pepper" Raman', color: '#9ad62a', accent: '#ff8a1a',
+    build: buildCurry, voice: 'kei', engine: 1.18, grip: 1.1, armor: 1.3,
+    stats: { speed: 5, armor: 1, handling: 4 },
+    bio: 'Former Formula Student team captain who quit engineering school one semester short to sell her grandmother\'s vindaloo out of a 660cc kei truck she tuned herself. Has a lap time for every parking lot in the county. Has never once been on time, and has never once been late either.',
+    menu: [['Butter Chicken', '$11'], ['Vindaloo (Waiver)', '$12'], ['Mango Lassi', '$4']],
+    sig: { name: 'Ghost Pepper', blurb: 'Two and a half seconds of fire breath. A long cone that sets everything in front of her alight.', cd: 13,
+      fn(L) { L.ghostPepper(); L.game.shout(L.truck, 'EXTRA HOT!'); } },
+    taunts: ['Too spicy for you?', 'Hurry up!', 'Lap record.', 'You\'re cooked.'],
+  },
+  {
+    id: 'brunch', truck: 'The Last Brunch', driver: 'Mortimer Graves', color: '#d8b04a', accent: '#141218',
+    build: buildBrunch, voice: 'hearse', engine: 1.06, grip: 1.02, armor: 1.1,
+    stats: { speed: 4, armor: 2, handling: 3 },
+    bio: 'Forty years as the town\'s funeral director, always the last car in the procession. Retired, kept the hearse, and discovered he had opinions about waffles. Speaks softly, drives slowly until he doesn\'t, and calls every wreck "a lovely service."',
+    menu: [['Belgian Waffle', '$9'], ['Chicken & Waffles', '$13'], ['The Mourning After', '$8']],
+    sig: { name: 'Waffle Iron', blurb: 'Lobs a cast-iron waffle iron at whoever is ahead. It slams shut on landing and pins them in place.', cd: 12,
+      fn(L) { L.waffleIron(); L.game.shout(L.truck, 'My condolences.'); } },
+    taunts: ['A lovely service.', 'Rest in pieces.', 'Brunch is served.', 'I\'ll see you at the end.'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);

@@ -226,6 +226,9 @@ const VOICES = {
   pumper: { cyl: 8, idle: 520, red: 3000, gears: [5, 3, 1.9, 1.3, 1.0], wave: 'square', sub: .8, lope: .3, grit: 3.4, cut: [220, 1200], whine: .15, clatter: .25 },
   stepvan: { cyl: 6, idle: 620, red: 4000, gears: [4.4, 2.6, 1.6, 1.0], wave: 'square', sub: .6, lope: .25, grit: 2.8, cut: [300, 1700], whine: .3, clatter: .1 },
   inline6: { cyl: 6, idle: 700, red: 5200, gears: [3.0, 1.9, 1.3, 1.0], wave: 'sawtooth', sub: .4, lope: .18, grit: 1.6, cut: [480, 3000], whine: 0, clatter: .18 },
+  marine: { cyl: 6, idle: 560, red: 3200, gears: [4.6, 2.8, 1.8, 1.25, .98], wave: 'square', sub: .75, lope: .15, grit: 3.6, cut: [240, 1200], whine: .05, clatter: .5 },
+  kei: { cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
+  hearse: { cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
 export class Engine {

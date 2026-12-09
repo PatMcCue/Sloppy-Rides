@@ -128,7 +128,7 @@ export class Bot {
       });
       if (L.sigCd <= 0 && Math.random() < dt * 1.5) {
         const id = this.f.char.id;
-        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18)) o.special = true;
+        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18) || (id === 'lobster' && td < 26 && Math.abs(ta) < .22) || (id === 'curry' && td < 13 && Math.abs(ta) < .35) || (id === 'brunch' && td < 34 && Math.abs(ta) < .4)) o.special = true;
       }
     }
     return o;

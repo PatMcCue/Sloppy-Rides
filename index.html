@@ -66,8 +66,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .permit .sig{border:2px dashed var(--ink);padding:8px 10px;margin:0 0 12px}.permit .sig b{font:400 16px Bungee,sans-serif;color:var(--ketchup)}
 .permit .menu{columns:1;margin:0;padding:0;list-style:none}.permit .menu li{display:flex;gap:6px}.permit .menu li span{flex:1;border-bottom:2px dotted #0005;transform:translateY(-5px)}
 .permit .approved{position:absolute;right:16px;top:58px;border:4px double #1f7a3a;color:#1f7a3a;padding:2px 10px;font:400 18px Bungee,sans-serif;transform:rotate(-14deg);opacity:.85}
-.roster{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);display:flex;gap:10px}
-.roster button{width:clamp(64px,8vw,92px);height:58px;border:3px solid #f6ecd655;border-top:8px solid var(--c);background:#140d18e6;color:var(--cream)!important;font:400 11px Bungee,sans-serif;line-height:1.1;padding:4px}
+.roster{position:absolute;left:calc(min(420px,42vw) + 64px);right:270px;bottom:58px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.roster button{width:clamp(64px,7vw,88px);height:54px;border:3px solid #f6ecd655;border-top:8px solid var(--c);background:#140d18e6;color:var(--cream)!important;font:400 11px Bungee,sans-serif;line-height:1.1;padding:4px}
 .roster button.sel{border-color:var(--mustard);background:#ffc92822}
 .arrow{position:absolute;top:50%;transform:translateY(-50%);font:400 46px Bungee,sans-serif;color:var(--mustard);width:64px;height:64px;text-shadow:0 3px 0 #000}
 .arrow.l{left:max(46vw,460px)}.arrow.r{right:24px}
@@ -151,7 +151,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .board .ctl dt.lit{background:var(--mustard)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:400 28px Bungee,sans-serif;color:var(--mustard);background:var(--night);z-index:20}
 @media (max-width:760px){
-  .permit{width:calc(100vw - 40px);max-height:46vh;top:86px}.arrow{display:none}.roster{bottom:70px}
+  .permit{width:calc(100vw - 40px);max-height:46vh;top:86px}.arrow{display:none}.roster{bottom:70px;left:10px;right:10px}
   .tickets{width:calc(100vw - 40px);grid-template-columns:repeat(2,minmax(0,1fr));max-height:50vh;overflow:auto}.slots{top:auto;bottom:120px;right:14px;width:46vw}.blurb{display:none}
   #levels .cards{grid-template-columns:repeat(2,auto);width:96vw;justify-content:center;gap:8px;top:56%}.postcard{width:min(220px,44vw)}.postcard p{display:none}
   #hud .report{display:none}.hints{display:none}

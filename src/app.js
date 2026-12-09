@@ -494,7 +494,7 @@ function frame(ts) {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
     if (screen === 'title' || screen === 'levels' || screen === 'controls') {
-      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 5, s.m.lift, -2 - k * k * .75); s.m.root.rotation.set(0, .55 - k * .3 + Math.sin(menuT * .4 + i) * .04, 0); });
+      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 3.9, s.m.lift, -1.5 - k * k * .36); s.m.root.rotation.set(0, .5 - k * .24 + Math.sin(menuT * .4 + i) * .04, 0); });
       const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.6, 22 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
     } else {
       sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;

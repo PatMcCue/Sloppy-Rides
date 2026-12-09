@@ -185,6 +185,56 @@ export class Loadout {
       onHit: (at, dir, hit) => { g.blastAt(at, 1.25, null, this.truck); const t = hit?.object.userData.truck; if (t) { t.push(at, dir.clone().setY(.4).normalize(), 5200); t.hit(at, dir, 30, .9, 'ram', this.truck); } },
       onEnd: at => g.blastAt(at, .8, null, this.truck) });
   }
+  pinchAndPull() { // a giant claw on a line: it grabs the first truck it hits and reels it in, with a squeeze for good measure
+    const g = this.game, me = this.truck, from = this.nose(3, 1.1), f = this.fwd().setY(.03).normalize();
+    const m = new THREE.Group(), red = toon('#d8361e');
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8).scale(1, .7, 1.4), red); m.add(palm);
+    for (const s of [-1, 1]) { const j = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.1, 8).rotateX(Math.PI / 2), red); j.position.set(s * .2, 0, .8); j.rotation.y = -s * .25; m.add(j); }
+    m.position.copy(from); m.lookAt(from.clone().add(f)); g.S.add(m); sfx.launch(from);
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), toon('#e8d8a0')); g.S.add(line);
+    const tie = () => { const a = me.m.root.localToWorld(V(0, 1.1, 2.6)); line.position.copy(a); line.lookAt(m.position); line.scale.set(1, 1, Math.max(.1, a.distanceTo(m.position))); };
+    const done = () => { g.S.remove(line); };
+    g.shots.push({ m, by: me, v: f.multiplyScalar(40).add(V().copy(me.body.velocity).multiplyScalar(.4)), life: 1.1, home: true, quiet: true, tick: tie,
+      onHit: (at, dir, hit) => {
+        const t = hit?.object.userData.truck; sfx.clank(at); g.fx.sparks(at, 14);
+        if (!t) return done();
+        t.hit(at, dir, 16, .6, 'ram', me); g.say(`${me.name} has ${t.name} by the bumper`);
+        // reel in: a few hard tugs toward her, then let go
+        for (let k = 0; k < 6; k++) g.after(.1 * k, () => { if (t.dead || me.dead) return; const to = me.center().sub(t.center()), d = to.length(); if (d < 4) return; to.normalize(); t.body.wakeUp(); t.body.applyImpulse(new CANNON.Vec3(to.x * t.body.mass * 4, t.body.mass * 1.2, to.z * t.body.mass * 4), t.body.position); line.position.copy(me.m.root.localToWorld(V(0, 1.1, 2.6))); line.lookAt(t.center()); line.scale.set(1, 1, d); });
+        g.after(.7, () => { if (!t.dead) { t.hit(t.center(), V(0, 1, 0), 14, .5, 'ram', me); sfx.crunch(1, t.center()); } done(); });
+      },
+      onEnd: () => done() });
+  }
+  ghostPepper() { // two and a half seconds of fire breath: a long cone that sets everything in front of her alight
+    const g = this.game, me = this.truck;
+    for (let k = 0; k < 25; k++) g.after(.1 * k, () => {
+      if (me.dead) return; const from = this.nose(3, .9), f = this.fwd();
+      for (let i = 0; i < 9; i++) g.fx.emit('fire', from.clone(), { vel: f.clone().multiplyScalar(rnd(22, 30)).add(V(rnd(-3, 3), rnd(-.5, 3), rnd(-3, 3))).add(V().copy(me.body.velocity)), size: .7, grow: 3.4, life: .6 });
+      if (k % 3 === 0) g.fx.emit('smoke', from.clone().addScaledVector(f, 12).setY(2), { vel: V(0, 3, 0), size: 1.4, grow: 4, life: 2, shade: .1 });
+      this.cone(from, f, 16, .55, br => { br.hit(br.center(), f, 9, .15, 'fire', me); if (br.burn && !br.burning) br.ignite(); });
+      for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().sub(from), dist = d.length(); if (dist < 16 && d.normalize().dot(f) > .8) { t.ignite(); t.burnT = Math.max(t.burnT, 4); t.hit(t.center(), f, 3.5, .1, 'fire', me); } }
+      if (k % 4 === 0) sfx.flame(from);
+    });
+    g.fx.shake = Math.max(g.fx.shake, .2);
+  }
+  waffleIron() { // a cast-iron waffle iron lobbed at whoever's ahead: it lands, slams shut, and pins them for a moment
+    const g = this.game, me = this.truck, from = this.truck.m.root.localToWorld(V(0, 2.2, 1));
+    let tgt = null, best = 1e9; const f = this.fwd();
+    for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().sub(me.center()), dist = d.length(); if (dist < 45 && d.normalize().dot(f) > .5 && dist < best) { best = dist; tgt = t; } }
+    const aim = tgt ? tgt.center().add(V().copy(tgt.body.velocity).multiplyScalar(.6)) : me.center().addScaledVector(f, 22);
+    const T = 1.1, grav = 22, v = aim.clone().sub(from).multiplyScalar(1 / T); v.y = (aim.y - from.y) / T + grav * T / 2;
+    const m = new THREE.Group(), iron = toon('#2a2a2e');
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, .35, 24), iron); m.add(plate);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, .35, 24), iron); lid.position.set(0, .5, -1.2); lid.rotation.x = -1; m.add(lid);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(.25, .2, 1.6), toon('#5a3a22')); h.position.set(0, 0, 2.1); m.add(h);
+    m.position.copy(from); g.S.add(m); sfx.launch(from);
+    const land = at => {
+      g.blastAt(at, .7, null, me, me); sfx.clank(at); sfx.crunch(1.4, at); g.fx.shake = Math.max(g.fx.shake, .35);
+      for (let k = 0; k < 26; k++) g.fx.emit('fire', at.clone().add(V(0, .4, 0)), { vel: V(rnd(-5, 5), rnd(1, 4), rnd(-5, 5)), size: .5, grow: 1.4, life: .5, tint: '#e8a020' }); // syrup-hot sparks
+      for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().distanceTo(at); if (d < 4.5) { t.frozen = Math.max(t.frozen, 1.6); t.hit(at, V(0, -1, 0), 26 * (1 - d / 9), .9, 'crush', me); g.say(`${t.name} got waffled`); } }
+    };
+    g.shots.push({ m, by: me, v, life: 2.5, grav, spin: 0, quiet: true, onHit: at => land(at), onEnd: at => land(at) });
+  }
   kernelPanic() { // the popper overheats: a dozen kernels the size of beach balls rain down all around
     const g = this.game, by = this.truck, c0 = by.center();
     for (let k = 0; k < 12; k++) g.after(.12 * k, () => {
@@ -241,7 +291,7 @@ export class Loadout {
 export function updateShots(g, dt) {
   const shots = g.shots; if (!shots.length) return;
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.life -= dt;
+    const s = shots[i]; s.life -= dt; s.tick?.(dt);
     if (s.grav) s.v.y -= s.grav * dt;
     if (s.home) { // homing: rival trucks first, then anything breakable in front
       let best = null, bd = 60; const dir = s.v.clone().normalize();
