@@ -23,6 +23,7 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
 }
 const DEBRIS = 8; // collision group for anything that fell off something
 
+const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 export class Game {
   constructor({ level, player, rivals = [], camera, fragLimit = 5, timeLimit = 300 }) {
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
@@ -226,8 +227,9 @@ export class Game {
   // ---------- frame ----------
   update(dt, input) {
     this.time += dt;
+    if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
     for (const f of this.fighters) {
-      const t = f.truck, inp = f.isPlayer ? input : f.bot.think(dt);
+      const t = f.truck, inp = f.isPlayer || this.hold ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt);
       if (f.isPlayer && inp.flip && !this.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) t.flip();
       f.loadout.update(dt, inp);

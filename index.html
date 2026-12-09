@@ -122,6 +122,20 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud .report .loose b,#hud .report .cracked b{color:var(--mustard)}#hud .report .gone{opacity:.6}#hud .report .gone b{color:#ff7a6a}#hud .report .ok b{color:var(--green)}
 #hud .report .log{color:var(--mustard);margin-top:6px}
 #hud .timer{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:400 18px Bungee,sans-serif;background:#000a;padding:4px 12px}
+#hud .intro{position:absolute;inset:0;display:none}#hud.flying .intro{display:block}
+#hud.flying>.hp,#hud.flying>.report,#hud.flying>.feed,#hud.flying>.rivals,#hud.flying>.big,#hud.flying>.scr,#hud.flying>.timer,#hud.flying>.wpn{display:none}
+#hud .intro::before,#hud .intro::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}#hud .intro::before{top:0}#hud .intro::after{bottom:0}
+#hud .intro .card{position:absolute;left:5vw;bottom:15vh;max-width:min(560px,80vw);transform:rotate(-1.5deg);animation:cardIn .9s cubic-bezier(.2,1.4,.4,1) both .4s}
+#hud .intro .card small{display:inline-block;background:var(--ketchup);color:var(--cream);font:400 14px Bungee,sans-serif;padding:3px 10px;letter-spacing:.06em}
+#hud .intro .card b{display:block;font:400 clamp(34px,5.4vw,68px)/1 'Bungee Shade',Bungee,sans-serif;color:var(--mustard);text-shadow:0 4px 0 #000,0 0 24px #000;margin:6px 0}
+#hud .intro .card p{margin:0;font:600 clamp(14px,1.6vw,18px)/1.35 Rubik,sans-serif;color:var(--cream);text-shadow:0 1px 3px #000,0 0 12px #000}
+#hud .intro .skip{position:absolute;right:4vw;bottom:calc(11vh + 14px);font:600 14px Rubik,sans-serif;opacity:.7}
+@keyframes cardIn{from{opacity:0;transform:translateX(-40px) rotate(-6deg)}}
+#hud .count{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:400 clamp(90px,16vw,210px)/1 Bungee,sans-serif;color:var(--mustard);text-shadow:0 8px 0 var(--ketchup),0 0 40px #000;pointer-events:none}
+#hud .count.go{color:var(--cream);text-shadow:0 8px 0 var(--ketchup),0 0 50px #ff7a2a}
+#hud .count i{display:block;font-style:normal;animation:pop .8s ease-out both}
+@keyframes pop{0%{transform:scale(2.4);opacity:0}18%{transform:scale(.92);opacity:1}30%{transform:scale(1)}80%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+#hud .fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #hud .flash{position:absolute;inset:0;background:radial-gradient(#0000 50%,#d8352a88);opacity:0;transition:opacity .3s}
 #hud .scr{position:absolute;left:18px;bottom:18px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
@@ -185,6 +199,9 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <div class="feed" id="hFeed"></div>
   <div class="rivals" id="hRivals"></div>
   <div class="big" id="hBig"></div>
+  <div class="intro" id="hIntro"><div class="card"><small id="iPlace"></small><b id="iName"></b><p id="iBlurb"></p></div><span class="skip"><span class="g-ok"></span> skip</span></div>
+  <div class="count" id="hCount"></div>
+  <div class="fade" id="hFade"></div>
   <div class="scr" id="hScore"></div>
   <div class="timer" id="hTimer"></div>
   <div class="wpn" id="hWpn"></div>

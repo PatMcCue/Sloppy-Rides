@@ -228,6 +228,7 @@ addEventListener('keydown', e => {
   unlockAudio();
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
+  if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { skipIntro(); e.preventDefault(); return; }
   if (screen === 'hud' && !n.start && !n.select) return;
   if (n.start) n.back = false;
   if (screen === 'loadout' && k === 'Enter' && st.picks.length === 2 && focused?.id === 'lGo') { startMatch(); return; }
@@ -329,13 +330,50 @@ function newGame() {
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {});
   R.compile(game.S, gameCam); comp.render(); game.S.remove(warm);
-  show_('hud'); $('hReport').hidden = innerWidth < 760; hudStatic();
+  show_('hud'); $('hReport').hidden = innerWidth < 760; hudStatic(); beginIntro();
   window.__fh.game = game;
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => newGame(); $('rMenu').onclick = () => quit();
 function quit() { if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; go('levels'); }
+
+// ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
+let intro = null;
+const FLY = 8.5, FADE = .55, BEAT = .85;
+function beginIntro() {
+  const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
+  game.hold = true;
+  $('iPlace').textContent = L.place || ''; $('iName').textContent = L.name; $('iBlurb').textContent = L.blurb || '';
+  $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
+  // the sweep starts on the far side from the player and comes around to end looking toward them
+  const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
+  intro = { t: 0, phase: 'fly', a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
+}
+function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
+function introCam(dt) {
+  const I = intro; I.t += dt;
+  if (I.phase === 'fly') {
+    const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
+    const a = I.a0 + (I.a1 - I.a0) * e, r = I.R * (1.05 - .5 * e), h = 46 - 24 * e;
+    gameCam.position.set(Math.sin(a) * r, h, Math.cos(a) * r);
+    gameCam.position.y = Math.max(gameCam.position.y, game.heightAt(gameCam.position.x, gameCam.position.z) + 8);
+    gameCam.lookAt(V(0, 0, 0).lerp(I.sp, e * .7));
+    $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (FLY - FADE)) / FADE);
+    if (I.t >= FLY) { I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camState = null; }
+    return true;
+  }
+  // behind the driver: fade up, then the count
+  $('hFade').style.opacity = Math.max(0, 1 - I.t / FADE);
+  const beat = Math.floor((I.t - FADE * .6) / BEAT);
+  if (beat !== I.beat && beat >= 0 && beat <= 3) {
+    I.beat = beat; const go = beat === 3;
+    $('hCount').className = 'count' + (go ? ' go' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
+    sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); input.rumble(.6, 250); }
+  }
+  if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
+  return false;
+}
 
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
 let camState = null;
@@ -408,12 +446,13 @@ function frame(ts) {
   if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
+    if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results') {
       inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
-    chaseCam(paused ? 0 : dt, inp);
+    if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) chaseCam(paused ? 0 : dt, intro?.phase === 'fly' ? {} : inp);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
   } else {
@@ -440,4 +479,4 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
-window.__fh = { st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };
+window.__fh = { get intro() { return intro; }, skipIntro, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };
