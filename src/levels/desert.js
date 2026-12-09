@@ -33,10 +33,73 @@ function tumbleweed(g, x, z) {
   g.dynamic(m, b); g.tumbleweeds.push({ b, s });
 }
 
+// ---------- through traffic: a potato hauler that does not slow down for anybody ----------
+// Comes down the highway every 40-60 s, alternating lane and direction. You hear its air horn a few seconds out and see its
+// lights; anything in its lane gets flattened. Rivals get out of the way.
+const RIG_SPEED = 30;
+function rigModel(g) {
+  const grp = new THREE.Group(); g.add(grp);
+  const side = paint(1024, 256, (c, w, h) => {
+    c.fillStyle = '#f4efe2'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a5a2a'; c.fillRect(0, h * .84, w, h * .16);
+    // a cartoon potato in sunglasses, the hauler's mascot
+    c.save(); c.translate(w * .16, h * .46); c.fillStyle = '#c8955a'; c.beginPath(); c.ellipse(0, 0, 70, 52, -.2, 0, 7); c.fill(); c.strokeStyle = '#5a3a1a'; c.lineWidth = 5; c.stroke();
+    c.fillStyle = '#111'; c.fillRect(-46, -20, 40, 18); c.fillRect(6, -24, 40, 18); c.fillRect(-8, -16, 16, 5); c.fillStyle = '#5a3a1a'; for (const [x, y] of [[-30, 20], [22, 26], [40, 6]]) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } c.restore();
+    words(c, 'TATER HAUL', w * .6, h * .36, 84, '#8a1a14', '#3a0a08'); c.font = '700 28px Rubik, Arial'; c.fillStyle = '#3a2a1a'; c.textAlign = 'center'; c.fillText('42,000 LBS OF RUSSETS · WE DO NOT BRAKE FOR FRIES', w * .6, h * .62);
+    grime(c, w, h, 600, .12);
+  });
+  const sm = toon('#fff', { map: side });
+  const trailer = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 14), [sm, sm, toon('#e4dfd2'), toon('#333'), toon('#e4dfd2'), toon('#d8d2c4')]); trailer.position.set(0, 2.75, -2.5); addOutline(trailer, .03); grp.add(trailer);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3, 3.4), toon('#2a5a8a')); cab.position.set(0, 2.3, 6.6); addOutline(cab, .03); grp.add(cab);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 2), toon('#2a5a8a')); hood.position.set(0, 1.6, 9.1); addOutline(hood, .03); grp.add(hood);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, .1), chrome()); grille.position.set(0, 1.65, 10.12); grp.add(grille);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1, .1), new THREE.MeshStandardMaterial({ color: '#1a2a38', metalness: .7, roughness: .1 })); glass.position.set(0, 3.15, 8.32); glass.rotation.x = -.15; grp.add(glass);
+  for (const s of [-1, 1]) {
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, 3.2, 10), chrome()); stack.position.set(s * 1.4, 3.6, 5.2); grp.add(stack);
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(.2, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(5) })); lamp.position.set(s * .85, 1.6, 10.18); grp.add(lamp);
+    for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa020').multiplyScalar(3) })); m.position.set(s * (.4 + k * .25), 4.05, 8.3); grp.add(m); } // cab marker lights
+  }
+  for (const z of [-8, -6.6, 5.6, 9]) for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .45, 14).rotateZ(Math.PI / 2), toon('#1c1c1c')); w.position.set(s * 1.15, .6, z); grp.add(w); }
+  grp.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return grp;
+}
+function setupRig(g) {
+  const grp = rigModel(g);
+  const bodies = [3.8, 2.6].map(hl => { const b = new CANNON.Body({ type: CANNON.Body.KINEMATIC, mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(hl, 1.8, 1.3))); b.userData = { name: 'Tater Haul' }; g.W.addBody(b); return b; });
+  g.noBake = (g.noBake || []).concat([grp]);
+  const R = g.rig = { x: -400, dir: 1, run: false, next: 24, hit: new Set(), horned: 0, rumbleT: 0 };
+  const lane = () => HWY_Z - R.dir * 2.6; // keep right
+  const place = () => {
+    grp.position.set(R.x, 0, lane()); grp.rotation.y = R.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    bodies[0].position.set(R.x - R.dir * 2.5, 2.6, lane()); bodies[1].position.set(R.x + R.dir * 7.6, 2.2, lane());
+    for (const b of bodies) b.velocity.set(R.run ? R.dir * RIG_SPEED : 0, 0, 0);
+  };
+  place();
+  const prev = g.danger; g.danger = (x, z) => (prev && prev(x, z)) || (R.run && Math.abs(z - lane()) < 4.5 && (x - R.x) * R.dir > -12 && (x - R.x) * R.dir < 90);
+  g.tickers = g.tickers || [];
+  g.tickers.push(dt => {
+    if (!R.run) { if ((R.next -= dt) <= 0) { R.run = true; R.x = -R.dir * 240; R.hit.clear(); R.horned = 0; } place(); return; }
+    R.x += R.dir * RIG_SPEED * dt; place();
+    const me = g.truck?.center(), head = V(R.x + R.dir * 10, 2, lane());
+    if (me) { const ahead = (me.x - R.x) * R.dir; if (ahead > 0 && ahead < 120 && R.horned < 2 && Math.abs(me.z - HWY_Z) < 40 && (R.horned === 0 || ahead < 60)) { if (!R.horned) g.say('Big rig coming down the highway', 2.5); R.horned++; sfx.trainHorn(head); } }
+    if ((R.rumbleT -= dt) <= 0) { R.rumbleT = .35; if (me && me.distanceTo(head) < 90) sfx.rumble(head); }
+    if (Math.random() < dt * 10) g.fx.emit('smoke', V(R.x - R.dir * 9, .4, lane() + rnd(-1.2, 1.2)), { vel: V(-R.dir * 8, rnd(1, 3), rnd(-2, 2)), size: .7, grow: 3, life: 1.4, shade: .9, tint: '#e8cc98', opacity: .5 });
+    const lo = Math.min(R.x - R.dir * 10, R.x + R.dir * 10.5) - .5, hi = Math.max(R.x - R.dir * 10, R.x + R.dir * 10.5) + .5;
+    for (const t of g.trucks) {
+      if (t.dead || R.hit.has(t)) continue; const c = t.center();
+      if (c.x > lo && c.x < hi && Math.abs(c.z - lane()) < 2.9 && c.y < 5) {
+        R.hit.add(t); const side = Math.sign(c.z - lane()) || 1, dir = V(R.dir, .45, side * .7).normalize();
+        t.hit(c.clone().add(V(-R.dir, 0, 0)), dir, 110, 1.3, 'ram', null); t.push(c, dir, 4200); t.damage(48, 'Flattened by a potato truck');
+        g.fx.sparks(c, 30); sfx.crunch(1.8, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .9 : .3); g.say(`${t.name} got Tater Hauled`);
+      }
+    }
+    if (Math.abs(R.x) > 245 && Math.sign(R.x) === R.dir) { R.run = false; R.dir = -R.dir; R.next = 38 + Math.random() * 22; R.x = 400; place(); }
+  });
+}
+
 export const desert = {
   id: 'desert', name: 'Fry Gulch', place: 'Desert truck stop', surface: 'dirt', song: 'desert',
   puddles: null,
-  blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash, topple the saguaros, ride out the dust devils, and get a slice of pie at Mom\'s if it\'s still standing.',
+  blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.',
   build(g) {
     const S = g.S; g.tumbleweeds = []; g.devils = [];
     S.background = new THREE.Color('#9ac8f0'); S.fog = new THREE.Fog('#f0d8b0', 90, 330);
@@ -53,7 +116,7 @@ export const desert = {
     wear(g, 240, 196, { dark: '#8a6440', light: '#fff2d8', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9 }); // hardpan, wind drifts, ruts from the big rigs
     const hwy = paint(1024, 128, (c, w, h) => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#46423e', '#2e2a28', '#504a44'], 2); c.fillStyle = '#e8b020'; for (let x = 0; x < w; x += 48) { c.fillRect(x, h / 2 - 5, 30, 3); c.fillRect(x, h / 2 + 2, 30, 3); } c.fillStyle = '#ddd'; c.fillRect(0, 8, w, 3); c.fillRect(0, h - 11, w, 3);
       for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(20,16,14,.5)'; c.fillRect(rnd(0, w), rnd(20, h - 20), rnd(30, 120), rnd(2, 5)); } }); // tar snakes
-    hwy.wrapS = THREE.RepeatWrapping; hwy.repeat.set(4, 1); decal(g, 240, 12, hwy, 0, HWY_Z, 0, .02);
+    hwy.wrapS = THREE.RepeatWrapping; hwy.repeat.set(4, 1); decal(g, 240, 12, hwy, 0, HWY_Z, 0, .02); setupRig(g);
     const lotT = paint(512, 512, (c, w, h) => { c.fillStyle = '#5a524a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268'], 2); for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(20,14,10,.45)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(10, 40), rnd(6, 20), rnd(0, 3), 0, 7); c.fill(); } }); // oil stains
     decal(g, 110, 46, lotT, -10, -24, 0, .015);
     // the dry wash: a sunken sandy channel north of the road, with banks you launch off

@@ -43,7 +43,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/levels/drivein.js`: Twin Spud Drive-In (two working movie screens, humped parking rows with speaker posts, snack shack, projector booth, playground)
 - `src/levels/mall.js`: Crinkle Cut Commons (rainy night outside a dead mall: storefront strip, fountain plaza, parking garage with a roof deck, cart corrals)
 - `src/levels/lake.js`: Lake Schmaltz (frozen lake where the ice is slippery and explosions blow holes in it that you can fall through: ice-fishing shacks, hockey rink, pressure ridge ramps, fish-fry tent)
-- `src/levels/desert.js`: Fry Gulch (desert truck stop: gas pumps that explode, diner, motel, dry wash with a bridge, tumbleweeds, dust devils)
+- `src/levels/desert.js`: Fry Gulch (desert truck stop: a big rig barrels down the highway every minute or so, gas pumps that explode, diner, motel, dry wash with a bridge, tumbleweeds, dust devils)
 - `src/levels/sky.js`: skies (gradient, sun or moon, clouds, stars, birds) and rain or snow
 - `src/levels/lkit.js`: level helpers: blocks, ramps at any height, painted facades, terrain (heightfield + height lookup)
 - `src/audio.js`: all sound, synthesised live: positional effects, reverb, per-truck engines with a gearbox, tyre squeal, original music per level
