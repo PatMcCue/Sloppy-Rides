@@ -65,7 +65,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .chili{width:18px;height:18px}.chili.off{opacity:.18}
 .permit .sig{border:2px dashed var(--ink);padding:8px 10px;margin:0 0 12px}.permit .sig b{font:400 16px Bungee,sans-serif;color:var(--ketchup)}
 .permit .menu{columns:1;margin:0;padding:0;list-style:none}.permit .menu li{display:flex;gap:6px}.permit .menu li span{flex:1;border-bottom:2px dotted #0005;transform:translateY(-5px)}
-.permit .approved{position:absolute;right:16px;top:58px;border:4px double #1f7a3a;color:#1f7a3a;padding:2px 10px;font:400 18px Bungee,sans-serif;transform:rotate(-14deg);opacity:.85}
+.permit .photo{float:right;width:96px;height:120px;margin:10px 0 6px 12px;border:3px solid var(--ink);box-shadow:3px 3px 0 #0004;transform:rotate(2deg);background:#8fa6b8}
+.permit .approved{position:absolute;right:14px;top:168px;z-index:1;font-size:14px!important;border:4px double #1f7a3a;color:#1f7a3a;padding:2px 10px;font:400 18px Bungee,sans-serif;transform:rotate(-14deg);opacity:.85}
 .roster{position:absolute;left:calc(min(420px,42vw) + 64px);right:270px;bottom:58px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .roster button{width:clamp(64px,7vw,88px);height:54px;border:3px solid #f6ecd655;border-top:8px solid var(--c);background:#140d18e6;color:var(--cream)!important;font:400 11px Bungee,sans-serif;line-height:1.1;padding:4px}
 .roster button.champ::after{content:'★';position:absolute;right:3px;top:-2px;color:var(--mustard);font-size:13px}.roster button{position:relative}
@@ -96,6 +97,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .blurb{position:absolute;left:28px;bottom:58px;width:min(560px,52vw);background:#000b;border-left:6px solid var(--mustard);padding:10px 14px;font-size:15px;min-height:52px}
 
 /* ---------- HUD ---------- */
+#hud .hp .face{position:absolute;left:-6px;top:-8px;width:48px;height:60px;border:3px solid var(--cream);box-shadow:3px 3px 0 #000a;transform:rotate(-3deg);background:#8fa6b8}#hud .hp{padding-left:52px!important}
 #hud .hp{position:absolute;left:18px;top:16px;width:min(360px,44vw);background:#140d18e6;border:3px solid var(--cream);box-shadow:5px 5px 0 #000a;padding:8px 12px 10px}
 #hud .hp .nm{display:flex;justify-content:space-between;align-items:baseline;font:400 16px Bungee,sans-serif}#hud .hp .nm span{font:600 13px Rubik,sans-serif;opacity:.8}
 .meter{position:relative;height:22px;background:#000;margin-top:6px;border:2px solid #0008;overflow:hidden}
@@ -226,7 +228,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 
 <section class="screen" id="hud">
   <div class="flash" id="hFlash"></div>
-  <div class="hp"><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div></div>
+  <div class="hp"><img class="face" id="hFace" alt=""><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div></div>
   <div class="report" id="hReport" hidden></div>
   <div class="rhint" id="hHint"></div>
   <div class="buff" id="hBuff"></div>
@@ -241,7 +243,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <div class="timer" id="hTimer"></div>
   <div class="wpn" id="hWpn"></div>
   <div class="p2" id="hud2">
-    <div class="hp"><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div></div>
+    <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div></div>
     <div class="report" id="hReport2" hidden></div><div class="rhint" id="hHint2"></div><div class="buff" id="hBuff2"></div>
     <div class="big" id="hBig2"></div><div class="scr" id="hScore2"></div>
     <canvas class="radar" id="hRadar2" width="264" height="264"></canvas><div class="wpn" id="hWpn2"></div>

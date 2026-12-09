@@ -1,5 +1,6 @@
 // Fry Hard: menus (title → lot → driver → weapons), the showroom turntable, the match, the HUD.
 // Everything is drivable with a controller; mouse and keyboard work too.
+import { portraitURL } from './portraits.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -350,7 +351,7 @@ function pickDriver(i, quiet) {
   [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); b.classList.toggle('champ', champs.has(ROSTER[k].id)); });
   const permitNo = String(4170 + st.driver * 313).padStart(5, '0');
   $('permit').innerHTML = `<div class="hd"><span>COUNTY MOBILE FOOD VENDOR PERMIT</span><span>No. ${permitNo}</span></div>
-    <span class="approved">Approved-ish</span>
+    <img class="photo" alt="" src="${portraitURL(c.id)}"><span class="approved">Approved-ish</span>
     <h2 style="color:${c.color === '#f7a8c4' ? '#c43a6c' : c.color === '#2bb3a8' ? '#1a8078' : c.color}">${c.truck}</h2><p class="who">Operator: ${c.driver}</p>
     <p class="bio">${c.bio}</p>
     <dl><dt>Speed</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.speed)).join('')}</dd><dt>Armor</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.armor)).join('')}</dd><dt>Handling</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.handling)).join('')}</dd></dl>
@@ -487,7 +488,7 @@ function chaseCam(dt, inp, k = 0) {
 
 // ---------- HUD ----------
 function hudStatic() {
-  for (const [me, x] of [[game.player, ''], [game.player2, '2']]) if (me) { $('hName' + x).textContent = (game.player2 ? `P${me.human} · ` : '') + me.char.truck; $('hName' + x).style.color = me.char.color; $('hDriver' + x).textContent = me.char.driver; $('hHint' + x).innerHTML = `Hold ${Gk('report', x ? 1 : 0)} damage report`; $('hReport' + x).hidden = true; }
+  for (const [me, x] of [[game.player, ''], [game.player2, '2']]) if (me) { $('hName' + x).textContent = (game.player2 ? `P${me.human} · ` : '') + me.char.truck; $('hName' + x).style.color = me.char.color; $('hDriver' + x).textContent = me.char.driver; $('hFace' + x).src = portraitURL(me.char.id, 96, 120); $('hHint' + x).innerHTML = `Hold ${Gk('report', x ? 1 : 0)} damage report`; $('hReport' + x).hidden = true; }
 }
 const PART_STATE = { ok: 'OK', loose: 'LOOSE', cracked: 'CRACKED', gone: 'GONE' };
 const HS = [{ held: false, seen: 0, ping: 0 }, { held: false, seen: 0, ping: 0 }]; // per player: holding the report button, last thing that broke, when the hint stops shouting
