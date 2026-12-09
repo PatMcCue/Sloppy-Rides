@@ -1,0 +1,93 @@
+// Little helpers every level uses: painting signs, blocks you can crash into, ramps at any height, skies, fences.
+import * as THREE from 'three';
+import { toon, paint, addOutline } from '../kit.js';
+
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const pick = a => a[Math.floor(Math.random() * a.length)];
+export function words(c, text, x, y, size, fill, stroke, font = 'Bungee, Impact, sans-serif', weight = 900) {
+  c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (stroke) { c.lineJoin = 'round'; c.lineWidth = size * .16; c.strokeStyle = stroke; c.strokeText(text, x, y); }
+  c.fillStyle = fill; c.fillText(text, x, y);
+}
+export function grime(c, w, h, n = 400, a = .15) { for (let i = 0; i < n; i++) { c.fillStyle = `rgba(35,25,15,${Math.random() * a})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 6, 1 + Math.random() * 3); } }
+export function speckle(c, w, h, n, cols, s = 2) { for (let i = 0; i < n; i++) { c.fillStyle = pick(cols); c.fillRect(Math.random() * w, Math.random() * h, s * Math.random() + .5, s * Math.random() + .5); } }
+export function skyDome(top, mid, bot, stars = 0) {
+  const t = paint(256, 512, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(.75, bot); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < stars; i++) { const y = Math.random() * h * .5; c.fillStyle = `rgba(255,255,240,${Math.random() * .8 * (1 - y / h / .5)})`; c.fillRect(Math.random() * w, y, 1, 1); }
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
+}
+// A solid block: mesh + static collider. mats can be one material or the usual six-face array.
+export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shadow = true, solid = true } = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
+  m.castShadow = shadow; m.receiveShadow = true; if (outline) addOutline(m, outline); g.add(m);
+  if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
+}
+// A wedge you can drive up, starting at height y0: rises along local +z by h over len
+export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null } = {}) {
+  const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .5;
+  const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
+  m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); grp.add(m);
+  if (sides) { // filled sides so it reads as a structure, not a floating plank
+    const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0); sh.lineTo(len / 2, 0); sh.lineTo(len / 2, h); sh.lineTo(-len / 2, 0);
+    const geo = new THREE.ShapeGeometry(sh), sm2 = sides.clone(); sm2.side = THREE.DoubleSide;
+    for (const s of [-1, 1]) { const sm = new THREE.Mesh(geo, sm2); sm.rotation.y = -Math.PI / 2; sm.position.x = s * (wid / 2 - .02); grp.add(sm); }
+  }
+  grp.updateMatrixWorld(true); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
+  g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq }); return grp;
+}
+// Paint a building face: brick or block, rows of windows (some lit), optional sign band.
+export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40,20,15,.35)', block = false, win = true, lit = .35, trim = '#e8e0cc', sign = null, signCol = '#c4161c', banner = null, door = null, ppm = 24 } = {}) {
+  const w = Math.min(2048, Math.round(wm * ppm)), h = Math.min(1024, Math.round(hm * ppm)), sx = w / wm, sy = h / hm;
+  return paint(w, h, (c) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    if (block) { c.strokeStyle = mortar; c.lineWidth = 1; for (let y = 0; y < h; y += sy * .4) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (let x = (y / (sy * .4)) % 2 ? 0 : sx * .4; x < w; x += sx * .8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + sy * .4); c.stroke(); } } }
+    else { c.fillStyle = mortar; for (let y = 0; y < h; y += sy * .2) { c.fillRect(0, y, w, 1); for (let x = ((y / (sy * .2)) % 2) * sx * .25; x < w; x += sx * .5) c.fillRect(x, y, 1, sy * .2); } speckle(c, w, h, w * h / 60, ['rgba(255,255,255,.05)', 'rgba(0,0,0,.08)'], 3); }
+    const fh = hm / floors;
+    if (win) for (let f = 0; f < floors; f++) {
+      const y0 = h - (f + 1) * fh * sy + fh * sy * .28, wh = fh * sy * .45;
+      c.fillStyle = trim; c.fillRect(0, y0 + wh + 4, w, sy * .12); // sill band
+      for (let x = sx * 1.2; x < w - sx * 2; x += sx * 3.2) {
+        if (door && f === 0 && Math.abs(x / sx - door) < 3) continue;
+        const L = Math.random() < lit; c.fillStyle = trim; c.fillRect(x - 3, y0 - 3, sx * 2.2 + 6, wh + 6);
+        const gr = c.createLinearGradient(0, y0, 0, y0 + wh); gr.addColorStop(0, L ? '#ffe7a8' : '#2a3a4a'); gr.addColorStop(1, L ? '#f0b860' : '#1a2430'); c.fillStyle = gr; c.fillRect(x, y0, sx * 2.2, wh);
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x + sx * 1.1 - 1, y0, 2, wh); c.fillRect(x, y0 + wh * .45, sx * 2.2, 2);
+        if (L && Math.random() < .3) { c.fillStyle = 'rgba(60,40,30,.6)'; c.fillRect(x + sx * .3, y0 + wh * .55, sx * .5, wh * .45); } // someone's in there
+        if (!L && Math.random() < .25) { c.fillStyle = pick(['#ffd84a', '#ff4fa3', '#57e08a', '#7fd6ff']); c.fillRect(x + sx * .2, y0 + wh * .2, sx * .5, sx * .5); } // art taped to the glass
+      }
+    }
+    if (door) { const dx = door * sx; c.fillStyle = '#2a2420'; c.fillRect(dx - sx * 2, h - fh * sy * .8, sx * 4, fh * sy * .8); c.fillStyle = '#5a6a78'; c.fillRect(dx - sx * 1.8, h - fh * sy * .75, sx * 1.7, fh * sy * .72); c.fillRect(dx + sx * .1, h - fh * sy * .75, sx * 1.7, fh * sy * .72); c.fillStyle = trim; c.fillRect(dx - sx * 2.4, h - fh * sy * .86, sx * 4.8, sy * .2); }
+    if (sign) { c.fillStyle = 'rgba(0,0,0,.25)'; words(c, sign, w / 2 + 4, sy * .9 + 4, sy * 1.1, 'rgba(0,0,0,.3)'); words(c, sign, w / 2, sy * .9, sy * 1.1, signCol, '#fff'); }
+    if (banner) { const [txt, col] = banner, bx = w * .15, bw = sx * 3; for (let k = 0; k < 2; k++) { const x = k ? w - bx - bw : bx; c.fillStyle = col; c.fillRect(x, sy * 1.8, bw, h * .5); c.save(); c.translate(x + bw / 2, sy * 1.8 + h * .25); c.rotate(-Math.PI / 2); words(c, txt, 0, 0, bw * .55, '#fff'); c.restore(); } }
+    grime(c, w, h, w * h / 300, .12);
+  });
+}
+// Simple chain-link fence along the level's bounds
+export function boundsFence(g, B, col = '#bbb') {
+  const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
+  fenceT.wrapS = THREE.RepeatWrapping; const postM = toon('#777');
+  for (const [w, x, z, ry] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]]) {
+    const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, alphaTest: .3, color: col })); f.position.set(x, 1.6, z); f.rotation.y = ry; g.add(f);
+    for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
+  }
+}
+export function groundPlane(g, size, tex, repeat, color = '#fff') {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(repeat, repeat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), toon(color, { map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m); return m;
+}
+// A flat painted decal on the ground (lot lines, track lanes, logos)
+export function decal(g, w, d, tex, x, z, yaw = 0, y = .02, opts = {}) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ map: tex, transparent: !!opts.transparent, alphaTest: opts.transparent ? .05 : 0, depthWrite: !opts.transparent, gradientMap: null, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.set(-Math.PI / 2, 0, yaw); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m;
+}
+// A sun or moon light that follows the player so shadows stay sharp wherever you drive
+export function keyLight(g, color, intensity, dir, span = 45) {
+  const L = (g.sun = new THREE.DirectionalLight(color, intensity)); L.castShadow = true; g.sunDir = dir.clone().normalize();
+  Object.assign(L.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 220 }); L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03;
+  g.add(L); g.add(L.target); return L;
+}
+export function followLight(g) { const p = g.truck.body.position, d = g.sunDir; g.sun.position.set(p.x + d.x * 70, d.y * 70, p.z + d.z * 70); g.sun.target.position.set(p.x, 0, p.z); }

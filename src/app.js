@@ -10,6 +10,7 @@ import { input } from './input.js';
 import { ROSTER } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
+import { school } from './levels/school.js';
 import { railyard } from './levels/railyard.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
@@ -19,7 +20,7 @@ const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LEVELS = [
   { ...railyard, art: paintRailyard, ready: true },
-  { id: 'school', name: "Fightin' Frycooks High", place: 'High school', blurb: 'Football field, the track, the student lot and a three-storey school with a roof you can reach.', art: paintSchool, ready: false },
+  { ...school, art: paintSchool, ready: true },
   { id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', blurb: 'A dirt rally loop in the hills, a picnic ground and a pine forest to get lost in.', art: paintRally, ready: false },
 ];
 

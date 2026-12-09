@@ -48,13 +48,13 @@ export class Pickups {
     looks ??= makeLooks();
     this.game = game; this.list = [];
     for (const { kind, pos } of spots) {
-      const root = new THREE.Group(); root.position.copy(pos).setY(0);
+      const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
       const item = kind === 'oil' ? oilJug() : restockCrate(); item.position.y = 1.2; root.add(item);
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(kind === 'oil' ? '#ffcf40' : '#ff5a3a').multiplyScalar(2.5), transparent: true, opacity: .8 }));
       ring.position.y = .04; root.add(ring);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.1, 14, 16, 1, true), kind === 'oil' ? looks.beamOil : looks.beamAmmo); beam.position.y = 7; root.add(beam);
       game.S.add(root);
-      this.list.push({ kind, pos: pos.clone().setY(0), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
+      this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
     }
   }
   nearest(kind, from) { let best = null, bd = Infinity; for (const p of this.list) if (p.active && p.kind === kind) { const d = p.pos.distanceTo(from); if (d < bd) { bd = d; best = p; } } return best; }
@@ -66,11 +66,11 @@ export class Pickups {
       for (const f of g.fighters) {
         const t = f.truck; if (!t || t.dead) continue;
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
-        if (dx * dx + dz * dz > 7 || b.y > 4) continue;
+        if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
         p.active = false; p.root.visible = false; p.t = p.kind === 'oil' ? 22 : 15;
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35'); }
         else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.'); }
-        for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' ? 'fire' : 'spark', p.pos.clone().setY(1.2), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });
+        for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' ? 'fire' : 'spark', p.pos.clone().add(V(0, 1.2, 0)), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });
         if (f.isPlayer) sfx.pickup(p.kind); break;
       }
     }
