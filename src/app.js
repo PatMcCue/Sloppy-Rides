@@ -20,6 +20,7 @@ import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
+import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
 
 const $ = id => document.getElementById(id);
@@ -360,7 +361,7 @@ function newGame() {
   game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam });
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
-  rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = 1.05;
+  rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = c.level.bloom || 1.05; // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {});
@@ -462,6 +463,18 @@ function results() {
   sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
   $('rTitle').textContent = g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
+  const won = g.over.winner.isPlayer, end = won && ENDINGS[g.over.winner.char.id];
+  $('results').classList.toggle('won', !!end);
+  if (end) {
+    let photo = ''; try { comp.render(); photo = R.domElement.toDataURL('image/jpeg', .82); } catch (e) { /* no photo, then */ }
+    const me = g.over.winner, esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const day = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    $('rPaper').innerHTML = `<div class="mast">The County Fryer</div>
+      <div class="dl"><span>Vol. LXII · No. ${me.kills * 7 + 3}</span><span>${day}</span><span>25¢ · Extra Crispy</span></div>
+      <h3>${esc(end.head)}</h3><p class="deck">${esc(end.deck)}</p>
+      ${photo ? `<figure><img alt="" src="${photo}"><figcaption>${esc(me.char.truck)} at ${esc(g.level.name)}, moments after the final horn. (Staff photo; photographer's car is a total loss.)</figcaption></figure>` : ''}
+      <div class="cols">${end.body.map(p => `<p>${esc(p)}</p>`).join('')}<p><i>${esc(g.level.place.toUpperCase())}: ${me.kills} wrecked, ${me.deaths} times towed. Story continues on A6.</i></p></div>`;
+  }
   $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? '▶ ' : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
   show_('results');
 }
@@ -514,4 +527,4 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
-window.__fh = { get intro() { return intro; }, skipIntro, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };
+window.__fh = { get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };

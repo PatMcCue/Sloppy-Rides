@@ -1,0 +1,93 @@
+// Win a match and the county paper runs the story. One front page per driver, each with a twist in the last line.
+export const ENDINGS = {
+  jefe: {
+    head: 'TACO TYRANT CLOSES',
+    deck: 'Chain cites "a guy in a green truck" and "the salsa thing"',
+    body: [
+      'Ramón Ibarra was offered the prize money, a trophy and a key to the city. He took the money, left the trophy on the hood and asked what the key opened.',
+      'By Monday morning the Taco Tyrant across the street had a FOR LEASE sign in the window.',
+      'Ibarra has signed the lease. "Mild," he said, to no one, and hung up a menu with a single item on it.',
+    ],
+  },
+  sprinkles: {
+    head: 'CHIME SONG IDENTIFIED',
+    deck: 'Musicologists confirm it is "not of this earth"',
+    body: [
+      'Dolores Pike accepted her winnings from the roof of her van, still in full clown makeup from 1998.',
+      'In the crowd, three professors finally recorded the chime song in full. Two have since retired. The third has taken up the accordion and will not discuss it.',
+      'Pike plans to fix the speaker. "Then again," she said, "it brings the kids running. Running from what, I couldn\'t tell you."',
+    ],
+  },
+  bill: {
+    head: 'BRISKET IS DONE',
+    deck: 'Forty-six years. Witnesses describe "a single tear"',
+    body: [
+      'Bill Tolliver opened the smoker lid at the final horn for the first time since 1979. The crowd went silent.',
+      'He cut one slice, ate it, nodded once and closed the lid again.',
+      '"Low and slow," he said, which our reporter counts as thirty-one words this year. Tolliver then put a new brisket on. He expects it to be ready in 2071.',
+    ],
+  },
+  glaze: {
+    head: 'HOLE PUNCH RETURNS',
+    deck: 'Derby league reinstates Okafor; league regrets it within the hour',
+    body: [
+      'Tamika Okafor collected her winnings in quarters "for the weight" and drove the bus straight to the rink where she was banned in 2011.',
+      'The league let her back in. The rink did not have a door wide enough for the bus. It does now.',
+      'Okafor is now the league\'s official caterer, its top scorer and, after a vote nobody remembers holding, its commissioner.',
+    ],
+  },
+  dill: {
+    head: 'BRINE SAFE OPENED',
+    deck: 'Great-grandmother\'s recipe read aloud at last',
+    body: [
+      'With her winnings, Oksana Brzezinski finally paid the back fees on the safe-deposit box in Buffalo.',
+      'Inside was a single index card in her great-grandmother\'s handwriting. It reads, in full: "MORE GARLIC. DON\'T TELL ANYBODY."',
+      'Brzezinski has told everybody. "She\'d want them to know," she said. "She\'d want them to know she was right."',
+    ],
+  },
+  kernel: {
+    head: 'BANK SERVERS DOWN AGAIN',
+    deck: 'Former IT man reached for comment in a parking lot',
+    body: [
+      'The morning after his win, the bank that let Desmond Achebe retire called him eleven times. He answered the twelfth.',
+      '"Have you tried turning it off and on again," he said, and hung up.',
+      'Achebe has since been named the bank\'s Chief Technology Officer. He works from the van. All meetings are held at the popcorn window. The servers have not gone down once.',
+    ],
+  },
+  wurst: {
+    head: 'ENGINE NO. 9 RETURNS',
+    deck: 'County buys back its old pumper for one bratwurst',
+    body: [
+      'Gunther Hoffmeyer rang the bell the entire drive home and then, as far as we can tell, for most of the night.',
+      'The county offered to buy the pumper back for its museum. Hoffmeyer named his price. The county paid it. It was one brat, with mustard.',
+      'He still drives it, though. The museum has a picture of it now. That, he says, was the deal.',
+    ],
+  },
+  lobster: {
+    head: 'SECOND CHANCE FLOATS',
+    deck: 'Thibodeaux returns boat to the water; keeps the truck',
+    body: [
+      'Captain Mags Thibodeaux spent the winnings on fiberglass, paint and one very good bilge pump.',
+      'The Second Chance went back into the harbor on a Tuesday. It sank on a Thursday, on purpose, to see if the pump worked. It did.',
+      'She is keeping the truck. "A boat\'s a boat," she said, handing our reporter a thermos and calling him sternman. "But you can\'t drive a boat through a mall."',
+    ],
+  },
+  curry: {
+    head: 'KEI TRUCK SETS RECORD',
+    deck: 'Raman laps the county in under an hour; arrives "exactly when she meant to"',
+    body: [
+      'Priya Raman did not stay for the trophy. She was clocked leaving the lot at a speed our reporter was asked not to print.',
+      'She turned up forty minutes later at the engineering school she quit, handed in her final project (the truck) and was awarded her degree on the spot.',
+      'She did not stay for the ceremony either. Her grandmother says she was "not late. Everyone else was early."',
+    ],
+  },
+  brunch: {
+    head: 'A LOVELY SERVICE',
+    deck: 'Graves wins, invites the losers to brunch',
+    body: [
+      'Mortimer Graves held a short, dignified service for every truck he wrecked, with waffles.',
+      'Attendance was mandatory. Several drivers described it as "the best brunch of my life" and "genuinely upsetting."',
+      'Graves has reopened the family funeral home as a brunch spot. Reservations are full through spring. He still drives at the back of every procession. "Somebody has to," he says, "and it may as well be someone with syrup."',
+    ],
+  },
+};

@@ -49,7 +49,7 @@ function pine(g, x, z, s) {
 }
 
 export const lake = {
-  id: 'lake', name: 'Lake Schmaltz', place: 'Frozen lake', surface: 'dirt', song: 'lake',
+  id: 'lake', bloom: 1.7, name: 'Lake Schmaltz', place: 'Frozen lake', surface: 'dirt', song: 'lake',
   puddles: null,
   blurb: 'The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Splinter the fish shacks, jump the pressure ridge, score on the hockey rink, and stay away from the fish-fry propane.',
   build(g) {
@@ -73,7 +73,7 @@ export const lake = {
       for (let i = 0; i < 26; i++) { const x = rnd(w * .15, w * .85), y = rnd(h * .15, h * .85); c.fillStyle = '#16303e'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); c.strokeStyle = '#e8f2fa'; c.lineWidth = 3; c.stroke(); } // auger holes
       c.save(); c.translate(w * .5, h * .78); words(c, 'SCHMALTZ LAKE ICE DERBY · 41ST ANNUAL', 0, 0, 34, 'rgba(196,22,28,.55)'); c.restore();
     });
-    const ice = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: iceT, roughness: .12, metalness: .15, envMapIntensity: 1.2 }));
+    const ice = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: iceT, roughness: .34, metalness: .05, envMapIntensity: .8 }));
     ice.scale.set(LAKE.rx, 1, LAKE.rz); ice.position.set(LAKE.x, .015, LAKE.z); ice.receiveShadow = true; g.add(ice);
     // the shoreline: a low ring of plowed snowbank with gaps so you can get on and off
     const bank = toon('#f4f8ff');
@@ -103,7 +103,7 @@ export const lake = {
     }
     // the pressure ridge: a buckled seam of ice slabs across the lake, with two clean launch ramps
     {
-      const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .2, metalness: .1, transparent: true, opacity: .9 });
+      const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .38, metalness: .05, transparent: true, opacity: .9 });
       for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (i === 4 || i === 12) continue;
         const m = PO(new THREE.Mesh(new THREE.BoxGeometry(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
         g.solid(m, [[1.1, .5, .4]]); }
