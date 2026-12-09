@@ -97,6 +97,7 @@ export class Loadout {
       s.cd -= dt; const held = inp[keys[i]] && !t.dead, tap = held && !this.prev[keys[i]];
       s.on = false;
       if (!held) return;
+      if ((t.jammed || 0) > this.game.time) { if (tap && t.isPlayer) sfx.denied(); return; } // cited: weapons closed for inspection
       if (s.w.kind === 'meter' && s.w.hold) { if (s.ammo > 0) { s.on = true; s.ammo = Math.max(0, s.ammo - s.w.drain * dt); this.use(s, i, dt); } else if (tap) sfx.click(); return; }
       if ((s.w.hold ? held : tap) && s.cd <= 0) {
         const cost = s.w.cost || 1; if (s.ammo < cost) { if (tap) sfx.click(); return; }
@@ -234,6 +235,27 @@ export class Loadout {
       for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().distanceTo(at); if (d < 4.5) { t.frozen = Math.max(t.frozen, 1.6); t.hit(at, V(0, -1, 0), 26 * (1 - d / 9), .9, 'crush', me); g.say(`${t.name} got waffled`); } }
     };
     g.shots.push({ m, by: me, v, life: 2.5, grav, spin: 0, quiet: true, onHit: at => land(at), onEnd: at => land(at) });
+  }
+  citation() { // the Inspector's stamp: lobbed at whoever's ahead, lands face-down, and whatever's under it is CLOSED
+    const g = this.game, me = this.truck, from = me.m.root.localToWorld(V(0, 2.4, 1.5));
+    let tgt = null, best = 1e9; const f = this.fwd();
+    for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().sub(me.center()), dist = d.length(); if (dist < 50 && d.normalize().dot(f) > .4 && dist < best) { best = dist; tgt = t; } }
+    const aim = tgt ? tgt.center().add(V().copy(tgt.body.velocity).multiplyScalar(.7)) : me.center().addScaledVector(f, 24);
+    const T = 1.15, grav = 22, v = aim.clone().sub(from).multiplyScalar(1 / T); v.y = (aim.y - from.y) / T + grav * T / 2;
+    const m = new THREE.Group(), wood = toon('#8a5a34');
+    m.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, .5, 1.6), wood)); const pad = new THREE.Mesh(new THREE.BoxGeometry(2.3, .16, 1.7), toon('#b8261c')); pad.position.y = -.32; m.add(pad);
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .9, 10), wood); h.position.y = .7; m.add(h); const knob = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 10), wood); knob.position.y = 1.25; m.add(knob);
+    m.position.copy(from); g.S.add(m); sfx.launch(from);
+    const land = at => {
+      g.blastAt(at, .55, null, me, me); sfx.crunch(1.6, at); sfx.thud(1, at); g.fx.shake = Math.max(g.fx.shake, .4);
+      for (let k = 0; k < 20; k++) g.fx.emit('spark', at.clone().add(V(0, .3, 0)), { vel: V(rnd(-7, 7), rnd(1, 4), rnd(-7, 7)), size: .4, life: .6, tint: '#ff3a2a' });
+      // the CLOSED stamp left on the ground
+      const tex = this.closedTex || (this.closedTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.strokeStyle = '#c4161c'; x.lineWidth = 16; x.strokeRect(14, 14, 484, 228); x.font = '900 130px Bungee, Impact, sans-serif'; x.fillStyle = '#c4161c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CLOSED', 256, 134); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })());
+      const dec = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      dec.rotation.set(-Math.PI / 2, 0, Math.random() * .6 - .3); dec.position.set(at.x, g.heightAt(at.x, at.z) + .04, at.z); g.S.add(dec); g.after(12, () => { g.S.remove(dec); dec.geometry.dispose(); dec.material.dispose(); });
+      for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().distanceTo(at); if (d < 5) { t.jammed = g.time + 4.5; t.hit(at, V(0, -1, 0), 30 * (1 - d / 10), 1, 'crush', me); g.say(t.isPlayer ? 'CITED. Your weapons are closed for inspection.' : `${t.name} got CLOSED`); } }
+    };
+    g.shots.push({ m, by: me, v, life: 2.6, grav, spin: 0, quiet: true, onHit: at => land(at), onEnd: at => land(at) });
   }
   kernelPanic() { // the popper overheats: a dozen kernels the size of beach balls rain down all around
     const g = this.game, by = this.truck, c0 = by.center();

@@ -10,7 +10,7 @@ npm run build      # static site in dist/
 ```
 Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of twelve weapons, then wreck. First to 5 wrecks, or the most after 5 minutes.
 
-**Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings.
+**Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings. The final round brings a boss: **The Health Inspector** (`src/vehicles/inspector.js`), a county step van with armor plates, a giant CLOSED rubber stamp on the push bar and a grade-C clipboard on the roof. Half damage taken, hunts the player, and his Citation stamp locks your weapons for 4.5 seconds.
 
 **HUD:** hold Tab / View / Share / − for the damage report. The radar (bottom left) turns with the camera: rival arrows (pinned to the rim when out of range), oil and ammo pickups, and red rings where something is about to land.
 

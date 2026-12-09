@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
-import { ROSTER } from './roster.js';
+import { ROSTER, BOSS } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { school } from './levels/school.js';
@@ -382,7 +382,9 @@ function tickDrops(dt) { // weapons drop onto the roof, bounce, and clank
 function startMatch() {
   if (st.picks.length < 2) return;
   unlockAudio(); sfx.horn();
-  const me = ROSTER[st.driver], others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, 3); // three rivals a match keeps it fast and readable
+  const me = ROSTER[st.driver], bossRound = st.tour && st.tour.round === TOUR.length - 1;
+  const others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : 3); // three rivals a match keeps it fast and readable
+  if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: st.tour ? -.08 + st.tour.round * .045 : 0 }; // the tournament starts gentle and ends mean
   newGame();
@@ -414,7 +416,7 @@ const FLY = 8.5, FADE = .55, BEAT = .85;
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
-  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || ''); $('iName').textContent = L.name; $('iBlurb').textContent = L.blurb || '';
+  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || ''); $('iName').textContent = L.name; $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
@@ -502,7 +504,8 @@ function hud() {
   const keys = [GLYPH.fire1[padKind()], GLYPH.fire2[padKind()]];
   $('hWpn').innerHTML = L.slots.map((s, i) => {
     const frac = s.ammo / s.w.max, amt = s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(frac * 100) + '%';
-    return `<div class="wslot${s.ammo < (s.w.cost || 1) ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
+    const cited = (t.jammed || 0) > g.time;
+    return `<div class="wslot${s.ammo < (s.w.cost || 1) || cited ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${cited ? 'CLOSED' : amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
   }).join('') + `<div class="wslot sig"><span class="glyph">${GLYPH.sig[padKind()]}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
   $('hRivals').innerHTML = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? 'You · ' : ''}${f.char.truck}</span><span class="k">${f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
   $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');

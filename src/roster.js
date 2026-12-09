@@ -10,9 +10,23 @@ import { buildWurst } from './vehicles/wurst.js';
 import { buildLobster } from './vehicles/lobster.js';
 import { buildCurry } from './vehicles/curry.js';
 import { buildBrunch } from './vehicles/brunch.js';
+import { buildInspector } from './vehicles/inspector.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// The tournament's final boss: not selectable, shows up for the last round at Fry Gulch.
+export const BOSS = {
+  id: 'inspector', boss: true, truck: 'The Health Inspector', driver: 'Inspector Harold Grimsby', color: '#6a9aff', accent: '#ffb020',
+  build: buildInspector, voice: 'diesel', engine: 1.02, grip: 1.05, armor: .45,
+  stats: { speed: 3, armor: 5, handling: 2 },
+  bio: 'Thirty-one years with the County Department of Health. Has closed four hundred and twelve food trucks, two county fairs and, once, his own mother\'s bake sale. Gives himself a C. Nobody has ever seen him eat.',
+  menu: [['Hairnet', '$500'], ['Temp. Log', '$750'], ['Rodent', 'CLOSED']],
+  sig: { name: 'Citation', blurb: 'Lobs a rubber stamp the size of a hay bale. Whatever it lands on is CLOSED: weapons locked for four and a half seconds.', cd: 9,
+    fn(L) { L.citation(); L.game.shout(L.truck, pick(['You\'re CLOSED.', 'That\'s a violation.', 'Where is your permit?', 'I\'ll need to see a temperature log.'])); } },
+  taunts: ['Permit revoked.', 'That\'s going in the report.', 'C minus. Generous.', 'Have a nice day. Somewhere else.'],
+};
 
 export const ROSTER = [
   {
