@@ -248,7 +248,7 @@ export const school = {
 
     g.bounds = { x: 108, z: 84 };
     g.spawns = [{ pos: V(-50, 0, 10), yaw: Math.PI / 2 }, { pos: V(58, 0, 40), yaw: -Math.PI / 2 }, { pos: V(-50, 0, -30), yaw: -Math.PI / 2 }, { pos: V(30, 0, -60), yaw: Math.PI },
-      { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(90, 0, 70), yaw: Math.PI }, { pos: V(52, 0, -24), yaw: 0 }, { pos: V(4, 0, 10), yaw: Math.PI }];
+      { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(84, 0, 60), yaw: Math.PI }, { pos: V(52, 0, -24), yaw: 0 }, { pos: V(4, 0, 10), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.spawnOrder = [0, 1, 2, 5];
     g.pickupSpots = [{ kind: 'oil', pos: V(-50, 0, -10) }, { kind: 'oil', pos: V(60, 9, -50) }, { kind: 'oil', pos: V(80, 0, 26) }, { kind: 'oil', pos: V(-40, 0, 60) },
@@ -325,13 +325,17 @@ export const school = {
     }
     // the two ramps: ground -> cafeteria roof -> main roof
     const rampM = toon('#8a8478'), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
-    rampAt(g, 7, 0, -30, Math.PI / 2, 16, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM });
-    rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 6, 4.5, toon('#fff', { map: chev }), { sides: rampM });
+    rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
+    rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
     // roof parapets (open where the ramp arrives and at the kicker)
     const para = toon('#a86048');
     for (const [w, d, x, z] of [[53, .5, 68.5, -63.8], [.5, 29, 94.8, -49.5], [.5, 20, 42.2, -54], [10, .5, 47, -35.2], [34, .5, 77.8, -35.2]]) block(g, w, .9, d, para, x, 9, z, 0, { outline: .02 });
-    for (const [w, d, x, z] of [[27, .5, 28.5, -22.2], [.5, 13, 15.2, -28.5]]) block(g, w, .8, d, para, x, 4.5, z, 0, { outline: .02 });
+    for (const [w, d, x, z] of [[27, .5, 28.5, -22.2], [.5, 2.5, 15.2, -23.4], [.5, 7, 15.2, -38.6], [9, .5, 19.5, -41.8]]) block(g, w, .8, d, para, x, 4.5, z, 0, { outline: .02 });
     rampAt(g, 56.5, 9, -36.6, 0, 3, 6, 1.1, toon('#fff', { map: chev })); // the senior-prank kicker: off the roof, into the courtyard
+    // how rivals get between floors: 0 ground, 1 cafeteria roof, 2 main roof
+    g.floorOf = p => p.y > 7.2 && p.x > 38 && p.z < -34 ? 2 : p.y > 3.4 && p.x > 14 && p.x < 43 && p.z < -21 && p.z > -43 ? 1 : 0;
+    const up1 = [V(-14, 0, -30), V(-4, 0, -30), V(7, 2.5, -30), V(17, 4.5, -31)], up2 = [V(22, 4.5, -35), V(27, 4.5, -38.5), V(36, 6.8, -38.5), V(47, 9, -38.5)], down2 = [V(56.5, 9, -44), V(56.5, 9, -36), V(56.5, 0, -26)], down1 = [V(18, 4.5, -30), V(-4, 0, -30)];
+    g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '1>2': up2, '2>0': down2, '2>1': down2, '1>0': down1 };
     // things on the roofs
     for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
     for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1, 4), new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 })); sk.rotation.y = Math.PI / 4; sk.position.set(52 + k * 0, 9.5, -42 - k * 5.5); g.add(sk); g.solid(null, [[1.1, .5, 1.1]], { pos: sk.position, quat: new THREE.Quaternion() }); }
@@ -359,7 +363,7 @@ export const school = {
 
     // ===== STUDENT LOT (north-east) =====
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
-    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .32) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
+    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
     for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
     for (const row of [21, 39, 57]) { const sb = block(g, 6, .25, .6, toon('#f2c230'), 60, 0, row, 0, { outline: .015 }); } // speed bumps
     portable(g, 92, 76, Math.PI, 7); portable(g, 76, 76, Math.PI, 8);

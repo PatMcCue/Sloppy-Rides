@@ -288,6 +288,8 @@ export class Truck {
   // ---------- per frame ----------
   sync() {
     const r = this.m.root; r.position.copy(this.body.position); r.quaternion.copy(this.body.quaternion);
+    // read ground contact before updateWheelTransform, which clears cannon's flag
+    this.contacts = this.vehicle.wheelInfos.reduce((n, w, i) => n + (w.isInContact && !this.wheelLost[i] ? 1 : 0), 0);
     this.m.wheels.forEach((w, i) => {
       if (this.wheelLost[i]) return;
       this.vehicle.updateWheelTransform(i); const t = this.vehicle.wheelInfos[i].worldTransform;
@@ -299,6 +301,14 @@ export class Truck {
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
+    // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
+    if (!this.dead && this.contacts <= 1 && this.up().y > .7 && vel.length() < 1.2) {
+      if ((this.beachedT = (this.beachedT || 0) + dt) > 1.4) {
+        this.beachedT = 0; const f = new CANNON.Vec3(0, 0, 1); this.body.quaternion.vmult(f, f); const s = (this.throttle || 1) >= 0 ? 1 : -1;
+        this.body.applyImpulse(new CANNON.Vec3(f.x * s * this.body.mass * 3, this.body.mass * 4.5, f.z * s * this.body.mass * 3));
+        this.body.angularVelocity.y += (Math.random() - .5) * 2;
+      }
+    } else this.beachedT = 0;
     // On rolling terrain the wheels (raycasts) do the work; testing the chassis against the terrain mesh is costly,
     // so it only collides with it when it's about to touch down or is rolled over.
     if (this.heightAt) {

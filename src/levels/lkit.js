@@ -27,7 +27,7 @@ export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shado
   if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
 }
 // A wedge you can drive up, starting at height y0: rises along local +z by h over len
-export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null } = {}) {
+export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails = null } = {}) {
   const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .5;
   const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
   const m = new THREE.Mesh(new THREE.BoxGeometry(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
@@ -38,7 +38,13 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null } = {}
     for (const s of [-1, 1]) { const sm = new THREE.Mesh(geo, sm2); sm.rotation.y = -Math.PI / 2; sm.position.x = s * (wid / 2 - .02); grp.add(sm); }
   }
   grp.updateMatrixWorld(true); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
-  g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq }); return grp;
+  g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } });
+  if (rails) for (const s of [-1, 1]) { // kerbs along both edges so nobody drives off the side
+    const r = new THREE.Mesh(new THREE.BoxGeometry(.35, .7, L), rails); r.castShadow = true; addOutline(r, .03);
+    r.rotation.x = -ang; r.position.set(s * (wid / 2 - .18), h / 2 + .3, 0); grp.add(r);
+    grp.updateMatrixWorld(true); g.solid(null, [[.18, .35, L / 2]], { pos: r.getWorldPosition(new THREE.Vector3()), quat: r.getWorldQuaternion(new THREE.Quaternion()), userData: { ramp: true } });
+  }
+  return grp;
 }
 // Paint a building face: brick or block, rows of windows (some lit), optional sign band.
 export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40,20,15,.35)', block = false, win = true, lit = .35, trim = '#e8e0cc', sign = null, signCol = '#c4161c', banner = null, door = null, ppm = 24 } = {}) {

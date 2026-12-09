@@ -70,7 +70,7 @@ export class Game {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; this.S.add(g);
     m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); g.add(m);
     g.updateMatrixWorld(); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
-    this.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq }); return g;
+    this.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } }); return g;
   }
   dynamic(obj, body, extra = {}) {
     if (!obj.parent) this.S.add(obj); this.W.addBody(body);
@@ -296,7 +296,7 @@ export class Game {
     }
     if (me && !me.dead) {
       const b = me.body, q = b.quaternion, r = q.vmult(new CANNON.Vec3(1, 0, 0)), side = Math.abs(r.dot(b.velocity));
-      const grounded = me.vehicle.wheelInfos.some(w => w.isInContact);
+      const grounded = me.contacts > 1;
       tyres(grounded ? (side - 3.5) / 7 + (me.handbrake ? .3 : 0) * Math.min(1, Math.abs(me.speed()) / 8) : 0, this.level.surface);
     } else tyres(0);
     music.heat(this.heat);

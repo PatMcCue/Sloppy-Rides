@@ -1,8 +1,10 @@
 // Rival drivers. Not clever, but stubborn: pick a target, drive at it, shoot what fits the range,
 // go get fry oil when hurt, back up and turn when stuck, and never drive off the map.
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const _rr = new CANNON.RaycastResult();
 // how far, and how well lined up, each weapon wants to be before it fires
 const AIM = {
   fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 28, cone: .15 },
@@ -13,13 +15,30 @@ const AIM = {
 export class Bot {
   constructor(game, f) {
     this.g = game; this.f = f; this.target = null; this.goal = V(0, 0, 0); this.retarget = 0; this.stuck = 0; this.reverse = 0; this.toggle = false;
-    this.skill = .45 + Math.random() * .3; this.wander = V(0, 0, 0); this.out = { throttle: 0, steer: 0, brake: false, fire1: false, fire2: false, special: false };
+    this.skill = .45 + Math.random() * .3; this.whiskT = Math.random() * .15; this.avoid = 0; this.stucks = 0; this.lastStuck = -99; this.camp = 6; this.campAt = null; this.escapeT = 0; this.wander = V(0, 0, 0); this.out = { throttle: 0, steer: 0, brake: false, fire1: false, fire2: false, special: false };
+  }
+  // the most open direction from here (8 rays), for getting out of corners
+  openest(me, t) {
+    const g = this.g, from = new CANNON.Vec3(me.x, me.y + .4, me.z), fwd = V(0, 0, 1).applyQuaternion(t.m.root.quaternion).setY(0).normalize();
+    let best = null, bestD = -1;
+    for (let k = 0; k < 8; k++) {
+      const d = fwd.clone().applyAxisAngle(V(0, 1, 0), k / 8 * Math.PI * 2 + Math.random() * .3), to = new CANNON.Vec3(me.x + d.x * 30, me.y + .4, me.z + d.z * 30);
+      _rr.reset(); g.W.raycastClosest(from, to, { collisionFilterMask: 1, skipBackfaces: true }, _rr);
+      const free = (_rr.hasHit && !_rr.body.userData?.ramp ? _rr.distance : 30) + (k === 4 ? 3 : 0) + Math.random() * 2; // slight preference for straight back
+      if (free > bestD) { bestD = free; best = d; }
+    }
+    return me.clone().addScaledVector(best, Math.max(8, bestD - 3));
   }
   think(dt) {
     const o = this.out, t = this.f.truck, L = this.f.loadout, g = this.g;
     o.fire1 = o.fire2 = o.special = o.brake = false;
     if (t.dead || g.over) { o.throttle = 0; o.steer = 0; o.brake = true; return o; }
     const me = t.center();
+    // last resort: hardly moved in 6 s while trying to drive -> hop clear (a cartoon bounce beats sitting there all match)
+    if ((this.camp -= dt) <= 0 || this.campAt == null) {
+      if (this.campAt && me.distanceTo(this.campAt) < 2.5 && !t.dead) { const b = t.body; b.wakeUp(); b.velocity.y += 6; b.velocity.x += (Math.random() - .5) * 6; b.velocity.z += (Math.random() - .5) * 6; b.angularVelocity.set(0, (Math.random() - .5) * 3, 0); this.escape = this.openest(me, t); this.escapeT = 3; this.routeKey = null; }
+      this.campAt = me.clone(); this.camp = 6;
+    }
     // ---- choose who to chase ----
     if ((this.retarget -= dt) <= 0 || !this.target || this.target.dead) {
       this.retarget = 1.5 + Math.random();
@@ -38,17 +57,47 @@ export class Bot {
     const tgt = this.target, tc = tgt?.center();
     if (!goal && tgt) { goal = tc.clone().addScaledVector(V().copy(tgt.body.velocity), .4); } // lead them a little
     if (!goal) { if (me.distanceTo(this.wander) < 8 || this.wander.lengthSq() === 0) this.wander.set((Math.random() - .5) * g.bounds.x * 1.4, 0, (Math.random() - .5) * g.bounds.z * 1.4); goal = this.wander; mode = 'wander'; }
+    // multi-storey levels: if they're on another floor, follow the level's route (ramps) to get there
+    if (g.floorOf && goal && mode !== 'wander') {
+      const mf = g.floorOf(me), gf = g.floorOf(goal);
+      if (mf !== gf) {
+        const key = mf + '>' + gf, route = g.routes?.[key];
+        if (route) {
+          if (this.routeKey !== key || route[this.routeI].y - me.y > 2.6) { // new route, or fell off: rejoin at the nearest waypoint we can drive to
+            this.routeKey = key; let bi = 0, bd = Infinity;
+            route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (w.y < me.y + .5 && d < bd) { bd = d; bi = i; } });
+            this.routeI = bi;
+          }
+          const near = w => Math.hypot(w.x - me.x, w.z - me.z) < 3.8 && Math.abs(w.y + .9 - me.y) < 2.5;
+          while (this.routeI < route.length - 1 && near(route[this.routeI])) this.routeI++;
+          goal = route[this.routeI]; mode = 'route';
+        }
+      } else this.routeKey = null;
+    }
+    // escaping: after getting stuck twice in a row, drive somewhere else for a bit
+    if (this.escapeT > 0 && mode !== 'route') { this.escapeT -= dt; goal = this.escape; mode = 'escape'; } else if (mode === 'route') this.escapeT = 0;
     // stay off the edge of the map
     const B = g.bounds; if (Math.abs(me.x) > B.x - 8 || Math.abs(me.z) > B.z - 8) goal = V(0, 0, 0);
     const loc = t.m.root.worldToLocal(goal.clone().setY(me.y)), ang = Math.atan2(loc.x, loc.z), dist = Math.hypot(loc.x, loc.z);
     const sp = t.speed();
+    // whiskers: two short rays ahead; walls and buildings push the steering away
+    if ((this.whiskT -= dt) <= 0) {
+      this.whiskT = .15; this.avoid = 0;
+      const f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion).setY(0).normalize(), from = me.clone().add(V(0, .4, 0)), reach = 6 + Math.min(10, Math.abs(sp) * .5);
+      for (const s of [-1, 1]) {
+        const d = f.clone().applyAxisAngle(V(0, 1, 0), s * .38), to = from.clone().addScaledVector(d, reach);
+        _rr.reset(); g.W.raycastClosest(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), { collisionFilterMask: 1, skipBackfaces: true }, _rr);
+        const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !hb.userData?.ramp && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
+      }
+    }
     // ---- unstick: pushing but not moving means reverse and turn ----
     if (this.reverse > 0) { this.reverse -= dt; o.throttle = -1; o.steer = -this.revSteer; }
     else {
-      o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * 2.2));
+      o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * (mode === 'route' ? 1.4 : 2.2) + (mode === 'route' ? this.avoid * .5 : this.avoid) * 1.6));
       if (Math.abs(ang) > 2.3 && dist < 18 && mode === 'hunt') { o.throttle = -.8; o.steer = -Math.sign(ang); } // target behind: back round
       if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
-      if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = Math.sign(ang) || 1; this.stuck = 0; } } else this.stuck = Math.max(0, this.stuck - dt);
+      if (mode === 'route') { o.throttle = Math.abs(ang) > .5 ? .7 : sp > 11 ? 0 : .85; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; } // ramps and roofs: careful
+      if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = (Math.sign(ang) || 1) * (this.stucks % 2 ? -1 : 1); this.stuck = 0; this.stucks = (t.time - this.lastStuck < 7 ? this.stucks : 0) + 1; this.lastStuck = t.time; if (this.stucks >= 2) { this.escape = this.openest(me, t); this.escapeT = 3.5; this.stucks = 0; } } } else this.stuck = Math.max(0, this.stuck - dt);
     }
     if (t.frozen > 0) return o;
     // ---- weapons ----
@@ -57,7 +106,7 @@ export class Bot {
       this.toggle = !this.toggle;
       L.slots.forEach((s, i) => {
         const a = AIM[s.w.id]; if (!a || s.ammo <= 0) return;
-        const ok = a.behind ? Math.abs(ta) > 2.6 && td < a.max : td < a.max && td > (a.min || 0) && Math.abs(ta) < a.cone + (1 - this.skill) * .15;
+        const ok = mode === 'route' ? false : a.behind ? Math.abs(ta) > 2.6 && td < a.max : td < a.max && td > (a.min || 0) && Math.abs(ta) < a.cone + (1 - this.skill) * .15;
         if (!ok || Math.random() > this.skill) return;
         const press = s.w.hold || s.w.kind === 'meter' && s.w.hold ? true : this.toggle;
         if (i === 0) o.fire1 = press; else o.fire2 = press;
