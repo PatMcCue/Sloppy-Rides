@@ -10,6 +10,10 @@ npm run build      # static site in dist/
 ```
 Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of twelve weapons, then wreck. First to 5 wrecks, or the most after 5 minutes.
 
+**Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings.
+
+**HUD:** hold Tab / View / Share / − for the damage report. The radar (bottom left) turns with the camera: rival arrows (pinned to the rim when out of range), oil and ammo pickups, and red rings where something is about to land.
+
 **Controller first.** Any controller the browser sees as a gamepad: Xbox, PlayStation, Switch / Switch 2 Pro over USB or Bluetooth. Press a button on it once the page is open. `Controls & controller check` on the title screen lights up each button as you press it.
 
 | | Controller | Keyboard |

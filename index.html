@@ -68,6 +68,10 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .permit .approved{position:absolute;right:16px;top:58px;border:4px double #1f7a3a;color:#1f7a3a;padding:2px 10px;font:400 18px Bungee,sans-serif;transform:rotate(-14deg);opacity:.85}
 .roster{position:absolute;left:calc(min(420px,42vw) + 64px);right:270px;bottom:58px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .roster button{width:clamp(64px,7vw,88px);height:54px;border:3px solid #f6ecd655;border-top:8px solid var(--c);background:#140d18e6;color:var(--cream)!important;font:400 11px Bungee,sans-serif;line-height:1.1;padding:4px}
+.roster button.champ::after{content:'★';position:absolute;right:3px;top:-2px;color:var(--mustard);font-size:13px}.roster button{position:relative}
+.board .tour{display:flex;gap:4px;margin:10px 0 0}.board .tour span{flex:1;height:30px;display:grid;place-items:center;font:400 10px Bungee,sans-serif;background:#0001;border:2px dashed #0003;color:#0006;text-align:center;line-height:1}
+#results.won .board .tour span{font-size:0}#results.won .board .tour span::after{content:'✓';font-size:15px}
+.board .tour span.done{background:var(--green);border:2px solid #0008;color:#fff}.board .tour span.now{border:2px solid var(--ketchup);color:var(--ketchup)}.board .tour span.lost{background:var(--ketchup);color:#fff;border-style:solid}
 .roster button.sel{border-color:var(--mustard);background:#ffc92822}
 .arrow{position:absolute;top:50%;transform:translateY(-50%);font:400 46px Bungee,sans-serif;color:var(--mustard);width:64px;height:64px;text-shadow:0 3px 0 #000}
 .arrow.l{left:max(46vw,460px)}.arrow.r{right:24px}
@@ -182,7 +186,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="title">
   <div class="marquee"><h1>FRY HARD</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tStart">Play</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
+  <div class="menu hit"><button class="chip" data-nav id="tStart">Quick match</button><button class="chip" data-nav id="tTour">Tournament</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
   <div class="pad" id="padTitle"></div>
 </section>
 
@@ -194,7 +198,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 </section>
 
 <section class="screen" id="drivers">
-  <div class="plank">Pick your driver<small>Step 2 of 3 · every driver brings their own truck</small></div>
+  <div class="plank">Pick your driver<small id="dStep">Step 2 of 3 · every driver brings their own truck</small></div>
   <article class="permit hit" id="permit"></article>
   <button class="arrow l hit" data-nav id="dPrev" aria-label="Previous driver">‹</button><button class="arrow r hit" data-nav id="dNext" aria-label="Next driver">›</button>
   <div class="roster hit" id="rosterBar"></div>
@@ -203,7 +207,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 </section>
 
 <section class="screen" id="loadout">
-  <div class="plank">Bolt on two weapons<small>Step 3 of 3 · <span id="loWho"></span></small></div>
+  <div class="plank">Bolt on two weapons<small><span id="loStep">Step 3 of 3</span> · <span id="loWho"></span></small></div>
   <div class="tickets hit" id="tickets"></div>
   <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div></div>
   <div class="blurb" id="blurb"></div>
@@ -244,6 +248,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="board hit">
   <h2 id="rTitle">Results</h2><p id="rLine" style="margin:0 0 10px"></p>
   <table><thead><tr><th>Truck</th><th>Wrecks</th><th>Wrecked</th><th>Score</th></tr></thead><tbody id="rBody"></tbody></table>
+  <div class="tour" id="rTour"></div>
   <div class="btns"><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
 </div></section>
 

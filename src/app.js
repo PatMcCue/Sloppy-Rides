@@ -253,12 +253,12 @@ function nav(n) {
   if (screen === 'hud') return;
   if (screen === 'drivers') { if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1); }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
-  if (screen === 'title' && (n.ok || n.start) && (!focused || focused.id === 'tStart')) return go('levels');
+  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tStart').onclick();
   if (n.left) move(-1, 0); if (n.right) move(1, 0); if (n.up) move(0, -1); if (n.down) move(0, 1);
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { sfx.click(); ({ levels: () => go('title'), drivers: () => go('levels'), loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+function back() { sfx.click(); ({ levels: () => go('title'), drivers: () => go(st.tour ? 'title' : 'levels'), loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   unlockAudio();
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
@@ -273,7 +273,13 @@ addEventListener('pointerdown', unlockAudio);
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
-$('tStart').onclick = () => go('levels');
+$('tStart').onclick = () => { st.tour = null; go('levels'); };
+// ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
+const TOUR = [0, 1, 2, 4, 5, 3, 6, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, then the desert for the final
+const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
+const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
+function startTour() { st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
+$('tTour').onclick = startTour;
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
 
@@ -300,7 +306,10 @@ function applySettings() {
     }
   });
 }
-function go(id) { sfx.click(); show_(id); if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
+function go(id) {
+  sfx.click(); show_(id);
+  $('dStep').textContent = st.tour ? 'Tournament · eight lots, one driver, no take-backs' : 'Step 2 of 3 · every driver brings their own truck';
+  $('loStep').textContent = st.tour ? 'Tournament' : 'Step 3 of 3'; if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
 
 // ---------- level select ----------
 LEVELS.forEach((L, i) => {
@@ -321,7 +330,7 @@ $('dGo').onclick = () => { st.picks = st.picksFor?.[ROSTER[st.driver].id] || [];
 function pickDriver(i, quiet) {
   st.driver = (i + ROSTER.length) % ROSTER.length; const c = ROSTER[st.driver];
   if (!quiet) sfx.click();
-  [...$('rosterBar').children].forEach((b, k) => b.classList.toggle('sel', k === st.driver));
+  [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); b.classList.toggle('champ', champs.has(ROSTER[k].id)); });
   const permitNo = String(4170 + st.driver * 313).padStart(5, '0');
   $('permit').innerHTML = `<div class="hd"><span>COUNTY MOBILE FOOD VENDOR PERMIT</span><span>No. ${permitNo}</span></div>
     <span class="approved">Approved-ish</span>
@@ -375,13 +384,13 @@ function startMatch() {
   unlockAudio(); sfx.horn();
   const me = ROSTER[st.driver], others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, 3); // three rivals a match keeps it fast and readable
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
-  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })) };
+  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: st.tour ? -.08 + st.tour.round * .045 : 0 }; // the tournament starts gentle and ends mean
   newGame();
 }
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
-  game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam });
+  game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 });
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
   applySettings();
@@ -395,8 +404,9 @@ function newGame() {
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
-$('rAgain').onclick = () => newGame(); $('rMenu').onclick = () => quit();
-function quit() { if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; go('levels'); }
+$('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
+let rAction = { again: () => newGame(), menu: () => quit() };
+function quit(to) { if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -404,7 +414,7 @@ const FLY = 8.5, FADE = .55, BEAT = .85;
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
-  $('iPlace').textContent = L.place || ''; $('iName').textContent = L.name; $('iBlurb').textContent = L.blurb || '';
+  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || ''); $('iName').textContent = L.name; $('iBlurb').textContent = L.blurb || '';
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
@@ -515,7 +525,23 @@ function results() {
   sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
   $('rTitle').textContent = g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
-  const won = g.over.winner.isPlayer, end = won && ENDINGS[g.over.winner.char.id];
+  const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, end = won && final && ENDINGS[g.over.winner.char.id];
+  // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
+  $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
+  if (!T) {
+    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = 'Change it up'; rAction = { again: () => newGame(), menu: () => quit() };
+    if (won) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
+  } else if (!won) {
+    $('rTitle').textContent = `Knocked out in round ${T.round + 1}`;
+    $('rAgain').textContent = 'Try this lot again'; $('rMenu').textContent = 'Quit the tournament'; rAction = { again: () => newGame(), menu: () => quit('title') };
+  } else if (!final) {
+    $('rTitle').textContent = `Round ${T.round + 1} of ${TOUR.length}: cleared`; $('rLine').textContent = `Next stop: ${LEVELS[TOUR[T.round + 1]].name}. Your truck gets hosed off and the dents knocked out on the way.`;
+    $('rAgain').textContent = 'On to the next lot'; $('rMenu').textContent = 'Quit the tournament';
+    rAction = { again: () => { T.round++; st.level = TOUR[T.round]; startMatch(); }, menu: () => quit('title') };
+  } else {
+    saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = 'Eight lots. Nobody left to fight. Read all about it.';
+    $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
+  }
   $('results').classList.toggle('won', !!end);
   if (end) {
     let photo = ''; try { comp.render(); photo = R.domElement.toDataURL('image/jpeg', .82); } catch (e) { /* no photo, then */ }

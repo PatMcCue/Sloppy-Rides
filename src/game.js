@@ -53,7 +53,8 @@ const DEBRIS = 8; // collision group for anything that fell off something
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 export class Game {
-  constructor({ level, player, rivals = [], camera, fragLimit = 5, timeLimit = 300 }) {
+  constructor({ level, player, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
+    this.skillBoost = skillBoost;
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
     const S = (this.S = new THREE.Scene());
     const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
@@ -88,7 +89,7 @@ export class Game {
     this.player = this.fighters[0];
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
-    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) f.bot = new Bot(this, f); }
+    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
   }
   get truck() { return this.player.truck; }
   get weapons() { return this.player.loadout; }
