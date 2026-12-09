@@ -103,7 +103,6 @@ export const drivein = {
       clouds: { n: 12, lit: '#3a4470', shade: '#10142a', rim: 'rgba(200,215,255,.6)', el: [.05, .3], opacity: .8 }, birds: 'bats' });
     g.add(new THREE.HemisphereLight('#8a9cff', '#2a2020', .9));
     keyLight(g, '#cfd8ff', 1.4, V(.4, 1, .3));
-    const moon = new THREE.Mesh(new THREE.CircleGeometry(10, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4d0').multiplyScalar(1.5), fog: false })); moon.position.set(-160, 120, 220); moon.lookAt(0, 0, 0); g.add(moon);
     g.bounds = { x: 92, z: 82 };
     // gravel lot
     const grav = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a5248'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268', '#3e3830'], 2.5); });

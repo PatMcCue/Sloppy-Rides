@@ -15,6 +15,7 @@ import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
 import { pier } from './levels/pier.js';
 import { drivein } from './levels/drivein.js';
+import { mall } from './levels/mall.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
@@ -27,6 +28,7 @@ const LEVELS = [
   { ...rally, art: paintRally, ready: true },
   { ...pier, art: paintPier, ready: true },
   { ...drivein, art: paintDriveIn, ready: true },
+  { ...mall, art: paintMall, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -168,6 +170,18 @@ function paintDriveIn(g, w, h) {
   g.fillStyle = '#3a3a40'; for (let k = 0; k < 6; k++) g.fillRect(w * (.16 + k * .11), h * .5, 6, h * .2);
   for (let r = 0; r < 3; r++) { g.fillStyle = '#4a443c'; g.beginPath(); g.ellipse(w / 2, h * (.78 + r * .08), w * .7, h * .04, 0, Math.PI, 0); g.fill(); for (let k = 0; k < 5; k++) { g.fillStyle = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a'][(k + r) % 5]; g.fillRect(w * (.1 + k * .18), h * (.73 + r * .08), 34, 12); } }
   postcardTitle(g, w, h, 'TWIN SPUD', 'Double feature at the', '#ffd84a', '#c4161c');
+}
+function paintMall(g, w, h) {
+  sky(g, w, h, [[0, '#0a0c16'], [.5, '#2a2a3a'], [.62, '#5a4a48'], [1, '#26262c']]);
+  g.strokeStyle = 'rgba(160,180,210,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 90; i++) { const x = (i * 71) % w, y = (i * 37) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 14); g.stroke(); }
+  g.fillStyle = '#c8bca6'; g.fillRect(0, h * .34, w, h * .26); g.fillStyle = '#3a3238'; g.fillRect(0, h * .34, w, h * .06);
+  ['#1f6fb0', '#e8a020', '#ff4fa3', '#2a9a6a', '#c4161c', '#7a3a8a'].forEach((c, i) => { g.fillStyle = '#ffe8b0'; g.fillRect(i * w / 6 + 8, h * .43, w / 6 - 16, h * .15); g.fillStyle = c; g.fillRect(i * w / 6 + 12, h * .355, w / 6 - 24, h * .03); });
+  g.fillStyle = 'rgba(110,140,170,.8)'; g.fillRect(w * .4, h * .24, w * .2, h * .36); g.fillStyle = '#ffd0ec'; g.font = '900 22px Bungee, Impact'; g.textAlign = 'center'; g.shadowColor = '#ff4fa3'; g.shadowBlur = 12; g.fillText('CRINKLE CUT COMMONS', w / 2, h * .21); g.shadowBlur = 0;
+  g.fillStyle = '#26262c'; g.fillRect(0, h * .6, w, h * .4); g.fillStyle = 'rgba(240,240,230,.6)'; for (let x = 0; x < w; x += 40) { g.fillRect(x, h * .72, 3, h * .1); }
+  for (const [x, y] of [[.15, .86], [.55, .9], [.8, .8]]) { g.fillStyle = 'rgba(255,200,140,.35)'; g.beginPath(); g.ellipse(w * x, h * y, 50, 10, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#3d3a40'; for (const x of [.2, .5, .8]) { g.fillRect(w * x, h * .45, 5, h * .35); g.fillStyle = '#ffd9a0'; g.fillRect(w * x - 12, h * .44, 28, 5); g.fillStyle = '#3d3a40'; }
+  g.fillStyle = '#c8ccd2'; g.strokeStyle = '#c8ccd2'; g.lineWidth = 2; g.strokeRect(w * .64, h * .8, 34, 22); g.beginPath(); g.moveTo(w * .64 + 34, h * .8); g.lineTo(w * .64 + 44, h * .76); g.stroke();
+  postcardTitle(g, w, h, 'CRINKLE CUT', 'Last-minute shopping at', '#ffd0ec', '#7a1a4a');
 }
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);

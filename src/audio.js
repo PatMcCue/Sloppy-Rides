@@ -372,6 +372,10 @@ export const SONGS = {
   pier: { bpm: 158, swing: 0, prog: [[52, 'm'], [52, 'm'], [57, 'm'], [52, 'm'], [60, 'M'], [59, '7'], [52, 'm'], [59, '7']],
     calm: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: null, gtr: 'x.xxx.xxx.xxx.xx' },
     heat: { k: 'x...x...x...x...', s: '....x..x....x.x.', c: 'x...............', mel: 'x.xx.x.xx.x.xx..', melOct: 76, melType: 'square' } },
+  // "Escalator Funk": smooth mall-muzak synth funk, electric piano and slap bass, for the mall
+  mall: { bpm: 104, swing: .12, prog: [[53, 'M7'], [50, 'm7'], [58, 'M7'], [55, '7']],
+    calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x..x..x...x.x...', pad: 'organ', mel: 'x...x.x.....x...', melOct: 76, melType: 'triangle' },
+    heat: { k: 'x..x..x.x..x....', s: '....x..x....x...', c: 'x...............', mel: 'x.xx.x.xx.x.x.x.', melOct: 79, melType: 'sawtooth', stab: 'x.....x...x.....' } },
   // "Gravel In My Teeth": bluegrass-ish banjo roll for the dirt track
   rally: { bpm: 136, swing: .05, prog: [[55, 'M'], [55, 'M'], [60, 'M'], [55, 'M'], [62, 'M'], [60, 'M'], [55, 'M'], [62, '7']],
     calm: { k: 'x.......x.......', w: '....x.......x...', bass: 'x...x...x...x...', bassAlt: true, banjo: 'xxxxxxxxxxxxxxxx', pad: null },
