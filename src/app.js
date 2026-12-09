@@ -458,6 +458,28 @@ function hudStatic() {
 }
 const PART_STATE = { ok: 'OK', loose: 'LOOSE', cracked: 'CRACKED', gone: 'GONE' };
 let repHeld = false, repSeen = 0, repPing = 0;
+// ---------- radar: rivals, pickups and anything with a red ring on it, turned to match the camera ----------
+const RADAR_R = 95, RV = new THREE.Vector3();
+function radar() {
+  const cv = $('hRadar'), c = cv.getContext('2d'), W = cv.width, H = W / 2, g = game, me = g.player.truck, k = (H - 10) / RADAR_R;
+  const p = me.center(), fw = new THREE.Vector3(); g.cam.getWorldDirection(fw); const yaw = Math.atan2(fw.x, fw.z);
+  const cs = Math.cos(yaw), sn = Math.sin(yaw);
+  const map = (x, z) => { const dx = x - p.x, dz = z - p.z; return [H - (dx * cs - dz * sn) * k, H - (dx * sn + dz * cs) * k]; };
+  c.clearRect(0, 0, W, W); c.save(); c.beginPath(); c.arc(H, H, H - 4, 0, 7); c.fillStyle = '#140d18b8'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#f6ecd6aa'; c.stroke(); c.clip();
+  c.strokeStyle = '#f6ecd626'; c.lineWidth = 2; for (const r of [30, 60]) { c.beginPath(); c.arc(H, H, r * k, 0, 7); c.stroke(); }
+  c.beginPath(); c.moveTo(H, 6); c.lineTo(H, W - 6); c.moveTo(6, H); c.lineTo(W - 6, H); c.stroke();
+  for (const pool of g.radarRings || []) for (const q of pool) if (q.on) { const [x, y] = map(q.p.x, q.p.z); c.beginPath(); c.arc(x, y, Math.max(6, q.r * k), 0, 7); c.fillStyle = (g.time * 6 | 0) % 2 ? '#ff2a1477' : '#ff2a1433'; c.fill(); c.strokeStyle = '#ff4a2a'; c.lineWidth = 3; c.stroke(); }
+  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = q.kind === 'oil' ? '#ffcf40' : '#9ad8ff'; if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else c.fillRect(x - 5, y - 5, 10, 10); }
+  c.restore();
+  const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
+  for (const f of g.fighters) {
+    if (f.isPlayer || f.truck.dead) continue; const t = f.truck, q = t.center(); let [x, y] = map(q.x, q.z);
+    const dx = x - H, dy = y - H, d = Math.hypot(dx, dy), lim = H - 12, off = d > lim; if (off) { x = H + dx / d * lim; y = H + dy / d * lim; } // off the scope: pinned to the rim
+    const v = RV.set(0, 0, 1).applyQuaternion(t.body.quaternion), h = Math.atan2(-(v.x * cs - v.z * sn), v.x * sn + v.z * cs);
+    if (off) { c.globalAlpha = .75; tri(x, y, Math.atan2(dy, dx) + Math.PI / 2, f.char.color, 9); c.globalAlpha = 1; } else tri(x, y, h, f.char.color, 13);
+  }
+  tri(H, H, 0, '#ffffff', 13);
+}
 function hud() {
   const g = game, me = g.player, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
   $('hReport').hidden = !repHeld;
@@ -534,6 +556,7 @@ function frame(ts) {
     if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) chaseCam(paused ? 0 : dt, intro?.phase === 'fly' ? {} : inp);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
+    if (screen === 'hud' && !intro) radar();
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];

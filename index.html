@@ -141,7 +141,9 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 @keyframes pop{0%{transform:scale(2.4);opacity:0}18%{transform:scale(.92);opacity:1}30%{transform:scale(1)}80%{opacity:1}100%{transform:scale(1.15);opacity:0}}
 #hud .fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #hud .flash{position:absolute;inset:0;background:radial-gradient(#0000 50%,#d8352a88);opacity:0;transition:opacity .3s}
-#hud .scr{position:absolute;left:18px;bottom:18px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
+#hud .radar{position:absolute;left:14px;bottom:14px;width:132px;height:132px;pointer-events:none}
+#hud.flying>.radar{display:none}
+#hud .scr{position:absolute;left:156px;bottom:14px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
 /* ---------- pause / results ---------- */
 .board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-.6deg);width:min(560px,92vw);background:var(--paper);color:var(--ink);padding:22px 26px;box-shadow:10px 12px 0 #000a;font:15px/1.4 "Courier Prime",monospace}
@@ -221,6 +223,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <div class="count" id="hCount"></div>
   <div class="fade" id="hFade"></div>
   <div class="scr" id="hScore"></div>
+  <canvas class="radar" id="hRadar" width="264" height="264"></canvas>
   <div class="timer" id="hTimer"></div>
   <div class="wpn" id="hWpn"></div>
 </section>

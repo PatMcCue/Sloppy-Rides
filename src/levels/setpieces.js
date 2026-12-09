@@ -24,7 +24,7 @@ const victim = (g, pPlayer = .55) => { const a = alive(g); if (!a.length) return
 // ---------- red target rings: "something is about to land here" ----------
 const RING_GEO = new THREE.RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2), DISC_GEO = new THREE.CircleGeometry(.86, 40).rotateX(-Math.PI / 2);
 function rings(g, n) {
-  const pool = [];
+  const pool = []; (g.radarRings || (g.radarRings = [])).push(pool); // the HUD radar shows these too
   for (let i = 0; i < n; i++) {
     const grp = new THREE.Group(), ringM = new THREE.MeshBasicMaterial({ color: '#ff2a14', transparent: true, opacity: .9, depthWrite: false, fog: false }),
       discM = new THREE.MeshBasicMaterial({ color: '#ff3a1a', transparent: true, opacity: .18, depthWrite: false, fog: false });
