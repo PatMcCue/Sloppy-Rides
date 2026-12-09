@@ -123,6 +123,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud .big small{display:block;font:600 clamp(15px,2vw,20px) Rubik,sans-serif;color:var(--cream);text-shadow:0 1px 3px #000;margin-top:10px}
 #hud .report{position:absolute;left:18px;top:116px;width:min(250px,34vw);max-height:46vh;overflow:auto;background:#140d18d9;border:2px solid #f6ecd633;padding:8px 10px;font-size:13px}
 #hud .rhint{position:absolute;left:18px;top:94px;font:600 12px Rubik,sans-serif;opacity:.6;text-shadow:0 1px 2px #000;transition:opacity .2s}#hud .rhint .glyph{font-size:11px}
+#hud .buff{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);display:flex;gap:6px}#hud .buff span{font:400 14px Bungee,sans-serif;padding:3px 10px;border-radius:3px;background:#000a}
+#hud .buff .java{color:#ffb060}#hud .buff .foil{color:#e8f0ff;background:#4a5a74cc}#hud .buff .cited{color:#fff;background:#c4161ccc}#hud.flying>.buff{display:none}
 #hud .rhint.ping{opacity:1;color:var(--mustard);background:#000a;padding:2px 8px 2px 4px;border-radius:3px}
 #hud.flying>.rhint{display:none}
 #hud .report h4{margin:0 0 4px;font:400 14px Bungee,sans-serif}
@@ -220,6 +222,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <div class="hp"><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div></div>
   <div class="report" id="hReport" hidden></div>
   <div class="rhint" id="hHint"></div>
+  <div class="buff" id="hBuff"></div>
   <div class="feed" id="hFeed"></div>
   <div class="rivals" id="hRivals"></div>
   <div class="big" id="hBig"></div>

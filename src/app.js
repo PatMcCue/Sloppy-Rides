@@ -284,7 +284,7 @@ $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
-const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1 }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 2048, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high;
@@ -299,7 +299,7 @@ function applySettings() {
   document.querySelectorAll('.sets').forEach(row => {
     row.innerHTML = '';
     const pct = v => Math.round(v * 100) + '%';
-    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct]]) {
+    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], v => v[0].toUpperCase() + v.slice(1)]]) {
       const b = document.createElement('button'); b.dataset.nav = ''; b.textContent = `${label}: ${show(SET[key])}`;
       b.onclick = () => { const at = [...row.children].indexOf(b), i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); setFocus(row.children[at]); };
       row.appendChild(b);
@@ -386,7 +386,7 @@ function startMatch() {
   const others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : 3); // three rivals a match keeps it fast and readable
   if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
-  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: st.tour ? -.08 + st.tour.round * .045 : 0 }; // the tournament starts gentle and ends mean
+  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[SET.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
 function newGame() {
@@ -481,7 +481,7 @@ function radar() {
   c.strokeStyle = '#f6ecd626'; c.lineWidth = 2; for (const r of [30, 60]) { c.beginPath(); c.arc(H, H, r * k, 0, 7); c.stroke(); }
   c.beginPath(); c.moveTo(H, 6); c.lineTo(H, W - 6); c.moveTo(6, H); c.lineTo(W - 6, H); c.stroke();
   for (const pool of g.radarRings || []) for (const q of pool) if (q.on) { const [x, y] = map(q.p.x, q.p.z); c.beginPath(); c.arc(x, y, Math.max(6, q.r * k), 0, 7); c.fillStyle = (g.time * 6 | 0) % 2 ? '#ff2a1477' : '#ff2a1433'; c.fill(); c.strokeStyle = '#ff4a2a'; c.lineWidth = 3; c.stroke(); }
-  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = q.kind === 'oil' ? '#ffcf40' : '#9ad8ff'; if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else c.fillRect(x - 5, y - 5, 10, 10); }
+  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
   c.restore();
   const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
   for (const f of g.fighters) {
@@ -495,6 +495,7 @@ function radar() {
 function hud() {
   const g = game, me = g.player, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
   $('hReport').hidden = !repHeld;
+  $('hBuff').innerHTML = (t.boost > 0 ? `<span class="java">☕ ${Math.ceil(t.boost)}s</span>` : '') + (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
   const top = t.log[0]; if (top && top !== repSeen) { repSeen = top; repPing = g.time + 2.6; }
   const ping = g.time < repPing && !repHeld; $('hHint').classList.toggle('ping', ping);

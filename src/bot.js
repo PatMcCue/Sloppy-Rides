@@ -53,6 +53,7 @@ export class Bot {
     // ---- where to drive ----
     let goal = null, mode = 'hunt';
     if (t.integrity < 38) { const p = g.pickups.nearest('oil', me); if (p && p.pos.distanceTo(me) < 70) { goal = p.pos; mode = 'heal'; } }
+    if (!goal) for (const k of ['java', 'foil']) { const p = g.pickups.nearest(k, me); if (p && p.pos.distanceTo(me) < 28) { goal = p.pos; mode = 'restock'; break; } }
     if (!goal && L.slots.every(s => s.ammo < (s.w.cost || 1) * (s.w.kind === 'meter' ? 10 : 1))) { const p = g.pickups.nearest('ammo', me); if (p) { goal = p.pos; mode = 'restock'; } }
     const tgt = this.target, tc = tgt?.center();
     if (!goal && tgt) { goal = tc.clone().addScaledVector(V().copy(tgt.body.velocity), .4); } // lead them a little

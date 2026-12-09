@@ -80,6 +80,7 @@ export class Truck {
   hit(at, dir, dmg, sev, cause, by) {
     if (this.dead || this.ghost > 0) return;
     if (by && by !== this) this.lastHit = { by, t: this.time };
+    if (this.shieldT > 0) { sev *= .35; dmg *= .4; } // the foil takes it
     const p = this.world2local(at), d = this.dir2local(dir);
     if (sev > .05) this.dent(p, d, .35 + sev * .6, Math.min(.35, .04 + sev * .18), cause === 'blast' ? 1 : .5);
     this.hitParts(p, .8 + sev, dmg * 1.6, dir);
@@ -237,8 +238,10 @@ export class Truck {
     this.onDebris(g, b, { label: 'Wheel' }); this.wheelBodies[i] = b;
     this.fx.sparks(V3(g.position), 20); sfx.crunch(1, V3(g.position)); this.note(`${['Front-left', 'Front-right', 'Rear-left', 'Rear-right'][i]} wheel came off`);
   }
+  wrapFoil(sec, shell) { this.unwrapFoil(); this.shieldT = sec; this.foil = shell; this.m.root.add(shell); }
+  unwrapFoil() { if (this.foil) { this.foil.parent?.remove(this.foil); this.foil.traverse(o => o.geometry?.dispose()); this.foil.userData.mat?.dispose(); this.foil = null; } this.shieldT = 0; }
   damage(n, why) {
-    if (this.dead || this.ghost > 0) return; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
+    if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
     this.hurtT = this.time;
     if (this.integrity <= 0) { this.totaled(why); this.onTotaled?.(this, this.lastHit && this.time - this.lastHit.t < 8 ? this.lastHit.by : null, why); }
   }
@@ -300,6 +303,7 @@ export class Truck {
     this.time += dt; this.sync();
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
+    if (this.foil) { this.shieldT -= dt; const m = this.foil.userData.mat; m.opacity = this.shieldT < 2 ? (Math.sin(this.shieldT * 20) > 0 ? .4 : .12) : .4; if (this.shieldT <= 0 || this.dead) this.unwrapFoil(); }
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
     // and ice (set by the level each frame): about half the grip, so everything slides but still steers
     const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .45 : 1;
