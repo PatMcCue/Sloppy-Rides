@@ -112,7 +112,7 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   const data = []; for (let i = 0; i <= nx; i++) { const col = []; for (let j = 0; j <= nz; j++) col.push(grid[i * (nz + 1) + (nz - j)]); data.push(col); }
   const hf = new CANNON.Heightfield(data, { elementSize: es });
   const body = new CANNON.Body({ mass: 0, material: g.mats.ground }); body.addShape(hf);
-  body.quaternion.setFromEuler(-Math.PI / 2, 0, 0); body.position.set(x0, 0, z1); body.collisionFilterGroup = 2 | 16; body.userData = { isFloor: true }; // 16: terrain (see Truck.update)
+  body.quaternion.setFromEuler(-Math.PI / 2, 0, 0); body.position.set(x0, 0, z1); body.collisionFilterGroup = 16; body.userData = { isFloor: true }; // 16: terrain (see Truck.update, Game.settleDebris)
   g.W.addBody(body); g.heightAt = at; g.fx.heightAt = at; g.terrainBody = body;
   return { mesh, body, at };
 }

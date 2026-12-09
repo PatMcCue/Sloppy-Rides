@@ -70,7 +70,7 @@ export class Truck {
     this.ghostFor(1.2); this.upsideT = 0;
   }
   // a few seconds where loose debris passes through you (respawns and flips), so junk can't turtle you
-  ghostFor(t) { this.ghost = Math.max(this.ghost, t); this.body.collisionFilterMask = 1 | 2 | 4; }
+  ghostFor(t) { this.ghost = Math.max(this.ghost, t); this.body.collisionFilterMask = 1 | 2 | 4 | 16; }
   // ---------- the same interface props have, so weapons can treat trucks and props alike ----------
   get broken() { return this.dead; }
   center() { return V3(this.body.position); }
@@ -302,7 +302,7 @@ export class Truck {
     // On rolling terrain the wheels (raycasts) do the work; testing the chassis against the terrain mesh is costly,
     // so it only collides with it when it's about to touch down or is rolled over.
     if (this.heightAt) {
-      const p = b.position, gy = this.heightAt(p.x, p.z), base = this.ghost > 0 ? (1 | 2 | 4) : -1;
+      const p = b.position, gy = this.heightAt(p.x, p.z), base = this.ghost > 0 ? (1 | 2 | 4 | 16) : -1;
       this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy));
       const need = this.dead || this.up().y < .8 || p.y + this._bottom - gy < .5;
       b.collisionFilterMask = need ? base : (base & ~16);

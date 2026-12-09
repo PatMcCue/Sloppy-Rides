@@ -37,6 +37,9 @@ export class Game {
     this.bakeStats = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.pickups = new Pickups(this, this.pickupSpots);
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
+    // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
+    this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
+    for (const b of this.liteProps) b.collisionFilterMask = ~16;
 
     this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.player = this.fighters[0];
@@ -75,10 +78,26 @@ export class Game {
   }
   onDebris = (obj, body) => {
     if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
+    body.allowSleep = true; body.sleepSpeedLimit = .7; body.sleepTimeLimit = .35; // settle fast: resting junk costs nothing
+    if (this.terrainBody) body.collisionFilterMask = ~16; // on hills, junk uses the cheap ground check in settleDebris
     obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
-    if (this.debris.length > 110) this.removeDebris(this.debris[0]);
+    if (this.debris.length > (this.terrainBody ? 70 : 110)) this.removeDebris(this.debris[0]);
   };
+  // Loose junk on rolling terrain: a height-map check instead of a full collision test against the terrain mesh
+  settleDebris() {
+    const one = (b) => {
+      if (b.sleepState === 2 || b.type !== CANNON.Body.DYNAMIC) return;
+      if (b.aabbNeedsUpdate) b.updateAABB();
+      const p = b.position, gy = this.heightAt(p.x, p.z), pen = gy - b.aabb.lowerBound.y;
+      if (pen <= 0) return;
+      p.y += pen; b.aabb.lowerBound.y += pen; b.aabb.upperBound.y += pen; const v = b.velocity;
+      if (v.y < 0) v.y = v.y < -2.5 ? -v.y * .25 : 0;
+      v.x *= .9; v.z *= .9; b.angularVelocity.scale(.88, b.angularVelocity);
+    };
+    for (const d of this.debris) one(d.body);
+    for (const b of this.liteProps) one(b);
+  }
   removeDebris(d) { const i = this.debris.indexOf(d); if (i >= 0) this.debris.splice(i, 1); this.S.remove(d.obj); this.W.removeBody(d.body); }
   onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };
 
@@ -212,6 +231,7 @@ export class Game {
       d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion);
       if (d.life != null && (d.life -= dt) <= 0) { this.S.remove(d.obj); this.W.removeBody(d.body); this.dyn.splice(i, 1); }
     }
+    if (this.terrainBody) this.settleDebris();
     for (const d of this.debris) { d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion); }
     updateShots(this, dt); updateMines(this, dt);
     for (const b of this.breakables) b.update(dt);
