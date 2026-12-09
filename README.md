@@ -1,6 +1,6 @@
 # Fry Hard
 
-A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: ten food trucks fighting in eight places in places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
+A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: ten food trucks fighting in eight places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
 
 ## Play
 ```
