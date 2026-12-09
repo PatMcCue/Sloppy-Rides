@@ -9,6 +9,18 @@ import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 
+let _slickTex = null;
+function slickTex() { // brine: a green sheen with floating pickle slices and dill fronds
+  if (_slickTex) return _slickTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 20, 128, 128, 128); gr.addColorStop(0, 'rgba(150,180,70,.75)'); gr.addColorStop(.75, 'rgba(120,160,60,.6)'); gr.addColorStop(1, 'rgba(120,160,60,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 18; i++) { const a = Math.random() * 7, r = Math.random() * 90, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+    g.fillStyle = '#4f7a2a'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#b9c96a'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill(); g.fillStyle = '#e8e2b0'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.6) * 3, y + Math.sin(k * 1.6) * 3, 1.2, 0, 7); g.fill(); } }
+  g.strokeStyle = 'rgba(60,100,30,.8)'; g.lineWidth = 1.5; for (let i = 0; i < 12; i++) { const x = 40 + Math.random() * 176, y = 40 + Math.random() * 176; g.beginPath(); for (let k = 0; k < 8; k++) { g.moveTo(x, y + k * 3); g.lineTo(x + (k % 2 ? 7 : -7), y + k * 3 - 4); } g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 30; i++) { g.beginPath(); g.ellipse(30 + Math.random() * 196, 30 + Math.random() * 196, 6, 2, Math.random() * 3, 0, 7); g.fill(); }
+  _slickTex = new THREE.CanvasTexture(c); _slickTex.colorSpace = THREE.SRGBColorSpace; return _slickTex;
+}
 const DEBRIS = 8; // collision group for anything that fell off something
 
 export class Game {
@@ -27,7 +39,7 @@ export class Game {
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
     this.fx = new FX(S, 0);
-    this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = [];
+    this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
@@ -236,7 +248,8 @@ export class Game {
     updateShots(this, dt); updateMines(this, dt);
     for (const b of this.breakables) b.update(dt);
     this.pickups.update(dt);
-    this.updateGeysers(dt);
+    this.updateGeysers(dt); this.updateSlicks(dt);
+    for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
@@ -265,6 +278,20 @@ export class Game {
     b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.angularVelocity.setZero();
     b.velocity.set(Math.sin(yaw) * sp, Math.max(0, b.velocity.y), Math.cos(yaw) * sp);
     if (f.isPlayer) { this.say('Wrong way, partner. Turned you around.'); sfx.horn(); this.flash = .5; }
+  }
+  after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
+  // brine puddle: anything driving through it loses most of its grip for a moment
+  slick(pos, r = 7, life = 10) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: slickTex(), transparent: true, depthWrite: false, roughness: .05, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.position.set(pos.x, this.heightAt(pos.x, pos.z) + .07, pos.z); m.rotation.y = Math.random() * 7; m.scale.setScalar(.1); this.S.add(m);
+    this.slicks.push({ pos: pos.clone(), r, life, t: 0, m });
+  }
+  updateSlicks(dt) {
+    for (let i = this.slicks.length - 1; i >= 0; i--) {
+      const s = this.slicks[i]; s.t += dt; s.m.scale.setScalar(Math.min(1, .1 + s.t * 3)); s.m.material.opacity = Math.min(1, (s.life - s.t) / 2);
+      if (s.t > s.life) { this.S.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); this.slicks.splice(i, 1); continue; }
+      for (const t of this.trucks) { const c = t.body.position, dx = c.x - s.pos.x, dz = c.z - s.pos.z; if (dx * dx + dz * dz < s.r * s.r && c.y - this.heightAt(c.x, c.z) < 2.5) { if (!(t.slipT > 0) && Math.abs(t.speed()) > 4) sfx.splash(t.center()); t.slipT = .5; } }
+    }
   }
   geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(pos); }
   updateGeysers(dt) {

@@ -113,7 +113,7 @@ export class Bot {
       });
       if (L.sigCd <= 0 && Math.random() < dt * 1.5) {
         const id = this.f.char.id;
-        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25)) o.special = true;
+        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13)) o.special = true;
       }
     }
     return o;

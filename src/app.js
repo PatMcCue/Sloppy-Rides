@@ -274,7 +274,7 @@ function tickDrops(dt) { // weapons drop onto the roof, bounce, and clank
 function startMatch() {
   if (st.picks.length < 2) return;
   unlockAudio(); sfx.horn();
-  const me = ROSTER[st.driver], others = ROSTER.filter(c => c !== me);
+  const me = ROSTER[st.driver], others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, 3); // three rivals a match keeps it fast and readable
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })) };
   newGame();
@@ -380,8 +380,8 @@ function frame(ts) {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
     if (screen === 'title' || screen === 'levels' || screen === 'controls') {
-      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - 1.5; s.m.root.position.set(k * 6.4, s.m.lift, -2 - Math.abs(k) * 1.6); s.m.root.rotation.set(0, .55 - k * .32 + Math.sin(menuT * .4 + i) * .04, 0); });
-      const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.4, 19 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
+      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 5.6, s.m.lift, -2 - k * k * .9); s.m.root.rotation.set(0, .55 - k * .3 + Math.sin(menuT * .4 + i) * .04, 0); });
+      const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.6, 22 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
     } else {
       sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;
       menuCam.position.set(-6.2, 4, 11.5); menuCam.lookAt(-2.9, 1.3, 0);

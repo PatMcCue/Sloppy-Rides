@@ -4,6 +4,8 @@ import { buildElJefe } from './vehicles/eljefe.js';
 import { buildSprinkles } from './vehicles/sprinkles.js';
 import { buildBrisket } from './vehicles/brisket.js';
 import { buildGlaze } from './vehicles/glaze.js';
+import { buildDill } from './vehicles/dill.js';
+import { buildKernel } from './vehicles/kernel.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -48,6 +50,26 @@ export const ROSTER = [
     sig: { name: 'Sugar Rush', blurb: 'Eats a dozen donuts in one breath. Patches up the truck and doubles the engine for four seconds.', cd: 14,
       fn(L) { L.truck.repair(28); L.truck.boost = 4; sfx.whoosh(); L.game.shout(L.truck, 'SUGAR RUSH!'); } },
     taunts: ['Hole punched!', 'Glazed and confused?', 'Get rolled!', 'Fresh hot!'],
+  },
+  {
+    id: 'dill', truck: 'The Big Dill', driver: 'Oksana "Big Dill" Brzezinski', color: '#4f7a2a', accent: '#b9c96a',
+    build: buildDill, voice: 'stepvan', engine: .9, grip: .98, armor: .8,
+    stats: { speed: 2, armor: 4, handling: 2 },
+    bio: 'Fourth generation of Brzezinski picklers out of Buffalo. Her great-grandmother\'s brine recipe is in a safe-deposit box; her great-grandmother\'s temper is in the driver\'s seat. Has never once said "kosher dill" without air quotes.',
+    menu: [['Full Sour', '$2'], ['Fried Spears', '$6'], ['Pickle-Back', '$5']],
+    sig: { name: 'Brine Bomb', blurb: 'Lobs a barrel of brine over her shoulder. It bursts into a slick that sends anyone driving through it spinning.', cd: 10,
+      fn(L) { L.brineBomb(); L.game.shout(L.truck, 'Get pickled!'); } },
+    taunts: ['Kind of a big dill.', 'You\'re in a pickle.', 'Dill with it.', 'Brined and fined!'],
+  },
+  {
+    id: 'kernel', truck: 'Kernel Panic', driver: 'Desmond "Kernel" Achebe', color: '#d42a2a', accent: '#ffd44a',
+    build: buildKernel, voice: 'inline6', engine: 1.04, grip: 1.04, armor: 1,
+    stats: { speed: 3, armor: 3, handling: 3 },
+    bio: 'Spent nineteen years keeping a bank\'s mainframe alive. On the morning of his retirement party, the servers went down one last time and he walked out to the parking lot without saying a word. Bought the van that afternoon. Still answers the phone "have you tried turning it off and on again."',
+    menu: [['BUTTER.EXE', '$4'], ['Blue Screen', '$6'], ['Ctrl+Alt+Salt', '$4']],
+    sig: { name: 'Kernel Panic', blurb: 'The popper overheats. A dozen exploding kernels rain down all around him for a second and a half.', cd: 14,
+      fn(L) { L.kernelPanic(); L.game.shout(L.truck, 'FATAL EXCEPTION!'); } },
+    taunts: ['Have you tried rebooting?', 'Error 404: your bumper.', 'That\'s a feature.', 'Buffering...'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);

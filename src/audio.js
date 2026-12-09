@@ -223,6 +223,8 @@ const VOICES = {
   v8: { cyl: 8, idle: 750, red: 5800, gears: [3.2, 2.1, 1.5, 1.12, .9], wave: 'sawtooth', sub: .55, lope: .35, grit: 2.2, cut: [380, 2400], whine: 0, clatter: 0 },
   diesel: { cyl: 6, idle: 600, red: 3400, gears: [4.2, 2.6, 1.7, 1.2, .95], wave: 'square', sub: .7, lope: .1, grit: 3.2, cut: [260, 1300], whine: .05, clatter: .4 },
   whine: { cyl: 4, idle: 950, red: 7200, gears: [3.6, 2.3, 1.6, 1.2], wave: 'sawtooth', sub: .2, lope: .05, grit: 1.4, cut: [600, 3800], whine: .5, clatter: 0 },
+  stepvan: { cyl: 6, idle: 620, red: 4000, gears: [4.4, 2.6, 1.6, 1.0], wave: 'square', sub: .6, lope: .25, grit: 2.8, cut: [300, 1700], whine: .3, clatter: .1 },
+  inline6: { cyl: 6, idle: 700, red: 5200, gears: [3.0, 1.9, 1.3, 1.0], wave: 'sawtooth', sub: .4, lope: .18, grit: 1.6, cut: [480, 3000], whine: 0, clatter: .18 },
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
 export class Engine {

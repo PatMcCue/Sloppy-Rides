@@ -7,6 +7,7 @@ import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
+const barrelGeo = new THREE.CylinderGeometry(.3, .3, .8, 12), barrelMat = toon('#7a5230');
 const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(4) });
 const o = m => { m.castShadow = true; addOutline(m, .015); return m; };
 const box = (w, h, d, c) => o(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? toon(c) : c));
@@ -162,6 +163,26 @@ export class Loadout {
         if (br) { br.hit(at, dir, 80, .5, 'freeze'); }
       } });
     sfx.zap(from); if (this.truck === this.game.truck) sfx.chime();
+  }
+  brineBomb() { // a barrel of brine lobbed out the back: it bursts into a slick, and whoever's in the splash gets a hit
+    const g = this.game, from = this.truck.m.root.localToWorld(V(0, 1.6, -3)), dir = this.fwd().negate();
+    const m = new THREE.Mesh(barrelGeo, barrelMat); m.position.copy(from); g.S.add(m); sfx.launch(from);
+    g.shots.push({ m, by: this.truck, v: dir.multiplyScalar(14).add(V(0, 7, 0)).add(V().copy(this.truck.body.velocity).multiplyScalar(.5)), life: 2, grav: 20, spin: 6, quiet: true,
+      onHit: at => burst(at), onEnd: at => burst(at) });
+    const burst = at => {
+      g.slick(at, 7.5, 11); sfx.splash(at); sfx.thud(.5, at); g.fx.shake = Math.max(g.fx.shake, .15);
+      for (let k = 0; k < 40; k++) g.fx.emit('water', at.clone().add(V(0, .4, 0)), { vel: V(rnd(-6, 6), rnd(3, 9), rnd(-6, 6)), size: .4, grow: 1.2, life: 1.1, tint: '#a8c060' });
+      for (let k = 0; k < 8; k++) g.fx.chunk(at.clone().add(V(0, .4, 0)), V(rnd(-5, 5), rnd(3, 7), rnd(-5, 5)));
+      for (const br of g.hittables(this.truck)) { const c = br.center(), d = c.distanceTo(at); if (d < 4 + br.size) br.hit(c, c.clone().sub(at).setY(.4).normalize(), 22 * (1 - d / 8), .3, 'brine', this.truck); }
+    };
+  }
+  kernelPanic() { // the popper overheats: a dozen kernels the size of beach balls rain down all around
+    const g = this.game, by = this.truck, c0 = by.center();
+    for (let k = 0; k < 12; k++) g.after(.12 * k, () => {
+      if (by.dead) return; const c = by.center(), a = k * 2.4 + Math.random(), r = 5 + Math.random() * 9, at = V(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r); at.y = g.heightAt(at.x, at.z) + .3;
+      this.popcorn(at);
+    });
+    g.fx.emit('smoke', c0.clone().add(V(0, 2.5, 0)), { vel: V(0, 4, 0), size: 1.4, grow: 4, life: 2.5, shade: .9 });
   }
   smokeRing() {
     const g = this.game, c = this.truck.center(), R = 10;
