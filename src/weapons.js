@@ -1,0 +1,241 @@
+// The armoury: 12 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
+// gear weapons (saw, ram, flamethrower...) run off a meter that drains with use and refills from pickups.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { toon, chrome, addOutline } from './kit.js';
+import { sfx } from './fx.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(4) });
+const o = m => { m.castShadow = true; addOutline(m, .015); return m; };
+const box = (w, h, d, c) => o(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? toon(c) : c));
+const tube = (r, l, c, x = 0, y = 0, z = 0) => { const m = o(new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 12).rotateX(Math.PI / 2), typeof c === 'string' ? toon(c) : c)); m.position.set(x, y, z); return m; };
+
+// where on a truck each weapon bolts on: 'roof' (two spots), 'front', 'rear'
+export const WEAPONS = [
+  { id: 'fry', name: 'Fry Cannon', kind: 'ammo', max: 300, start: 300, pickup: 120, hold: true, cd: .08, where: 'roof', blurb: 'Twin-barrel spud gun. Hold to spray crinkle-cuts.',
+    build() { const g = new THREE.Group(); g.add(box(.5, .3, .6, '#d8352a')); for (const s of [-.12, .12]) g.add(tube(.07, .9, chrome(), s, .05, .55)); const basket = box(.4, .25, .3, '#ffd23f'); basket.position.set(0, .28, -.1); g.add(basket); return g; } },
+  { id: 'rocket', name: 'Hot Sauce Rockets', kind: 'ammo', max: 10, start: 6, pickup: 3, cd: .4, where: 'roof', blurb: 'Homing chili rockets. Big boom, small aim required.',
+    build() { const g = new THREE.Group(); g.add(box(.7, .45, .9, '#2a2a2a')); for (let i = 0; i < 4; i++) { const t = tube(.09, .2, glowM('#ff5a2a'), -.17 + (i % 2) * .34, -.1 + Math.floor(i / 2) * .2, .46); g.add(t); } return g; } },
+  { id: 'mine', name: 'Grease Mines', kind: 'ammo', max: 6, start: 4, pickup: 2, cd: .4, where: 'rear', blurb: 'Drop a pan of hot grease. Anything heavy rolls over it: boom.',
+    build() { const g = new THREE.Group(); g.add(box(.9, .45, .5, '#5a4a2a')); const s = box(.6, .06, .3, '#222'); s.position.set(0, -.25, -.1); g.add(s); return g; } },
+  { id: 'mortar', name: 'Popcorn Mortar', kind: 'ammo', max: 8, start: 5, pickup: 2, cd: 1, where: 'roof', blurb: 'Lobs a shell that bursts into popping kernels. Hits things behind cover.',
+    build() { const g = new THREE.Group(); g.add(box(.5, .2, .5, '#c4161c')); const t = tube(.17, .8, '#f4efe4', 0, .35, .1); t.rotation.x = -.9; g.add(t); return g; } },
+  { id: 'meatball', name: 'Meatball Launcher', kind: 'ammo', max: 16, start: 10, pickup: 5, cd: .3, where: 'roof', blurb: 'Heavy bouncing meatballs. Real physics, real dents.',
+    build() { const g = new THREE.Group(); const h = o(new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 10), toon('#7a3d1c'))); h.position.y = .25; g.add(h, tube(.13, .8, chrome(), 0, .05, .4)); return g; } },
+  { id: 'harpoon', name: 'Corn Dog Harpoon', kind: 'ammo', max: 6, start: 4, pickup: 2, cd: 1.2, where: 'front', blurb: 'Skewers whatever it hits and drags it along behind you.',
+    build() { const g = new THREE.Group(); g.add(box(.3, .3, .5, '#3a3a3a')); const d = tube(.07, 1, '#c98a3a', 0, .05, .6); g.add(d); const tip = o(new THREE.Mesh(new THREE.ConeGeometry(.09, .25, 8).rotateX(Math.PI / 2), chrome())); tip.position.set(0, .05, 1.2); g.add(tip); return g; } },
+  { id: 'shotgun', name: 'Chili Shotgun', kind: 'ammo', max: 24, start: 14, pickup: 6, cd: .7, where: 'front', blurb: 'Nine chili peppers at once. Brutal up close, useless far away.',
+    build() { const g = new THREE.Group(); for (const s of [-.14, .14]) g.add(tube(.1, .9, '#2a2a2a', s, 0, .3)); const st = box(.55, .22, .3, '#7a4a2a'); st.position.z = -.15; g.add(st); return g; } },
+  { id: 'flame', name: 'Flame Grill', kind: 'meter', max: 100, start: 100, pickup: 45, hold: true, drain: 22, where: 'front', blurb: 'A propane grill with a nozzle. Sets things on fire. Fuel meter.',
+    build() { const g = new THREE.Group(); const grill = box(.7, .35, .4, '#1d1d22'); g.add(grill); for (let i = 0; i < 4; i++) { const b = box(.68, .02, .02, chrome()); b.position.set(0, .18, -.15 + i * .1); g.add(b); } g.add(tube(.08, .5, chrome(), 0, 0, .4)); const pilot = new THREE.Mesh(new THREE.SphereGeometry(.05), glowM('#4aa0ff')); pilot.position.set(0, 0, .67); g.add(pilot); return g; } },
+  { id: 'freeze', name: 'Freezer Ray', kind: 'meter', max: 100, start: 100, pickup: 45, hold: true, drain: 25, where: 'roof', blurb: 'An ice-cream freezer that shoots its cold. Shatters what it freezes. Charge meter.',
+    build() { const g = new THREE.Group(); g.add(box(.6, .45, .5, '#e8f4ff')); const dish = o(new THREE.Mesh(new THREE.ConeGeometry(.28, .3, 16, 1, true).rotateX(-Math.PI / 2), toon('#7fd6ff', { side: THREE.DoubleSide }))); dish.position.set(0, .1, .4); g.add(dish); const c = new THREE.Mesh(new THREE.SphereGeometry(.07), glowM('#7fd6ff')); c.position.set(0, .1, .42); g.add(c); return g; } },
+  { id: 'soda', name: 'Soda Geyser', kind: 'meter', max: 100, start: 100, pickup: 50, cd: .6, cost: 34, where: 'roof', blurb: 'Shakes a two-ton Fry-Cola and lets go. Blasts everything in front away.',
+    build() { const g = new THREE.Group(); const b = o(new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, 1, 14).rotateX(Math.PI / 2), toon('#c4161c'))); g.add(b); const neck = o(new THREE.Mesh(new THREE.CylinderGeometry(.1, .28, .35, 14).rotateX(Math.PI / 2), toon('#c4161c'))); neck.position.z = .65; g.add(neck); const lab = box(.58, .2, .5, '#fff'); g.add(lab); return g; } },
+  { id: 'saw', name: 'Tortilla Saw', kind: 'meter', max: 100, start: 100, pickup: 50, hold: true, drain: 6, where: 'front', blurb: 'A spinning steel comal on the bumper. Hold to spin; carves anything it touches. Blade meter.',
+    build() { const g = new THREE.Group(); const arm = box(.2, .2, .5, '#2a2a2a'); g.add(arm); const blade = o(new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .05, 24), new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: .9, roughness: .3 }))); blade.position.set(0, .05, .55); blade.name = 'spin'; for (let i = 0; i < 12; i++) { const t = box(.12, .05, .06, '#e8e8e8'); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * .64, 0, Math.sin(a) * .64); t.rotation.y = -a; blade.add(t); } g.add(blade); return g; } },
+  { id: 'ram', name: 'Rotisserie Ram', kind: 'meter', max: 100, start: 100, pickup: 50, cd: 1.5, cost: 25, where: 'front', blurb: 'A spit-roast spike plow. Doubles ram damage, shields your nose. Tap to charge forward.',
+    build() { const g = new THREE.Group(); const plate = box(2.2, .55, .15, '#3a3a3a'); g.add(plate); for (let i = 0; i < 5; i++) { const s = o(new THREE.Mesh(new THREE.ConeGeometry(.09, .55, 8).rotateX(Math.PI / 2), chrome())); s.position.set(-.9 + i * .45, 0, .32); g.add(s); } const spit = tube(.05, 2.3, '#8a5a2a'); spit.rotation.set(0, Math.PI / 2, 0); spit.position.set(0, .35, 0); g.add(spit); return g; } },
+];
+export const weaponById = id => WEAPONS.find(w => w.id === id);
+
+// Bolt the chosen weapons onto a built truck model. Returns the mounted groups (slot order).
+export function mountWeapons(model, ids, spots) {
+  const used = new Set(), out = [];
+  for (const id of ids) {
+    const w = weaponById(id); if (!w) { out.push(null); continue; }
+    const order = w.where === 'roof' ? ['roofA', 'roofB', 'front', 'rear'] : w.where === 'front' ? ['front', 'roofA', 'roofB'] : ['rear', 'roofB', 'roofA'];
+    const spot = order.find(s => !used.has(s) && spots[s]); used.add(spot);
+    const g = w.build(); g.position.copy(spots[spot].pos); if (spots[spot].yaw) g.rotation.y = spots[spot].yaw;
+    g.userData.weapon = id; model.root.add(g); out.push(g);
+  }
+  return out;
+}
+
+const fryGeo = new THREE.BoxGeometry(.07, .07, .45), fryMat = toon('#ffd23f');
+const pepGeo = new THREE.ConeGeometry(.07, .3, 6).rotateX(Math.PI / 2), pepMat = toon('#d8352a');
+const rocketParts = (() => { const g = new THREE.Group(); g.add(tube(.11, .9, '#d8352a')); const n = new THREE.Mesh(new THREE.ConeGeometry(.11, .3, 10).rotateX(Math.PI / 2), toon('#2e8b3a')); n.position.z = .6; g.add(n); const gl = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), glowM('#ffb040')); gl.position.z = -.5; g.add(gl); return g; })();
+const shellGeo = new THREE.SphereGeometry(.22, 10, 8), shellMat = toon('#f4efe4'), kernelGeo = new THREE.DodecahedronGeometry(.12), kernelMat = toon('#fff6c8');
+const ballGeo = new THREE.SphereGeometry(.3, 14, 10), ballMat = toon('#7a3d1c'), dogGeo = new THREE.CapsuleGeometry(.08, .7, 4, 8).rotateX(Math.PI / 2), dogMat = toon('#c98a3a');
+const mineGeo = new THREE.CylinderGeometry(.38, .44, .14, 16), mineMat = toon('#2a2418'), ledGeo = new THREE.SphereGeometry(.06), ledMat = glowM('#ff2020');
+const _r = new THREE.Raycaster();
+
+export class Loadout {
+  constructor(game, truck, ids, character) {
+    Object.assign(this, { game, truck, character });
+    this.slots = ids.map(id => { const w = weaponById(id); return { w, ammo: w.start, cd: 0, on: false }; });
+    this.mounts = mountWeapons(truck.m, ids, truck.m.mounts);
+    for (const g of this.mounts) g?.traverse(o => { if (o.isMesh && !o.userData.outline) { o.userData.truck = truck; truck.rayMeshes.push(o); } });
+    this.sigCd = 0; this.sigMax = character.sig.cd || 12; this.prev = {}; this.ropes = [];
+    this.ramSlot = this.slots.find(s => s.w.id === 'ram');
+    truck.ram = this.ramSlot; // the truck asks this when it takes a hit on the nose
+  }
+  nose(off = 3.9, up = .35) { return this.truck.m.root.localToWorld(V(0, up, off)); }
+  fwd() { return V(0, 0, 1).applyQuaternion(this.truck.m.root.quaternion); }
+  mountPos(i) { const m = this.mounts[i]; return m ? m.getWorldPosition(V(0, 0, 0)) : this.nose(); }
+  refill(frac = 1) { for (const s of this.slots) s.ammo = Math.min(s.w.max, s.ammo + Math.ceil(s.w.pickup * frac)); }
+
+  update(dt, inp) {
+    const t = this.truck; this.sigCd -= dt;
+    const keys = ['fire1', 'fire2'];
+    this.slots.forEach((s, i) => {
+      s.cd -= dt; const held = inp[keys[i]] && !t.dead, tap = held && !this.prev[keys[i]];
+      s.on = false;
+      if (!held) return;
+      if (s.w.kind === 'meter' && s.w.hold) { if (s.ammo > 0) { s.on = true; s.ammo = Math.max(0, s.ammo - s.w.drain * dt); this.use(s, i, dt); } else if (tap) sfx.click(); return; }
+      if ((s.w.hold ? held : tap) && s.cd <= 0) {
+        const cost = s.w.cost || 1; if (s.ammo < cost) { if (tap) sfx.click(); return; }
+        s.ammo -= cost; s.cd = s.w.cd; this.use(s, i, dt);
+      }
+    });
+    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead) { this.character.sig.fn(this); this.sigCd = this.sigMax; }
+    this.prev = { ...inp };
+    // spinning saw blade animation
+    this.slots.forEach((s, i) => { const m = this.mounts[i]?.getObjectByName('spin'); if (m) m.rotation.y += dt * (s.on ? 40 : 0); });
+    this.tickRopes(dt);
+  }
+
+  use(s, i, dt) {
+    const g = this.game, f = this.fwd(), from = this.mountPos(i).add(f.clone().multiplyScalar(.8));
+    switch (s.w.id) {
+      case 'fry': { const d = f.clone(); d.x += rnd(-.02, .02); d.y += rnd(-.01, .02); d.normalize(); this.shot(fryGeo, fryMat, from, d, 85, { life: .7, dmg: 5 }); if (Math.random() < .5) sfx.click(); break; }
+      case 'rocket': this.rocket(from, f); break;
+      case 'mine': this.mine(); break;
+      case 'mortar': { const d = f.clone().setY(.75).normalize(); this.shot(shellGeo, shellMat, from.add(V(0, .4, 0)), d, 24, { life: 4, grav: 20, onHit: at => this.popcorn(at) }); sfx.thud(.5); break; }
+      case 'meatball': { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.position.copy(from); const b = new CANNON.Body({ mass: 45, material: g.mats.debris }); b.addShape(new CANNON.Sphere(.3)); b.position.copy(from); const v = f.clone().multiplyScalar(36).add(V(0, 3, 0)).add(V().copy(this.truck.body.velocity)); b.velocity.set(v.x, v.y, v.z); b.userData = { ignoreDamage: false, mass: 400 }; g.dynamic(m, b, { life: 6 }); sfx.thud(.4); break; }
+      case 'harpoon': this.shot(dogGeo, dogMat, from, f.clone().setY(.03).normalize(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at) }); sfx.whoosh(); break;
+      case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140 }); } sfx.boom(.25); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
+      case 'flame': {
+        for (let k = 0; k < 3; k++) g.fx.emit('fire', from.clone(), { vel: f.clone().multiplyScalar(rnd(14, 20)).add(V(rnd(-1.5, 1.5), rnd(-.5, 1.5), rnd(-1.5, 1.5))).add(V().copy(this.truck.body.velocity)), size: .4, grow: 2.2, life: .45 });
+        this.cone(from, f, 9, .5, br => { br.hit(br.center(), f, 45 * dt, .1, 'fire', this.truck); if (br.burn && !br.burning) br.ignite(); });
+        if (Math.random() < dt * 8) sfx.hiss(); break;
+      }
+      case 'freeze': {
+        _r.set(from, f); _r.far = 30; const hit = _r.intersectObjects(this.targets(), false)[0], end = hit ? hit.point : from.clone().addScaledVector(f, 30);
+        if (!this.beam) { this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glowM('#9ae6ff')); g.S.add(this.beam); }
+        this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
+        if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
+        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 18 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); }
+        const br = hit?.object.userData.breakable; if (br) { br.hit(end, f, 30 * dt, .05, 'freeze'); br.frozen = (br.frozen || 0) + dt; if (br.frozen > 1.2 && !br.broken) { br.hp -= 25; br.frozen = 0; sfx.glass(); for (let k = 0; k < 8; k++) g.fx.chunk(end.clone(), V(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)), true); if (br.hp <= 0) br.smash(); } }
+        break;
+      }
+      case 'soda': {
+        for (let k = 0; k < 40; k++) g.fx.emit('water', from.clone(), { vel: f.clone().multiplyScalar(rnd(18, 28)).add(V(rnd(-3, 3), rnd(0, 4), rnd(-3, 3))), size: .4, grow: 1.2, life: .9 });
+        const P = new CANNON.Vec3(from.x, from.y, from.z);
+        for (const d of [...g.dyn, ...g.debris, ...g.trucks.filter(t => t !== this.truck)]) { const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue; const to = V(b.position.x - from.x, b.position.y - from.y, b.position.z - from.z), dist = to.length(); if (dist > 16 || to.normalize().dot(f) < .7) continue; b.wakeUp(); const k = b.mass * 16 * (1 - dist / 16); b.applyImpulse(new CANNON.Vec3(f.x * k, k * .45, f.z * k)); }
+        this.cone(from, f, 16, .7, br => br.hit(br.center(), f, 8, .5, 'crash', this.truck));
+        this.truck.body.applyImpulse(new CANNON.Vec3(-f.x * 3000, 0, -f.z * 3000)); sfx.splash(); break;
+      }
+      case 'saw': {
+        const tip = this.mountPos(i).add(f.clone().multiplyScalar(.6));
+        this.cone(tip, f, 2.6, .2, br => { br.hit(tip, f, 70 * dt, .25, 'crash', this.truck); br.push(tip, f, 30); s.ammo = Math.max(0, s.ammo - 14 * dt); if (Math.random() < .5) g.fx.sparks(tip, 3, f.clone().negate()); if (Math.random() < dt * 10) sfx.scrape(); });
+        break;
+      }
+      case 'ram': { const b = this.truck.body; b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
+    }
+  }
+  targets() { return this.game.rayTargets(this.truck); }
+  // ---- signature moves that need more than one line ----
+  freezeBall() {
+    const from = this.nose(2.4, 1.2), m = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); m.position.copy(from); this.game.S.add(m);
+    this.game.shots.push({ m, by: this.truck, v: this.fwd().setY(.03).normalize().multiplyScalar(42), life: 2.5, home: true, quiet: true, trail: 'mist',
+      onHit: (at, dir, hit) => {
+        const g = this.game, t = hit?.object.userData.truck, br = hit?.object.userData.breakable;
+        for (let k = 0; k < 30; k++) g.fx.emit('mist', at.clone(), { vel: V(rnd(-4, 4), rnd(0, 4), rnd(-4, 4)), size: .7, grow: 2, life: 1.2 });
+        for (let k = 0; k < 14; k++) g.fx.chunk(at.clone(), V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), true);
+        sfx.glass();
+        if (t) { t.frozen = 3; t.hit(at, dir, 30, .3, 'freeze', this.truck); g.say(`${t.name} is frozen solid`); }
+        if (br) { br.hit(at, dir, 80, .5, 'freeze'); }
+      } });
+    sfx.whoosh();
+  }
+  smokeRing() {
+    const g = this.game, c = this.truck.center(), R = 10;
+    for (let k = 0; k < 90; k++) { const a = k / 90 * Math.PI * 2, d = V(Math.cos(a), 0, Math.sin(a)); g.fx.emit('fire', c.clone().addScaledVector(d, 2).setY(.4), { vel: d.clone().multiplyScalar(rnd(12, 16)).setY(rnd(.5, 2)), size: .9, grow: 1.5, life: .6 }); }
+    for (let k = 0; k < 30; k++) { const a = Math.random() * 7; g.fx.emit('smoke', c.clone().add(V(Math.cos(a) * 3, .5, Math.sin(a) * 3)), { vel: V(Math.cos(a) * 6, 2, Math.sin(a) * 6), size: 1.4, grow: 5, life: 3, shade: .12 }); }
+    g.fx.ring?.(c.clone().setY(.15), R); sfx.boom(.6); g.fx.shake = Math.max(g.fx.shake, .3);
+    for (const br of g.hittables(this.truck)) {
+      const bc = br.center(), d = bc.distanceTo(c); if (d > R + br.size) continue;
+      const k = Math.max(.2, 1 - d / R), dir = bc.clone().sub(c).setY(.3).normalize();
+      br.hit(bc, dir, 40 * k, .4 * k, 'fire', this.truck); if (br.burn || br.isTruck) br.ignite?.(); br.push(bc, dir, (br.isTruck ? 4000 : 300) * k);
+    }
+  }
+  cone(from, f, range, minDot, fn) {
+    for (const br of this.game.hittables(this.truck)) { if (br.broken) continue; const c = br.center(), to = c.clone().sub(from), d = to.length() - br.size; if (d > range) continue; if (minDot > -1 && to.normalize().dot(f) < minDot) continue; fn(br); }
+  }
+  shot(geo, mat, from, dir, speed, opt) {
+    const m = new THREE.Mesh(geo, mat); m.position.copy(from); m.lookAt(from.clone().add(dir)); this.game.S.add(m);
+    this.game.shots.push({ m, by: this.truck, v: dir.clone().multiplyScalar(speed).add(V().copy(this.truck.body.velocity).multiplyScalar(.5)), ...opt });
+  }
+  rocket(from, f, power = 1) { const m = rocketParts.clone(); m.position.copy(from); m.lookAt(from.clone().add(f)); this.game.S.add(m); this.game.shots.push({ m, by: this.truck, v: f.clone().setY(.02).normalize().multiplyScalar(38), life: 3, home: true, onHit: at => this.game.blastAt(at, power, null, this.truck) }); sfx.whoosh(); }
+  mine() {
+    const p = this.truck.m.root.localToWorld(V(0, 0, -3.8)).setY(.08), m = new THREE.Group(); m.add(new THREE.Mesh(mineGeo, mineMat)); const led = new THREE.Mesh(ledGeo, ledMat); led.position.y = .09; m.add(led);
+    m.position.copy(p); this.game.S.add(m); this.game.mines.push({ m, led, pos: p, arm: 1.5, t: Infinity, power: 1.4, by: this.truck }); sfx.click();
+  }
+  popcorn(at) {
+    const g = this.game, by = this.truck; g.blastAt(at, .7, null, by);
+    for (let k = 0; k < 7; k++) { const d = V(rnd(-1, 1), rnd(.8, 1.6), rnd(-1, 1)).normalize(); this.shot(kernelGeo, kernelMat, at.clone().add(V(0, .4, 0)), d, rnd(6, 11), { life: rnd(.5, 1.1), grav: 18, onHit: p => g.blastAt(p, .35, null, by), onEnd: p => g.blastAt(p, .35, null, by) }); }
+  }
+  skewer(hit, at) {
+    const br = hit?.object.userData.breakable; if (!br || !br.body || br.body.type !== CANNON.Body.DYNAMIC) return;
+    if (br.lastHit !== undefined) br.lastHit = { by: this.truck, t: br.time };
+    const c = new CANNON.DistanceConstraint(this.truck.body, br.body, Math.max(4, this.truck.body.position.distanceTo(br.body.position) * .8), 4000);
+    this.game.W.addConstraint(c);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V()]), new THREE.LineBasicMaterial({ color: '#c98a3a' })); this.game.S.add(line);
+    this.ropes.push({ c, br, line, t: 4 }); this.game.say(`Skewered: ${br.name}`);
+  }
+  tickRopes(dt) {
+    for (let i = this.ropes.length - 1; i >= 0; i--) {
+      const r = this.ropes[i]; r.t -= dt;
+      r.line.geometry.setFromPoints([this.truck.m.root.localToWorld(V(0, .3, 3.6)), V().copy(r.br.body.position)]);
+      if (r.t <= 0 || r.br.broken) { this.game.W.removeConstraint(r.c); this.game.S.remove(r.line); this.ropes.splice(i, 1); }
+    }
+    if (this.beam && (this.beamT -= dt) <= 0) this.beam.visible = false;
+  }
+}
+// Shots and mines are shared by everyone, so the game steps them once per frame.
+export function updateShots(g, dt) {
+  const shots = g.shots; if (!shots.length) return;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.life -= dt;
+    if (s.grav) s.v.y -= s.grav * dt;
+    if (s.home) { // homing: rival trucks first, then anything breakable in front
+      let best = null, bd = 60; const dir = s.v.clone().normalize();
+      for (const t of g.trucks) { if (t === s.by || t.dead || t.ghost > 0) continue; const c = t.center(), to = c.clone().sub(s.m.position), d = to.length(); if (d < bd && to.normalize().dot(dir) > .6) { bd = d; best = c; } }
+      if (!best) { bd = 40; for (const b of g.breakables) { if (b.broken) continue; const c = b.center(), to = c.clone().sub(s.m.position), d = to.length(); if (d < bd && to.normalize().dot(dir) > .85) { bd = d; best = c; } } }
+      if (best) { const sp = s.v.length(); s.v.lerp(best.clone().sub(s.m.position).normalize().multiplyScalar(sp), Math.min(1, dt * 2.6)).setLength(sp); }
+      if (!s.quiet) {
+        if (Math.random() < .9) g.fx.emit('smoke', s.m.position.clone(), { vel: V(rnd(-.2, .2), .4, rnd(-.2, .2)), size: .3, grow: 1.5, life: 1.2, shade: .5, opacity: .55 });
+        g.fx.emit('fire', s.m.position.clone().addScaledVector(s.v.clone().normalize(), -.55), { size: .4, grow: .1, life: .07 });
+      }
+    }
+    if (s.trail) g.fx.emit(s.trail, s.m.position.clone(), { size: .25, grow: 1, life: .4 });
+    if (s.home || s.grav) s.m.lookAt(s.m.position.clone().add(s.v));
+    const step = s.v.length() * dt; _r.set(s.m.position, s.v.clone().normalize()); _r.far = step + .2;
+    const hit = _r.intersectObjects(g.rayTargets(s.by), false)[0], ground = s.m.position.y + s.v.y * dt < .05;
+    if (hit || ground || s.life <= 0) {
+      const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(.1, s.m.position.y)), dir = s.v.clone().normalize();
+      g.S.remove(s.m); shots.splice(i, 1);
+      if (!hit && !ground) { s.onEnd?.(at); continue; }
+      if (s.onHit) { s.onHit(at.addScaledVector(dir, -.2), dir, hit); continue; }
+      const br = hit?.object.userData.breakable || hit?.object.userData.truck;
+      if (br) { br.hit(at, dir, s.dmg || 5, .25, 'gun', s.by); br.push(at, dir, s.push || 60); }
+      g.fx.sparks(at, 3, dir.clone().negate());
+      continue;
+    }
+    s.m.position.addScaledVector(s.v, dt);
+  }
+}
+export function updateMines(g, dt) {
+  for (let i = g.mines.length - 1; i >= 0; i--) {
+    const m = g.mines[i]; m.arm -= dt;
+    m.led.visible = m.arm > 0 ? Math.sin(g.time * 30) > 0 : Math.sin(g.time * 6) > .3;
+    if (m.arm <= 0 && m.t === Infinity) {
+      const P = new CANNON.Vec3(m.pos.x, .5, m.pos.z);
+      for (const d of [...g.dyn, ...g.trucks]) { const b = d.body; if (d.ghost > 0 || d.dead) continue; if (b.type === CANNON.Body.DYNAMIC && b.mass > 50 && b.position.distanceTo(P) < 2.6) { m.t = .12; sfx.click(); break; } }
+    }
+    if ((m.t -= dt) <= 0) { g.S.remove(m.m); g.mines.splice(i, 1); g.blastAt(m.pos.clone().setY(.4), m.power, null, m.by); }
+  }
+}

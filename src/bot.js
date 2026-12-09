@@ -1,0 +1,72 @@
+// Rival drivers. Not clever, but stubborn: pick a target, drive at it, shoot what fits the range,
+// go get fry oil when hurt, back up and turn when stuck, and never drive off the map.
+import * as THREE from 'three';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// how far, and how well lined up, each weapon wants to be before it fires
+const AIM = {
+  fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 28, cone: .15 },
+  harpoon: { max: 24, cone: .12 }, shotgun: { max: 11, cone: .3 }, flame: { max: 8, cone: .4 }, freeze: { max: 26, cone: .12 },
+  soda: { max: 13, cone: .3 }, saw: { max: 5, cone: .6 }, ram: { min: 5, max: 14, cone: .15 }, mine: { max: 16, behind: true },
+};
+
+export class Bot {
+  constructor(game, f) {
+    this.g = game; this.f = f; this.target = null; this.goal = V(0, 0, 0); this.retarget = 0; this.stuck = 0; this.reverse = 0; this.toggle = false;
+    this.skill = .45 + Math.random() * .3; this.wander = V(0, 0, 0); this.out = { throttle: 0, steer: 0, brake: false, fire1: false, fire2: false, special: false };
+  }
+  think(dt) {
+    const o = this.out, t = this.f.truck, L = this.f.loadout, g = this.g;
+    o.fire1 = o.fire2 = o.special = o.brake = false;
+    if (t.dead || g.over) { o.throttle = 0; o.steer = 0; o.brake = true; return o; }
+    const me = t.center();
+    // ---- choose who to chase ----
+    if ((this.retarget -= dt) <= 0 || !this.target || this.target.dead) {
+      this.retarget = 1.5 + Math.random();
+      let best = null, bs = Infinity;
+      for (const ot of g.trucks) {
+        if (ot === t || ot.dead) continue;
+        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= .9; if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
+        if (d < bs) { bs = d; best = ot; }
+      }
+      this.target = best;
+    }
+    // ---- where to drive ----
+    let goal = null, mode = 'hunt';
+    if (t.integrity < 38) { const p = g.pickups.nearest('oil', me); if (p && p.pos.distanceTo(me) < 70) { goal = p.pos; mode = 'heal'; } }
+    if (!goal && L.slots.every(s => s.ammo < (s.w.cost || 1) * (s.w.kind === 'meter' ? 10 : 1))) { const p = g.pickups.nearest('ammo', me); if (p) { goal = p.pos; mode = 'restock'; } }
+    const tgt = this.target, tc = tgt?.center();
+    if (!goal && tgt) { goal = tc.clone().addScaledVector(V().copy(tgt.body.velocity), .4); } // lead them a little
+    if (!goal) { if (me.distanceTo(this.wander) < 8 || this.wander.lengthSq() === 0) this.wander.set((Math.random() - .5) * g.bounds.x * 1.4, 0, (Math.random() - .5) * g.bounds.z * 1.4); goal = this.wander; mode = 'wander'; }
+    // stay off the edge of the map
+    const B = g.bounds; if (Math.abs(me.x) > B.x - 8 || Math.abs(me.z) > B.z - 8) goal = V(0, 0, 0);
+    const loc = t.m.root.worldToLocal(goal.clone().setY(me.y)), ang = Math.atan2(loc.x, loc.z), dist = Math.hypot(loc.x, loc.z);
+    const sp = t.speed();
+    // ---- unstick: pushing but not moving means reverse and turn ----
+    if (this.reverse > 0) { this.reverse -= dt; o.throttle = -1; o.steer = -this.revSteer; }
+    else {
+      o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * 2.2));
+      if (Math.abs(ang) > 2.3 && dist < 18 && mode === 'hunt') { o.throttle = -.8; o.steer = -Math.sign(ang); } // target behind: back round
+      if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
+      if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = Math.sign(ang) || 1; this.stuck = 0; } } else this.stuck = Math.max(0, this.stuck - dt);
+    }
+    if (t.frozen > 0) return o;
+    // ---- weapons ----
+    if (tgt && mode !== 'restock') {
+      const tl = t.m.root.worldToLocal(tc.clone()), ta = Math.atan2(tl.x, tl.z), td = Math.hypot(tl.x, tl.z);
+      this.toggle = !this.toggle;
+      L.slots.forEach((s, i) => {
+        const a = AIM[s.w.id]; if (!a || s.ammo <= 0) return;
+        const ok = a.behind ? Math.abs(ta) > 2.6 && td < a.max : td < a.max && td > (a.min || 0) && Math.abs(ta) < a.cone + (1 - this.skill) * .15;
+        if (!ok || Math.random() > this.skill) return;
+        const press = s.w.hold || s.w.kind === 'meter' && s.w.hold ? true : this.toggle;
+        if (i === 0) o.fire1 = press; else o.fire2 = press;
+      });
+      if (L.sigCd <= 0 && Math.random() < dt * 1.5) {
+        const id = this.f.char.id;
+        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25)) o.special = true;
+      }
+    }
+    return o;
+  }
+}

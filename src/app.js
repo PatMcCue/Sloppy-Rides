@@ -1,0 +1,392 @@
+// Fry Hard: menus (title → lot → driver → weapons), the showroom turntable, the match, the HUD.
+// Everything is drivable with a controller; mouse and keyboard work too.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { input } from './input.js';
+import { ROSTER } from './roster.js';
+import { WEAPONS, weaponById, mountWeapons } from './weapons.js';
+import { Game } from './game.js';
+import { railyard } from './levels/railyard.js';
+import { sfx, unlockAudio, engineSound } from './fx.js';
+import { toon, paint, addOutline, chrome } from './kit.js';
+
+const $ = id => document.getElementById(id);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const LEVELS = [
+  { ...railyard, art: paintRailyard, ready: true },
+  { id: 'school', name: "Fightin' Frycooks High", place: 'High school', blurb: 'Football field, the track, the student lot and a three-storey school with a roof you can reach.', art: paintSchool, ready: false },
+  { id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', blurb: 'A dirt rally loop in the hills, a picnic ground and a pine forest to get lost in.', art: paintRally, ready: false },
+];
+
+// ---------- renderer and post ----------
+const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
+$('stage').appendChild(R.domElement);
+const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
+const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
+const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
+const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
+addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight); for (const c of [menuCam, gameCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } });
+
+// ---------- button labels that match the controller in your hands ----------
+function padKind() { const id = (input.padName || '').toLowerCase(); if (!input.padName) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
+const GLYPH = {
+  ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
+  lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
+  look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
+  sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+};
+const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
+let lastKind = '';
+function refreshGlyphs() {
+  const k = padKind(); if (k === lastKind) return; lastKind = k;
+  for (const a of ['ok', 'back', 'y', 'start', 'lr']) document.querySelectorAll('.g-' + a).forEach(e => e.innerHTML = G(a));
+  const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
+  $('padTitle').innerHTML = name; renderControls();
+}
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report'], ['pause', 'Pause']];
+function renderControls() {
+  const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
+  $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
+  $('ctlPad').textContent = input.padName ? `Connected: ${input.padName.replace(/\(.*?\)/g, '')}` : 'No controller detected yet. Plug in or pair one, then press any button on it.';
+}
+
+// ---------- showroom: the garage the menus sit in ----------
+const show = new THREE.Scene(); show.background = new THREE.Color('#120b16'); show.fog = new THREE.Fog('#120b16', 22, 60); show.environment = envTex; show.environmentIntensity = .35;
+let showTrucks = [], turntable, showLights = {};
+function buildShowroom() {
+  show.add(new THREE.HemisphereLight('#8a7ad8', '#2a1a10', .5));
+  const key = new THREE.SpotLight('#fff2dc', 95, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; show.add(key, key.target);
+  const rim = (showLights.rim = new THREE.SpotLight('#ffc928', 90, 40, .7, .6, 1.4)); rim.position.set(-6, 6, -8); show.add(rim, rim.target);
+  const fill = new THREE.PointLight('#ff6a4a', 18, 20); fill.position.set(-5, 2, 5); show.add(fill);
+  const front = new THREE.DirectionalLight('#ffe2c4', .7); front.position.set(2, 6, 14); show.add(front);
+  // concrete floor with oil stains
+  const conc = paint(512, 512, (g, w, h) => { g.fillStyle = '#3a3438'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const c = 45 + Math.random() * 30; g.fillStyle = `rgba(${c},${c - 3},${c},.5)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 6; i++) { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 50); gr.addColorStop(0, 'rgba(8,6,6,.55)'); gr.addColorStop(1, 'rgba(8,6,6,0)'); g.save(); g.translate(Math.random() * w, Math.random() * h); g.scale(1.5, 1); g.fillStyle = gr; g.fillRect(-80, -60, 160, 120); g.restore(); } g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * w / 4, 0); g.lineTo(i * w / 4, h); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); } });
+  conc.wrapS = conc.wrapT = THREE.RepeatWrapping; conc.repeat.set(10, 10);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: conc, roughness: .85 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; show.add(floor);
+  // the turntable: diamond plate with a painted ring
+  const plate = paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#5a5e64'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 24) for (let x = (y / 24) % 2 * 12; x < w; x += 24) { g.save(); g.translate(x, y); g.rotate(.8); g.fillStyle = '#7a7e86'; g.fillRect(-7, -2, 14, 4); g.restore(); }
+    g.strokeStyle = '#ffc928'; g.lineWidth = 34; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 30, 0, 7); g.stroke();
+    g.strokeStyle = '#140d18'; g.lineWidth = 6; for (let a = 0; a < 7; a += .26) { g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * (w / 2 - 47), h / 2 + Math.sin(a) * (w / 2 - 47)); g.lineTo(w / 2 + Math.cos(a + .1) * (w / 2 - 13), h / 2 + Math.sin(a + .1) * (w / 2 - 13)); g.stroke(); }
+  });
+  turntable = new THREE.Group(); show.add(turntable);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
+  disc.position.y = .1; disc.receiveShadow = true; turntable.add(disc);
+  // back wall: corrugated tin, a neon sign, a tool board, string lights
+  const tin = paint(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#2a2630'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2630'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,60,30,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 10 + Math.random() * 40); } });
+  tin.wrapS = tin.wrapT = THREE.RepeatWrapping; tin.repeat.set(12, 2);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 16), new THREE.MeshStandardMaterial({ map: tin, roughness: .6, metalness: .4 })); wall.position.set(0, 8, -12); show.add(wall);
+  const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 150px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('FRY HARD', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(2.2, 2.2, 2.2), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(0, 7.2, -11.9); show.add(sign);
+  showLights.neon = sign;
+  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new THREE.SphereGeometry(.07, 8, 6);
+  for (let s = 0; s < 3; s++) for (let i = 0; i <= 18; i++) { const u = i / 18, x = -14 + s * 9.33 + u * 9.33, y = 10 - Math.sin(u * Math.PI) * 1.4; const b = new THREE.Mesh(bulbG, bulbM); b.position.set(x, y, -8 + s * 2); show.add(b); }
+  // shop clutter: oil drums, a tyre stack, a workbench
+  const drum = (x, z, c) => { const d = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
+  drum(-8, -6, '#c4161c'); drum(-7.1, -6.4, '#2f6fb0'); drum(-7.6, -5.4, '#c4161c'); drum(8.5, -7, '#e0a72a');
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 20).rotateX(Math.PI / 2), toon('#1c1c1c')); t.position.set(7, .2 + i * .38, -4.6); show.add(t); }
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
+  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
+  // every truck, parked for the title lineup
+  showTrucks = ROSTER.map(c => { const m = c.build({ spots: false }); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
+}
+// wheels live in world space in the game; in the showroom we hang them on the body
+function parkModel(m) {
+  for (const w of m.wheels) { m.root.add(w.group); w.group.position.copy(w.pos).add(V(0, -.3, 0)); }
+  m.lift = .55 + Math.max(...m.wheels.map(w => w.r || .47));
+  m.root.position.y = m.lift + .2;
+}
+
+// ---------- postcards for the level select ----------
+function sky(g, w, h, stops) { const gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+function postcardTitle(g, w, h, big, small, fill, stroke) {
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 italic 26px Georgia, serif'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#000a'; g.lineWidth = 5; g.strokeText(small, w / 2, h * .16); g.fillText(small, w / 2, h * .16);
+  g.font = `400 ${Math.min(96, w / big.length * 1.5)}px Bungee, Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = stroke; g.strokeText(big, w / 2, h * .34); g.fillStyle = fill; g.fillText(big, w / 2, h * .34);
+  g.restore();
+}
+function paintRailyard(g, w, h) {
+  sky(g, w, h, [[0, '#2a1a48'], [.45, '#a84a6a'], [.72, '#f09a5a'], [1, '#f0b070']]);
+  g.fillStyle = '#ffd890'; g.beginPath(); g.arc(w * .72, h * .66, 46, 0, 7); g.fill();
+  g.fillStyle = '#3a2440'; for (let i = 0; i < 14; i++) { const x = i * w / 13, hh = 30 + (i * 37 % 50); g.fillRect(x, h * .72 - hh, w / 13 - 6, hh); }
+  g.fillStyle = '#24162c'; g.fillRect(w * .1, h * .44, 10, h * .3); g.beginPath(); g.ellipse(w * .1 + 5, h * .44, 46, 26, 0, 0, 7); g.fill(); g.fillRect(w * .1 - 40, h * .44, 90, 26); for (const dx of [-30, 34]) g.fillRect(w * .1 + dx, h * .44, 6, h * .3);
+  g.fillStyle = '#1a1020'; g.fillRect(0, h * .72, w, h * .28);
+  const car = (x, y, cw, ch, c) => { g.fillStyle = c; g.fillRect(x, y, cw, ch); g.fillStyle = '#0a060c'; g.beginPath(); g.arc(x + 22, y + ch + 6, 11, 0, 7); g.arc(x + cw - 22, y + ch + 6, 11, 0, 7); g.fill(); };
+  car(-20, h * .6, 230, 70, '#8a2a20'); car(220, h * .62, 200, 62, '#2f5a8a'); car(430, h * .6, 200, 70, '#c9a030');
+  g.font = '400 22px Bungee, Impact'; g.fillStyle = '#ffeacc99'; g.fillText('SLOPPY LINES', 30, h * .6 + 40);
+  g.strokeStyle = '#8a8580'; g.lineWidth = 4; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w / 2 + s * 30, h * .78); g.lineTo(w / 2 + s * 260, h); g.stroke(); }
+  for (let i = 0; i < 8; i++) { const y = h * .8 + i * i * 3.5, s = 1 + i * .5; g.fillStyle = '#4a3a2c'; g.fillRect(w / 2 - 40 * s, y, 80 * s, 4 + i); }
+  postcardTitle(g, w, h, 'SLOPPY JUNCTION', 'Greetings from', '#ffc928', '#5a1a20');
+}
+function paintSchool(g, w, h) {
+  sky(g, w, h, [[0, '#4a8ad8'], [.7, '#a8d4f0'], [1, '#d8eef8']]);
+  for (const [x, y, r] of [[120, 120, 40], [170, 110, 50], [520, 90, 36], [560, 96, 44]]) { g.fillStyle = '#ffffffd0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  g.fillStyle = '#5aa04a'; g.fillRect(0, h * .74, w, h * .26);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * w / 5 - 60, h); g.lineTo(i * w / 5 + 20, h * .74); g.stroke(); }
+  g.fillStyle = '#a84a3a'; g.fillRect(w * .18, h * .44, w * .64, h * .3); g.fillStyle = '#8a3a2c'; g.fillRect(w * .42, h * .32, w * .16, h * .42);
+  g.fillStyle = '#e8e0d0'; g.beginPath(); g.arc(w * .5, h * .4, 18, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * .5, h * .4); g.lineTo(w * .5, h * .4 - 12); g.moveTo(w * .5, h * .4); g.lineTo(w * .5 + 9, h * .4); g.stroke();
+  g.fillStyle = '#ffe9a0'; for (let r = 0; r < 3; r++) for (let i = 0; i < 12; i++) if (i < 5 || i > 6) g.fillRect(w * .2 + i * w * .05, h * .47 + r * h * .08, w * .03, h * .05);
+  g.strokeStyle = '#ffc928'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * .9, h * .95); g.lineTo(w * .9, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .96, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .84, h * .55); g.moveTo(w * .96, h * .72); g.lineTo(w * .96, h * .55); g.stroke();
+  for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#c8c8c8' : '#a8a8a8'; g.fillRect(w * .02, h * .9 - i * 12, w * .2 - i * 10, 10); }
+  postcardTitle(g, w, h, "FRYCOOKS HIGH", "Go Fightin'", '#fff6e6', '#8a1d12');
+}
+function paintRally(g, w, h) {
+  sky(g, w, h, [[0, '#ffb070'], [.5, '#ffd8a0'], [1, '#f0e8c0']]);
+  g.fillStyle = '#7a9a6a'; g.beginPath(); g.moveTo(0, h * .62); g.quadraticCurveTo(w * .3, h * .42, w * .6, h * .6); g.quadraticCurveTo(w * .8, h * .5, w, h * .58); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+  g.fillStyle = '#4a7a4a'; g.beginPath(); g.moveTo(0, h * .75); g.quadraticCurveTo(w * .5, h * .6, w, h * .72); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+  for (let i = 0; i < 26; i++) { const x = (i * 53) % w, y = h * (.62 + (i % 4) * .03), s = 26 + (i * 13 % 20); g.fillStyle = i % 3 ? '#2a5a3a' : '#1e4a30'; g.beginPath(); g.moveTo(x, y - s * 2); g.lineTo(x - s * .6, y); g.lineTo(x + s * .6, y); g.fill(); g.fillStyle = '#4a3020'; g.fillRect(x - 3, y, 6, 8); }
+  g.strokeStyle = '#a8764a'; g.lineWidth = 44; g.lineCap = 'round'; g.beginPath(); g.moveTo(-20, h * .95); g.bezierCurveTo(w * .3, h * .7, w * .6, h * 1.1, w + 20, h * .8); g.stroke();
+  g.strokeStyle = '#c89a6a'; g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(-20, h * .95); g.bezierCurveTo(w * .3, h * .7, w * .6, h * 1.1, w + 20, h * .8); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#8a5a3a'; g.fillRect(w * .72, h * .7, 70, 8); for (const dx of [6, 58]) g.fillRect(w * .72 + dx, h * .7, 6, 22); g.fillStyle = '#d8352a'; for (let i = 0; i < 4; i++) g.fillRect(w * .72 + i * 18, h * .695, 9, 4);
+  postcardTitle(g, w, h, 'MUDLICK HOLLOW', 'Wish you were muddy at', '#fff6e6', '#3a5a2a');
+}
+
+// ---------- screens and controller navigation ----------
+let screen = 'title', game = null, paused = false;
+const st = { level: 0, driver: 0, picks: [] };
+function show_(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
+  screen = id; setFocus(null);
+  const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
+}
+const focusDefault = { levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('dGo') };
+let focused = null;
+function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
+const onFocus = { loadout: el => { const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
+function move(dx, dy) { // spatial navigation: the nearest focusable thing in that direction
+  const items = [...$(screen).querySelectorAll('[data-nav]')].filter(e => !e.disabled && e.offsetParent);
+  if (!focused || !items.includes(focused)) return setFocus(items[0]);
+  const a = focused.getBoundingClientRect(), ax = a.x + a.width / 2, ay = a.y + a.height / 2; let best = null, bs = Infinity;
+  for (const e of items) { if (e === focused) continue; const b = e.getBoundingClientRect(), bx = b.x + b.width / 2, by = b.y + b.height / 2, ddx = bx - ax, ddy = by - ay;
+    const along = dx ? ddx * dx : ddy * dy, across = dx ? Math.abs(ddy) : Math.abs(ddx); if (along <= 4) continue; const s = along + across * 2.2; if (s < bs) { bs = s; best = e; } }
+  if (best) { setFocus(best); sfx.click(); }
+}
+function nav(n) {
+  if (n.start && screen === 'hud') return pause(true);
+  if (n.start && screen === 'pause') return pause(false);
+  if (n.select && screen === 'hud') return $('hReport').hidden = !$('hReport').hidden;
+  if (screen === 'hud') return;
+  if (screen === 'drivers') { if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1); }
+  if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
+  if (screen === 'title' && (n.ok || n.start) && (!focused || focused.id === 'tStart')) return go('levels');
+  if (n.left) move(-1, 0); if (n.right) move(1, 0); if (n.up) move(0, -1); if (n.down) move(0, 1);
+  if (n.ok && focused) { focused.click(); }
+  if (n.back) back();
+}
+function back() { sfx.click(); ({ levels: () => go('title'), drivers: () => go('levels'), loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+addEventListener('keydown', e => {
+  unlockAudio();
+  const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
+  if (k === 'Tab') e.preventDefault();
+  if (screen === 'hud' && !n.start && !n.select) return;
+  if (n.start) n.back = false;
+  if (screen === 'loadout' && k === 'Enter' && st.picks.length === 2 && focused?.id === 'lGo') { startMatch(); return; }
+  if (Object.values(n).some(Boolean)) { e.preventDefault(); nav(n); }
+});
+addEventListener('pointerdown', unlockAudio);
+document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
+
+// ---------- title ----------
+$('tStart').onclick = () => go('levels');
+$('tControls').onclick = () => go('controls');
+$('cBack').onclick = () => go('title');
+function go(id) { sfx.click(); show_(id); if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
+
+// ---------- level select ----------
+LEVELS.forEach((L, i) => {
+  const b = document.createElement('button'); b.className = 'postcard' + (L.ready ? '' : ' locked'); b.dataset.nav = '';
+  b.setAttribute('aria-label', `${L.name}, ${L.place}${L.ready ? '' : ', coming soon'}`);
+  const c = document.createElement('canvas'); c.width = 600; c.height = 400; b.append(c);
+  b.insertAdjacentHTML('beforeend', `<h3>${L.place}</h3><p>${L.blurb}</p>${L.ready ? '' : '<span class="stamp">Under construction</span>'}`);
+  b.onclick = () => { if (!L.ready) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } st.level = i; go('drivers'); };
+  $('levelCards').append(b); L.canvas = c;
+});
+const paintPostcards = () => LEVELS.forEach(L => L.art(L.canvas.getContext('2d'), 600, 400));
+
+// ---------- driver select ----------
+const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
+ROSTER.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.truck; b.style.setProperty('--c', c.color); b.dataset.nav = ''; b.onclick = () => pickDriver(i); $('rosterBar').append(b); });
+$('dPrev').onclick = () => pickDriver(st.driver - 1); $('dNext').onclick = () => pickDriver(st.driver + 1);
+$('dGo').onclick = () => { st.picks = st.picksFor?.[ROSTER[st.driver].id] || []; go('loadout'); };
+function pickDriver(i, quiet) {
+  st.driver = (i + ROSTER.length) % ROSTER.length; const c = ROSTER[st.driver];
+  if (!quiet) sfx.click();
+  [...$('rosterBar').children].forEach((b, k) => b.classList.toggle('sel', k === st.driver));
+  const permitNo = String(4170 + st.driver * 313).padStart(5, '0');
+  $('permit').innerHTML = `<div class="hd"><span>COUNTY MOBILE FOOD VENDOR PERMIT</span><span>No. ${permitNo}</span></div>
+    <span class="approved">Approved-ish</span>
+    <h2 style="color:${c.color === '#f7a8c4' ? '#c43a6c' : c.color === '#2bb3a8' ? '#1a8078' : c.color}">${c.truck}</h2><p class="who">Operator: ${c.driver}</p>
+    <p class="bio">${c.bio}</p>
+    <dl><dt>Speed</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.speed)).join('')}</dd><dt>Armor</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.armor)).join('')}</dd><dt>Handling</dt><dd>${[1, 2, 3, 4, 5].map(n => CHILI(n <= c.stats.handling)).join('')}</dd></dl>
+    <div class="sig">Special: <b>${c.sig.name}</b><br>${c.sig.blurb}</div>
+    <ul class="menu">${c.menu.map(([n, p]) => `<li>${n}<span></span>${p}</li>`).join('')}</ul>`;
+  for (const s of showTrucks) s.m.root.visible = s.c === c;
+  showLights.rim.color.set(c.color);
+  const s = showTrucks[st.driver]; s.m.root.position.set(0, s.m.lift + .2, 0); s.m.root.rotation.set(0, turntable.rotation.y, 0);
+  clearMounts(s);
+}
+
+// ---------- loadout ----------
+WEAPONS.forEach((w, i) => {
+  const b = document.createElement('button'); b.className = 'ticket'; b.dataset.nav = ''; b.dataset.w = w.id;
+  b.innerHTML = `<span class="no">#${String(i + 1).padStart(2, '0')}</span><span class="kind">${w.kind === 'ammo' ? `AMMO ×${w.start}` : 'METER'} · ${w.where.toUpperCase()}</span><b>${w.name}</b>${w.blurb.split('. ')[0]}.`;
+  b.onclick = () => togglePick(w.id); $('tickets').append(b);
+});
+$('lGo').onclick = () => startMatch();
+function buildLoadoutScreen() { const c = ROSTER[st.driver]; $('loWho').textContent = `${c.truck}, driven by ${c.driver}`; renderPicks(); remount(null); }
+function togglePick(id) {
+  const i = st.picks.indexOf(id);
+  if (i >= 0) { st.picks.splice(i, 1); sfx.click(); remount(null); }
+  else { if (st.picks.length >= 2) st.picks.shift(); st.picks.push(id); sfx.clank(); remount(id); }
+  (st.picksFor ??= {})[ROSTER[st.driver].id] = [...st.picks]; renderPicks();
+}
+function surprise() { const pool = [...WEAPONS].sort(() => Math.random() - .5); st.picks = [pool[0].id, pool.find(w => w.where !== pool[0].where)?.id || pool[1].id]; sfx.clank(); remount(st.picks[1], st.picks[0]); renderPicks(); }
+function renderPicks() {
+  const keys = [GLYPH.fire1[padKind()], GLYPH.fire2[padKind()]];
+  [0, 1].forEach(k => { const w = weaponById(st.picks[k]); const el = $('slot' + k); el.classList.toggle('full', !!w); el.innerHTML = `<small>SLOT ${k + 1} · FIRE WITH ${keys[k]}</small>${w ? `<b>${w.name}</b>` : '<span style="opacity:.6">empty: pick a ticket</span>'}`; });
+  [...$('tickets').children].forEach(b => { const k = st.picks.indexOf(b.dataset.w); b.classList.toggle('picked', k >= 0); b.querySelector('.pin')?.remove(); if (k >= 0) b.insertAdjacentHTML('beforeend', `<span class="pin">SLOT ${k + 1}</span>`); });
+  $('lGo').disabled = st.picks.length < 2;
+}
+function clearMounts(s) { for (const g of s.mounts) g?.parent?.remove(g); s.mounts = []; }
+let drops = [];
+function remount(...fresh) {
+  const s = showTrucks[st.driver]; clearMounts(s);
+  s.mounts = mountWeapons(s.m, st.picks, s.m.mounts);
+  s.mounts.forEach((g, i) => { if (!g) return; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (fresh.includes(st.picks[i])) { const y = g.position.y; g.position.y += 3.2; drops.push({ g, y, v: 0, bounced: 0 }); } });
+}
+function tickDrops(dt) { // weapons drop onto the roof, bounce, and clank
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v -= 30 * dt; d.g.position.y += d.v * dt;
+    if (d.g.position.y <= d.y) { d.g.position.y = d.y; if (d.bounced++ < 2 && d.v < -2) { d.v = -d.v * .3; sfx.clank(); } else drops.splice(i, 1); } }
+}
+
+// ---------- the match ----------
+function startMatch() {
+  if (st.picks.length < 2) return;
+  unlockAudio(); sfx.horn();
+  const me = ROSTER[st.driver], others = ROSTER.filter(c => c !== me);
+  const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
+  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })) };
+  newGame();
+}
+function newGame() {
+  if (game) game.dispose();
+  const c = st.config;
+  game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam });
+  game.rumble = (s, ms) => input.rumble(s, ms);
+  game.S.environment = envTex; game.S.environmentIntensity = .3;
+  rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = 1.05;
+  show_('hud'); $('hReport').hidden = innerWidth < 760; hudStatic();
+  window.__fh.game = game;
+}
+function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
+$('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
+$('rAgain').onclick = () => newGame(); $('rMenu').onclick = () => quit();
+function quit() { engineSound(0, false); if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; go('levels'); }
+
+// chase camera: sits behind and above, swings with the right stick, eases back when you let go
+let camState = null;
+function chaseCam(dt, inp) {
+  const t = game.truck, p = t.center(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
+  const yaw = Math.atan2(f.x, f.z);
+  if (!camState) camState = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
+  const s = camState; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
+  s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
+  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
+  const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
+  s.pos.lerp(want, 1 - Math.exp(-dt * 6)); s.pos.y = Math.max(.8, s.pos.y);
+  gameCam.position.copy(s.pos);
+  const sh = game.fx.shake; gameCam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  gameCam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
+}
+
+// ---------- HUD ----------
+function hudStatic() {
+  const me = game.player; $('hName').textContent = me.char.truck; $('hName').style.color = me.char.color; $('hDriver').textContent = me.char.driver;
+}
+const PART_STATE = { ok: 'OK', loose: 'LOOSE', cracked: 'CRACKED', gone: 'GONE' };
+function hud() {
+  const g = game, me = g.player, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
+  $('hBar').style.width = I + '%'; $('hPct').textContent = I + '%';
+  $('hMeter').className = 'meter' + (I < 25 ? ' low' : I < 55 ? ' mid' : '');
+  const keys = [GLYPH.fire1[padKind()], GLYPH.fire2[padKind()]];
+  $('hWpn').innerHTML = L.slots.map((s, i) => {
+    const frac = s.ammo / s.w.max, amt = s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(frac * 100) + '%';
+    return `<div class="wslot${s.ammo < (s.w.cost || 1) ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
+  }).join('') + `<div class="wslot sig"><span class="glyph">${GLYPH.sig[padKind()]}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
+  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? 'You · ' : ''}${f.char.truck}</span><span class="k">${f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
+  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · first to ${g.fragLimit}`;
+  $('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
+  let big = '';
+  if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
+  else if (t.dead) { const k = t.lastHit?.by; big = `WRECKED<small>${k && k !== t ? `by ${k.name} · ` : ''}back on the road in ${Math.max(0, Math.ceil(me.respawnAt - g.time))}</small>`; }
+  else if (t.ghost > 0 && g.time > 2) big = '<small>Back in it. Debris can\'t touch you for a moment.</small>';
+  else if (t.frozen > 0) big = 'FROZEN<small>Wiggle the stick!</small>';
+  $('hBig').innerHTML = big;
+  if (!$('hReport').hidden) {
+    const hurt = t.parts.filter(p => p.state !== 'ok').sort((a, b) => (a.state === 'gone') - (b.state === 'gone'));
+    $('hReport').innerHTML = `<h4>Damage report</h4><ul>${hurt.slice(0, 12).map(p => `<li class="${p.state}"><span>${p.label}</span><b>${PART_STATE[p.state]}</b></li>`).join('') || '<li>Not a scratch. Yet.</li>'}</ul><ul class="log">${t.log.slice(0, 3).map(l => `<li>${l.s}</li>`).join('')}</ul>`;
+  }
+  $('hFlash').style.opacity = g.flash > 0 ? .8 : (t.hurtT && t.time - t.hurtT < .15 ? .35 : 0);
+}
+function results() {
+  const g = game, rows = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score);
+  $('rTitle').textContent = g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
+  $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
+  $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? '▶ ' : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
+  show_('results');
+}
+
+// ---------- main loop ----------
+const clock = new THREE.Timer(); clock.connect(document);
+const sim = { dtMax: 1 / 30, sub: 4 };
+let hudT = 0, menuT = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  clock.update(ts); const dt = Math.min(clock.getDelta(), sim.dtMax);
+  const inp = input.poll(); refreshGlyphs();
+  const n = { ...inp.nav, select: inp.nav.select, y: false };
+  if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
+  if (game && rp.scene === game.S) {
+    if (!paused && screen !== 'results') {
+      inp.substeps = sim.sub; game.update(dt, inp);
+      if (game.flash > 0) game.flash -= dt;
+      engineSound(Math.abs(game.truck.speed()), !game.truck.dead);
+      if (game.over && game.time - game.over.at > 3.5) { engineSound(0, false); results(); }
+    }
+    chaseCam(paused ? 0 : dt, inp);
+    if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
+  } else {
+    menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
+    const sel = showTrucks[st.driver];
+    if (screen === 'title' || screen === 'levels' || screen === 'controls') {
+      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - 1.5; s.m.root.position.set(k * 6.4, s.m.lift, -2 - Math.abs(k) * 1.6); s.m.root.rotation.set(0, .55 - k * .32 + Math.sin(menuT * .4 + i) * .04, 0); });
+      const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.4, 19 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
+    } else {
+      sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;
+      menuCam.position.set(-6.2, 4, 11.5); menuCam.lookAt(-2.9, 1.3, 0);
+    }
+    showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
+  }
+  comp.render();
+}
+
+// ---------- boot ----------
+(async () => {
+  try { await Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts are a nice-to-have */ }
+  buildShowroom(); paintPostcards();
+  rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
+  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
+  requestAnimationFrame(frame);
+})();
+window.__fh = { st, sim, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null };

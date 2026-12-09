@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FX, sfx, unlockAudio, engineSound } from './fx.js';
 import { Truck } from './truck.js';
-import { buildElJefe } from './eljefe.js';
+import { buildElJefe } from './vehicles/eljefe.js';
 import { toon, chrome, paint, addOutline } from './kit.js';
 
 const $ = id => document.getElementById(id);

@@ -1,0 +1,302 @@
+// The prop kit: everything in a level that dents, flies, burns, sprays or blows up.
+// Each factory builds the look, the physics body and a Breakable that knows how it reacts.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, panelBox } from './kit.js';
+import { sfx } from './fx.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const TX = {}; // textures are made once and shared
+const tex = (k, w, h, fn) => TX[k] || (TX[k] = paint(w, h, fn));
+const rnd = (a, b) => a + Math.random() * (b - a);
+function stencil(g, text, x, y, size, color, font = 'Bungee, Impact, sans-serif') {
+  g.font = `900 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, x, y);
+}
+function grime(g, w, h, n = 300, a = .12) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(40,30,20,${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, 1 + Math.random() * 3); } }
+function rust(g, w, h, n = 30) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${120 + Math.random() * 50},${55 + Math.random() * 20},20,${.2 + Math.random() * .4})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 2 + Math.random() * 6, Math.random() * 3, 0, 7); g.fill(); } }
+
+export class Breakable {
+  constructor(game, o) {
+    Object.assign(this, { game, hp: 100, points: 0, deform: [], explosive: 0, burn: false, size: 1, dentScale: 1, name: 'Thing', toughness: 1 }, o);
+    this.max = this.hp; this.broken = false; this.burning = false; this.cool = new Map(); this.mass = o.body?.mass || o.release?.mass || 0;
+    this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
+    if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
+    game.breakables.push(this);
+  }
+  center() { return this.obj.localToWorld((this.centerOff || V(0, 0, 0)).clone()); }
+  push(at, dir, imp) {
+    const b = this.body; if (!b || b.type !== CANNON.Body.DYNAMIC) return;
+    b.wakeUp(); b.applyImpulse(new CANNON.Vec3(dir.x * imp, dir.y * imp + imp * .2, dir.z * imp), new CANNON.Vec3(at.x - b.position.x, at.y - b.position.y, at.z - b.position.z));
+  }
+  onCollide(e) {
+    const other = e.body, c = e.contact, now = this.game.time;
+    const v = Math.abs(c.getImpactVelocityAlongNormal()); if (v < 2.5) return;
+    if (other.userData?.isFloor && v < 7) return;
+    if ((this.cool.get(other.id) || 0) > now) return; this.cool.set(other.id, now + .15);
+    const om = other.userData?.mass ?? other.mass;
+    const massF = om === 0 ? .5 : Math.min(2, om / Math.max(30, this.mass || 400));
+    const sev = Math.min(2.5, (v - 2.5) / 6 * Math.min(1.5, massF));
+    const isI = c.bi === this.body, n = new THREE.Vector3(c.ni.x, c.ni.y, c.ni.z), dir = isI ? n.negate() : n;
+    const b = isI ? c.bi : c.bj, r = isI ? c.ri : c.rj, at = V(b.position.x + r.x, b.position.y + r.y, b.position.z + r.z);
+    this.hit(at, dir, sev * 30 / this.toughness, sev, 'crash');
+    if (this.release && this.body.type === CANNON.Body.STATIC && v > 4 && (om > 150 || om === 0)) this.letGo(other);
+  }
+  hit(at, dir, dmg, sev, cause) {
+    const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
+    if (sev > .05) for (const m of this.deform) dentWorld(m, at, dir, r, d, cause === 'blast' ? 1 : .6);
+    if (sev > .4 && this.deform.length) sfx.crunch(Math.min(1, sev * .5));
+    if (this.broken) return;
+    this.hp -= dmg;
+    if (this.burn && !this.burning && this.hp < this.max * .5) this.ignite();
+    if (this.hp <= 0) queueMicrotask(() => this.smash());
+  }
+  letGo(other) {
+    queueMicrotask(() => {
+      const b = this.body; if (b.type !== CANNON.Body.STATIC) return;
+      b.type = CANNON.Body.DYNAMIC; b.mass = this.release.mass; b.updateMassProperties(); b.wakeUp();
+      if (other) b.velocity.set(other.velocity.x * .6, 2, other.velocity.z * .6);
+      b.angularVelocity.set(rnd(-2, 2), 0, rnd(-2, 2));
+      this.onRelease?.(this); if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
+    });
+  }
+  ignite() { this.burning = true; this.burnT = this.explosive ? rnd(2.2, 4) : (this.burnTime || 14); sfx.hiss(); }
+  scorch(p, r, a) { for (const m of this.deform) scorchWorld(m, p, r, a); }
+  smash() {
+    if (this.broken) return; this.broken = true; this.hp = 0;
+    if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
+    const c = this.center();
+    if (this.explosive) {
+      this.scorch(c, 4, .9);
+      this.game.blastAt(c, this.explosive, this);
+      if (this.linger) { this.burning = true; this.explosive = 0; this.burnT = this.linger; } else this.burning = false;
+    }
+    this.onBreak?.(this);
+  }
+  update(dt) {
+    if (!this.burning) return;
+    const top = this.center().add(this.fireOff || V(0, .6, 0)), big = this.fireSize || 1;
+    if (Math.random() < dt * 40 * big) this.game.fx.emit('fire', top.clone().add(V(rnd(-.3, .3) * big, 0, rnd(-.3, .3) * big)), { vel: V(rnd(-.3, .3), 2.5 + big, rnd(-.3, .3)), size: .7 * big, grow: .2, life: .45 + .2 * big });
+    if (Math.random() < dt * 10 * big) this.game.fx.emit('smoke', top.clone().add(V(0, .8 * big, 0)), { vel: V(rnd(-.4, .4), 2.4, rnd(-.4, .4)), size: .8 * big, grow: 4 * big, life: 3.5, shade: .06 });
+    for (const t of this.game.trucks) { if (!t.dead && t.center().distanceTo(top) < 2.2 + big) { t.damage(dt * 6, 'Fire'); if (Math.random() < dt) t.ignite(); } }
+    if ((this.burnT -= dt) <= 0) { if (this.explosive) { this.burning = false; this.smash(); } else this.burning = false; }
+  }
+}
+
+// ---------- small stuff ----------
+export function oilDrum(g, x, z, o = {}) {
+  const kind = o.kind || (Math.random() < .6 ? 'fuel' : 'oil');
+  const label = { fuel: ['#b4261d', 'FLAMMABLE', '#ffd84a'], oil: ['#e0a72a', 'MOTOR OIL', '#2a1a10'], water: ['#2f6fb0', 'NON-POTABLE', '#fff'] }[kind];
+  const t = tex('drum' + kind, 128, 192, (c, w, h) => {
+    c.fillStyle = label[0]; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, h * .3, w, 5); c.fillRect(0, h * .7, w, 5);
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(w * .1, h * .4, w * .8, h * .2); stencil(c, label[1], w / 2, h * .5, 16, label[0] === '#e0a72a' ? '#2a1a10' : label[0]);
+    if (kind === 'fuel') { c.fillStyle = label[2]; c.beginPath(); c.moveTo(w / 2, h * .1); c.lineTo(w / 2 + 16, h * .24); c.lineTo(w / 2 - 16, h * .24); c.fill(); }
+    rust(c, w, h, 14); grime(c, w, h, 200);
+  });
+  const grp = new THREE.Group(); grp.position.set(x, .6, z);
+  const body = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 1.2, 18, 6), toon('#fff', { map: t, vc: true })), true);
+  grp.add(body);
+  for (const y of [-.58, .58]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.42, .03, 6, 18).rotateX(Math.PI / 2), toon('#333')); r.position.y = y; grp.add(r); }
+  const b = new CANNON.Body({ mass: 60, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.42, .42, 1.2, 12)); b.position.set(x, .6, z); b.allowSleep = true;
+  g.dynamic(grp, b);
+  return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 45, name: kind === 'water' ? 'Water drum' : 'Oil drum', points: 50, size: .7,
+    burn: kind !== 'water', explosive: kind === 'fuel' ? 1 : kind === 'oil' ? .8 : 0, fireOff: V(0, .7, 0) });
+}
+export function propaneTank(g, x, z) {
+  const grp = new THREE.Group(); grp.position.set(x, .75, z);
+  const t = tex('propane', 128, 128, (c, w, h) => { c.fillStyle = '#f2efe8'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8352a'; c.fillRect(0, h * .42, w, h * .16); stencil(c, 'PROPANE', w / 2, h * .5, 16, '#fff'); grime(c, w, h, 150); });
+  const body = deformable(new THREE.Mesh(new THREE.CapsuleGeometry(.32, .8, 6, 16), toon('#fff', { map: t, vc: true })));
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .22, 14, 1, true), chrome()); collar.position.y = .78;
+  const valve = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .12), toon('#b08d2a')); valve.position.y = .78; grp.add(body, collar, valve);
+  const b = new CANNON.Body({ mass: 35, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.32, .32, 1.44, 10)); b.position.set(x, .75, z);
+  g.dynamic(grp, b);
+  return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 32, name: 'Propane tank', points: 75, size: .8, burn: true, explosive: 1.25, fireOff: V(0, .9, 0) });
+}
+export function hydrant(g, x, z) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
+  const red = toon('#d6312a'), top = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.24, .26, .12, 14), red); base.position.y = .06;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .55, 14), red); barrel.position.y = .4; addOutline(barrel, .015);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red); dome.position.y = .67;
+  const nut = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .08, 5), chrome()); nut.position.y = .88;
+  for (const s of [-1, 1]) { const nz = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .16, 10).rotateZ(Math.PI / 2), red); nz.position.set(s * .2, .45, 0); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .04, 6).rotateZ(Math.PI / 2), chrome()); cap.position.set(s * .29, .45, 0); top.add(nz, cap); }
+  const front = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .14, 12).rotateX(Math.PI / 2), red); front.position.set(0, .42, .2); top.add(barrel, dome, nut, front);
+  grp.add(base, top); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = g.solid(null, [[.22, .45, .22]], { pos: V(x, .45, z), quat: new THREE.Quaternion() });
+  return new Breakable(g, { obj: grp, body: b, hp: 14, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
+    onBreak(br) {
+      // the top half flies off and the main lets go
+      grp.remove(top); top.position.set(x, .2, z); const tb = new CANNON.Body({ mass: 25, material: g.mats.debris });
+      tb.addShape(new CANNON.Box(new CANNON.Vec3(.25, .3, .25)), new CANNON.Vec3(0, .45, 0)); tb.position.set(x, .2, z);
+      tb.velocity.set(rnd(-3, 3), 12, rnd(-3, 3)); tb.angularVelocity.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); g.onDebris(top, tb);
+      g.geyser(V(x, .3, z), 28); g.say('Hydrant popped! Drive into the spray.');
+    } });
+}
+const plankGeo = new THREE.BoxGeometry(.12, .05, 1);
+function splinter(g, at, n, mat, len = 1.1, sz = 1) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.14 * sz, .05 * sz, len * rnd(.5, 1)), mat); m.position.copy(at).add(V(rnd(-.4, .4), rnd(0, .6), rnd(-.4, .4))); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+    const b = new CANNON.Body({ mass: 3, material: g.mats.debris }); b.addShape(new CANNON.Box(new CANNON.Vec3(.07 * sz, .03 * sz, len * .3)));
+    b.position.set(m.position.x, m.position.y, m.position.z); b.quaternion.set(m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w);
+    b.velocity.set(rnd(-6, 6), rnd(3, 8), rnd(-6, 6)); b.angularVelocity.set(rnd(-10, 10), rnd(-10, 10), rnd(-10, 10)); b.userData = { ignoreDamage: true };
+    g.add(m); g.onDebris(m, b);
+  }
+  for (let i = 0; i < 8; i++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-3, 3), rnd(1, 3), rnd(-3, 3)), size: .6, grow: 2, life: 1 });
+}
+const crateKinds = {
+  plain: { word: 'SR&F', give: null }, sauce: { word: 'HOT SAUCE', give: 'ammo' }, soda: { word: 'FRY-COLA', give: 'health' }, fragile: { word: 'FRAGILE', give: null },
+};
+export function crate(g, x, z, o = {}) {
+  const k = o.kind || (Math.random() < .25 ? 'sauce' : Math.random() < .2 ? 'soda' : Math.random() < .5 ? 'fragile' : 'plain'), s = o.size || 1.1, y = o.y || 0;
+  const t = tex('crate' + k, 128, 128, (c, w, h) => {
+    c.fillStyle = '#b98a4e'; c.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { c.fillStyle = `rgba(90,55,25,${rnd(.15, .35)})`; c.fillRect(0, i * w / 6, w, 2); }
+    c.strokeStyle = '#6e4a22'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.beginPath(); c.moveTo(8, 8); c.lineTo(w - 8, h - 8); c.stroke();
+    stencil(c, crateKinds[k].word, w / 2, h / 2, k === 'sauce' || k === 'soda' ? 18 : 22, k === 'sauce' ? '#c0281c' : k === 'soda' ? '#1f6fb0' : 'rgba(30,20,10,.75)'); grime(c, w, h, 120);
+  });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), toon('#fff', { map: t })); m.castShadow = m.receiveShadow = true; addOutline(m, .02);
+  m.position.set(x, y + s / 2, z); m.rotation.y = o.yaw ?? rnd(-.3, .3);
+  const b = new CANNON.Body({ mass: 30 * s * s * s, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(s / 2, s / 2, s / 2)));
+  b.position.set(x, y + s / 2, z); b.quaternion.setFromEuler(0, m.rotation.y, 0); b.allowSleep = true; const d = g.dynamic(m, b); b.sleep();
+  return new Breakable(g, { obj: m, body: b, hp: 26 * s, name: k === 'sauce' ? 'Hot sauce crate' : k === 'soda' ? 'Soda crate' : 'Crate', points: 25, size: s * .7,
+    onBreak() {
+      g.S.remove(m); g.W.removeBody(b); g.dyn.splice(g.dyn.indexOf(d), 1);
+      splinter(g, m.position, 7, toon('#b98a4e'), s); sfx.crunch(.6);
+      const f = g.nearestFighter(m.position);
+      if (f && crateKinds[k].give === 'ammo') { f.loadout.refill(.5); if (f.isPlayer) g.say('Hot sauce crate! Half a restock'); }
+      if (f && crateKinds[k].give === 'health') { f.truck.repair(12); if (f.isPlayer) g.say('Fry-Cola! +12'); }
+    } });
+}
+export function pallet(g, x, z, y = 0) {
+  const grp = new THREE.Group(); grp.position.set(x, y + .08, z); grp.rotation.y = rnd(0, 3); const wood = toon('#a9814b');
+  for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, .03, .16), wood); p.position.set(0, .06, -.5 + i * .25); grp.add(p); }
+  for (const zz of [-.5, 0, .5]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.2, .1, .1), wood); r.position.z = zz; grp.add(r); }
+  grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .08, .6))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, grp.rotation.y, 0); g.dynamic(grp, b);
+  return new Breakable(g, { obj: grp, body: b, hp: 12, name: 'Pallet', points: 10, size: .7, onBreak() { g.S.remove(grp); g.W.removeBody(b); g.dyn = g.dyn.filter(d => d.body !== b); splinter(g, grp.position, 5, wood, 1.2, .9); } });
+}
+export function trashCan(g, x, z) {
+  const t = tex('trash', 128, 128, (c, w, h) => { c.fillStyle = '#7d8a7f'; c.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(i * 13, 0, 4, h); } stencil(c, 'SLOPPY JCT', w / 2, h * .45, 14, '#f4efe4'); grime(c, w, h, 200, .2); });
+  const grp = new THREE.Group(); grp.position.set(x, .5, z);
+  const can = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.34, .3, 1, 16, 5), toon('#fff', { map: t, vc: true })));
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .08, 16), toon('#6b766d')); lid.position.y = .54; const handle = new THREE.Mesh(new THREE.TorusGeometry(.08, .02, 6, 12, Math.PI), toon('#444')); handle.position.y = .58; lid.add(handle);
+  grp.add(can, lid);
+  const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.34, .3, 1, 10)); b.position.set(x, .5, z); b.allowSleep = true; g.dynamic(grp, b);
+  return new Breakable(g, { obj: grp, body: b, deform: [can], hp: 30, name: 'Trash can', points: 10, size: .5, toughness: .6,
+    onBreak() { // lid pops off and garbage goes everywhere
+      grp.remove(lid); lid.position.copy(grp.position).add(V(0, .6, 0)); const lb = new CANNON.Body({ mass: 2, material: g.mats.debris }); lb.addShape(new CANNON.Cylinder(.37, .37, .08, 8)); lb.position.copy(lid.position);
+      lb.velocity.set(rnd(-4, 4), 7, rnd(-4, 4)); lb.angularVelocity.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); lb.userData = { ignoreDamage: true }; g.add(lid); g.onDebris(lid, lb);
+      for (let i = 0; i < 6; i++) g.fx.chunk(grp.position.clone().add(V(0, .5, 0)), V(rnd(-4, 4), rnd(3, 7), rnd(-4, 4)));
+    } });
+}
+export function cone(g, x, z) {
+  const grp = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .7, 16), toon('#ff6a1a')); c.position.y = .05; addOutline(c, .015);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .12, 16), toon('#f4efe4')); band.position.y = .05; const base = new THREE.Mesh(new THREE.BoxGeometry(.5, .06, .5), toon('#222')); base.position.y = -.3;
+  grp.add(c, band, base); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 3, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.1, .24, .66, 8)); b.position.set(x, .34, z); b.allowSleep = true; g.dynamic(grp, b);
+}
+export function tireStack(g, x, z, n = 3) {
+  const tm = toon('#1c1c1c'), geo = new THREE.TorusGeometry(.34, .16, 8, 18).rotateX(Math.PI / 2);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(geo, tm); m.castShadow = true; addOutline(m, .012);
+    const b = new CANNON.Body({ mass: 10, material: g.mats.debris }); b.addShape(new CANNON.Cylinder(.5, .5, .32, 10)); b.position.set(x + rnd(-.05, .05), .16 + i * .33, z + rnd(-.05, .05)); b.allowSleep = true;
+    g.dynamic(m, b); b.sleep();
+  }
+}
+export function bench(g, x, z, yaw = 0) {
+  const grp = new THREE.Group(); grp.position.set(x, .45, z); grp.rotation.y = yaw; const wood = toon('#9c6b3c'), iron = toon('#2b2b2b');
+  for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2, .05, .14), wood); s.position.set(0, 0, -.18 + i * .18); grp.add(s); }
+  for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2, .14, .04), wood); s.position.set(0, .3 + i * .18, -.3); s.rotation.x = -.15; grp.add(s); }
+  for (const lx of [-.85, .85]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.06, .9, .6), iron); l.position.set(lx, -.05, -.05); grp.add(l); }
+  grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 45, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .45, .35)), new CANNON.Vec3(0, 0, -.05)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Bench', points: 20, size: 1, onBreak() { g.S.remove(grp); g.W.removeBody(b); g.dyn = g.dyn.filter(d => d.body !== b); splinter(g, grp.position, 5, wood, 2); } });
+}
+export function luggageCart(g, x, z, yaw = 0) {
+  const grp = new THREE.Group(); grp.position.set(x, .45, z); grp.rotation.y = yaw;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.6, .1, 3), toon('#4a5560')); grp.add(deck);
+  for (const [wx, wz] of [[-.7, -1.2], [.7, -1.2], [-.7, 1.2], [.7, 1.2]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .12, 12).rotateZ(Math.PI / 2), toon('#111')); w.position.set(wx, -.22, wz); grp.add(w); }
+  const bar = new THREE.Mesh(new THREE.TorusGeometry(.5, .03, 6, 12, Math.PI), chrome()); bar.position.set(0, .05, 1.5); grp.add(bar);
+  grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 70, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .2, 1.5))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); g.dynamic(grp, b);
+  const colors = ['#d8352a', '#2f6fb0', '#e0a72a', '#57a05a', '#8c5cff', '#444'];
+  for (let i = 0; i < 5; i++) { // suitcases with travel stickers
+    const sw = rnd(.5, .8), sh = rnd(.25, .4), sd = rnd(.7, 1), col = colors[i % colors.length];
+    const st = tex('case' + i, 64, 64, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); for (let k = 0; k < 3; k++) { c.fillStyle = ['#fff6e6', '#ffc928', '#7fd6ff'][k]; c.beginPath(); c.arc(rnd(10, 54), rnd(10, 54), rnd(5, 10), 0, 7); c.fill(); } c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, h / 2 - 2, w, 4); });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), toon('#fff', { map: st })); m.castShadow = true; addOutline(m, .012);
+    const off = new THREE.Vector3(rnd(-.4, .4), .1 + sh / 2 + Math.floor(i / 2) * .4, -.9 + (i % 3) * .9).applyAxisAngle(V(0, 1, 0), yaw);
+    const sb = new CANNON.Body({ mass: 12, material: g.mats.debris }); sb.addShape(new CANNON.Box(new CANNON.Vec3(sw / 2, sh / 2, sd / 2))); sb.position.set(x + off.x, .45 + off.y, z + off.z); sb.quaternion.setFromEuler(0, yaw + rnd(-.3, .3), 0); sb.allowSleep = true;
+    g.dynamic(m, sb);
+  }
+}
+export function vendingMachine(g, x, z, yaw = 0) {
+  const front = tex('vend', 256, 512, (c, w, h) => {
+    c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.save(); c.translate(w * .5, h * .25); c.rotate(-.12); stencil(c, 'FRY-COLA', 0, 0, 52, '#fff'); c.restore();
+    c.font = 'italic 700 20px Rubik, Arial'; c.textAlign = 'center'; c.fillStyle = '#ffd84a'; c.fillText('ice cold · extra fizzy', w / 2, h * .34);
+    c.fillStyle = '#1a1a22'; c.fillRect(w * .08, h * .42, w * .6, h * .44);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#c4161c', '#ffd84a', '#2f6fb0', '#57a05a'][(r + k) % 4]; c.fillRect(w * .11 + k * 36, h * .45 + r * 54, 26, 40); c.fillStyle = '#fff'; c.fillRect(w * .11 + k * 36, h * .45 + r * 54 + 42, 26, 6); }
+    c.fillStyle = '#333'; c.fillRect(w * .72, h * .44, w * .2, h * .3); c.fillStyle = '#ccc'; for (let i = 0; i < 9; i++) c.fillRect(w * .74 + (i % 3) * 16, h * .47 + Math.floor(i / 3) * 18, 12, 12);
+    c.fillStyle = '#111'; c.fillRect(w * .1, h * .9, w * .55, h * .06); grime(c, w, h, 250);
+  });
+  const glow = tex('vendGlow', 256, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#9aa'; c.fillRect(w * .08, h * .42, w * .6, h * .44); c.fillStyle = '#633'; c.fillRect(0, h * .1, w, h * .22); });
+  const grp = new THREE.Group(); grp.position.set(x, 1.0, z); grp.rotation.y = yaw;
+  const red = toon('#b3141a', { vc: true }), fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff', vc: true });
+  const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, .9, 4, 8, 4), [red, red, red, red, fm, red]));
+  grp.add(box);
+  const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'Vending machine', points: 120, size: 1.1,
+    onBreak() {
+      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1);
+      const cg = new THREE.CylinderGeometry(.06, .06, .2, 8);
+      for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(cg, toon(['#c4161c', '#ffd84a', '#2f6fb0'][i % 3])); m.position.copy(grp.position).add(V(rnd(-.3, .3), rnd(-.5, .5), .5)); const cb = new CANNON.Body({ mass: .4, material: g.mats.debris }); cb.addShape(new CANNON.Cylinder(.06, .06, .2, 6)); cb.position.copy(m.position); cb.velocity.set(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)); cb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, cb); }
+    } });
+}
+export function lampPost(g, x, z, yaw = 0, h = 7) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .14, h, 10), toon('#3d3a40')); pole.position.y = h / 2; pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 1.4), toon('#3d3a40')); arm.position.set(0, h - .1, .6);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .14, .6), toon('#2b2b2b')); head.position.set(0, h - .15, 1.25);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3) });
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(.3, .04, .45), bulbMat); bulb.position.set(0, h - .24, 1.25); grp.add(pole, arm, head, bulb);
+  const b = g.solid(null, [[.15, h / 2, .15, V(0, h / 2, 0)]], { pos: grp.position, quat: grp.quaternion });
+  g.dyn.push({ obj: grp, body: b });
+  return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Lamp post', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 140 },
+    onRelease() { bulbMat.color.set('#222'); g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(); } });
+}
+export function signalMast(g, x, z, yaw = 0) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 5, 8), toon('#ddd')); pole.position.y = 2.5;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.1, .35), toon('#111')); box.position.set(0, 4.6, 0); addOutline(box, .015);
+  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(4) }), grn = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2aff6a').multiplyScalar(.6) });
+  const l1 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), red); l1.position.set(0, 4.85, .18); const l2 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), grn); l2.position.set(0, 4.4, .18);
+  const hood = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .2, 12, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111')); hood.position.set(0, 4.92, .28);
+  grp.add(pole, box, l1, l2, hood); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = g.solid(null, [[.15, 2.5, .15, V(0, 2.5, 0)]], { pos: grp.position, quat: grp.quaternion }); g.dyn.push({ obj: grp, body: b });
+  return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Rail signal', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 90 }, onRelease() { red.color.set('#300'); g.fx.sparks(grp.position.clone().add(V(0, 4.6, 0)), 15); } });
+}
+
+// ---------- big stuff ----------
+export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
+  const t = tex('car' + color, 256, 96, (c, w, h) => { c.fillStyle = color; c.fillRect(0, 0, w, h); rust(c, w, h, 45); grime(c, w, h, 400, .25); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(w * .3, 0, 3, h); c.fillRect(w * .6, 0, 3, h); });
+  const win = tex('carwin', 128, 64, (c, w, h) => { c.fillStyle = '#20303a'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; for (let i = 0; i < 10; i++) { const x0 = rnd(0, w), y0 = rnd(0, h); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-30, 30), y0 + rnd(-20, 20)); c.stroke(); } });
+  const grp = new THREE.Group(); grp.position.set(x, .62, z); grp.rotation.y = yaw;
+  const bodyMat = toon('#fff', { map: t, vc: true });
+  const lower = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.8, .7, 4.2, 6, 3, 14), bodyMat)); grp.add(lower);
+  const cab = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
+  for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
+  const bump = new THREE.Mesh(new THREE.BoxGeometry(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
+  const b = new CANNON.Body({ mass: 850, material: g.mats.prop, angularDamping: .3 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
+  b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4 });
+}
+export function container(g, x, y, z, yaw, color, label, heavy) {
+  const t = tex('cont' + color + label, 512, 256, (c, w, h) => {
+    c.fillStyle = color; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.08)'; c.fillRect(i * w / 40, 0, w / 80, h); }
+    stencil(c, label, w / 2, h * .42, 54, 'rgba(255,255,255,.88)'); c.font = '700 16px Rubik, Arial'; c.fillStyle = 'rgba(255,255,255,.7)'; c.textAlign = 'left'; c.fillText('SRFU 448' + Math.floor(rnd(100, 999)) + ' · MAX GROSS 30,480 KG', 18, h - 22);
+    rust(c, w, h, 40); grime(c, w, h, 400);
+  });
+  const m = panelBox(2.4, 2.6, 6.1, [5, 6, 14], toon('#fff', { map: t, vc: true }));
+  m.position.set(x, y + 1.3, z); m.rotation.y = yaw; g.add(m);
+  let b;
+  if (heavy) b = g.solid(m, [[1.2, 1.3, 3.05]]);
+  else { b = new CANNON.Body({ mass: 2400, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, 1.3, 3.05))); b.position.copy(m.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(m, b); b.sleep(); }
+  return new Breakable(g, { obj: m, body: b, deform: [m], hp: 1e9, name: 'Container', size: 3.2, dentScale: 1.2 });
+}

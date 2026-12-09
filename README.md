@@ -1,14 +1,40 @@
-# Sloppy Rides (working title: Fry Hard)
+# Fry Hard
 
-Cartoon vehicular combat in the browser: food trucks, demolition-derby physics, gritty explosions.
+A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: four food trucks fighting in places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
 
-- `npm install` then `npm run dev` to play locally, `npm run build` to build into `dist/`.
-- `src/main.js`: the test lot (scene, crash tests, camera)
-- `src/truck.js`: drivable, breakable truck (physics, dents, parts that fly off)
-- `src/eljefe.js`: El Jefe, the first truck, built in code
-- `src/kit.js`: cartoon materials, outlines, the dent and scorch maths
-- `src/fx.js`: explosions, smoke, sparks, synthesised sound
-- `public/arena.html`: the original single-file arena prototype
-- `MODELS.md`: how to make 3D models that plug into the damage system
+## Play
+```
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static site in dist/
+```
+Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of twelve weapons, then wreck. First to 5 wrecks, or the most after 5 minutes.
 
-Built with three.js, cannon-es and Vite.
+**Controller first.** Any controller the browser sees as a gamepad: Xbox, PlayStation, Switch / Switch 2 Pro over USB or Bluetooth. Press a button on it once the page is open. `Controls & controller check` on the title screen lights up each button as you press it.
+
+| | Controller | Keyboard |
+|---|---|---|
+| Gas / brake-reverse | RT / LT | W / S |
+| Steer | left stick | A / D |
+| Look around | right stick | |
+| Weapon 1 / 2 | RB / LB | Space / E |
+| Signature move | Y | F |
+| Handbrake | A | Shift |
+| Flip back over | X | R |
+| Damage report | View | Tab |
+| Pause | Menu | Esc |
+
+`testlot.html` is the crash bay: one truck and buttons to ram it, rocket it and drop it, for tuning dents and breakable parts.
+
+## Code map
+- `src/app.js`: menus, the garage showroom, chase camera, HUD, main loop
+- `src/game.js`: a match: physics world, fighters, respawns, scoring, explosions
+- `src/truck.js`: drivable, dentable truck; parts loosen, swing and rip off; repairs; respawn ghosting
+- `src/vehicles/`: the four trucks (`eljefe`, `sprinkles`, `brisket`, `glaze`) on a shared parts kit (`vkit.js`)
+- `src/roster.js`: drivers, bios, stats, signature moves
+- `src/weapons.js`: the 12 weapons, mounting, and the per-truck loadout
+- `src/bot.js`: rival drivers
+- `src/pickups.js`: fry oil (repairs) and restock crates (ammo)
+- `src/props.js`: everything in a level that dents, burns, sprays or explodes
+- `src/levels/railyard.js`: Sloppy Junction
+- `MODELS.md`: how to replace the code-built trucks with real 3D models

@@ -2,7 +2,8 @@
 // same shape ({root, panels, parts, wheels, lights, fireAt}) can replace it, including a .glb
 // loaded with GLTFLoader whose nodes follow the naming in MODELS.md.
 import * as THREE from 'three';
-import { toon, chrome, paint, addOutline, panelBox } from './kit.js';
+import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
+import { menuBoard } from './vkit.js';
 
 const GREEN = '#1f9d55', DARK = '#13703b', MUSTARD = '#ffc928', RED = '#d8352a';
 
@@ -30,7 +31,7 @@ function sign(g, text, x, y, size, fill, stroke) {
   g.lineJoin = 'round'; g.lineWidth = size * .14; g.strokeStyle = stroke; g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y);
 }
 
-export function buildElJefe() {
+export function buildElJefe({ spots = true } = {}) {
   const root = new THREE.Group(), panels = [], parts = [], wheels = [], lights = [];
   // Wheel positions (also used by physics). +z is forward, -x is the right-hand (serving) side.
   const WX = 1.06, WF = 2.25, WR = -1.85;
@@ -53,7 +54,10 @@ export function buildElJefe() {
     g.fillStyle = '#8a5a2b'; for (let i = 0; i < 3; i++) g.fillRect(cx - ww / 2, top + 40 + i * 55, ww, 8);           // shelves
     g.fillStyle = '#c0392b'; for (let i = 0; i < 7; i++) g.fillRect(cx - ww / 2 + 30 + i * 60, top + 12, 26, 30);     // sauce bottles
     g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) g.fillRect(cx - ww / 2 + 40 + i * 75, top + 150, 40, 50);       // order tickets
-    g.font = '700 30px Rubik, Arial, sans-serif'; g.fillStyle = '#fff6e6'; g.textAlign = 'center'; g.fillText('ORDER HERE', cx, bot + 40);
+    g.font = '700 30px Rubik, Arial, sans-serif'; g.fillStyle = '#fff6e6'; g.textAlign = 'center'; g.fillText('ORDER HERE  ↑', cx, bot + 40);
+    menuBoard(g, cx + ww / 2 + 40, top - 6, w - (cx + ww / 2 + 40) - 30, bot - top + 12, { bg: '#1d1a17', frame: MUSTARD, title: 'MENÚ', titleSize: 34, titleColor: MUSTARD, titleStroke: '#6b1a10', ink: '#fff6e6', dots: '#8a7a60', itemSize: 21,
+      items: [['Al Pastor', '$3'], ['Carne Asada', '$3.5'], ['Lengua', '$4'], ['Burrito "Jefe"', '$11'], ['Elote', '$5'], ['Horchata', '$3']] });
+    g.save(); g.translate(cx - ww / 2 - 120, top + 70); g.rotate(-.12); g.fillStyle = '#fff6e6'; g.fillRect(-70, -55, 140, 110); g.fillStyle = RED; g.font = '900 26px Bungee, Impact'; g.fillText('CASH', 0, -22); g.fillText('ONLY', 0, 8); g.font = '600 15px Rubik, Arial'; g.fillStyle = '#333'; g.fillText('no checks, no', 0, 34); g.fillText('excuses', 0, 50); g.restore();
     arch(g, ux(WR, KC.z, KL / 2, -1) * w, h, 140);
   });
   const glowR = paint(1024, 500, (g, w, h) => {     // emissive map: only the lit window glows
@@ -65,6 +69,8 @@ export function buildElJefe() {
     livery(g, w, h, 11);
     g.strokeStyle = '#0c4a26'; g.lineWidth = 5; g.strokeRect(w * .12, h * .08, w * .76, h * .85); g.beginPath(); g.moveTo(w / 2, h * .08); g.lineTo(w / 2, h * .93); g.stroke();
     sign(g, 'HONK IF', w / 2, h * .25, 52, '#fff6e6', '#0c4a26'); sign(g, 'HUNGRY', w / 2, h * .42, 64, MUSTARD, '#6b1a10');
+    g.fillStyle = '#fff6e6'; g.fillRect(w * .58, h * .56, w * .26, h * .2); g.fillStyle = '#13703b'; g.font = '700 16px Rubik, Arial'; g.textAlign = 'center';
+    g.fillText('HOW\'S MY', w * .71, h * .61); g.fillText('DRIVING?', w * .71, h * .66); g.font = '900 15px Rubik, Arial'; g.fillText('1-800-TACOS', w * .71, h * .72);
   });
   const front = paint(512, 420, (g, w, h) => { livery(g, w, h, 13); });
   const roofMat = toon('#9aa0a6', { vc: true });
@@ -129,7 +135,7 @@ export function buildElJefe() {
     const h = new THREE.Group(); h.position.set(s * .82, .05, 3.46);
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .06, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 }));
     const ringM = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 8, 20), chrome()); h.add(lens, ringM);
-    const L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); lights.push(L);
+    let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); lights.push(L); }
     part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
   }
   // taillights
@@ -186,7 +192,7 @@ export function buildElJefe() {
   const ex = new THREE.Group(); ex.position.set(1.22, 1.05, 1.05);
   ex.add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.7, 14), chrome()));
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.11, .09, .14, 14), toon('#222')); cap.position.y = .88; ex.add(cap);
-  part('exhaust', 'Exhaust stack', ex, { hp: 30, mass: 10, pivot: new THREE.Vector3(1.2, .2, 1.05), swing: { axis: 'z', angle: -.6 } });
+  const exP = part('exhaust', 'Exhaust stack', ex, { hp: 30, mass: 10, pivot: new THREE.Vector3(1.2, .2, 1.05), swing: { axis: 'z', angle: -.6 } });
   const ac = new THREE.Group(); ac.position.set(.45, 1.63, -2.05);
   const acBox = new THREE.Mesh(new THREE.BoxGeometry(1.0, .35, .8), toon('#d8dde2')); acBox.castShadow = true; addOutline(acBox); ac.add(acBox);
   const fan = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .04, 20), toon('#333')); fan.position.y = .18; ac.add(fan);
@@ -228,9 +234,11 @@ export function buildElJefe() {
     const hc = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.position.x = Math.sign(x) * .21;
     for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(Math.sign(x) * .02, Math.cos(a) * .12, Math.sin(a) * .12); hc.add(nut); }
     const hub = new THREE.Group(); hub.add(hc); g.add(hub);
-    wheels.push({ group: g, pos: new THREE.Vector3(x, -.25, z), hubcap: hub });
+    wheels.push({ group: g, pos: new THREE.Vector3(x, -.25, z), hubcap: hub, r: .47 });
   });
 
-  return { root, panels, parts, wheels, lights, fireAt: new THREE.Vector3(0, .35, 3.1), exhaustTop: new THREE.Vector3(1.22, 2.0, 1.05),
+  exP.smokeAt = new THREE.Vector3(0, 1.8, 0);
+  const mounts = { roofA: { pos: new THREE.Vector3(0, .98, 1.95) }, roofB: { pos: new THREE.Vector3(-.2, 1.66, .85) }, front: { pos: new THREE.Vector3(0, -.1, 3.78) }, rear: { pos: new THREE.Vector3(-.45, 1.66, -2.35), yaw: Math.PI } };
+  return { root, panels, parts, wheels, lights, mounts, roofAt: new THREE.Vector3(0, 1.45, -.75), fireAt: new THREE.Vector3(0, .35, 3.1), exhaustTop: new THREE.Vector3(1.22, 2.0, 1.05),
     physics: { boxes: [[KW / 2, KH / 2, KL / 2, KC], [1.13, CH / 2, CL / 2, CC], [1.1, .375, .375, new THREE.Vector3(0, -.075, 3.075)]], mass: 950, wheelRadius: .47 } };
 }

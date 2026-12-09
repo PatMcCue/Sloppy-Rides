@@ -50,6 +50,26 @@ export function panelBox(w, h, d, [sx, sy, sz], mats) {
   const m = new THREE.Mesh(g, mats); m.castShadow = m.receiveShadow = true; addOutline(m); return m;
 }
 
+// Make any mesh dentable: give it vertex colours (for scorch) and remember its original shape.
+export function deformable(mesh, outline = true) {
+  const g = mesh.geometry;
+  if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+  g.userData.orig = g.attributes.position.array.slice();
+  const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => { m.vertexColors = true; });
+  mesh.castShadow = mesh.receiveShadow = true; if (outline) addOutline(mesh); return mesh;
+}
+// Dent/scorch a mesh from a world-space hit, whatever its rotation
+const _iq = new THREE.Quaternion(), _lp = new THREE.Vector3(), _ld = new THREE.Vector3();
+export function dentWorld(mesh, pW, dirW, radius, depth, crumple, maxDef = .5) {
+  mesh.updateWorldMatrix(true, false); _lp.copy(pW); mesh.worldToLocal(_lp);
+  mesh.getWorldQuaternion(_iq).invert(); _ld.copy(dirW).applyQuaternion(_iq).normalize();
+  const s = mesh.getWorldScale(new THREE.Vector3()).x || 1;
+  return dentPanel(mesh, _lp, _ld, radius / s, depth / s, crumple, maxDef / s, true);
+}
+export function scorchWorld(mesh, pW, radius, amount) {
+  mesh.updateWorldMatrix(true, false); _lp.copy(pW); mesh.worldToLocal(_lp); scorchPanel(mesh, _lp, radius, amount, true);
+}
+
 // Deterministic noise from a position, so vertices that share a corner move together (no cracks at seams)
 function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }
 
@@ -62,9 +82,9 @@ function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 
  * Returns the displacement at any point, so bolted-on parts can ride along with the dent.
  */
 const _v = new THREE.Vector3(), _o = new THREE.Vector3();
-export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55) {
+export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55, local = false) {
   const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig;
-  const lp = _o.copy(p).sub(mesh.position);
+  const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position);
   if (!g.boundingSphere) g.computeBoundingSphere();
   if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + radius) return false;
   let hit = false;
@@ -85,9 +105,9 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
 export function dentFalloff(p, q, radius) { const d = p.distanceTo(q); if (d >= radius) return 0; const k = 1 - d / radius; return k * k * (3 - 2 * k); }
 
 // Darken vertex colours around a point: soot and burnt paint. amount 1 = black.
-export function scorchPanel(mesh, p, radius, amount) {
+export function scorchPanel(mesh, p, radius, amount, local = false) {
   const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color; if (!col) return;
-  const lp = _o.copy(p).sub(mesh.position);
+  const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position);
   for (let i = 0; i < pos.count; i++) {
     _v.fromBufferAttribute(pos, i); const d = _v.distanceTo(lp); if (d >= radius) continue;
     const k = 1 - d / radius, keep = 1 - amount * k * (0.75 + .25 * hash(_v.x * 3, _v.y * 3, _v.z * 3));

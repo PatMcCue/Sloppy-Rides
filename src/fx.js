@@ -56,6 +56,8 @@ export class FX {
     if (kind === 'spark') { p.c0 = new THREE.Color(3, 2.2, 1); p.c1 = new THREE.Color(1.5, .4, .05); p.grav = 14; p.drag = .4; p.bounce = true; }
     if (kind === 'smoke') { const d = o.shade ?? .12; p.c0 = new THREE.Color(d * 1.4, d * 1.2, d); p.c1 = new THREE.Color(d, d, d); p.grav = -(o.rise ?? 1.6); p.drag = 1.2; p.op = o.opacity ?? .85; }
     if (kind === 'dust') { p.c0 = new THREE.Color(.42, .38, .33); p.c1 = new THREE.Color(.3, .28, .25); p.grav = -.3; p.drag = 2; p.op = .55; }
+    if (kind === 'water') { p.c0 = new THREE.Color(.8, .95, 1.25); p.c1 = new THREE.Color(.55, .75, .95); p.grav = 16; p.drag = .25; p.op = .75; p.splash = true; }
+    if (kind === 'mist') { p.c0 = new THREE.Color(.75, .85, .95); p.c1 = new THREE.Color(.6, .7, .8); p.grav = 1; p.drag = 1.5; p.op = .3; }
     if (kind === 'steam') { p.c0 = new THREE.Color(.9, .9, .92); p.c1 = new THREE.Color(.6, .6, .65); p.grav = -2.5; p.drag = 1; p.op = .35; }
     this.parts.push(p); return p;
   }
@@ -125,13 +127,14 @@ export class FX {
       if (p.ring) { p.mesh.scale.setScalar(1 + t * p.size); p.mesh.material.opacity = .7 * (1 - t); continue; }
       p.v.y -= (p.grav || 0) * dt; p.v.multiplyScalar(Math.max(0, 1 - (p.drag || 0) * dt));
       const o = p.s || p.mesh; o.position.addScaledVector(p.v, dt);
+      if (p.splash && o.position.y < this.floorY + .1) { p.age = p.life; if (Math.random() < .25) this.emit('mist', o.position.clone().setY(this.floorY + .3), { vel: new THREE.Vector3((Math.random() - .5) * 3, .5, (Math.random() - .5) * 3), size: .8, grow: 2.5, life: .8 }); }
       if (p.bounce && o.position.y < this.floorY + .05) { o.position.y = this.floorY + .05; p.v.y *= -.35; p.v.x *= .6; p.v.z *= .6; }
       if (p.mesh) { p.mesh.rotation.x += p.spinV.x * dt * (p.v.lengthSq() > .5 ? 1 : 0); p.mesh.rotation.y += p.spinV.y * dt * (p.v.lengthSq() > .5 ? 1 : 0); continue; }
       const sz = p.size0 + (p.size1 - p.size0) * (1 - (1 - t) ** 2);
       p.s.scale.setScalar(sz); p.rot += p.spin * dt; p.s.material.rotation = p.rot;
       p.s.material.color.copy(p.c0).lerp(p.c1, Math.min(1, t * 1.4));
       const fadeIn = Math.min(1, p.age / .08);
-      p.s.material.opacity = (p.op ?? 1) * fadeIn * (p.kind === 'smoke' || p.kind === 'dust' || p.kind === 'steam' ? (1 - t) ** 1.3 : (1 - t));
+      p.s.material.opacity = (p.op ?? 1) * fadeIn * (p.kind === 'smoke' || p.kind === 'dust' || p.kind === 'steam' || p.kind === 'mist' ? (1 - t) ** 1.3 : (1 - t));
     }
     for (let i = this.lights.length - 1; i >= 0; i--) {
       const L = this.lights[i]; L.age += dt; L.l.intensity = L.i0 * Math.max(0, 1 - L.age / L.life) ** 2;
@@ -176,6 +179,8 @@ export const sfx = {
   thud(s = 1) { if (!ok()) return; noise(.25, .35 * Math.min(1, s), 400, 60); tone('sine', 70, 40, .2, .3 * Math.min(1, s)); },
   scrape() { if (!ok()) return; noise(.12, .08, 3500, 2500, 'bandpass', 4); },
   horn() { if (!ok()) return; tone('square', 233, 233, .4, .05); tone('square', 294, 294, .4, .05); },
+  splash() { if (!ok()) return; noise(.6, .25, 2500, 900, 'bandpass', .8); },
+  hiss() { if (!ok()) return; noise(.4, .06, 6000, 5000, 'highpass'); },
   click() { if (!ok()) return; tone('square', 900, 600, .04, .05); },
 };
 let eng;

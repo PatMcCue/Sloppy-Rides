@@ -1,71 +1,211 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fry Hard: Test Lot</title>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
+<title>Fry Hard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Shade&family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Rubik:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a crash-test bay run by carnies; loud labels, deadpan damage report
-   IDEA: the test lot behind the fairground where El Jefe gets wrecked on purpose
-   PICTURE: the live 3D truck, full bleed; controls float on the edges
-   COLOUR and TYPE: night asphalt, mustard and ketchup accents; Bungee signage, Rubik text
-   LAYOUT: title + integrity top-left, test buttons bottom-left, damage report right */
-:root{color-scheme:dark;--red:#ff4a3d;--mus:#ffc928;--ok:#57e08a;--ink:#fff6e6;--bg:#150f19;--panel:rgba(18,12,22,.78);--line:rgba(255,246,230,.16)}
+/* VOICE: a fairground after closing time. Carnival signage, county paperwork, kitchen tickets.
+   COLOUR: night (#140d18), ketchup (#d8352a), mustard (#ffc928), fry-oil gold, cream paper (#f6ecd6).
+   TYPE: Bungee (signage), Bungee Shade (the marquee), Courier Prime (paperwork), Permanent Marker (scrawl), Rubik (UI text). */
+:root{color-scheme:dark;--night:#140d18;--ink:#1d1410;--ketchup:#d8352a;--mustard:#ffc928;--cream:#f6ecd6;--paper:#efe3c8;--teal:#2bb3a8;--green:#57e08a}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
-#stage{position:fixed;inset:0}#stage canvas{display:block;touch-action:none}
-.pan{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#top{left:14px;top:14px;padding:12px 16px;width:min(330px,calc(100vw - 28px))}
-h1{font:24px/1.05 Bungee,Impact,sans-serif;margin:0;color:var(--mus);text-shadow:0 2px 0 #8a1d12}
-.sub{margin:2px 0 10px;opacity:.75;font-size:13px}
-.bar{height:12px;border-radius:6px;background:#0008;border:1px solid var(--line);overflow:hidden}.bar i{display:block;height:100%;width:100%;transition:width .2s,background .3s}
-.row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}.row b{font-family:Bungee,sans-serif;font-weight:400}
-#tests{left:14px;bottom:14px;padding:12px;width:min(330px,calc(100vw - 28px))}
-.lbl{font-size:12px;opacity:.7;margin:0 0 6px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-button{font:600 14px Rubik,sans-serif;color:var(--ink);background:#ffffff12;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 8px;cursor:pointer}
-button:hover{background:#ffffff22}button:focus-visible,input:focus-visible{outline:2px solid var(--mus);outline-offset:2px}
-button.hot{background:#ff4a3d2e;border-color:#ff4a3d88}button.big{font-family:Bungee,sans-serif;font-weight:400;letter-spacing:.02em}
-.force{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px}.force input{flex:1;accent-color:var(--mus);height:28px}
-#fv{font-family:Bungee,sans-serif;width:44px;text-align:right}
-#report{right:14px;top:14px;width:260px;max-height:calc(100vh - 100px);padding:12px 14px;overflow:auto}
-#report summary{font:16px Bungee,sans-serif;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
-#report summary::after{content:'–';opacity:.6}#report details:not([open]) summary::after{content:'+'}
-#pc{font-size:12px;opacity:.7;margin:2px 0 8px}
-ul{list-style:none;margin:0;padding:0}
-#parts li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px solid #ffffff0d}
-#parts b{font-weight:600;font-size:12px;white-space:nowrap}#parts .ok b{color:var(--ok)}#parts .loose b,#parts .cracked b{color:var(--mus)}#parts .gone{opacity:.55}#parts .gone b{color:var(--red)}
-#log{margin-top:10px}#log li{font-size:13px;padding:2px 0;color:var(--mus)}#log li:not(:first-child){opacity:.6;color:var(--ink)}
-#keys{position:fixed;right:14px;bottom:14px;font-size:12.5px;opacity:.75;text-align:right;pointer-events:none;text-shadow:0 1px 2px #000}
-kbd{background:#ffffff22;border-radius:4px;padding:0 5px;font:inherit}
-#links{display:flex;gap:6px}#links button{flex:1;font-size:13px}
-#arena{position:fixed;inset:0;background:#000;z-index:5}#arena iframe{width:100%;height:100%;border:0}
-#arenaClose{position:absolute;right:12px;top:auto;bottom:12px;z-index:6;background:#000c}
-#loading{position:fixed;inset:0;display:grid;place-items:center;font:28px Bungee,sans-serif;color:var(--mus)}
+html,body{margin:0;height:100%;background:var(--night);color:var(--cream);font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0}#stage canvas{display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.screen{position:fixed;inset:0;display:none;pointer-events:none}.screen.on{display:block}
+.screen .hit{pointer-events:auto}
+[data-nav]:focus{outline:none}
+[data-nav].focus{outline:4px solid var(--mustard);outline-offset:4px}
+.glyph{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;padding:0 .35em;border-radius:.85em;background:var(--cream);color:var(--ink);font:700 .8em Rubik,sans-serif;vertical-align:.1em}
+.glyph.k{border-radius:.3em}
+.hints{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:22px;font-size:14px;color:#f6ecd6cc;white-space:nowrap;text-shadow:0 1px 3px #000}
+.pad{position:fixed;right:18px;top:16px;font-size:13px;color:#f6ecd6aa;text-align:right;max-width:40vw}
+.pad b{color:var(--green);font-weight:600}
+
+/* ---------- title: a marquee sign ---------- */
+#title .marquee{position:absolute;left:50%;top:4vh;transform:translateX(-50%) rotate(-2deg);padding:26px 46px 22px;background:#2a0f10;border:6px solid var(--mustard);border-radius:18px;box-shadow:0 0 0 6px #2a0f10,0 0 0 9px var(--ketchup),0 20px 60px #000c;text-align:center;
+  --bulb:radial-gradient(circle,#fff6c0 0 3px,#ffc928 4px,#ffc92800 8px)}
+#title .marquee::before,#title .marquee::after{content:'';position:absolute;left:10px;right:10px;height:16px;background:var(--bulb);background-size:22px 16px;animation:chase .5s steps(2) infinite}
+#title .marquee::before{top:2px}#title .marquee::after{bottom:2px;animation-direction:reverse}
+@keyframes chase{to{background-position:22px 0}}
+#title h1{margin:0;font:400 clamp(44px,7.5vw,104px)/.9 "Bungee Shade",Bungee,Impact,sans-serif;color:var(--mustard);letter-spacing:.02em;text-shadow:0 0 18px #ff8a2a88}
+#title .tag{margin:10px 0 0;font:400 clamp(14px,2vw,22px) Bungee,sans-serif;color:var(--cream);letter-spacing:.08em}
+#title .press{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);font:400 clamp(18px,2.6vw,28px) Bungee,sans-serif;color:var(--cream);text-shadow:0 2px 0 var(--ketchup);animation:blink 1.1s steps(2) infinite;white-space:nowrap}
+@keyframes blink{50%{opacity:.25}}
+#title .menu{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);display:flex;gap:14px}
+.chip{font:600 15px Rubik,sans-serif;padding:10px 16px;border-radius:999px;background:#0008;border:2px solid #f6ecd644;min-height:44px}
+.chip:hover{border-color:var(--mustard)}
+a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:center}
+
+/* ---------- shared screen heading: a painted plank ---------- */
+.plank{position:absolute;left:28px;top:22px;padding:8px 22px 6px;background:var(--ketchup);color:var(--cream);font:400 clamp(20px,3vw,34px) Bungee,sans-serif;transform:rotate(-1.5deg);box-shadow:5px 5px 0 #000a}
+.plank small{display:block;font:400 13px Rubik,sans-serif;letter-spacing:.04em;opacity:.85;margin-top:-2px}
+
+/* ---------- level select: postcards ---------- */
+#levels .cards{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);display:flex;gap:clamp(14px,3vw,40px);align-items:center}
+.postcard{position:relative;width:clamp(220px,26vw,340px);background:var(--paper);color:var(--ink);padding:10px 10px 14px;box-shadow:0 18px 40px #000b;transition:transform .2s}
+.postcard:nth-child(1){transform:rotate(-3deg)}.postcard:nth-child(2){transform:rotate(1.5deg) translateY(-10px)}.postcard:nth-child(3){transform:rotate(-1deg)}
+.postcard.focus{transform:rotate(0) scale(1.06) translateY(-14px);outline-offset:6px}
+.postcard canvas{display:block;width:100%;aspect-ratio:3/2;background:#333}
+.postcard h3{margin:10px 4px 0;font:400 20px Bungee,sans-serif;color:var(--ketchup)}
+.postcard p{margin:4px 4px 0;font:15px/1.3 "Permanent Marker",cursive;color:#3a2a20}
+.postcard .stamp{position:absolute;right:14px;top:16px;padding:4px 10px;border:3px solid #b8211a;color:#b8211a;font:400 16px Bungee,sans-serif;transform:rotate(12deg);background:#efe3c8cc;letter-spacing:.04em}
+.postcard.locked canvas{filter:grayscale(.85) brightness(.7)}
+#levels .extra{position:absolute;right:28px;top:30px;display:flex;gap:10px}
+
+/* ---------- driver select: vendor permit ---------- */
+.permit{position:absolute;left:28px;top:96px;width:min(420px,42vw);max-height:calc(100vh - 170px);overflow:auto;background:var(--paper);color:var(--ink);padding:18px 22px 20px;font:15px/1.38 "Courier Prime",monospace;box-shadow:8px 10px 0 #0009;transform:rotate(-.8deg)}
+.permit .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px;font-size:12px;letter-spacing:.06em}
+.permit h2{margin:10px 0 0;font:400 clamp(24px,3vw,34px)/1 Bungee,sans-serif;color:var(--ketchup)}
+.permit .who{margin:2px 0 10px;font-weight:700}
+.permit .bio{margin:0 0 12px}
+.permit dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px}.permit dt{font-weight:700}.permit dd{margin:0;display:flex;gap:2px}
+.chili{width:18px;height:18px}.chili.off{opacity:.18}
+.permit .sig{border:2px dashed var(--ink);padding:8px 10px;margin:0 0 12px}.permit .sig b{font:400 16px Bungee,sans-serif;color:var(--ketchup)}
+.permit .menu{columns:1;margin:0;padding:0;list-style:none}.permit .menu li{display:flex;gap:6px}.permit .menu li span{flex:1;border-bottom:2px dotted #0005;transform:translateY(-5px)}
+.permit .approved{position:absolute;right:16px;top:58px;border:4px double #1f7a3a;color:#1f7a3a;padding:2px 10px;font:400 18px Bungee,sans-serif;transform:rotate(-14deg);opacity:.85}
+.roster{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);display:flex;gap:10px}
+.roster button{width:clamp(64px,8vw,92px);height:58px;border:3px solid #f6ecd655;border-top:8px solid var(--c);background:#140d18e6;color:var(--cream)!important;font:400 11px Bungee,sans-serif;line-height:1.1;padding:4px}
+.roster button.sel{border-color:var(--mustard);background:#ffc92822}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);font:400 46px Bungee,sans-serif;color:var(--mustard);width:64px;height:64px;text-shadow:0 3px 0 #000}
+.arrow.l{left:max(46vw,460px)}.arrow.r{right:24px}
+.go{position:absolute;right:28px;bottom:58px;padding:14px 26px;background:var(--mustard);color:var(--ink);font:400 22px Bungee,sans-serif;box-shadow:5px 5px 0 #000a;transform:rotate(-1deg)}
+.go[disabled]{opacity:.4}
+
+/* ---------- loadout: order tickets ---------- */
+.slots{position:absolute;right:28px;top:96px;display:flex;flex-direction:column;gap:10px;width:min(300px,30vw)}
+.slot{background:#0009;border:3px dashed #f6ecd666;padding:10px 12px;min-height:64px}
+.slot.full{border-style:solid;border-color:var(--mustard);background:#2a1410e6}
+.slot small{display:block;font:600 12px Rubik,sans-serif;letter-spacing:.08em;color:#f6ecd6aa}
+.slot b{font:400 18px Bungee,sans-serif;color:var(--mustard)}
+.tickets{position:absolute;left:28px;top:96px;width:min(560px,52vw);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ticket{position:relative;text-align:left;background:var(--cream);color:var(--ink);padding:14px 10px 10px;min-height:82px;font:13px/1.25 "Courier Prime",monospace;
+  -webkit-mask:radial-gradient(circle 5px at 8px 0,#0000 98%,#000) -8px 0/16px 100% repeat-x;mask:radial-gradient(circle 5px at 8px 0,#0000 98%,#000) -8px 0/16px 100% repeat-x;box-shadow:none;filter:drop-shadow(3px 4px 0 #0008)}
+.ticket .no{position:absolute;right:8px;top:8px;font-weight:700;opacity:.55}
+.ticket b{display:block;font:400 15px/1.1 Bungee,sans-serif;color:var(--ketchup);margin:2px 0 4px;padding-right:26px}
+.ticket .kind{font-weight:700;font-size:11px;letter-spacing:.06em}
+.ticket.picked{background:#ffe9a6}
+.ticket .pin{position:absolute;right:6px;bottom:6px;font:400 12px Bungee,sans-serif;color:#fff;background:var(--ketchup);padding:2px 6px;transform:rotate(-6deg)}
+.ticket.focus{outline:4px solid var(--mustard);outline-offset:2px}
+.blurb{position:absolute;left:28px;bottom:58px;width:min(560px,52vw);background:#000b;border-left:6px solid var(--mustard);padding:10px 14px;font-size:15px;min-height:52px}
+
+/* ---------- HUD ---------- */
+#hud .hp{position:absolute;left:18px;top:16px;width:min(360px,44vw);background:#140d18e6;border:3px solid var(--cream);box-shadow:5px 5px 0 #000a;padding:8px 12px 10px}
+#hud .hp .nm{display:flex;justify-content:space-between;align-items:baseline;font:400 16px Bungee,sans-serif}#hud .hp .nm span{font:600 13px Rubik,sans-serif;opacity:.8}
+.meter{position:relative;height:22px;background:#000;margin-top:6px;border:2px solid #0008;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#7ef0a8,#2fb865);transition:width .25s}
+.meter::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 2px),#000a calc(10% - 2px) 10%)}
+.meter.low i{background:linear-gradient(#ff8a7a,#d8352a);animation:blink .5s steps(2) infinite}
+.meter.mid i{background:linear-gradient(#ffe48a,#e8a020)}
+#hud .hp .pct{position:absolute;right:6px;top:0;z-index:1;font:400 15px/22px Bungee,sans-serif;text-shadow:0 1px 2px #000}
+#hud .wpn{position:absolute;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;width:min(300px,40vw)}
+.wslot{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;background:#140d18e6;border:3px solid var(--cream);box-shadow:5px 5px 0 #000a;padding:8px 10px}
+.wslot .nm{font:400 15px Bungee,sans-serif;color:var(--mustard)}
+.wslot .amt{font:400 22px Bungee,sans-serif}
+.wslot .bar{grid-column:2/4;height:8px;background:#000}.wslot .bar i{display:block;height:100%;background:var(--mustard);transition:width .15s}
+.wslot.empty{opacity:.55}.wslot.fire{border-color:var(--mustard)}
+.wslot.sig .nm{color:#ff9a8a}
+#hud .rivals{position:absolute;right:18px;top:16px;display:flex;flex-direction:column;gap:6px;width:min(250px,34vw)}
+.rv{display:grid;grid-template-columns:10px 1fr auto;gap:2px 8px;align-items:center;background:#140d18d9;padding:5px 8px;border-left:6px solid}
+.rv .n{font:600 13px Rubik,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv .k{font:400 14px Bungee,sans-serif}
+.rv .b{grid-column:1/4;height:4px;background:#000}.rv .b i{display:block;height:100%;background:var(--green)}
+.rv.dead{opacity:.45}.rv.me{background:#2a1a10e6}
+#hud .feed{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:min(560px,60vw)}
+#hud .feed div{background:#000a;padding:3px 12px;font:600 15px Rubik,sans-serif;text-align:center;border-radius:3px}
+#hud .feed div b{font-weight:800}
+#hud .big{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font:400 clamp(34px,6vw,72px)/1 Bungee,sans-serif;color:var(--mustard);text-shadow:0 4px 0 var(--ketchup),0 0 30px #000}
+#hud .big small{display:block;font:600 clamp(15px,2vw,20px) Rubik,sans-serif;color:var(--cream);text-shadow:0 1px 3px #000;margin-top:10px}
+#hud .report{position:absolute;left:18px;top:118px;width:min(250px,34vw);max-height:46vh;overflow:auto;background:#140d18d9;border:2px solid #f6ecd633;padding:8px 10px;font-size:13px}
+#hud .report h4{margin:0 0 4px;font:400 14px Bungee,sans-serif}
+#hud .report li{display:flex;justify-content:space-between;gap:6px;padding:1px 0}#hud .report ul{list-style:none;margin:0;padding:0}
+#hud .report .loose b,#hud .report .cracked b{color:var(--mustard)}#hud .report .gone{opacity:.6}#hud .report .gone b{color:#ff7a6a}#hud .report .ok b{color:var(--green)}
+#hud .report .log{color:var(--mustard);margin-top:6px}
+#hud .timer{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:400 18px Bungee,sans-serif;background:#000a;padding:4px 12px}
+#hud .flash{position:absolute;inset:0;background:radial-gradient(#0000 50%,#d8352a88);opacity:0;transition:opacity .3s}
+#hud .scr{position:absolute;left:18px;bottom:18px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
+
+/* ---------- pause / results ---------- */
+.board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-.6deg);width:min(560px,92vw);background:var(--paper);color:var(--ink);padding:22px 26px;box-shadow:10px 12px 0 #000a;font:15px/1.4 "Courier Prime",monospace}
+.board h2{margin:0 0 10px;font:400 34px Bungee,sans-serif;color:var(--ketchup)}
+.board .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.board .btns button{flex:1;min-width:140px;min-height:48px;background:var(--ink);color:var(--cream);font:400 16px Bungee,sans-serif;padding:8px 12px}
+.board table{width:100%;border-collapse:collapse}.board td,.board th{padding:4px 6px;text-align:left;border-bottom:1px dashed #0004}.board th{font-size:12px;letter-spacing:.06em}
+.board td.n{text-align:right;font-weight:700}
+.board .ctl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.board .ctl dt{font-weight:700;white-space:nowrap}.board .ctl dd{margin:0}
+.board .ctl dt.lit{background:var(--mustard)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:400 28px Bungee,sans-serif;color:var(--mustard);background:var(--night);z-index:20}
 @media (max-width:760px){
-  #report{top:auto;bottom:14px;right:14px;left:auto;width:min(200px,40vw);max-height:30vh}
-  #keys{display:none}
-  #tests{bottom:auto;top:132px;width:calc(60vw - 20px)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #top{width:calc(100vw - 28px)}
+  .permit{width:calc(100vw - 40px);max-height:46vh;top:86px}.arrow{display:none}.roster{bottom:70px}
+  .tickets{width:calc(100vw - 40px);grid-template-columns:repeat(2,minmax(0,1fr));max-height:50vh;overflow:auto}.slots{top:auto;bottom:120px;right:14px;width:46vw}.blurb{display:none}
+  #levels .cards{flex-direction:column;gap:12px;top:56%}.postcard{width:min(300px,80vw)}.postcard p{display:none}
+  #hud .report{display:none}.hints{display:none}
 }
-@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){#title .marquee::before,#title .marquee::after,#title .press,.meter.low i{animation:none}.postcard{transition:none}}
 </style></head><body>
-<div id="loading">Loading the lot…</div>
+<div id="loading">Heating the fryer…</div>
 <div id="stage"></div>
-<div class="pan" id="top">
-  <h1>El Jefe</h1><p class="sub">Test lot · break it on purpose</p>
-  <div class="row"><span>Integrity</span><b id="hpn">100%</b></div>
-  <div class="bar"><i id="hp"></i></div>
-</div>
-<div class="pan" id="tests">
-  <p class="lbl">Ram with a dumpster from the…</p>
-  <div class="grid"><button data-t="ram" data-side="front">Front</button><button data-t="ram" data-side="left">Left</button><button data-t="ram" data-side="right">Right</button><button data-t="ram" data-side="rear">Rear</button></div>
-  <div class="grid three"><button class="hot big" data-t="rocket">Rocket</button><button class="hot big" data-t="mine">Mine</button><button class="big" data-t="drop">Drop it</button></div>
-  <div class="force"><label for="force">Force</label><input id="force" type="range" min=".5" max="2" step=".1" value="1"><span id="fv">1.0×</span></div>
-  <div id="links"><button data-t="repair">Fresh truck</button><button id="camBtn">Chase camera</button><button id="arenaBtn">Arena (old)</button></div>
-</div>
-<div class="pan" id="report"><details open><summary>Damage report</summary>
-  <p id="pc"></p><ul id="parts"></ul><ul id="log"></ul></details></div>
-<p id="keys"><kbd>W A S D</kbd> drive · <kbd>Space</kbd> brake · <kbd>R</kbd> flip upright · <kbd>C</kbd> camera · drag to look around<br><kbd>1</kbd> ram front · <kbd>2</kbd> ram side · <kbd>3</kbd> rocket · <kbd>4</kbd> mine · <kbd>5</kbd> drop</p>
-<div id="arena" hidden><iframe id="arenaFrame" title="Fry Hard arena"></iframe><button id="arenaClose">Back to the test lot</button></div>
-<script type="module" src="/src/main.js"></script>
+
+<section class="screen" id="title">
+  <div class="marquee"><h1>FRY HARD</h1><p class="tag">a food truck demolition derby</p></div>
+  <div class="press"><span class="g-ok"></span> to start your engines</div>
+  <div class="menu hit"><button class="chip" data-nav id="tStart">Play</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
+  <div class="pad" id="padTitle"></div>
+</section>
+
+<section class="screen" id="levels">
+  <div class="plank">Pick your lot<small>Step 1 of 3 · where tonight's wreck happens</small></div>
+  <div class="cards hit" id="levelCards"></div>
+  <div class="extra hit"><a class="chip" data-nav href="testlot.html" id="lvTest">Test lot (crash bay)</a></div>
+  <div class="hints"><span><span class="g-ok"></span> pick</span><span><span class="g-back"></span> back</span></div>
+</section>
+
+<section class="screen" id="drivers">
+  <div class="plank">Pick your driver<small>Step 2 of 3 · every driver brings their own truck</small></div>
+  <article class="permit hit" id="permit"></article>
+  <button class="arrow l hit" data-nav id="dPrev" aria-label="Previous driver">‹</button><button class="arrow r hit" data-nav id="dNext" aria-label="Next driver">›</button>
+  <div class="roster hit" id="rosterBar"></div>
+  <button class="go hit" data-nav id="dGo">This one</button>
+  <div class="hints"><span><span class="g-lr"></span> switch</span><span><span class="g-ok"></span> choose</span><span><span class="g-back"></span> back</span></div>
+</section>
+
+<section class="screen" id="loadout">
+  <div class="plank">Bolt on two weapons<small>Step 3 of 3 · <span id="loWho"></span></small></div>
+  <div class="tickets hit" id="tickets"></div>
+  <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div></div>
+  <div class="blurb" id="blurb"></div>
+  <button class="go hit" data-nav id="lGo" disabled>Fire it up</button>
+  <div class="hints"><span><span class="g-ok"></span> bolt on / take off</span><span><span class="g-y"></span> surprise me</span><span><span class="g-start"></span> fire it up</span><span><span class="g-back"></span> back</span></div>
+</section>
+
+<section class="screen" id="hud">
+  <div class="flash" id="hFlash"></div>
+  <div class="hp"><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div></div>
+  <div class="report" id="hReport"></div>
+  <div class="feed" id="hFeed"></div>
+  <div class="rivals" id="hRivals"></div>
+  <div class="big" id="hBig"></div>
+  <div class="scr" id="hScore"></div>
+  <div class="timer" id="hTimer"></div>
+  <div class="wpn" id="hWpn"></div>
+</section>
+
+<section class="screen" id="pause"><div class="board hit">
+  <h2>Paused</h2><dl class="ctl" id="ctlList"></dl>
+  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pQuit">Quit to menu</button></div>
+</div></section>
+
+<section class="screen" id="controls"><div class="board hit">
+  <h2>Controls</h2><p id="ctlPad" style="margin:0 0 10px"></p><dl class="ctl" id="ctlLive"></dl>
+  <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch / Switch 2 Pro controllers over USB or Bluetooth.</p>
+  <div class="btns"><button data-nav id="cBack">Back</button></div>
+</div></section>
+
+<section class="screen" id="results"><div class="board hit">
+  <h2 id="rTitle">Results</h2><p id="rLine" style="margin:0 0 10px"></p>
+  <table><thead><tr><th>Truck</th><th>Wrecks</th><th>Wrecked</th><th>Score</th></tr></thead><tbody id="rBody"></tbody></table>
+  <div class="btns"><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
+</div></section>
+
+<script type="module" src="/src/app.js"></script>
 </body></html>

@@ -1,0 +1,229 @@
+// One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { FX, sfx } from './fx.js';
+import { Truck } from './truck.js';
+import { Loadout, updateShots, updateMines } from './weapons.js';
+import { Pickups } from './pickups.js';
+import { Bot } from './bot.js';
+
+const DEBRIS = 8; // collision group for anything that fell off something
+
+export class Game {
+  constructor({ level, player, rivals = [], camera, fragLimit = 5, timeLimit = 300 }) {
+    this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
+    const S = (this.S = new THREE.Scene());
+    const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
+    W.broadphase = new CANNON.SAPBroadphase(W); W.allowSleep = true; W.solver.iterations = 10;
+    const mats = (this.mats = { ground: new CANNON.Material('ground'), chassis: new CANNON.Material('chassis'), debris: new CANNON.Material('debris'), prop: new CANNON.Material('prop') });
+    W.defaultContactMaterial.friction = .4;
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.chassis, { friction: .25, restitution: .05 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.debris, { friction: .55, restitution: .3 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.prop, { friction: .5, restitution: .15 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.chassis, { friction: .2, restitution: .2 }));
+    const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
+    floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
+
+    this.fx = new FX(S, 0);
+    this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = [];
+    this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
+    this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
+    level.build(this);
+    this.pickups = new Pickups(this, this.pickupSpots);
+
+    this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
+    this.player = this.fighters[0];
+    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) f.bot = new Bot(this, f); }
+  }
+  get truck() { return this.player.truck; }
+  get weapons() { return this.player.loadout; }
+  get trucks() { return this.fighters.map(f => f.truck).filter(Boolean); }
+  get score() { return this.player.score; }
+
+  // ---------- building helpers used by levels and props ----------
+  add(obj) { this.S.add(obj); return obj; }
+  // static collider made of boxes: [[hx,hy,hz, offsetVec3?, quat?], ...], placed at obj's transform
+  solid(obj, boxes, opts = {}) {
+    if (obj && !obj.parent) this.S.add(obj);
+    const b = new CANNON.Body({ mass: 0, material: opts.material || this.mats.ground });
+    for (const [hx, hy, hz, off, q] of boxes) b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), off ? new CANNON.Vec3(off.x, off.y, off.z) : undefined, q ? new CANNON.Quaternion(q.x, q.y, q.z, q.w) : undefined);
+    const p = opts.pos || obj.position, q = opts.quat || obj.quaternion;
+    b.position.set(p.x, p.y, p.z); b.quaternion.set(q.x, q.y, q.z, q.w); b.userData = { ...(opts.userData || {}) };
+    this.W.addBody(b); return b;
+  }
+  // a wedge you can drive up: length along local +z rising to height h at the far end
+  ramp(x, z, yaw, len, wid, h, mat) {
+    const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .4;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(wid, t, L), mat); m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; this.S.add(g);
+    m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); g.add(m);
+    g.updateMatrixWorld(); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
+    this.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq }); return g;
+  }
+  dynamic(obj, body, extra = {}) {
+    if (!obj.parent) this.S.add(obj); this.W.addBody(body);
+    const d = { obj, body, ...extra }; this.dyn.push(d); return d;
+  }
+  onDebris = (obj, body) => {
+    if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
+    obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+    this.debris.push({ obj, body, born: this.time });
+    if (this.debris.length > 160) this.removeDebris(this.debris[0]);
+  };
+  removeDebris(d) { const i = this.debris.indexOf(d); if (i >= 0) this.debris.splice(i, 1); this.S.remove(d.obj); this.W.removeBody(d.body); }
+  onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };
+
+  // ---------- fighters ----------
+  spawnPoint(f, initial) {
+    const list = this.spawns || [this.spawn];
+    if (initial) return list[(this.spawnOrder || [0, 1, 2, 3])[f.index % 4] % list.length];
+    let best = list[0], bs = -Infinity;
+    for (const sp of list) { // far from other trucks, little junk lying around
+      let near = Infinity; for (const t of this.trucks) if (t !== f.truck && !t.dead) near = Math.min(near, Math.hypot(t.body.position.x - sp.pos.x, t.body.position.z - sp.pos.z));
+      let junk = 0; for (const d of this.debris) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 7) junk++;
+      const s = Math.min(near, 60) - junk * 4 + Math.random() * 6; if (s > bs) { bs = s; best = sp; }
+    }
+    return best;
+  }
+  spawnFighter(f, initial = false) {
+    if (f.truck) { this.wrecks.push({ truck: f.truck, t: 18 }); f.truck.isPlayer = false; } // the old wreck stays where it died for a while, smoking
+    const sp = this.spawnPoint(f, initial);
+    // clear any loose junk from the landing spot so it can't flip the truck
+    for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
+    const c = f.char;
+    const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(initial ? 1.4 : 3.2),
+      spots: f.isPlayer, name: c.truck, engine: c.engine, grip: c.grip });
+    t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
+    t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
+    t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
+    t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position;
+    t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
+    t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
+    if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
+    f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null;
+  }
+  wrecked(f, killer) {
+    f.deaths++; f.respawnAt = this.time + 4.5;
+    const name = f.char.truck;
+    if (killer && killer !== f) {
+      killer.kills++; killer.score += 1000;
+      this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
+      if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase()); this.rumble?.(1, 400); }
+      if (killer.kills >= this.fragLimit) this.end(killer);
+    } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
+    if (f.isPlayer) this.rumble?.(1, 600);
+  }
+  end(winner) { if (this.over) return; this.over = { winner, at: this.time }; }
+
+  // ---------- explosions hit everything ----------
+  blastAt(p, power, src, by) {
+    this.fx.explode(p, power, this.cam.position);
+    for (const t of this.trucks) t.blast(p, power, 6, by);
+    for (const w of this.wrecks) w.truck.blast(p, power, 6);
+    const R = 8 * power, P = new CANNON.Vec3(p.x, p.y, p.z);
+    for (const d of [...this.dyn, ...this.debris]) {
+      const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
+      const dist = b.position.distanceTo(P); if (dist > R) continue;
+      const dir = b.position.vsub(P); dir.normalize(); dir.y = Math.max(dir.y, .5);
+      b.wakeUp(); b.applyImpulse(dir.scale(b.mass * 15 * power * (1 - dist / R)));
+      b.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 8, (Math.random() - .5) * 8);
+    }
+    for (const br of this.breakables) {
+      if (br.broken || br === src) continue;
+      const c = br.center(), dist = c.distanceTo(p); if (dist > R + br.size) continue;
+      const f = Math.max(0, 1 - Math.max(0, dist - br.size) / R);
+      br.hit(p.clone().lerp(c, .5), c.clone().sub(p).normalize(), 70 * power * f, power * f * 1.5, 'blast');
+      br.scorch(p, 1.5 + power, .8 * f);
+    }
+    for (const m of this.mines) if (m.pos.distanceTo(p) < 4 * power) m.t = Math.min(m.t, .15);
+    const pd = this.truck.body.position.distanceTo(P); if (pd < 20) this.rumble?.(Math.min(1, power * (1 - pd / 20)), 250);
+  }
+  // everything a weapon can hurt, minus the one shooting
+  hittables(except) {
+    const out = this.breakables.filter(b => !b.broken);
+    for (const t of this.trucks) if (t !== except && !t.dead && !(t.ghost > 0)) out.push(t);
+    return out;
+  }
+  rayTargets(except) {
+    if (this._rtT !== this.time) { this._rtT = this.time; const a = (this._rt = []); for (const b of this.breakables) if (!b.broken) for (const m of b.rayMeshes) a.push(m); for (const t of this.trucks) if (!t.dead) for (const m of t.rayMeshes) a.push(m); }
+    return except ? this._rt.filter(m => m.userData.truck !== except) : this._rt;
+  }
+  nearestFighter(p) { let best = null, bd = Infinity; for (const f of this.fighters) if (f.truck && !f.truck.dead) { const d = f.truck.center().distanceTo(p); if (d < bd) { bd = d; best = f; } } return best; }
+
+  addScore(pts, what, at) {
+    if (at && this.nearestFighter(at) !== this.player) return; // only your own wreckage counts
+    this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
+    const mult = Math.min(5, this.combo.n), total = pts * mult;
+    this.player.score += total;
+    this.feed.unshift({ s: pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what, t: 2.6 });
+    this.feed.length = Math.min(this.feed.length, 5);
+  }
+  say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
+  shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
+
+  // ---------- frame ----------
+  update(dt, input) {
+    this.time += dt;
+    for (const f of this.fighters) {
+      const t = f.truck, inp = f.isPlayer ? input : f.bot.think(dt);
+      t.drive(inp.throttle, inp.steer, inp.brake, dt);
+      if (f.isPlayer && inp.flip && !this.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) t.flip();
+      f.loadout.update(dt, inp);
+      if (f.isPlayer) this.prevFlip = inp.flip;
+    }
+    this.W.step(1 / 60, dt, input.substeps || 4);
+    for (const t of this.trucks) t.update(dt);
+    for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
+    for (let i = this.dyn.length - 1; i >= 0; i--) {
+      const d = this.dyn[i]; if (d.body.type === CANNON.Body.STATIC) continue;
+      d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion);
+      if (d.life != null && (d.life -= dt) <= 0) { this.S.remove(d.obj); this.W.removeBody(d.body); this.dyn.splice(i, 1); }
+    }
+    for (const d of this.debris) { d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion); }
+    updateShots(this, dt); updateMines(this, dt);
+    for (const b of this.breakables) b.update(dt);
+    this.pickups.update(dt);
+    this.updateGeysers(dt);
+    this.fx.update(dt);
+    if ((this.combo.t -= dt) < 0) this.combo.t = 0;
+    for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
+    for (const f of this.fighters) { this.boundary(f); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
+    if (!this.over && this.time >= this.timeLimit) this.end([...this.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score)[0]);
+    this.level.update?.(this, dt);
+  }
+  // drive past the edge and you get turned around
+  boundary(f) {
+    const t = f.truck; if (t.dead) return;
+    const b = t.body, B = this.bounds, p = b.position;
+    if (Math.abs(p.x) < B.x && Math.abs(p.z) < B.z) return;
+    if (f.turnT && this.time - f.turnT < .6) return;
+    f.turnT = this.time;
+    p.x = Math.max(-B.x + 2, Math.min(B.x - 2, p.x)); p.z = Math.max(-B.z + 2, Math.min(B.z - 2, p.z));
+    const yaw = Math.atan2(-p.x, -p.z), sp = Math.min(12, b.velocity.length());
+    b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.angularVelocity.setZero();
+    b.velocity.set(Math.sin(yaw) * sp, Math.max(0, b.velocity.y), Math.cos(yaw) * sp);
+    if (f.isPlayer) { this.say('Wrong way, partner. Turned you around.'); sfx.horn(); this.flash = .5; }
+  }
+  geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(); }
+  updateGeysers(dt) {
+    for (let i = this.geysers.length - 1; i >= 0; i--) {
+      const g = this.geysers[i]; g.t += dt; const k = Math.max(0, Math.min(1, (g.life - g.t) / 4));
+      if (g.t > g.life) { this.geysers.splice(i, 1); continue; }
+      for (let n = 0; n < 6; n++) this.fx.emit('water', g.pos.clone().add(new THREE.Vector3((Math.random() - .5) * .3, .3, (Math.random() - .5) * .3)),
+        { vel: new THREE.Vector3((Math.random() - .5) * 3, 14 + Math.random() * 5 * k, (Math.random() - .5) * 3).multiplyScalar(.4 + .6 * k), size: .35, grow: .9, life: 1.6 });
+      if (Math.random() < dt * 3) sfx.hiss();
+      // the column of water shoves anything standing in it upward, and puts out burning trucks
+      for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
+        const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
+        const dx = b.position.x - g.pos.x, dz = b.position.z - g.pos.z;
+        if (dx * dx + dz * dz < 2.2 && b.position.y < 9) { b.wakeUp(); b.applyForce(new CANNON.Vec3(dx * b.mass * 3, b.mass * 26 * k, dz * b.mass * 3)); }
+      }
+      for (const t of this.trucks) if (t.burnT > 0 && t.center().distanceTo(g.pos) < 4) t.burnT = 0;
+    }
+  }
+
+  dispose() {
+    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.dispose(); }); });
+  }
+}

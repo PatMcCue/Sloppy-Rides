@@ -1,0 +1,185 @@
+// Shared pieces for building a truck in code: paint jobs, sign lettering, and the standard set of
+// breakable parts (glass, doors, bumpers, lights, mirrors, plates, flaps, wheels, exhaust).
+// Each truck file builds its own body and personality on top of these.
+// Conventions: +z is forward, +x is the driver's left, y up, metres. Wheels hang at y = -.25.
+import * as THREE from 'three';
+import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
+
+export { toon, chrome, paint, addOutline, panelBox };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// seeded random so every truck's grime is the same every time
+export function seeded(seed) { let s = (seed * 9973) % 2147483647 || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
+// Paint job: base colour, optional skirt and stripes, then road grime, chips, rust and scratches.
+export function livery(g, w, h, o) {
+  const r = seeded(o.seed || 1);
+  g.fillStyle = o.base; g.fillRect(0, 0, w, h);
+  if (o.skirt) { g.fillStyle = o.skirt; g.fillRect(0, h * (o.skirtAt || .8), w, h); }
+  for (const [c, y, t] of o.stripes || []) { g.fillStyle = c; g.fillRect(0, h * y, w, h * t); }
+  o.art?.(g, w, h, r);
+  const grime = o.grime ?? 1;
+  for (let i = 0; i < 700 * grime; i++) { const y = h * (1 - r() ** 2.2); g.fillStyle = `rgba(30,25,15,${(.05 + r() * .12 * (y / h)) * Math.min(1, grime)})`; g.fillRect(r() * w, y, 1 + r() * 4, 1 + r() * 3); }
+  for (let i = 0; i < 14 * grime; i++) { g.fillStyle = `rgba(${120 + r() * 40},${60 + r() * 20},20,.5)`; g.beginPath(); g.arc(r() * w, h * (.3 + r() * .7), 1.5 + r() * 4, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
+  for (let i = 0; i < 10 * grime; i++) { const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20 + r() * 60, y + (r() - .5) * 8); g.stroke(); }
+}
+// Lettering with a fat outline, like hand-painted sign work
+export function letter(g, text, x, y, size, fill, stroke, o = {}) {
+  g.save(); g.translate(x, y); if (o.rot) g.rotate(o.rot);
+  g.font = `${o.weight || 900} ${size}px ${o.font || 'Bungee, Impact, "Arial Black", sans-serif'}`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle';
+  if (o.shadow) { g.fillStyle = o.shadow; g.fillText(text, size * .06, size * .08); }
+  if (stroke) { g.lineJoin = 'round'; g.lineWidth = size * (o.sw || .14); g.strokeStyle = stroke; g.strokeText(text, 0, 0); }
+  g.fillStyle = fill; g.fillText(text, 0, 0); g.restore();
+}
+// Text along an arc (for round logos)
+export function arcText(g, text, cx, cy, rad, size, fill, stroke, start = -Math.PI / 2, font) {
+  g.save(); g.font = `900 ${size}px ${font || 'Bungee, Impact, sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const total = [...text].reduce((a, ch) => a + g.measureText(ch).width, 0); let a = start - total / rad / 2;
+  for (const ch of text) { const cw = g.measureText(ch).width; a += cw / rad / 2; g.save(); g.translate(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); g.rotate(a + Math.PI / 2);
+    if (stroke) { g.lineWidth = size * .16; g.strokeStyle = stroke; g.lineJoin = 'round'; g.strokeText(ch, 0, 0); } g.fillStyle = fill; g.fillText(ch, 0, 0); g.restore(); a += cw / rad / 2; }
+  g.restore();
+}
+// A menu board: title, items with dotted leaders and prices
+export function menuBoard(g, x, y, w, h, o) {
+  g.save(); g.fillStyle = o.bg; g.fillRect(x, y, w, h); g.strokeStyle = o.frame; g.lineWidth = o.frameW || 8; g.strokeRect(x, y, w, h);
+  letter(g, o.title, x + w / 2, y + o.titleSize * .8, o.titleSize, o.titleColor, o.titleStroke);
+  const lh = (h - o.titleSize * 1.6) / o.items.length, fs = Math.min(lh * .55, o.itemSize || 28);
+  o.items.forEach(([name, price], i) => {
+    const yy = y + o.titleSize * 1.6 + lh * (i + .5);
+    g.font = `700 ${fs}px ${o.font || 'Rubik, Arial, sans-serif'}`; g.textBaseline = 'middle'; g.fillStyle = o.ink;
+    g.textAlign = 'left'; g.fillText(name, x + 18, yy); g.textAlign = 'right'; g.fillText(price, x + w - 18, yy);
+    const nw = g.measureText(name).width, pw = g.measureText(price).width; g.fillStyle = o.dots || o.ink;
+    for (let dx = x + 26 + nw; dx < x + w - 26 - pw; dx += 9) g.fillRect(dx, yy + fs * .3, 2.5, 2.5);
+  });
+  g.restore();
+}
+// Dark wheel-arch cut-out painted on a side panel. u = 0..1 along the panel.
+export function arch(g, x, h, r, rim = '#111') { g.fillStyle = '#0d0d0d'; g.beginPath(); g.arc(x, h, r, Math.PI, 0); g.fill(); g.strokeStyle = rim; g.lineWidth = 6; g.stroke(); }
+// u coordinate of a z position on a box side. side +1 = +x face, -1 = -x face.
+export const ux = (z, cz, half, side) => side > 0 ? (half - (z - cz)) / (2 * half) : ((z - cz) + half) / (2 * half);
+
+export function vehicle() {
+  const root = new THREE.Group(), panels = [], parts = [], wheels = [], lights = [];
+  // part(): a named breakable piece, hung on a pivot so it can swing loose before it rips off
+  const part = (name, label, obj, o) => {
+    const piv = new THREE.Group(); piv.name = name;
+    const pivotAt = o.pivot || obj.position.clone();
+    piv.position.copy(pivotAt); obj.position.sub(pivotAt); piv.add(obj); root.add(piv);
+    obj.traverse(m => { if (m.isMesh && !m.userData.outline) m.castShadow = true; });
+    const p = { name, label, root: piv, hp: o.hp, max: o.hp, mass: o.mass || 5, anchor: (o.anchor || pivotAt).clone(), base: piv.position.clone(),
+      loose: 0, swing: o.swing || null, glass: o.glass, light: o.light, explosive: o.explosive, state: 'ok' };
+    parts.push(p); return p;
+  };
+  const panel = m => { root.add(m); panels.push(m); return m; };
+  return { root, panels, parts, wheels, lights, part, panel };
+}
+
+const glassMat = () => new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, envMapIntensity: 1.4 });
+export function windshield(v, w, h, pos, tilt = -.08, name = 'windshield', label = 'Windshield') {
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), glassMat()); ws.position.copy(pos); ws.rotation.x = tilt;
+  return v.part(name, label, ws, { hp: 22, mass: 8, glass: true });
+}
+export function rearWindow(v, w, h, pos) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), glassMat()); m.position.copy(pos);
+  return v.part('rearGlass', 'Rear window', m, { hp: 16, mass: 5, glass: true });
+}
+// Cab doors that swing open on the front hinge, then tear off. tex(side) paints each door.
+export function doors(v, { x, y, z, len, h, tex }) {
+  for (const s of [1, -1]) {
+    const door = panelBox(.05, h, len, [1, 6, 6], toon('#fff', { map: tex(s), vc: true }));
+    door.position.set(s * x, y, z); if (s < 0) door.rotation.y = Math.PI;
+    v.part(s > 0 ? 'doorL' : 'doorR', s > 0 ? 'Left door' : 'Right door', door, { hp: 45, mass: 22, pivot: V(s * x, y, z + len / 2), swing: { axis: 'y', angle: -s * 1.1 } });
+  }
+}
+export function doorTex(liveryFn, o = {}) {
+  return s => paint(256, 272, (g, w, h) => {
+    liveryFn(g, w, h, 29 + s); g.fillStyle = '#0d1b24'; g.fillRect(w * .08, h * .06, w * .84, h * (o.glassH || .42));
+    if (o.decal) o.decal(g, w, h, s);
+    g.strokeStyle = o.seam || 'rgba(0,0,0,.45)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#ccc'; g.fillRect(s > 0 ? w * .7 : w * .1, h * .55, w * .2, h * .04);
+  });
+}
+export function bumpers(v, zF, zR, y, w, mat = chrome(), depth = .24) {
+  for (const [nm, lb, z] of [['bumperF', 'Front bumper', zF], ['bumperR', 'Rear bumper', zR]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, .22, depth), mat); b.position.set(0, y, z); addOutline(b);
+    v.part(nm, lb, b, { hp: 45, mass: 25, pivot: V(w / 2 - .1, y, z), swing: { axis: 'z', angle: .45 } });
+  }
+}
+// Headlights: real spotlights that go dark when smashed (spots: false for rivals, to keep it fast)
+export function headlights(v, x, y, z, { spots = true, r = .15, square = false } = {}) {
+  for (const s of [1, -1]) {
+    const h = new THREE.Group(); h.position.set(s * x, y, z);
+    const lensMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 });
+    const lens = new THREE.Mesh(square ? new THREE.BoxGeometry(r * 2.2, r * 1.4, .06) : new THREE.CylinderGeometry(r, r, .06, 20).rotateX(Math.PI / 2), lensMat);
+    const ring = new THREE.Mesh(square ? new THREE.BoxGeometry(r * 2.5, r * 1.7, .04) : new THREE.TorusGeometry(r + .01, .025, 8, 20), chrome()); ring.position.z = -.02; h.add(lens, ring);
+    let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); v.lights.push(L); }
+    v.part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
+  }
+}
+export function taillights(v, x, y, z, w = .26, h = .36, round = false) {
+  for (const s of [1, -1]) {
+    const m = new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1a1a', emissiveIntensity: 2 });
+    const t = new THREE.Mesh(round ? new THREE.CylinderGeometry(w / 2, w / 2, .05, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, .05), m);
+    t.position.set(s * x, y, z);
+    v.part(s > 0 ? 'tailL' : 'tailR', s > 0 ? 'Left taillight' : 'Right taillight', t, { hp: 10, mass: 2, glass: true });
+  }
+}
+export function mirrors(v, x, y, z) {
+  for (const s of [1, -1]) {
+    const m = new THREE.Group(); m.position.set(s * x, y, z);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .32).rotateZ(Math.PI / 2), chrome()); arm.position.x = s * .16;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(.06, .32, .2), toon('#111')); glass.position.x = s * .34; m.add(arm, glass);
+    v.part(s > 0 ? 'mirrorL' : 'mirrorR', s > 0 ? 'Left mirror' : 'Right mirror', m, { hp: 10, mass: 4 });
+  }
+}
+export function plate(v, text, z, y, { ink = '#1b3a8a', bg = '#f6f1e2', state = '' } = {}) {
+  const t = paint(256, 128, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.font = '900 58px "Arial Black", Impact, sans-serif'; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 8);
+    if (state) { g.font = '700 18px Rubik, Arial, sans-serif'; g.fillText(state, w / 2, 22); }
+  });
+  const gray = toon('#ccc'), p = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .02), [gray, gray, gray, gray, toon('#fff', { map: t }), gray]);
+  p.rotation.y = Math.PI; p.position.set(0, y, z);
+  v.part('plate', 'License plate', p, { hp: 8, mass: 1, pivot: V(0, y + .1, z), swing: { axis: 'x', angle: .6 } });
+}
+export function flaps(v, x, y, z, art) {
+  for (const s of [1, -1]) {
+    const t = paint(64, 96, (g, w, h) => { g.fillStyle = '#151515'; g.fillRect(0, 0, w, h); art?.(g, w, h); });
+    const f = new THREE.Mesh(new THREE.BoxGeometry(.04, .42, .38), toon('#fff', { map: t })); f.position.set(s * x, y, z);
+    v.part(s > 0 ? 'flapL' : 'flapR', s > 0 ? 'Left mud flap' : 'Right mud flap', f, { hp: 8, mass: 2 });
+  }
+}
+export function exhaust(v, x, y, z, len = 1.7, label = 'Exhaust stack') {
+  const ex = new THREE.Group(); ex.position.set(x, y, z);
+  ex.add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, len, 14), chrome()));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.11, .09, .14, 14), toon('#222')); cap.position.y = len / 2 + .03; ex.add(cap);
+  const p = v.part('exhaust', label, ex, { hp: 30, mass: 10, pivot: V(x, y - len / 2, z), swing: { axis: 'z', angle: -.6 * Math.sign(x || 1) } });
+  p.smokeAt = V(0, len, 0); return p;
+}
+// Wheels: tyre with tread blocks, rim, hubcap (pops off first). style: 'steel' | 'mag' | 'white' | 'spoke'
+export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style = 'steel', tire = '#1c1c1c' } = {}) {
+  const tireMat = toon(tire), rimMat = toon(rim);
+  for (const [x, z] of list) {
+    const g = new THREE.Group(); v.root.add(g); const sx = Math.sign(x);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wdt, 28).rotateZ(Math.PI / 2), tireMat); t.castShadow = true; addOutline(t, .015); g.add(t);
+    const n = Math.round(r * 30);
+    for (let k = 0; k < n; k++) { const tb = new THREE.Mesh(new THREE.BoxGeometry(wdt - .02, .05, .12 * r / .47), tireMat); const a = k / n * Math.PI * 2; tb.position.set(0, Math.cos(a) * r, Math.sin(a) * r); tb.rotation.x = a; g.add(tb); }
+    if (style === 'white') { const wall = new THREE.Mesh(new THREE.TorusGeometry(r * .7, r * .1, 6, 24).rotateY(Math.PI / 2), toon('#f4efe4')); wall.position.x = sx * (wdt / 2 + .005); g.add(wall); }
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .58, r * .58, wdt + .02, 20).rotateZ(Math.PI / 2), rimMat));
+    const hc = new THREE.Group(); hc.position.x = sx * (wdt / 2 + .02);
+    if (style === 'mag' || style === 'spoke') {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * .5, r * .46, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.add(disc);
+      const sp = style === 'spoke' ? 10 : 5;
+      for (let k = 0; k < sp; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.03, r * .9, style === 'spoke' ? .03 : .08), toon(style === 'spoke' ? '#c8ccd0' : '#2a2a2a')); s.rotation.x = k / sp * Math.PI; s.position.x = sx * .025; hc.add(s); }
+    } else {
+      hc.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .47, r * .43, .04, 20).rotateZ(Math.PI / 2), chrome()));
+      for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(sx * .02, Math.cos(a) * r * .26, Math.sin(a) * r * .26); hc.add(nut); }
+    }
+    const hub = new THREE.Group(); hub.add(hc); g.add(hub);
+    v.wheels.push({ group: g, pos: V(x, -.25, z), hubcap: hub, r });
+  }
+}
+// Roof-mounted thing on posts (the signature "hat" every truck wears)
+export function posts(group, pts, h, mat = chrome()) { for (const [x, z] of pts) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, h), mat); p.position.set(x, -h / 2, z); group.add(p); } }
+// An outlined mesh, quick
+export function om(geo, mat, x = 0, y = 0, z = 0, ow = .02) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; if (ow) addOutline(m, ow); return m; }
