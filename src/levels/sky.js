@@ -49,7 +49,9 @@ function cloudTex(lit, shade, rim, seed) {
   return paint(512, 256, (c, w, h) => {
     const puffs = []; const n = 7 + (seed % 4);
     for (let i = 0; i < n; i++) { const u = i / (n - 1); puffs.push([w * (.12 + u * .76) + rnd(-12, 12), h * (.62 - Math.sin(u * Math.PI) * rnd(.18, .3)), rnd(34, 62) * (1 - Math.abs(u - .5) * .6)]); }
-    const blob = (dx, dy, grow) => { c.beginPath(); for (const [x, y, r] of puffs) { c.moveTo(x + dx + r + grow, y + dy); c.arc(x + dx, y + dy, r + grow, 0, 7); } c.rect(w * .12 + dx, h * .62 + dy - 4, w * .76, 26 + grow); };
+    // a scalloped belly instead of a flat base, so a cloud half off the top of the screen still reads as a cloud
+    const base = []; for (let k = 0; k < 9; k++) { const u = k / 8; base.push([w * (.16 + u * .68), h * (.66 + Math.sin(k * 2.3 + seed) * .03), 20 + Math.sin(u * Math.PI) * 14 + ((k * 7 + seed) % 5) * 2]); }
+    const blob = (dx, dy, grow) => { c.beginPath(); for (const [x, y, r] of [...puffs, ...base]) { c.moveTo(x + dx + r + grow, y + dy); c.arc(x + dx, y + dy, r + grow, 0, 7); } };
     c.fillStyle = 'rgba(20,16,40,.35)'; blob(0, 0, 3); c.fill();          // ink line
     c.fillStyle = shade; blob(0, 0, 0); c.fill();                           // belly
     c.save(); blob(0, 0, 0); c.clip();

@@ -54,7 +54,7 @@ export const lake = {
   blurb: 'The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Splinter the fish shacks, jump the pressure ridge, score on the hockey rink, and stay away from the fish-fry propane.',
   build(g) {
     const S = g.S; g.smokers = [];
-    S.background = new THREE.Color('#c8d4e4'); S.fog = new THREE.Fog('#d0dae8', 50, 230);
+    S.background = new THREE.Color('#c8d4e4'); S.fog = new THREE.Fog('#c2cddc', 80, 290);
     sky(g, { top: '#7a90b0', top2: '#9aaccc', mid: '#c8d4e4', bot: '#dde4ee', ground: '#d0dae8', dir: V(.2, .55, -.8), body: 'sun', bodySize: 34, bodyColor: '#f4f0e8', glowInner: 'rgba(255,255,250,.6)', glowOuter: 'rgba(220,230,255,.2)',
       clouds: { n: 44, lit: '#f4f6fa', shade: '#a8b4c8', rim: null, el: [.03, .5], opacity: .95, drift: .006 }, birds: 'crows' });
     g.add(new THREE.HemisphereLight('#dfe8ff', '#8a9ab0', 1.5));
