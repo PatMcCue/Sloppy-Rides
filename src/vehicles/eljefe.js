@@ -2,6 +2,7 @@
 // same shape ({root, panels, parts, wheels, lights, fireAt}) can replace it, including a .glb
 // loaded with GLTFLoader whose nodes follow the naming in MODELS.md.
 import * as THREE from 'three';
+import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
 import { menuBoard } from './vkit.js';
 
@@ -234,6 +235,7 @@ export function buildElJefe({ spots = true } = {}) {
     const hc = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.position.x = Math.sign(x) * .21;
     for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(Math.sign(x) * .02, Math.cos(a) * .12, Math.sin(a) * .12); hc.add(nut); }
     const hub = new THREE.Group(); hub.add(hc); g.add(hub);
+    bake(hub); bake(g, { keep: [hub] });
     wheels.push({ group: g, pos: new THREE.Vector3(x, -.25, z), hubcap: hub, r: .47 });
   });
 

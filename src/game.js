@@ -1,5 +1,6 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import * as THREE from 'three';
+import { bake } from './bake.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
@@ -28,7 +29,10 @@ export class Game {
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
+    const pre = new Set(S.children);
     level.build(this);
+    // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
+    this.bakeStats = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.pickups = new Pickups(this, this.pickupSpots);
 
     this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
@@ -70,7 +74,7 @@ export class Game {
     if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
     obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
-    if (this.debris.length > 160) this.removeDebris(this.debris[0]);
+    if (this.debris.length > 110) this.removeDebris(this.debris[0]);
   };
   removeDebris(d) { const i = this.debris.indexOf(d); if (i >= 0) this.debris.splice(i, 1); this.S.remove(d.obj); this.W.removeBody(d.body); }
   onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };

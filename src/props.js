@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, panelBox } from './kit.js';
 import { sfx } from './fx.js';
+import { bake } from './bake.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TX = {}; // textures are made once and shared
@@ -18,6 +19,7 @@ function rust(g, w, h, n = 30) { for (let i = 0; i < n; i++) { g.fillStyle = `rg
 export class Breakable {
   constructor(game, o) {
     Object.assign(this, { game, hp: 100, points: 0, deform: [], explosive: 0, burn: false, size: 1, dentScale: 1, name: 'Thing', toughness: 1 }, o);
+    bake(this.obj, { keep: o.keep || [] }); // fewer draw calls; parts that come off are kept whole
     this.max = this.hp; this.broken = false; this.burning = false; this.cool = new Map(); this.mass = o.body?.mass || o.release?.mass || 0;
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
@@ -124,7 +126,7 @@ export function hydrant(g, x, z) {
   const front = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .14, 12).rotateX(Math.PI / 2), red); front.position.set(0, .42, .2); top.add(barrel, dome, nut, front);
   grp.add(base, top); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = g.solid(null, [[.22, .45, .22]], { pos: V(x, .45, z), quat: new THREE.Quaternion() });
-  return new Breakable(g, { obj: grp, body: b, hp: 14, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
+  return new Breakable(g, { obj: grp, body: b, keep: [top], hp: 14, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
     onBreak(br) {
       // the top half flies off and the main lets go
       grp.remove(top); top.position.set(x, .2, z); const tb = new CANNON.Body({ mass: 25, material: g.mats.debris });
@@ -182,7 +184,7 @@ export function trashCan(g, x, z) {
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .08, 16), toon('#6b766d')); lid.position.y = .54; const handle = new THREE.Mesh(new THREE.TorusGeometry(.08, .02, 6, 12, Math.PI), toon('#444')); handle.position.y = .58; lid.add(handle);
   grp.add(can, lid);
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.34, .3, 1, 10)); b.position.set(x, .5, z); b.allowSleep = true; g.dynamic(grp, b);
-  return new Breakable(g, { obj: grp, body: b, deform: [can], hp: 30, name: 'Trash can', points: 10, size: .5, toughness: .6,
+  return new Breakable(g, { obj: grp, body: b, deform: [can], keep: [lid], hp: 30, name: 'Trash can', points: 10, size: .5, toughness: .6,
     onBreak() { // lid pops off and garbage goes everywhere
       grp.remove(lid); lid.position.copy(grp.position).add(V(0, .6, 0)); const lb = new CANNON.Body({ mass: 2, material: g.mats.debris }); lb.addShape(new CANNON.Cylinder(.37, .37, .08, 8)); lb.position.copy(lid.position);
       lb.velocity.set(rnd(-4, 4), 7, rnd(-4, 4)); lb.angularVelocity.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); lb.userData = { ignoreDamage: true }; g.add(lid); g.onDebris(lid, lb);
@@ -240,7 +242,7 @@ export function vendingMachine(g, x, z, yaw = 0) {
   });
   const glow = tex('vendGlow', 256, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#9aa'; c.fillRect(w * .08, h * .42, w * .6, h * .44); c.fillStyle = '#633'; c.fillRect(0, h * .1, w, h * .22); });
   const grp = new THREE.Group(); grp.position.set(x, 1.0, z); grp.rotation.y = yaw;
-  const red = toon('#b3141a', { vc: true }), fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff', vc: true });
+  const red = toon('#b3141a', { vc: true }), fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff', vc: true }); fm.userData.noBake = true;
   const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, .9, 4, 8, 4), [red, red, red, red, fm, red]));
   grp.add(box);
   const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
@@ -256,7 +258,7 @@ export function lampPost(g, x, z, yaw = 0, h = 7) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .14, h, 10), toon('#3d3a40')); pole.position.y = h / 2; pole.castShadow = true;
   const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 1.4), toon('#3d3a40')); arm.position.set(0, h - .1, .6);
   const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .14, .6), toon('#2b2b2b')); head.position.set(0, h - .15, 1.25);
-  const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3) });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3) }); bulbMat.userData.noBake = true;
   const bulb = new THREE.Mesh(new THREE.BoxGeometry(.3, .04, .45), bulbMat); bulb.position.set(0, h - .24, 1.25); grp.add(pole, arm, head, bulb);
   const b = g.solid(null, [[.15, h / 2, .15, V(0, h / 2, 0)]], { pos: grp.position, quat: grp.quaternion });
   g.dyn.push({ obj: grp, body: b });
@@ -267,7 +269,7 @@ export function signalMast(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 5, 8), toon('#ddd')); pole.position.y = 2.5;
   const box = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.1, .35), toon('#111')); box.position.set(0, 4.6, 0); addOutline(box, .015);
-  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(4) }), grn = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2aff6a').multiplyScalar(.6) });
+  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(4), userData: { noBake: true } }), grn = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2aff6a').multiplyScalar(.6) });
   const l1 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), red); l1.position.set(0, 4.85, .18); const l2 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), grn); l2.position.set(0, 4.4, .18);
   const hood = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .2, 12, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111')); hood.position.set(0, 4.92, .28);
   grp.add(pole, box, l1, l2, hood); grp.traverse(m => m.isMesh && (m.castShadow = true));

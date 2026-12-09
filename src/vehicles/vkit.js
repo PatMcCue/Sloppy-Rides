@@ -3,6 +3,7 @@
 // Each truck file builds its own body and personality on top of these.
 // Conventions: +z is forward, +x is the driver's left, y up, metres. Wheels hang at y = -.25.
 import * as THREE from 'three';
+import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
 
 export { toon, chrome, paint, addOutline, panelBox };
@@ -176,6 +177,7 @@ export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style =
       for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(sx * .02, Math.cos(a) * r * .26, Math.sin(a) * r * .26); hc.add(nut); }
     }
     const hub = new THREE.Group(); hub.add(hc); g.add(hub);
+    bake(hc); bake(g, { keep: [hub] }); // treads, nuts and spokes become one mesh each
     v.wheels.push({ group: g, pos: V(x, -.25, z), hubcap: hub, r });
   }
 }
