@@ -71,7 +71,7 @@ export class Pickups {
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35'); }
         else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.'); }
         for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' ? 'fire' : 'spark', p.pos.clone().setY(1.2), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });
-        if (f.isPlayer) sfx.click(); break;
+        if (f.isPlayer) sfx.pickup(p.kind); break;
       }
     }
   }

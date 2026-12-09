@@ -48,7 +48,7 @@ export class Breakable {
   hit(at, dir, dmg, sev, cause) {
     const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
     if (sev > .05) for (const m of this.deform) dentWorld(m, at, dir, r, d, cause === 'blast' ? 1 : .6);
-    if (sev > .4 && this.deform.length) sfx.crunch(Math.min(1, sev * .5));
+    if (sev > .4 && this.deform.length) sfx.crunch(Math.min(1, sev * .5), at);
     if (this.broken) return;
     this.hp -= dmg;
     if (this.burn && !this.burning && this.hp < this.max * .5) this.ignite();
@@ -63,7 +63,7 @@ export class Breakable {
       this.onRelease?.(this); if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
     });
   }
-  ignite() { this.burning = true; this.burnT = this.explosive ? rnd(2.2, 4) : (this.burnTime || 14); sfx.hiss(); }
+  ignite() { this.burning = true; this.burnT = this.explosive ? rnd(2.2, 4) : (this.burnTime || 14); sfx.hiss(this.center()); sfx.flame(this.center()); }
   scorch(p, r, a) { for (const m of this.deform) scorchWorld(m, p, r, a); }
   smash() {
     if (this.broken) return; this.broken = true; this.hp = 0;
@@ -145,6 +145,7 @@ function splinter(g, at, n, mat, len = 1.1, sz = 1) {
     g.add(m); g.onDebris(m, b);
   }
   for (let i = 0; i < 8; i++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-3, 3), rnd(1, 3), rnd(-3, 3)), size: .6, grow: 2, life: 1 });
+  sfx.crunch(.5, at);
 }
 const crateKinds = {
   plain: { word: 'SR&F', give: null }, sauce: { word: 'HOT SAUCE', give: 'ammo' }, soda: { word: 'FRY-COLA', give: 'health' }, fragile: { word: 'FRAGILE', give: null },
@@ -163,7 +164,7 @@ export function crate(g, x, z, o = {}) {
   return new Breakable(g, { obj: m, body: b, hp: 26 * s, name: k === 'sauce' ? 'Hot sauce crate' : k === 'soda' ? 'Soda crate' : 'Crate', points: 25, size: s * .7,
     onBreak() {
       g.S.remove(m); g.W.removeBody(b); g.dyn.splice(g.dyn.indexOf(d), 1);
-      splinter(g, m.position, 7, toon('#b98a4e'), s); sfx.crunch(.6);
+      splinter(g, m.position, 7, toon('#b98a4e'), s); sfx.crunch(.6, m.position);
       const f = g.nearestFighter(m.position);
       if (f && crateKinds[k].give === 'ammo') { f.loadout.refill(.5); if (f.isPlayer) g.say('Hot sauce crate! Half a restock'); }
       if (f && crateKinds[k].give === 'health') { f.truck.repair(12); if (f.isPlayer) g.say('Fry-Cola! +12'); }
@@ -248,7 +249,7 @@ export function vendingMachine(g, x, z, yaw = 0) {
   const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'Vending machine', points: 120, size: 1.1,
     onBreak() {
-      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1);
+      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1, grp.position);
       const cg = new THREE.CylinderGeometry(.06, .06, .2, 8);
       for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(cg, toon(['#c4161c', '#ffd84a', '#2f6fb0'][i % 3])); m.position.copy(grp.position).add(V(rnd(-.3, .3), rnd(-.5, .5), .5)); const cb = new CANNON.Body({ mass: .4, material: g.mats.debris }); cb.addShape(new CANNON.Cylinder(.06, .06, .2, 6)); cb.position.copy(m.position); cb.velocity.set(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)); cb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, cb); }
     } });
@@ -263,7 +264,7 @@ export function lampPost(g, x, z, yaw = 0, h = 7) {
   const b = g.solid(null, [[.15, h / 2, .15, V(0, h / 2, 0)]], { pos: grp.position, quat: grp.quaternion });
   g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Lamp post', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 140 },
-    onRelease() { bulbMat.color.set('#222'); g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(); } });
+    onRelease() { bulbMat.color.set('#222'); g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(grp.position); } });
 }
 export function signalMast(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);

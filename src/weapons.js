@@ -111,22 +111,23 @@ export class Loadout {
   use(s, i, dt) {
     const g = this.game, f = this.fwd(), from = this.mountPos(i).add(f.clone().multiplyScalar(.8));
     switch (s.w.id) {
-      case 'fry': { const d = f.clone(); d.x += rnd(-.02, .02); d.y += rnd(-.01, .02); d.normalize(); this.shot(fryGeo, fryMat, from, d, 85, { life: .7, dmg: 5 }); if (Math.random() < .5) sfx.click(); break; }
+      case 'fry': { const d = f.clone(); d.x += rnd(-.02, .02); d.y += rnd(-.01, .02); d.normalize(); this.shot(fryGeo, fryMat, from, d, 85, { life: .7, dmg: 5 }); sfx.gun(from); break; }
       case 'rocket': this.rocket(from, f); break;
       case 'mine': this.mine(); break;
-      case 'mortar': { const d = f.clone().setY(.75).normalize(); this.shot(shellGeo, shellMat, from.add(V(0, .4, 0)), d, 24, { life: 4, grav: 20, onHit: at => this.popcorn(at) }); sfx.thud(.5); break; }
+      case 'mortar': { const d = f.clone().setY(.75).normalize(); this.shot(shellGeo, shellMat, from.add(V(0, .4, 0)), d, 24, { life: 4, grav: 20, onHit: at => this.popcorn(at) }); sfx.thud(.6, from); sfx.launch(from); break; }
       case 'meatball': { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.position.copy(from); const b = new CANNON.Body({ mass: 45, material: g.mats.debris }); b.addShape(new CANNON.Sphere(.3)); b.position.copy(from); const v = f.clone().multiplyScalar(36).add(V(0, 3, 0)).add(V().copy(this.truck.body.velocity)); b.velocity.set(v.x, v.y, v.z); b.userData = { ignoreDamage: false, mass: 400 }; g.dynamic(m, b, { life: 6 }); sfx.thud(.4); break; }
-      case 'harpoon': this.shot(dogGeo, dogMat, from, f.clone().setY(.03).normalize(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at) }); sfx.whoosh(); break;
-      case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140 }); } sfx.boom(.25); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
+      case 'harpoon': this.shot(dogGeo, dogMat, from, f.clone().setY(.03).normalize(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at) }); sfx.whoosh(from); sfx.gun(from); break;
+      case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140 }); } sfx.boom(.25, from); sfx.gun(from); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
       case 'flame': {
         for (let k = 0; k < 3; k++) g.fx.emit('fire', from.clone(), { vel: f.clone().multiplyScalar(rnd(14, 20)).add(V(rnd(-1.5, 1.5), rnd(-.5, 1.5), rnd(-1.5, 1.5))).add(V().copy(this.truck.body.velocity)), size: .4, grow: 2.2, life: .45 });
         this.cone(from, f, 9, .5, br => { br.hit(br.center(), f, 45 * dt, .1, 'fire', this.truck); if (br.burn && !br.burning) br.ignite(); });
-        if (Math.random() < dt * 8) sfx.hiss(); break;
+        if (Math.random() < dt * 8) sfx.flame(from); break;
       }
       case 'freeze': {
         const hit = g.castRay(from, f, 30, this.truck), end = hit ? hit.point : from.clone().addScaledVector(f, 30);
         if (!this.beam) { this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glowM('#9ae6ff')); g.S.add(this.beam); }
         this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
+        if (Math.random() < dt * 7) sfx.zap(from);
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
         const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 18 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); }
         const br = hit?.object.userData.breakable; if (br) { br.hit(end, f, 30 * dt, .05, 'freeze'); br.frozen = (br.frozen || 0) + dt; if (br.frozen > 1.2 && !br.broken) { br.hp -= 25; br.frozen = 0; sfx.glass(); for (let k = 0; k < 8; k++) g.fx.chunk(end.clone(), V(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)), true); if (br.hp <= 0) br.smash(); } }
@@ -137,14 +138,14 @@ export class Loadout {
         const P = new CANNON.Vec3(from.x, from.y, from.z);
         for (const d of [...g.dyn, ...g.debris, ...g.trucks.filter(t => t !== this.truck)]) { const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue; const to = V(b.position.x - from.x, b.position.y - from.y, b.position.z - from.z), dist = to.length(); if (dist > 16 || to.normalize().dot(f) < .7) continue; b.wakeUp(); const k = b.mass * 16 * (1 - dist / 16); b.applyImpulse(new CANNON.Vec3(f.x * k, k * .45, f.z * k)); }
         this.cone(from, f, 16, .7, br => br.hit(br.center(), f, 8, .5, 'crash', this.truck));
-        this.truck.body.applyImpulse(new CANNON.Vec3(-f.x * 3000, 0, -f.z * 3000)); sfx.splash(); break;
+        this.truck.body.applyImpulse(new CANNON.Vec3(-f.x * 3000, 0, -f.z * 3000)); sfx.splash(from); break;
       }
       case 'saw': {
-        const tip = this.mountPos(i).add(f.clone().multiplyScalar(.6));
+        const tip = this.mountPos(i).add(f.clone().multiplyScalar(.6)); if (Math.random() < dt * 14) sfx.scrape(tip);
         this.cone(tip, f, 2.6, .2, br => { br.hit(tip, f, 70 * dt, .25, 'crash', this.truck); br.push(tip, f, 30); s.ammo = Math.max(0, s.ammo - 14 * dt); if (Math.random() < .5) g.fx.sparks(tip, 3, f.clone().negate()); if (Math.random() < dt * 10) sfx.scrape(); });
         break;
       }
-      case 'ram': { const b = this.truck.body; b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
+      case 'ram': { const b = this.truck.body; sfx.launch(from); sfx.flame(from); b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
     }
   }
   targets() { return this.game.rayTargets(this.truck); }
@@ -156,17 +157,17 @@ export class Loadout {
         const g = this.game, t = hit?.object.userData.truck, br = hit?.object.userData.breakable;
         for (let k = 0; k < 30; k++) g.fx.emit('mist', at.clone(), { vel: V(rnd(-4, 4), rnd(0, 4), rnd(-4, 4)), size: .7, grow: 2, life: 1.2 });
         for (let k = 0; k < 14; k++) g.fx.chunk(at.clone(), V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), true);
-        sfx.glass();
+        sfx.glass(at); sfx.zap(at);
         if (t) { t.frozen = 3; t.hit(at, dir, 30, .3, 'freeze', this.truck); g.say(`${t.name} is frozen solid`); }
         if (br) { br.hit(at, dir, 80, .5, 'freeze'); }
       } });
-    sfx.whoosh();
+    sfx.zap(from); if (this.truck === this.game.truck) sfx.chime();
   }
   smokeRing() {
     const g = this.game, c = this.truck.center(), R = 10;
     for (let k = 0; k < 90; k++) { const a = k / 90 * Math.PI * 2, d = V(Math.cos(a), 0, Math.sin(a)); g.fx.emit('fire', c.clone().addScaledVector(d, 2).setY(.4), { vel: d.clone().multiplyScalar(rnd(12, 16)).setY(rnd(.5, 2)), size: .9, grow: 1.5, life: .6 }); }
     for (let k = 0; k < 30; k++) { const a = Math.random() * 7; g.fx.emit('smoke', c.clone().add(V(Math.cos(a) * 3, .5, Math.sin(a) * 3)), { vel: V(Math.cos(a) * 6, 2, Math.sin(a) * 6), size: 1.4, grow: 5, life: 3, shade: .12 }); }
-    g.fx.ring?.(c.clone().setY(.15), R); sfx.boom(.6); g.fx.shake = Math.max(g.fx.shake, .3);
+    g.fx.ring?.(c.clone().setY(.15), R); sfx.boom(.6, c); sfx.flame(c); g.fx.shake = Math.max(g.fx.shake, .3);
     for (const br of g.hittables(this.truck)) {
       const bc = br.center(), d = bc.distanceTo(c); if (d > R + br.size) continue;
       const k = Math.max(.2, 1 - d / R), dir = bc.clone().sub(c).setY(.3).normalize();
@@ -180,10 +181,10 @@ export class Loadout {
     const m = new THREE.Mesh(geo, mat); m.position.copy(from); m.lookAt(from.clone().add(dir)); this.game.S.add(m);
     this.game.shots.push({ m, by: this.truck, v: dir.clone().multiplyScalar(speed).add(V().copy(this.truck.body.velocity).multiplyScalar(.5)), ...opt });
   }
-  rocket(from, f, power = 1) { const m = rocketParts.clone(); m.position.copy(from); m.lookAt(from.clone().add(f)); this.game.S.add(m); this.game.shots.push({ m, by: this.truck, v: f.clone().setY(.02).normalize().multiplyScalar(38), life: 3, home: true, onHit: at => this.game.blastAt(at, power, null, this.truck) }); sfx.whoosh(); }
+  rocket(from, f, power = 1) { sfx.launch(from); const m = rocketParts.clone(); m.position.copy(from); m.lookAt(from.clone().add(f)); this.game.S.add(m); this.game.shots.push({ m, by: this.truck, v: f.clone().setY(.02).normalize().multiplyScalar(38), life: 3, home: true, onHit: at => this.game.blastAt(at, power, null, this.truck) }); sfx.whoosh(); }
   mine() {
     const p = this.truck.m.root.localToWorld(V(0, 0, -3.8)).setY(.08), m = new THREE.Group(); m.add(new THREE.Mesh(mineGeo, mineMat)); const led = new THREE.Mesh(ledGeo, ledMat); led.position.y = .09; m.add(led);
-    m.position.copy(p); this.game.S.add(m); this.game.mines.push({ m, led, pos: p, arm: 1.5, t: Infinity, power: 1.4, by: this.truck }); sfx.click();
+    m.position.copy(p); this.game.S.add(m); this.game.mines.push({ m, led, pos: p, arm: 1.5, t: Infinity, power: 1.4, by: this.truck }); sfx.thud(.4, p); sfx.clank(p);
   }
   popcorn(at) {
     const g = this.game, by = this.truck; g.blastAt(at, .7, null, by);

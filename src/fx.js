@@ -1,6 +1,7 @@
 // Particles, explosions, scorch marks and synthesised sound.
 // Cartoon world, gritty explosions: fire glows (bloom picks it up), smoke is dark and heavy.
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 
 function softTex(stops) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -188,54 +189,5 @@ export class FX {
   }
 }
 
-// ---------- sound: everything is synthesised, no audio files ----------
-let AC, NB;
-export function unlockAudio() {
-  try {
-    if (!AC) {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-      NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NB.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    if (AC.state === 'suspended') AC.resume();
-  } catch (e) { /* no audio available */ }
-}
-const ok = () => AC && AC.state === 'running';
-function tone(type, f0, f1, dur, vol, t0 = 0) {
-  const t = AC.currentTime + t0, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
-}
-function noise(dur, vol, f0, f1, type = 'lowpass', q = 1, t0 = 0) {
-  const t = AC.currentTime + t0, s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = NB; s.playbackRate.value = .7 + Math.random() * .6; fl.type = type; fl.Q.value = q;
-  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  s.connect(fl).connect(g).connect(AC.destination); s.start(t, Math.random()); s.stop(t + dur);
-}
-export const sfx = {
-  boom(p = 1) { if (!ok()) return; noise(1.4 * Math.min(p, 2), .6, 1200, 40); tone('sine', 80, 25, .8, .5); noise(.25, .3, 5000, 800, 'highpass'); },
-  crunch(s = 1) { if (!ok()) return; const v = Math.min(1, s); noise(.35, .45 * v, 2200, 300, 'bandpass', 2); tone('square', 110, 45, .2, .12 * v); noise(.5, .15 * v, 6000, 2000, 'highpass', 1, .05); },
-  clank() { if (!ok()) return; const f = 500 + Math.random() * 900; tone('triangle', f, f * .97, .25, .08); tone('square', f * 2.7, f * 2.6, .08, .03); },
-  glass() { if (!ok()) return; for (let i = 0; i < 6; i++) tone('sine', 2500 + Math.random() * 3000, 2000, .15, .04, i * .025); noise(.3, .15, 8000, 4000, 'highpass'); },
-  whoosh() { if (!ok()) return; tone('sawtooth', 160, 700, .35, .05); noise(.5, .15, 3000, 500); },
-  thud(s = 1) { if (!ok()) return; noise(.25, .35 * Math.min(1, s), 400, 60); tone('sine', 70, 40, .2, .3 * Math.min(1, s)); },
-  scrape() { if (!ok()) return; noise(.12, .08, 3500, 2500, 'bandpass', 4); },
-  horn() { if (!ok()) return; tone('square', 233, 233, .4, .05); tone('square', 294, 294, .4, .05); },
-  splash() { if (!ok()) return; noise(.6, .25, 2500, 900, 'bandpass', .8); },
-  hiss() { if (!ok()) return; noise(.4, .06, 6000, 5000, 'highpass'); },
-  click() { if (!ok()) return; tone('square', 900, 600, .04, .05); },
-};
-let eng;
-export function engineSound(speed, on) {
-  if (!ok()) return;
-  if (!eng) {
-    const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-    o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0;
-    o.connect(f); o2.connect(f); f.connect(g).connect(AC.destination); o.start(); o2.start(); eng = { o, o2, g };
-  }
-  const f = 36 + Math.min(speed, 30) * 3.2;
-  eng.o.frequency.value = f; eng.o2.frequency.value = f * .5 + 1.5;
-  eng.g.gain.value = on ? .02 + Math.min(speed, 30) * .0012 : 0;
-}
+// sound lives in audio.js; re-exported here so older imports keep working
+export { sfx, unlockAudio, engineSound } from './audio.js';

@@ -11,7 +11,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const ROSTER = [
   {
     id: 'jefe', truck: 'El Jefe', driver: 'Ramón "El Jefe" Ibarra', color: '#1f9d55', accent: '#ffc928',
-    build: buildElJefe, engine: 1, grip: 1, armor: 1,
+    build: buildElJefe, voice: 'v8', engine: 1, grip: 1, armor: 1,
     stats: { speed: 3, armor: 3, handling: 3 },
     bio: 'Ran the best taco truck in three counties until a chain called Taco Tyrant opened across the street. He is not here for the prize money. He is here because someone said his salsa was "mild."',
     menu: [['Al Pastor', '$3'], ['Carne Asada', '$3.5'], ['Burrito "Jefe"', '$11']],
@@ -21,7 +21,7 @@ export const ROSTER = [
   },
   {
     id: 'sprinkles', truck: 'Mister Sprinkles', driver: 'Dolores "Sprinkles" Pike', color: '#f7a8c4', accent: '#8fe3c8',
-    build: buildSprinkles, engine: 1.12, grip: 1.08, armor: 1.2,
+    build: buildSprinkles, voice: 'whine', engine: 1.12, grip: 1.08, armor: 1.2,
     stats: { speed: 4, armor: 2, handling: 4 },
     bio: 'Twenty-two years as a rodeo clown, nine as an ice cream lady, zero days off. The chime song was supposed to be "Turkey in the Straw." Something went wrong with the speaker in 2009 and now it is something else.',
     menu: [['Rocket Pop', '$2.50'], ['Brain Freeze', '$4'], ['Sprinkle Surprise', '???']],
@@ -31,7 +31,7 @@ export const ROSTER = [
   },
   {
     id: 'bill', truck: "Brisket Bill's", driver: 'Bill Tolliver', color: '#a8432a', accent: '#f1e2c0',
-    build: buildBrisket, engine: .92, grip: 1.05, armor: .7,
+    build: buildBrisket, voice: 'diesel', engine: .92, grip: 1.05, armor: .7,
     stats: { speed: 2, armor: 5, handling: 2 },
     bio: 'Has been smoking the same brisket since 1979. Nobody has ever seen it done. Speaks maybe forty words a year, and thirty of them are "low and slow." Will ram you at exactly the speed limit.',
     menu: [['Brisket /lb', '$24'], ['Burnt Ends', '$14'], ['Sauce', 'NO.']],
@@ -41,7 +41,7 @@ export const ROSTER = [
   },
   {
     id: 'glaze', truck: 'Glaze Daze', driver: 'Tamika "Glaze" Okafor', color: '#2bb3a8', accent: '#ff4f8b',
-    build: buildGlaze, engine: 1.05, grip: 1.12, armor: 1,
+    build: buildGlaze, voice: 'flat4', engine: 1.05, grip: 1.12, armor: 1,
     stats: { speed: 3, armor: 3, handling: 5 },
     bio: 'Former roller derby jammer (stage name: Hole Punch). Opened a donut shop, got bored, put the donut shop on wheels, put the wheels on lifts. Runs on coffee and grudges, in that order.',
     menu: [['Maple Bacon Bar', '$3.25'], ['Apple Fritter', '$3'], ['Dozen, Mixed', '$15']],

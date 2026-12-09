@@ -51,6 +51,7 @@ export class Truck {
   // ---------- driving ----------
   drive(throttle, steer, brake, dt) {
     if (this.dead) throttle = steer = 0;
+    this.throttle = throttle; this.handbrake = !!brake;
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
     const v = this.vehicle, sp = this.speed();
     const force = 3800 * this.engine * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
@@ -122,7 +123,7 @@ export class Truck {
     this.fx.sparks(pW, 6 + sev * 12, dirW.clone().negate());
     if (kind === 'ground') for (let i = 0; i < 4; i++) this.fx.emit('dust', pW, { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1.2 });
     this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35));
-    sfx.crunch(sev);
+    sfx.crunch(sev, this.center());
   }
   // Rockets, mines, exploding propane
   blast(pW, power, radius = 6, by) {
@@ -166,7 +167,7 @@ export class Truck {
       pt.hp -= dealt;
       if (pt.hp <= 0) this.detach(pt, pushW, dealt);
       else if (pt.glass && pt.hp < pt.max * .65 && !pt.cracked) this.crack(pt, p);
-      else if (pt.hp < pt.max * .6 && pt.swing) { const was = pt.loose; pt.loose = Math.min(1, 1.25 - pt.hp / pt.max); if (!was) { pt.state = 'loose'; sfx.clank(); } }
+      else if (pt.hp < pt.max * .6 && pt.swing) { const was = pt.loose; pt.loose = Math.min(1, 1.25 - pt.hp / pt.max); if (!was) { pt.state = 'loose'; sfx.clank(this.center()); } }
       else if (pt.hp < pt.max * .6) pt.state = 'loose';
     }
   }
@@ -179,7 +180,7 @@ export class Truck {
     });
   }
   crack(pt, p) {
-    pt.cracked = true; pt.state = 'cracked'; sfx.glass();
+    pt.cracked = true; pt.state = 'cracked'; sfx.glass(this.center());
     const tex = paint(256, 128, (g, w, h) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 1.5;
       const cx = w * (.3 + Math.random() * .4), cy = h * (.3 + Math.random() * .4);
@@ -198,7 +199,7 @@ export class Truck {
     if (pt.glass) { // glass shatters instead of flying off whole
       for (let i = 0; i < (pt.name === 'windshield' ? 40 : 12); i++)
         this.fx.chunk(_p.clone().add(new THREE.Vector3((Math.random() - .5) * (pt.name === 'windshield' ? 1.8 : .3), (Math.random() - .5) * .3, 0)), pushW.clone().multiplyScalar(2 + Math.random() * 3).add(new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 3, (Math.random() - .5) * 3)), true);
-      obj.parent.remove(obj); sfx.glass(); this.note(`${pt.label} shattered`); return;
+      obj.parent.remove(obj); sfx.glass(_p); this.note(`${pt.label} shattered`); return;
     }
     // compute the part's own bounding box, in its own frame, for its physics shape
     const inv = obj.matrixWorld.clone().invert(), box = new THREE.Box3(), tmp = new THREE.Box3();
@@ -217,7 +218,7 @@ export class Truck {
     b.angularVelocity.set((Math.random() - .5) * 10, (Math.random() - .5) * 10, (Math.random() - .5) * 10);
     b.userData = { debris: true, ignoreDamage: pt.mass < 40 };
     this.onDebris(obj, b, pt);
-    sfx.clank(); this.note(`${pt.label} ripped off`);
+    sfx.clank(_p); this.note(`${pt.label} ripped off`);
     if (pt.explosive) this.pending.push({ t: .35 + Math.random() * .3, fn: () => this.onPropane?.(V3(b.position)) });
   }
   loseWheel(i) {
@@ -234,7 +235,7 @@ export class Truck {
     b.velocity.copy(this.body.velocity.vadd(side.scale(4)).vadd(new CANNON.Vec3(0, 3, 0)));
     b.userData = { debris: true, ignoreDamage: true };
     this.onDebris(g, b, { label: 'Wheel' }); this.wheelBodies[i] = b;
-    this.fx.sparks(V3(g.position), 20); sfx.crunch(1); this.note(`${['Front-left', 'Front-right', 'Rear-left', 'Rear-right'][i]} wheel came off`);
+    this.fx.sparks(V3(g.position), 20); sfx.crunch(1, V3(g.position)); this.note(`${['Front-left', 'Front-right', 'Rear-left', 'Rear-right'][i]} wheel came off`);
   }
   damage(n, why) {
     if (this.dead || this.ghost > 0) return; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
@@ -317,7 +318,7 @@ export class Truck {
       this.dent((this.m.roofAt || new THREE.Vector3(0, 1.45, -.75)).clone(), new THREE.Vector3(0, -1, 0), 2.4, Math.min(.18, .05 * sev), .2);
       this.hitParts(new THREE.Vector3(0, .5, 0), 99, sev * 6, new THREE.Vector3(0, 1, 0));
       this.wheelHp.forEach((_, i) => { this.wheelHp[i] -= sev * 12 * Math.random(); if (this.wheelHp[i] <= 0) this.loseWheel(i); });
-      this.damage(sev * 5, 'Hard landing'); sfx.thud(sev); this.fx.shake = Math.max(this.fx.shake, .3 * sev);
+      this.damage(sev * 5, 'Hard landing'); sfx.thud(sev, this.center()); this.fx.shake = Math.max(this.fx.shake, .3 * sev);
       const gp = V3(b.position).setY(.05);
       for (let i = 0; i < 10; i++) this.fx.emit('dust', gp.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6)), { vel: new THREE.Vector3((Math.random() - .5) * 6, .5, (Math.random() - .5) * 6), size: 1.2, grow: 4, life: 1.4 });
     }
@@ -349,7 +350,7 @@ export class Truck {
     this.m.wheels.forEach((w, i) => {
       if (!this.wheelLost[i] || sp < 2) return;
       const at = r.localToWorld(w.pos.clone().setY(-.55));
-      if (at.y < .45 && Math.random() < dt * 40) { this.fx.sparks(at.setY(.1), 2, vel.clone().normalize().negate()); if (Math.random() < .3) sfx.scrape(); }
+      if (at.y < .45 && Math.random() < dt * 40) { this.fx.sparks(at.setY(.1), 2, vel.clone().normalize().negate()); if (Math.random() < .3) sfx.scrape(at); }
     });
     for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; if ((e.t -= dt) <= 0) { this.pending.splice(i, 1); e.fn(); } }
   }

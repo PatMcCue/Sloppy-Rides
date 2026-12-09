@@ -11,7 +11,8 @@ import { ROSTER } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { railyard } from './levels/railyard.js';
-import { sfx, unlockAudio, engineSound } from './fx.js';
+import { sfx, unlockAudio } from './fx.js';
+import { music, listen, audioReady, meterRead } from './audio.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
 
 const $ = id => document.getElementById(id);
@@ -293,7 +294,7 @@ function newGame() {
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => newGame(); $('rMenu').onclick = () => quit();
-function quit() { engineSound(0, false); if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; go('levels'); }
+function quit() { if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; go('levels'); }
 
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
 let camState = null;
@@ -344,6 +345,7 @@ function hud() {
 }
 function results() {
   const g = game, rows = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score);
+  sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
   $('rTitle').textContent = g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
   $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? '▶ ' : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
@@ -357,6 +359,7 @@ const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs
 let hudT = 0, menuT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
+  if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   clock.update(ts); const dt = Math.min(clock.getDelta(), sim.dtMax);
   const inp = input.poll(); refreshGlyphs();
   const n = { ...inp.nav, select: inp.nav.select, y: false };
@@ -366,10 +369,10 @@ function frame(ts) {
     if (!paused && screen !== 'results') {
       inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
-      engineSound(Math.abs(game.truck.speed()), !game.truck.dead);
-      if (game.over && game.time - game.over.at > 3.5) { engineSound(0, false); results(); }
+      if (game.over && game.time - game.over.at > 3.5) results();
     }
     chaseCam(paused ? 0 : dt, inp);
+    { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
@@ -395,4 +398,4 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
-window.__fh = { st, sim, perf, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null };
+window.__fh = { st, sim, perf, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };

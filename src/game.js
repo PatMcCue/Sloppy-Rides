@@ -1,6 +1,7 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import * as THREE from 'three';
 import { bake } from './bake.js';
+import { Engine, tyres, music, audioReady } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
@@ -110,6 +111,7 @@ export class Game {
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
+    if (f.truck) sfx.wreck(f.truck.center());
     const name = f.char.truck;
     if (killer && killer !== f) {
       killer.kills++; killer.score += 1000;
@@ -124,6 +126,7 @@ export class Game {
 
   // ---------- explosions hit everything ----------
   blastAt(p, power, src, by) {
+    if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
     for (const t of this.trucks) t.blast(p, power, 6, by);
     for (const w of this.wrecks) w.truck.blast(p, power, 6);
@@ -200,6 +203,7 @@ export class Game {
     this.W.step(1 / 60, dt, input.substeps || 4);
     for (const t of this.trucks) t.update(dt);
     this.updateHeadlights();
+    this.updateSound(dt);
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
     for (let i = this.dyn.length - 1; i >= 0; i--) {
       const d = this.dyn[i]; if (d.body.type === CANNON.Body.STATIC) continue;
@@ -240,14 +244,14 @@ export class Game {
     b.velocity.set(Math.sin(yaw) * sp, Math.max(0, b.velocity.y), Math.cos(yaw) * sp);
     if (f.isPlayer) { this.say('Wrong way, partner. Turned you around.'); sfx.horn(); this.flash = .5; }
   }
-  geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(); }
+  geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(pos); }
   updateGeysers(dt) {
     for (let i = this.geysers.length - 1; i >= 0; i--) {
       const g = this.geysers[i]; g.t += dt; const k = Math.max(0, Math.min(1, (g.life - g.t) / 4));
       if (g.t > g.life) { this.geysers.splice(i, 1); continue; }
       for (let n = 0; n < 6; n++) this.fx.emit('water', g.pos.clone().add(new THREE.Vector3((Math.random() - .5) * .3, .3, (Math.random() - .5) * .3)),
         { vel: new THREE.Vector3((Math.random() - .5) * 3, 14 + Math.random() * 5 * k, (Math.random() - .5) * 3).multiplyScalar(.4 + .6 * k), size: .35, grow: .9, life: 1.6 });
-      if (Math.random() < dt * 3) sfx.hiss();
+      if (Math.random() < dt * 2) sfx.splash(g.pos);
       // the column of water shoves anything standing in it upward, and puts out burning trucks
       for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
         const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -258,7 +262,25 @@ export class Game {
     }
   }
 
+  // engines for every truck, tyre squeal for yours, and how hot the music should run
+  updateSound(dt) {
+    this.heat = Math.max(0, (this.heat || 0) - dt * .06);
+    const me = this.truck;
+    for (const f of this.fighters) {
+      const t = f.truck; if (!t) continue;
+      if ((!f.engine || !f.engine.alive) && audioReady()) f.engine = new Engine(f.char.voice || 'v8', { spatial: !f.isPlayer, level: f.isPlayer ? 1 : .85 });
+      f.engine?.update(dt, t.speed(), t.throttle || 0, t.center(), !t.dead);
+      if (!f.isPlayer && me && !t.dead && !me.dead && t.center().distanceTo(me.center()) < 22) this.heat = Math.max(this.heat, .75);
+    }
+    if (me && !me.dead) {
+      const b = me.body, q = b.quaternion, r = q.vmult(new CANNON.Vec3(1, 0, 0)), side = Math.abs(r.dot(b.velocity));
+      const grounded = me.vehicle.wheelInfos.some(w => w.isInContact);
+      tyres(grounded ? (side - 3.5) / 7 + (me.handbrake ? .3 : 0) * Math.min(1, Math.abs(me.speed()) / 8) : 0, this.level.surface);
+    } else tyres(0);
+    music.heat(this.heat);
+  }
   dispose() {
+    for (const f of this.fighters) f.engine?.stop(); tyres(0);
     this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.dispose(); }); });
   }
 }
