@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
+import { sky } from './sky.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -267,18 +268,18 @@ function skyDome(top, mid, bot) {
 }
 
 export const railyard = {
-  id: 'railyard', name: 'Sloppy Junction', place: 'Rail yard',
+  id: 'railyard', puddles: { n: 14, rects: [[-85, 26, 85, 34], [-60, 40, 60, 70], [-80, -4, 80, 20], [-85, -70, 85, -58]] }, name: 'Sloppy Junction', place: 'Rail yard',
   blurb: 'Dusk at the switching yard. Thread the gaps between boxcars, drive the flatcars and jump the end, wreck the depot platform, and do not hit the gasoline tanker. Or do.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#3a2440'); S.fog = new THREE.Fog('#7a4a58', 70, 260);
-    S.add(skyDome('#1e1638', '#8a4a6a', '#f0a060'));
+    sky(g, { top: '#1a1236', top2: '#3a2456', mid: '#b05a6a', bot: '#f4a868', ground: '#7a4a58', dir: V(-.97, .1, .19), body: 'sun', bodySize: 60, bodyColor: '#ffc890', glowInner: 'rgba(255,200,140,.95)', glowOuter: 'rgba(255,120,90,.35)', stars: 300,
+      clouds: { n: 26, lit: '#ffb48a', shade: '#6a4268', rim: 'rgba(255,220,170,.9)', el: [.04, .3] }, birds: 'crows' });
     // low sun from the west, sky light from the purple dusk
     S.add(new THREE.HemisphereLight('#b090ff', '#4a2a18', .7));
     const sun = (g.sun = new THREE.DirectionalLight('#ffb070', 1.8)); sun.position.set(-60, 40, 20); sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 200 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
     S.add(sun, sun.target);
-    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(14, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb070').multiplyScalar(2.2), fog: false })); sunDisc.position.set(-320, 40, 60); sunDisc.lookAt(0, 0, 0); S.add(sunDisc);
 
     // ground: packed dirt and gravel, an asphalt access road
     const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(40,30,20,.25)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 30 + Math.random() * 50, 15 + Math.random() * 20, Math.random() * 3, 0, 7); c.fill(); } });

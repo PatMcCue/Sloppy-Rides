@@ -6,6 +6,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
+import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple, picnicTable } from './school.js';
 
@@ -93,12 +94,13 @@ function speaker(g, x, z) {
 }
 
 export const drivein = {
-  id: 'drivein', name: 'Twin Spud Drive-In', place: 'Drive-in theater', surface: 'dirt',
+  id: 'drivein', puddles: { n: 12, rects: [[-85, -60, 85, 75]], size: [2, 3.5] }, name: 'Twin Spud Drive-In', place: 'Drive-in theater', surface: 'dirt',
   blurb: 'Midnight double feature. Two giant screens, humped parking rows to launch off, a hundred speaker posts to snap, and a snack shack you are asked very politely not to ram.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#0a0e22'); S.fog = new THREE.Fog('#141a36', 70, 260);
-    g.add(skyDome('#02030c', '#0e1430', '#2a2448', 2200));
+    sky(g, { top: '#01020a', top2: '#050a1e', mid: '#0e1430', bot: '#2a2448', ground: '#141a36', dir: V(.5, .62, .6), body: 'moon', bodySize: 40, stars: 2400,
+      clouds: { n: 12, lit: '#3a4470', shade: '#10142a', rim: 'rgba(200,215,255,.6)', el: [.05, .3], opacity: .8 }, birds: 'bats' });
     g.add(new THREE.HemisphereLight('#8a9cff', '#2a2020', .9));
     keyLight(g, '#cfd8ff', 1.4, V(.4, 1, .3));
     const moon = new THREE.Mesh(new THREE.CircleGeometry(10, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4d0').multiplyScalar(1.5), fog: false })); moon.position.set(-160, 120, 220); moon.lookAt(0, 0, 0); g.add(moon);

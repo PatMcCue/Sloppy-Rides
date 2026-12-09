@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
 
@@ -93,15 +94,15 @@ function bumperCar(g, x, z, yaw, col) {
 }
 
 export const pier = {
-  id: 'pier', name: 'Vinegar Pier', place: 'Boardwalk & pier', surface: 'asphalt',
+  id: 'pier', puddles: { n: 10, rects: [[-100, -29, 100, -13], [55, -85, 95, -58], [-100, -60, 100, -32]] }, name: 'Vinegar Pier', place: 'Boardwalk & pier', surface: 'asphalt',
   blurb: 'Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#e88a6a'); S.fog = new THREE.Fog('#e89a7a', 110, 340);
-    g.add(skyDome('#3a2a6a', '#e86a6a', '#ffc080', 0));
+    sky(g, { top: '#2a2060', top2: '#5a3a80', mid: '#e8707a', bot: '#ffc488', ground: '#e89a7a', dir: V(-.2, .14, 1), body: 'sun', bodySize: 70, bodyColor: '#ffb070', glowInner: 'rgba(255,190,120,1)', glowOuter: 'rgba(255,110,90,.4)', stars: 150,
+      clouds: { n: 26, lit: '#ffc0a0', shade: '#8a4a7a', rim: 'rgba(255,230,180,1)', el: [.04, .35] }, birds: 'gulls' });
     g.add(new THREE.HemisphereLight('#ffd0b0', '#3a3a5a', 1.15));
     keyLight(g, '#ffb878', 2.4, V(-.2, .55, 1)); // low sun out over the water
-    const sun = new THREE.Mesh(new THREE.CircleGeometry(22, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd890').multiplyScalar(1.4), fog: false })); sun.position.set(-60, 40, 330); sun.lookAt(0, 0, 0); g.add(sun);
 
     // ---------- the ground is land, pier and seabed: no infinite floor here ----------
     g.W.removeBody(g.floor);

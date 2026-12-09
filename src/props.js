@@ -261,11 +261,63 @@ export function lampPost(g, x, z, yaw = 0, h = 7) {
   const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .14, .6), toon('#2b2b2b')); head.position.set(0, h - .15, 1.25);
   const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3) }); bulbMat.userData.noBake = true;
   const bulb = new THREE.Mesh(new THREE.BoxGeometry(.3, .04, .45), bulbMat); bulb.position.set(0, h - .24, 1.25); grp.add(pole, arm, head, bulb);
+  // a cheap pool of light on the ground (no real light: a level has dozens of these)
+  const pool = new THREE.Mesh(POOL_GEO, poolMat()); const off = V(0, 0, 1.25).applyAxisAngle(V(0, 1, 0), yaw);
+  pool.position.set(x + off.x, (g.heightAt?.(x + off.x, z + off.z) ?? 0) + .04, z + off.z); pool.scale.setScalar(h * .75); pool.renderOrder = 1; g.add(pool);
   const b = g.solid(null, [[.15, h / 2, .15, V(0, h / 2, 0)]], { pos: grp.position, quat: grp.quaternion });
   g.dyn.push({ obj: grp, body: b });
-  return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Lamp post', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 140 },
-    onRelease() { bulbMat.color.set('#222'); g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(grp.position); } });
+  return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Street light', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 140 },
+    onRelease() {
+      g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(grp.position);
+      // it flickers a few times on the way down, then it's dark
+      let n = 0; const fl = () => { const on = n % 2 === 0 && n < 5; bulbMat.color.set(on ? '#ffd9a0' : '#222'); if (on) bulbMat.color.multiplyScalar(3); pool.visible = on; if (n === 2) g.fx.sparks(grp.position.clone().add(V(0, h * .8, 0)), 12); if (++n < 6) g.after?.(.07 + Math.random() * .12, fl); };
+      fl();
+    } });
 }
+const POOL_GEO = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
+let POOL_MAT = null;
+function poolMat() {
+  if (POOL_MAT) return POOL_MAT;
+  const t = paint(128, 128, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,214,150,.55)'); gr.addColorStop(.5, 'rgba(255,190,120,.2)'); gr.addColorStop(1, 'rgba(255,180,110,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  POOL_MAT = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }); POOL_MAT.userData.noBake = true;
+  return POOL_MAT;
+}
+
+// Puddles: rain-slick, mirror-flat, and they throw a rooster tail off every tire that hits them.
+const PUD_TEX = [];
+function puddleTex(seed) {
+  return PUD_TEX[seed % 4] || (PUD_TEX[seed % 4] = paint(256, 256, (c, w, h) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.filter = 'blur(6px)'; c.beginPath();
+    const n = 14; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = w * (.34 + .1 * Math.sin(a * 3 + seed) + .05 * Math.sin(a * 7 + seed * 2)); c[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); }
+    c.fill(); for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(rnd(40, 216), rnd(40, 216), rnd(10, 30), rnd(8, 22), rnd(0, 3), 0, 7); c.fill(); }
+  }));
+}
+let PUD_MAT = null;
+export function puddle(g, x, z, rx = 3, rz = rx * .7, yaw = rnd(0, 3)) {
+  const seed = Math.floor(rnd(0, 4));
+  const mat = new THREE.MeshStandardMaterial({ color: '#5a6a7a', roughness: .06, metalness: .75, transparent: true, alphaMap: puddleTex(seed), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, envMapIntensity: 1.4 });
+  mat.userData.noBake = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2).rotateX(-Math.PI / 2), mat); m.rotation.y = yaw;
+  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.receiveShadow = true; m.renderOrder = 2; g.add(m);
+  (g.puddles || (g.puddles = [])).push({ x, z, rx: rx * .8, rz: rz * .8, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 });
+  return m;
+}
+
+// drop n puddles at random in the given rects [x0, z0, x1, z1], never under or against anything solid
+const _ray = new CANNON.RaycastResult();
+export function scatterPuddles(g, n, rects, size = [2, 4.5]) {
+  const clear = (x, z) => { _ray.reset(); g.W.raycastClosest(new CANNON.Vec3(x, 30, z), new CANNON.Vec3(x, -2, z), { collisionFilterMask: 1, skipBackfaces: true }, _ray); return !_ray.hasHit || _ray.hitPointWorld.y < .2; };
+  let made = 0;
+  for (let tries = 0; made < n && tries < n * 30; tries++) {
+    const r = rects[(Math.random() * rects.length) | 0], x = rnd(r[0], r[2]), z = rnd(r[1], r[3]), rx = rnd(size[0], size[1]), rz = rx * rnd(.5, .85);
+    if (g.inPuddle && g.puddles && g.inPuddle(x, z)) continue;
+    if (![[0, 0], [rx, 0], [-rx, 0], [0, rx], [0, -rx]].every(([dx, dz]) => clear(x + dx, z + dz))) continue;
+    if (g.heightAt) { const h0 = g.heightAt(x, z); if ([[rx, 0], [-rx, 0], [0, rz], [0, -rz]].some(([dx, dz]) => Math.abs(g.heightAt(x + dx, z + dz) - h0) > .25)) continue; }
+    puddle(g, x, z, rx, rz); made++;
+  }
+  return made;
+}
+
 export function signalMast(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 5, 8), toon('#ddd')); pole.position.y = 2.5;

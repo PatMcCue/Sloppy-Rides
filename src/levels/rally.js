@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 
@@ -144,10 +145,10 @@ export const rally = {
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#e8b878'); S.fog = new THREE.Fog('#e8c090', 90, 330);
-    g.add(skyDome('#5a8ac8', '#e8b07a', '#f4d0a0'));
+    sky(g, { top: '#3a6ab8', top2: '#6a9ad0', mid: '#e8b880', bot: '#f6d4a0', ground: '#e8c090', dir: V(-.85, .33, -.37), body: 'sun', bodySize: 52, bodyColor: '#ffe2b0',
+      clouds: { n: 30, lit: '#fff4e0', shade: '#d89a80', rim: 'rgba(255,240,210,1)', el: [.05, .5] }, birds: 'geese' });
     g.add(new THREE.HemisphereLight('#bcd4ff', '#6a5030', 1.0));
     keyLight(g, '#ffc890', 2.4, V(-.8, .55, -.35), 50);
-    const sun = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd8a0').multiplyScalar(2.4), fog: false })); sun.position.set(-300, 120, -130); sun.lookAt(0, 0, 0); g.add(sun);
 
     const gt = groundTex();
     terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt });
@@ -158,6 +159,14 @@ export const rally = {
     water.rotation.x = -Math.PI / 2; { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const z = -p.getY(i); p.setX(i, p.getX(i) + creekX(z)); } } water.position.y = .55; g.add(water);
     g.creek = { y: .55 };
 
+    // real puddles on the flatter stretches of road: brown water, a rooster tail off every tire
+    for (let i = 0, made = 0; i < 80 && made < 12; i++) {
+      const k = (Math.random() * SAMPLES.length) | 0, p = SAMPLES[k], q = SAMPLES[(k + 2) % SAMPLES.length], yaw = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI / 2;
+      const x = p.x + rnd(-2.5, 2.5), z = p.z + rnd(-2.5, 2.5), rx = rnd(2, 3.4), h0 = g.heightAt(x, z);
+      if ([[rx, 0], [-rx, 0], [0, rx], [0, -rx]].some(([dx, dz]) => Math.abs(g.heightAt(x + dx, z + dz) - h0) > .2)) continue;
+      if (g.puddles && g.inPuddle(x, z)) continue;
+      const m = P.puddle(g, x, z, rx, rx * .6, yaw); m.material.color.set('#4a3a26'); m.material.metalness = .55; made++;
+    }
     // spawns and pickups follow the course
     g.spawns = [.035, .14, .27, .4, .52, .64, .77, .9].map(t => { const p = at(t), d = tangent(t); return { pos: p, yaw: Math.atan2(d.x, d.z) }; });
     g.spawn = { pos: g.spawns[0].pos.clone().setY(2), yaw: g.spawns[0].yaw };

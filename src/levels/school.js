@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
 
 const MAROON = '#7a1d2e', GOLD = '#f2b632', CREAM = '#f4ecd8';
@@ -221,12 +222,13 @@ function portable(g, x, z, yaw, n) {
 }
 
 export const school = {
-  id: 'school', name: "Fightin' Frycooks High", place: 'High school', surface: 'asphalt',
+  id: 'school', puddles: { n: 16, rects: [[12, 8, 104, 80], [10, -82, 106, -70], [30, -50, 100, -36]] }, name: "Fightin' Frycooks High", place: 'High school', surface: 'asphalt',
   blurb: "Friday night lights, no game. Drive the running track, launch off the bleachers, climb the cafeteria roof to the main roof, and knock Spuddy the mascot off his pedestal.",
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#101a34'); S.fog = new THREE.Fog('#1a2444', 80, 280);
-    g.add(skyDome('#050a1c', '#14224a', '#3a3050', 1600));
+    sky(g, { top: '#030718', top2: '#08112c', mid: '#18264e', bot: '#3a3458', ground: '#1a2444', dir: V(-.45, .55, .7), body: 'moon', bodySize: 30, stars: 1800,
+      clouds: { n: 18, lit: '#5a6a9a', shade: '#1c2444', rim: 'rgba(210,225,255,.7)', el: [.05, .4], opacity: .9 }, birds: 'bats' });
     g.add(new THREE.HemisphereLight('#9fb4ff', '#2a3a20', 1.05));
     keyLight(g, '#fff2dc', 2.1, V(-.35, 1, .45));
     const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff8e0').multiplyScalar(1.6), fog: false })); moon.position.set(140, 150, -250); moon.lookAt(0, 0, 0); g.add(moon);

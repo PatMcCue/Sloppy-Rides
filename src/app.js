@@ -368,7 +368,7 @@ function introCam(dt) {
   const beat = Math.floor((I.t - FADE * .6) / BEAT);
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
-    $('hCount').className = 'count' + (go ? ' go' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
+    $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
     sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); input.rumble(.6, 250); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }

@@ -8,6 +8,7 @@ import { Truck } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
+import { scatterPuddles } from './props.js';
 
 let _slickTex = null;
 function slickTex() { // brine: a green sheen with floating pickle slices and dill fronds
@@ -46,6 +47,7 @@ export class Game {
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
     level.build(this);
+    if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     this.bakeStats = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.pickups = new Pickups(this, this.pickupSpots);
@@ -250,13 +252,14 @@ export class Game {
     updateShots(this, dt); updateMines(this, dt);
     for (const b of this.breakables) b.update(dt);
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     for (const f of this.fighters) { this.boundary(f); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) this.end([...this.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score)[0]);
+    if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
   updateHeadlights() {
@@ -294,6 +297,27 @@ export class Game {
       if (s.t > s.life) { this.S.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); this.slicks.splice(i, 1); continue; }
       for (const t of this.trucks) { const c = t.body.position, dx = c.x - s.pos.x, dz = c.z - s.pos.z; if (dx * dx + dz * dz < s.r * s.r && c.y - this.heightAt(c.x, c.z) < 2.5) { if (!(t.slipT > 0) && Math.abs(t.speed()) > 4) sfx.splash(t.center()); t.slipT = .5; } }
     }
+  }
+  inPuddle(x, z) {
+    for (const p of this.puddles) { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; if ((u / p.rx) ** 2 + (v / p.rz) ** 2 < 1) return p; }
+    return null;
+  }
+  updatePuddles(dt) {
+    for (const t of this.trucks) {
+      if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2) continue;
+      let wet = 0;
+      for (let i = 0; i < 4; i++) {
+        const wi = t.vehicle.wheelInfos[i]; if (!wi.isInContact || t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position, p = this.inPuddle(wp.x, wp.z); if (!p) continue;
+        wet++; p.rip = 1;
+        const n = Math.min(4, 1 + sp / 8) * (this.fx.budget < 2000 ? .5 : 1);
+        for (let k = 0; k < n; k++) this.fx.emit('water', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-v.x * .35 + (Math.random() - .5) * 5, 2.5 + Math.random() * sp * .22, -v.z * .35 + (Math.random() - .5) * 5), size: .3, grow: 1.4, life: .9 });
+      }
+      if (wet) {
+        const k = Math.max(0, 1 - dt * .5 * wet); t.body.velocity.x *= k; t.body.velocity.z *= k; // water drags at the tires
+        if (!t.splashT || this.time - t.splashT > .35) { t.splashT = this.time; sfx.splash(t.center()); }
+      }
+    }
+    for (const p of this.puddles) if (p.rip > 0) { p.rip = Math.max(0, p.rip - dt * 1.5); p.m.material.roughness = .04 + p.rip * .35; }
   }
   geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(pos); }
   updateGeysers(dt) {
