@@ -90,6 +90,17 @@ export class Bot {
         const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !hb.userData?.ramp && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
       }
     }
+    // levels with drops (the pier): look ahead, and turn away from open water before it's too late
+    let hazard = 0;
+    if (g.danger) {
+      const f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion).setY(0).normalize(), look = 5 + Math.min(14, Math.abs(sp) * .7), Y = V(0, 1, 0);
+      const bad = (d, k = look) => g.danger(me.x + d.x * k, me.z + d.z * k);
+      if (bad(f) || bad(f, look * .5)) {
+        const dl = bad(f.clone().applyAxisAngle(Y, .8)), dr = bad(f.clone().applyAxisAngle(Y, -.8));
+        hazard = dl && !dr ? -1 : dr && !dl ? 1 : (this.hazardDir || 1); this.hazardDir = hazard;
+        if (bad(f, 3.5) && Math.abs(sp) < 6) hazard *= 2; // right at the edge: back away
+      }
+    }
     // ---- unstick: pushing but not moving means reverse and turn ----
     if (this.reverse > 0) { this.reverse -= dt; o.throttle = -1; o.steer = -this.revSteer; }
     else {
@@ -98,6 +109,10 @@ export class Bot {
       if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
       if (mode === 'route') { o.throttle = Math.abs(ang) > .5 ? .7 : sp > 11 ? 0 : .85; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; } // ramps and roofs: careful
       if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = (Math.sign(ang) || 1) * (this.stucks % 2 ? -1 : 1); this.stuck = 0; this.stucks = (t.time - this.lastStuck < 7 ? this.stucks : 0) + 1; this.lastStuck = t.time; if (this.stucks >= 2) { this.escape = this.openest(me, t); this.escapeT = 3.5; this.stucks = 0; } } } else this.stuck = Math.max(0, this.stuck - dt);
+    }
+    if (hazard) {
+      if (Math.abs(hazard) > 1) { o.throttle = -1; o.steer = -Math.sign(hazard); o.brake = false; }
+      else { o.steer = hazard; o.throttle = sp > 7 ? 0 : .6; o.brake = sp > 10; }
     }
     if (t.frozen > 0) return o;
     // ---- weapons ----

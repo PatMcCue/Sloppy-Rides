@@ -73,10 +73,11 @@ export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40
   });
 }
 // Simple chain-link fence along the level's bounds
-export function boundsFence(g, B, col = '#bbb') {
+export function boundsFence(g, B, col = '#bbb', skip = []) {
   const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
   fenceT.wrapS = THREE.RepeatWrapping; const postM = toon('#777');
-  for (const [w, x, z, ry] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]]) {
+  for (const [side, [w, x, z, ry]] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]].entries()) {
+    if (skip.includes(side)) continue;
     const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, alphaTest: .3, color: col })); f.position.set(x, 1.6, z); f.rotation.y = ry; g.add(f);
     for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }

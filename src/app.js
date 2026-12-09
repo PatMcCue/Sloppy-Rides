@@ -13,6 +13,7 @@ import { Game } from './game.js';
 import { school } from './levels/school.js';
 import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
+import { pier } from './levels/pier.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
@@ -23,6 +24,7 @@ const LEVELS = [
   { ...railyard, art: paintRailyard, ready: true },
   { ...school, art: paintSchool, ready: true },
   { ...rally, art: paintRally, ready: true },
+  { ...pier, art: paintPier, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -140,6 +142,17 @@ function paintSchool(g, w, h) {
   g.strokeStyle = '#ffc928'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * .9, h * .95); g.lineTo(w * .9, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .96, h * .72); g.moveTo(w * .84, h * .72); g.lineTo(w * .84, h * .55); g.moveTo(w * .96, h * .72); g.lineTo(w * .96, h * .55); g.stroke();
   for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#c8c8c8' : '#a8a8a8'; g.fillRect(w * .02, h * .9 - i * 12, w * .2 - i * 10, 10); }
   postcardTitle(g, w, h, "FRYCOOKS HIGH", "Go Fightin'", '#fff6e6', '#8a1d12');
+}
+function paintPier(g, w, h) {
+  sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);
+  g.fillStyle = '#ffd890'; g.beginPath(); g.arc(w * .3, h * .6, 40, Math.PI, 0); g.fill();
+  g.strokeStyle = 'rgba(255,220,170,.5)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(w * .3 - 40 + i * 4, h * (.64 + i * .03)); g.lineTo(w * .3 + 40 - i * 4, h * (.64 + i * .03)); g.stroke(); }
+  g.fillStyle = '#5a4028'; g.fillRect(w * .45, h * .7, w * .55, 14); for (let x = w * .47; x < w; x += 36) g.fillRect(x, h * .7, 6, h * .3);
+  g.fillStyle = '#e8dcc0'; for (let x = w * .45; x < w; x += 12) g.fillRect(x, h * .66, 3, 16); g.fillRect(w * .45, h * .66, w * .55, 4);
+  g.strokeStyle = '#d8ccb0'; g.lineWidth = 4; g.beginPath(); g.moveTo(w * .62, h * .66); g.bezierCurveTo(w * .7, h * .3, w * .8, h * .5, w * .88, h * .38); g.lineTo(w, h * .5); g.stroke();
+  for (let x = w * .64; x < w; x += 22) { g.beginPath(); g.moveTo(x, h * .66); g.lineTo(x, h * .45 + Math.sin(x) * 10); g.stroke(); }
+  g.strokeStyle = '#222'; g.lineWidth = 2; for (const [x, y] of [[.15, .3], [.22, .25], [.6, .2]]) { g.beginPath(); g.moveTo(w * x - 10, h * y); g.quadraticCurveTo(w * x - 5, h * y - 6, w * x, h * y); g.quadraticCurveTo(w * x + 5, h * y - 6, w * x + 10, h * y); g.stroke(); }
+  postcardTitle(g, w, h, 'VINEGAR PIER', 'Salt, vinegar and', '#fff6e6', '#1c2f55');
 }
 function paintRally(g, w, h) {
   sky(g, w, h, [[0, '#ffb070'], [.5, '#ffd8a0'], [1, '#f0e8c0']]);

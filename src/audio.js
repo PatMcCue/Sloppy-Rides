@@ -363,6 +363,10 @@ export const SONGS = {
   school: { bpm: 116, swing: .0, prog: [[53, 'M'], [58, 'M'], [60, '7'], [53, 'M'], [50, 'm'], [58, 'M'], [60, '7'], [60, '7']],
     calm: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', r: '...............x', bass: 'x.....x...x...x.', pad: 'brass', stab: 'x.....x.........' },
     heat: { s: '..x...xx.x..x..x', k: 'x..x..x...x..x..', mel: 'x.xx.x..x.xx.x..', melOct: 77, melType: 'sawtooth', c: 'x...............' } },
+  // "Low Tide Stomp": reverb-soaked surf rock, tremolo guitar and a galloping beat, for the pier
+  pier: { bpm: 158, swing: 0, prog: [[52, 'm'], [52, 'm'], [57, 'm'], [52, 'm'], [60, 'M'], [59, '7'], [52, 'm'], [59, '7']],
+    calm: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: null, gtr: 'x.xxx.xxx.xxx.xx' },
+    heat: { k: 'x...x...x...x...', s: '....x..x....x.x.', c: 'x...............', mel: 'x.xx.x.xx.x.xx..', melOct: 76, melType: 'square' } },
   // "Gravel In My Teeth": bluegrass-ish banjo roll for the dirt track
   rally: { bpm: 136, swing: .05, prog: [[55, 'M'], [55, 'M'], [60, 'M'], [55, 'M'], [62, 'M'], [60, 'M'], [55, 'M'], [62, '7']],
     calm: { k: 'x.......x.......', w: '....x.......x...', bass: 'x...x...x...x...', bassAlt: true, banjo: 'xxxxxxxxxxxxxxxx', pad: null },
