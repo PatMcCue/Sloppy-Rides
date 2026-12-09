@@ -10,6 +10,33 @@ import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles } from './props.js';
 
+// Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
+// only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
+const _s = new THREE.Vector3();
+export function trimShadows(root, minR = .42) {
+  let n = 0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.castShadow || o.userData.baked) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    o.getWorldScale(_s);
+    if (g.boundingSphere.radius * Math.max(_s.x, _s.y, _s.z) < minR) { o.castShadow = false; n++; }
+  });
+  return n;
+}
+// A prop made of many pieces casts from its two biggest; the rest of its shadow is lost in theirs.
+// Outlines on pieces smaller than a fist are a pixel wide anyway, so those go too.
+function slimProp(obj) {
+  const casters = [];
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(_s);
+    const r = g.boundingSphere.radius * Math.max(_s.x, _s.y, _s.z);
+    if (o.userData.outline && r < .1) o.visible = false;
+    else if (o.castShadow && !o.userData.outline) casters.push([r, o]);
+  });
+  casters.sort((a, b) => b[0] - a[0]).slice(2).forEach(([, o]) => { o.castShadow = false; });
+}
+
 let _slickTex = null;
 function slickTex() { // brine: a green sheen with floating pickle slices and dill fronds
   if (_slickTex) return _slickTex;
@@ -49,7 +76,8 @@ export class Game {
     level.build(this);
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
-    this.bakeStats = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
+    const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
+    this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
     this.pickups = new Pickups(this, this.pickupSpots);
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
@@ -143,7 +171,7 @@ export class Game {
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
-    f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null;
+    f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
