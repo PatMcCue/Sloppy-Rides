@@ -5,6 +5,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { sky } from './sky.js';
+import { wear } from './lkit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -285,6 +286,7 @@ export const railyard = {
     const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(40,30,20,.25)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 30 + Math.random() * 50, 15 + Math.random() * 20, Math.random() * 3, 0, 7); c.fill(); } });
     dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(40, 40);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toon('#fff', { map: dirt })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+    wear(S, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 34, stains: 40, strength: 1.7 }); // years of switch engines and spilled diesel
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#34323a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const t = 40 + Math.random() * 30; c.fillStyle = `rgb(${t},${t},${t + 4})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8c070'; for (let y = 0; y < h; y += 64) c.fillRect(w / 2 - 3, y, 6, 36); });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(1, 30);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 180), toon('#fff', { map: asph })); road.rotation.set(-Math.PI / 2, 0, Math.PI / 2); road.position.set(0, .015, 30); road.receiveShadow = true; S.add(road);

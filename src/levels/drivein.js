@@ -7,7 +7,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, picnicTable } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -108,6 +108,7 @@ export const drivein = {
     const grav = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a5248'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268', '#3e3830'], 2.5); });
     grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(50, 50);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#fff', { map: grav })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+    wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9 }); // cars parked here every Friday since 1956
     const grassT = paint(256, 256, (c, w, h) => { c.fillStyle = '#2a3a22'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#34462a', '#22301c', '#3a4e2e'], 2); }); grassT.wrapS = grassT.wrapT = THREE.RepeatWrapping; grassT.repeat.set(12, 4);
     decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015);
 

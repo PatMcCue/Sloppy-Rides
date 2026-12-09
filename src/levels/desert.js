@@ -8,7 +8,7 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, picnicTable, dumpster } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -50,6 +50,7 @@ export const desert = {
     const sand = paint(256, 256, (c, w, h) => { c.fillStyle = '#d8b07a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#e4c08a', '#c89c66', '#d2a872', '#b88a58'], 2.5); for (let i = 0; i < 12; i++) { c.strokeStyle = 'rgba(160,110,60,.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, rnd(0, h)); c.bezierCurveTo(w * .3, rnd(0, h), w * .6, rnd(0, h), w, rnd(0, h)); c.stroke(); } });
     sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(40, 40);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), toon('#fff', { map: sand })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+    wear(g, 240, 196, { dark: '#8a6440', light: '#fff2d8', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9 }); // hardpan, wind drifts, ruts from the big rigs
     const hwy = paint(1024, 128, (c, w, h) => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#46423e', '#2e2a28', '#504a44'], 2); c.fillStyle = '#e8b020'; for (let x = 0; x < w; x += 48) { c.fillRect(x, h / 2 - 5, 30, 3); c.fillRect(x, h / 2 + 2, 30, 3); } c.fillStyle = '#ddd'; c.fillRect(0, 8, w, 3); c.fillRect(0, h - 11, w, 3);
       for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(20,16,14,.5)'; c.fillRect(rnd(0, w), rnd(20, h - 20), rnd(30, 120), rnd(2, 5)); } }); // tar snakes
     hwy.wrapS = THREE.RepeatWrapping; hwy.repeat.set(4, 1); decal(g, 240, 12, hwy, 0, HWY_Z, 0, .02);

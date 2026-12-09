@@ -130,3 +130,45 @@ export function onGround(g, fn) {
   for (const b of g.W.bodies.slice(b0)) if (b !== g.terrainBody) b.position.y += h(b.position.x, b.position.z);
   for (const o of S.children.slice(n0)) o.position.y += h(o.position.x, o.position.z);
 }
+
+// ---------- ground wear ----------
+// Fine speckle tiles well up close but reads as one flat colour from across the lot. This lays one big
+// transparent sheet over the floor with the large-scale story: patches of darker and lighter ground,
+// donuts and tire tracks, oil stains, cracks (hard surfaces) or drifts (sand, snow). One draw call.
+export function wear(g, w, d, { x = 0, z = 0, y = .01, dark = '#000', light = '#fff', patches = 70, tracks = 26, stains = 22, cracks = 0, drifts = 0, strength = 1, res = 1024 } = {}) {
+  const R = Math.random, ppm = res / Math.max(w, d); // pixels per metre
+  const tex = paint(res, Math.round(res * d / Math.max(w, d)), (c, W, H) => {
+    c.clearRect(0, 0, W, H);
+    const blob = (x, y, r, col, a) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent'); c.globalAlpha = a * strength; c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+    for (let i = 0; i < patches; i++) blob(R() * W, R() * H, (4 + R() * 18) * ppm, R() < .6 ? dark : light, .1 + R() * .16);
+    // drifts: long soft streaks all leaning the same way (wind)
+    c.save(); c.rotate(-.35);
+    for (let i = 0; i < drifts; i++) { const x = R() * W * 1.3 - W * .15, y = R() * H * 1.3, l = (10 + R() * 30) * ppm, t = (1 + R() * 3) * ppm, gr = c.createLinearGradient(0, y - t, 0, y + t); gr.addColorStop(0, 'transparent'); gr.addColorStop(.5, light); gr.addColorStop(1, 'transparent'); c.globalAlpha = (.18 + R() * .2) * strength; c.fillStyle = gr; c.fillRect(x, y - t, l, t * 2); }
+    c.restore();
+    // tire tracks: two parallel ruts, sweeping arcs and the odd donut
+    c.lineCap = 'round';
+    for (let i = 0; i < tracks; i++) {
+      const donut = R() < .25, cx = R() * W, cy = R() * H, rad = (donut ? 3 + R() * 3 : 14 + R() * 40) * ppm, a0 = R() * 6.3, sweep = donut ? 5 + R() * 4 : .6 + R() * 1.4, gap = 1.7 * ppm;
+      c.globalAlpha = (.14 + R() * .14) * strength; c.strokeStyle = dark; c.lineWidth = Math.max(1, .32 * ppm);
+      for (const off of [-gap / 2, gap / 2]) { c.beginPath(); c.arc(cx, cy, rad + off, a0, a0 + sweep); c.stroke(); }
+    }
+    // oil stains: a dark heart with a ragged edge
+    for (let i = 0; i < stains; i++) {
+      const x = R() * W, y = R() * H, r = (.6 + R() * 1.8) * ppm;
+      c.globalAlpha = (.3 + R() * .25) * strength; c.fillStyle = dark; c.beginPath();
+      for (let k = 0; k <= 12; k++) { const t = k / 12 * Math.PI * 2, rr = r * (.7 + R() * .5); c.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * .8); }
+      c.fill(); blob(x, y, r * 2.2, dark, .2);
+    }
+    // cracks: branching hairlines
+    c.lineWidth = Math.max(1, .06 * ppm);
+    for (let i = 0; i < cracks; i++) {
+      let x = R() * W, y = R() * H, a = R() * 6.3; c.globalAlpha = (.35 + R() * .25) * strength; c.strokeStyle = dark; c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 8 + R() * 10; k++) { a += (R() - .5) * 1.1; x += Math.cos(a) * ppm * (.6 + R()); y += Math.sin(a) * ppm * (.6 + R()); c.lineTo(x, y); if (R() < .15) { c.moveTo(x, y); a += (R() < .5 ? 1 : -1) * .9; } }
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  });
+  tex.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; m.renderOrder = -1; g.add(m); return m;
+}
