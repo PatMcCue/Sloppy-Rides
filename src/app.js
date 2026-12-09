@@ -19,7 +19,7 @@ import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
-import { music, listen, audioReady, meterRead } from './audio.js';
+import { music, listen, audioReady, meterRead, setVolume } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
 
@@ -277,6 +277,30 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tStart').onclick = () => go('levels');
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
+
+// ---------- settings: graphics preset and volumes, kept between visits ----------
+const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1 }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const GFX = { high: { pr: 2, bloom: true, shadow: 2048, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
+function applySettings() {
+  const q = GFX[SET.gfx] || GFX.high;
+  res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
+  bloom.enabled = q.bloom;
+  if (game) {
+    game.fx.budget = q.fx;
+    const L = game.sun; if (L) { L.castShadow = !!q.shadow; if (q.shadow && L.shadow.mapSize.x !== q.shadow) { L.shadow.mapSize.set(q.shadow, q.shadow); L.shadow.map?.dispose(); L.shadow.map = null; } }
+  }
+  setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
+  try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  document.querySelectorAll('.sets').forEach(row => {
+    row.innerHTML = '';
+    const pct = v => Math.round(v * 100) + '%';
+    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct]]) {
+      const b = document.createElement('button'); b.dataset.nav = ''; b.textContent = `${label}: ${show(SET[key])}`;
+      b.onclick = () => { const at = [...row.children].indexOf(b), i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); setFocus(row.children[at]); };
+      row.appendChild(b);
+    }
+  });
+}
 function go(id) { sfx.click(); show_(id); if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
 
 // ---------- level select ----------
@@ -361,6 +385,7 @@ function newGame() {
   game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam });
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
+  applySettings();
   rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = c.level.bloom || 1.05; // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
@@ -527,4 +552,5 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
+applySettings();
 window.__fh = { get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };

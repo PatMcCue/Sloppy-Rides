@@ -144,6 +144,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-.6deg);width:min(560px,92vw);background:var(--paper);color:var(--ink);padding:22px 26px;box-shadow:10px 12px 0 #000a;font:15px/1.4 "Courier Prime",monospace}
 .board h2{margin:0 0 10px;font:400 34px Bungee,sans-serif;color:var(--ketchup)}
 .board .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.board .sets button{background:#3a2e40;font-size:13px;min-height:40px}
 .board .btns button{flex:1;min-width:140px;min-height:48px;background:var(--ink);color:var(--cream);font:400 16px Bungee,sans-serif;padding:8px 12px}
 .board table{width:100%;border-collapse:collapse}.board td,.board th{padding:4px 6px;text-align:left;border-bottom:1px dashed #0004}.board th{font-size:12px;letter-spacing:.06em}
 .board td.n{text-align:right;font-weight:700}
@@ -222,12 +223,14 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 
 <section class="screen" id="pause"><div class="board hit">
   <h2>Paused</h2><dl class="ctl" id="ctlList"></dl>
+  <div class="btns sets"></div>
   <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pQuit">Quit to menu</button></div>
 </div></section>
 
 <section class="screen" id="controls"><div class="board hit">
   <h2>Controls</h2><p id="ctlPad" style="margin:0 0 10px"></p><dl class="ctl" id="ctlLive"></dl>
   <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch / Switch 2 Pro controllers over USB or Bluetooth.</p>
+  <div class="btns sets"></div>
   <div class="btns"><button data-nav id="cBack">Back</button></div>
 </div></section>
 
