@@ -1,0 +1,97 @@
+// Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
+import * as THREE from 'three';
+
+// 4-step cartoon shading ramp
+const ramp = (() => {
+  const d = new Uint8Array([70, 140, 205, 255]);
+  const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+})();
+export function toon(color, o = {}) {
+  return new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
+    emissive: o.emissive || '#000', vertexColors: !!o.vc, side: o.side || THREE.FrontSide, alphaTest: o.alphaTest || 0 });
+}
+let chromeMat;
+export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMaterial({ color: '#e8ecf0', metalness: 1, roughness: .22 }));
+
+export function paint(w, h, fn) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// Ink outline: a slightly inflated back-face copy sharing the same geometry, so it dents along with the panel.
+// It inflates along "smoothed" normals (averaged where faces meet) so corners don't split open.
+const outlineMat = new THREE.MeshBasicMaterial({ color: '#0d0a08', side: THREE.BackSide });
+outlineMat.onBeforeCompile = sh => {
+  sh.vertexShader = 'attribute vec3 outlineNormal;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += outlineNormal * OUTLINE;');
+};
+const outlineMats = {};
+function outlineMaterial(w) {
+  const k = w.toFixed(3); if (outlineMats[k]) return outlineMats[k];
+  const m = outlineMat.clone(); m.onBeforeCompile = sh => outlineMat.onBeforeCompile(sh); m.defines = { OUTLINE: w.toFixed(4) }; m.customProgramCacheKey = () => 'ol' + k;
+  return (outlineMats[k] = m);
+}
+export function addOutline(mesh, w = .025) {
+  const g = mesh.geometry; if (!g.attributes.outlineNormal) {
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const pos = g.attributes.position, nor = g.attributes.normal, sum = new Map(), key = i => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+    for (let i = 0; i < pos.count; i++) { const k = key(i), v = sum.get(k) || [0, 0, 0]; v[0] += nor.getX(i); v[1] += nor.getY(i); v[2] += nor.getZ(i); sum.set(k, v); }
+    const on = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const v = sum.get(key(i)), l = Math.hypot(...v) || 1; on[i * 3] = v[0] / l; on[i * 3 + 1] = v[1] / l; on[i * 3 + 2] = v[2] / l; }
+    g.setAttribute('outlineNormal', new THREE.BufferAttribute(on, 3));
+  }
+  const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; mesh.add(o); return o;
+}
+
+// A box subdivided finely enough to dent, with per-vertex colour (for scorch) and a copy of its original shape.
+export function panelBox(w, h, d, [sx, sy, sz], mats) {
+  const g = new THREE.BoxGeometry(w, h, d, sx, sy, sz);
+  const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.userData.orig = g.attributes.position.array.slice();
+  const m = new THREE.Mesh(g, mats); m.castShadow = m.receiveShadow = true; addOutline(m); return m;
+}
+
+// Deterministic noise from a position, so vertices that share a corner move together (no cracks at seams)
+function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }
+
+/*
+ * Push a dent into a panel.
+ *   p      impact point, in the truck's local space
+ *   dir    direction the metal is pushed (into the truck), local space, unit length
+ *   radius how wide the dent is; depth how far the centre moves
+ *   crumple 0 = smooth dish (a ram), 1 = jagged crumpled metal (a rocket)
+ * Returns the displacement at any point, so bolted-on parts can ride along with the dent.
+ */
+const _v = new THREE.Vector3(), _o = new THREE.Vector3();
+export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55) {
+  const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig;
+  const lp = _o.copy(p).sub(mesh.position);
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + radius) return false;
+  let hit = false;
+  for (let i = 0; i < pos.count; i++) {
+    _v.fromBufferAttribute(pos, i); const d = _v.distanceTo(lp); if (d >= radius) continue;
+    const k = 1 - d / radius, f = k * k * (3 - 2 * k);
+    const ox = orig[i * 3], oy = orig[i * 3 + 1], oz = orig[i * 3 + 2], n = hash(ox, oy, oz);
+    const amt = depth * f * (1 + crumple * n * .8);
+    _v.addScaledVector(dir, amt);
+    _v.x += hash(oy, oz, ox) * crumple * depth * f * .35; _v.y += hash(oz, ox, oy) * crumple * depth * f * .35; _v.z += n * crumple * depth * f * .35;
+    const dx = _v.x - ox, dy = _v.y - oy, dz = _v.z - oz, L = Math.hypot(dx, dy, dz);
+    if (L > maxDef) { const s = maxDef / L; _v.set(ox + dx * s, oy + dy * s, oz + dz * s); }
+    pos.setXYZ(i, _v.x, _v.y, _v.z); hit = true;
+  }
+  if (hit) { pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+  return hit;
+}
+export function dentFalloff(p, q, radius) { const d = p.distanceTo(q); if (d >= radius) return 0; const k = 1 - d / radius; return k * k * (3 - 2 * k); }
+
+// Darken vertex colours around a point: soot and burnt paint. amount 1 = black.
+export function scorchPanel(mesh, p, radius, amount) {
+  const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color; if (!col) return;
+  const lp = _o.copy(p).sub(mesh.position);
+  for (let i = 0; i < pos.count; i++) {
+    _v.fromBufferAttribute(pos, i); const d = _v.distanceTo(lp); if (d >= radius) continue;
+    const k = 1 - d / radius, keep = 1 - amount * k * (0.75 + .25 * hash(_v.x * 3, _v.y * 3, _v.z * 3));
+    col.setXYZ(i, col.getX(i) * keep, col.getY(i) * keep * .97, col.getZ(i) * keep * .94);
+  }
+  col.needsUpdate = true;
+}
