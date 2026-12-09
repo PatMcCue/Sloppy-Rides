@@ -40,11 +40,11 @@ export class Bot {
       this.campAt = me.clone(); this.camp = 6;
     }
     // ---- choose who to chase ----
-    if ((this.retarget -= dt) <= 0 || !this.target || this.target.dead) {
+    if ((this.retarget -= dt) <= 0 || !this.target || this.target.dead || this.target.ghost > 0) {
       this.retarget = 1.5 + Math.random();
       let best = null, bs = Infinity;
       for (const ot of g.trucks) {
-        if (ot === t || ot.dead) continue;
+        if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
         let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= .9; if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }
