@@ -47,10 +47,21 @@ const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 50
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
+// split screen: player 2 gets their own camera and post chain, each drawn into half the canvas
+const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
+const comp2 = new EffectComposer(R), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2);
+const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
+let splitOn = false;
+function layout(two) {
+  splitOn = two; const w = two ? Math.floor(innerWidth / 2) : innerWidth;
+  comp.setSize(w, innerHeight); if (two) comp2.setSize(w, innerHeight);
+  for (const c of [gameCam, gameCam2]) { c.aspect = w / innerHeight; c.updateProjectionMatrix(); }
+  R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false); $('hud').classList.toggle('split', two);
+}
 // Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
 // for a moment instead of stuttering; creep back up once things calm down.
 const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: .6, acc: 0, n: 0, calm: 0, cap: 2, capUntil: 0 };
-function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp.setSize(innerWidth, innerHeight); }
+function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp2.setPixelRatio(pr); layout(splitOn); }
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .25) return; // tab switches and hitches from loading don't count
   res.acc += rawDt; res.n++; if (res.acc < .4) return;
@@ -60,10 +71,10 @@ function adaptRes(rawDt) {
   else if (ms < 18 && res.pr < ceil) { if (++res.calm >= 6) { applyRes(Math.min(ceil, +(res.pr + .1).toFixed(2))); res.calm = 0; } } // 18 ms: a 60 Hz screen at full speed counts as calm
   else res.calm = 0;
 }
-addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight); for (const c of [menuCam, gameCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } });
+addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitOn); });
 
 // ---------- button labels that match the controller in your hands ----------
-function padKind() { const id = (input.padName || '').toLowerCase(); if (!input.padName) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
+function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
 const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
@@ -71,6 +82,10 @@ const GLYPH = {
   sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
+// in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
+const KB2 = { fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'" };
+const glyphFor = (a, k) => { if (!game?.player2) return GLYPH[a][padKind()]; const d = input.devs?.[k]; return d === 'kb2' ? KB2[a] ?? GLYPH[a].kb : d === 'kb' ? GLYPH[a].kb : GLYPH[a][padKind(d)]; };
+const Gk = (a, k) => `<span class="glyph${/^kb/.test(game?.player2 ? input.devs?.[k] || 'kb' : padKind()) ? ' k' : ''}">${glyphFor(a, k)}</span>`;
 let lastKind = '';
 function refreshGlyphs() {
   const k = padKind(); if (k === lastKind) return; lastKind = k;
@@ -273,12 +288,13 @@ addEventListener('pointerdown', unlockAudio);
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
-$('tStart').onclick = () => { st.tour = null; go('levels'); };
+$('tStart').onclick = () => { st.tour = null; st.two = false; st.p1 = null; go('levels'); };
+$('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('levels'); };
 // ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
 const TOUR = [0, 1, 2, 4, 5, 3, 6, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
-function startTour() { st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
+function startTour() { st.two = false; st.p1 = null; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tTour').onclick = startTour;
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
@@ -289,7 +305,7 @@ const GFX = { high: { pr: 2, bloom: true, shadow: 2048, fx: 5200 }, medium: { pr
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high;
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
-  bloom.enabled = q.bloom;
+  bloom.enabled = bloom2.enabled = q.bloom;
   if (game) {
     game.fx.budget = q.fx;
     const L = game.sun; if (L) { L.castShadow = !!q.shadow; if (q.shadow && L.shadow.mapSize.x !== q.shadow) { L.shadow.mapSize.set(q.shadow, q.shadow); L.shadow.map?.dispose(); L.shadow.map = null; } }
@@ -308,8 +324,9 @@ function applySettings() {
 }
 function go(id) {
   sfx.click(); show_(id);
-  $('dStep').textContent = st.tour ? 'Tournament · eight lots, one driver, no take-backs' : 'Step 2 of 3 · every driver brings their own truck';
-  $('loStep').textContent = st.tour ? 'Tournament' : 'Step 3 of 3'; if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
+  const who = st.two ? (st.p1 ? 'Player 2 · ' : 'Player 1 · ') : '';
+  $('dStep').textContent = who + (st.tour ? 'Tournament · eight lots, one driver, no take-backs' : 'Step 2 of 3 · every driver brings their own truck');
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
 
 // ---------- level select ----------
 LEVELS.forEach((L, i) => {
@@ -381,34 +398,38 @@ function tickDrops(dt) { // weapons drop onto the roof, bounce, and clank
 // ---------- the match ----------
 function startMatch() {
   if (st.picks.length < 2) return;
+  // two players: the first set of picks is player 1's, then the same screens again for player 2
+  if (st.two && !st.p1) { st.p1 = { driver: st.driver, picks: [...st.picks] }; st.driver = (st.driver + 1) % ROSTER.length; go('drivers'); return; }
   unlockAudio(); sfx.horn();
-  const me = ROSTER[st.driver], bossRound = st.tour && st.tour.round === TOUR.length - 1;
-  const others = ROSTER.filter(c => c !== me).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : 3); // three rivals a match keeps it fast and readable
+  const p1 = st.two ? st.p1 : null, me = ROSTER[p1 ? p1.driver : st.driver], you = p1 ? ROSTER[st.driver] : null, bossRound = st.tour && st.tour.round === TOUR.length - 1;
+  const others = ROSTER.filter(c => c !== me && c !== you).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : you ? 2 : 3); // three rivals a match keeps it fast and readable
   if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
-  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...st.picks] }, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[SET.diff] || 0) }; // the tournament starts gentle and ends mean
+  st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...(p1 ? p1.picks : st.picks)] }, player2: you ? { char: you, loadoutIds: [...st.picks] } : null, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[SET.diff] || 0) }; // the tournament starts gentle and ends mean
+  if (p1) { st.p1 = null; st.lastTwo = { driver: p1.driver }; }
   newGame();
 }
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
-  game = new Game({ level: c.level, player: c.player, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 });
+  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 });
+  input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
   applySettings();
-  rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = c.level.bloom || 1.05; // snow and sand sit near white: they get a higher bar
+  rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
-  game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {});
+  game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {}, 0); if (game.player2) chaseCam(0, {}, 1);
   R.compile(game.S, gameCam); comp.render(); game.S.remove(warm);
-  show_('hud'); $('hReport').hidden = true; $('hHint').innerHTML = `Hold ${G('report')} damage report`; repSeen = 0; hudStatic(); beginIntro();
+  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
   window.__fh.game = game;
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
-function quit(to) { if (game) { game.dispose(); game = null; } rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (game) { game.dispose(); game = null; } input.split = false; layout(false); st.p1 = null; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -432,7 +453,7 @@ function introCam(dt) {
     gameCam.position.y = Math.max(gameCam.position.y, game.heightAt(gameCam.position.x, gameCam.position.z) + 8);
     gameCam.lookAt(V(0, 0, 0).lerp(I.sp, e * .7));
     $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (FLY - FADE)) / FADE);
-    if (I.t >= FLY) { I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camState = null; }
+    if (I.t >= FLY) { I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = [null, null]; }
     return true;
   }
   // behind the driver: fade up, then the count
@@ -448,33 +469,33 @@ function introCam(dt) {
 }
 
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
-let camState = null;
-function chaseCam(dt, inp) {
-  const t = game.truck, p = t.center(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
+let camStates = [null, null];
+function chaseCam(dt, inp, k = 0) {
+  const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.center(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
-  if (!camState) camState = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
-  const s = camState; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
+  const s = camStates[k]; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
   const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6)); s.pos.y = Math.max(game.heightAt(s.pos.x, s.pos.z) + .9, s.pos.y);
-  gameCam.position.copy(s.pos);
-  const sh = game.fx.shake; gameCam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
-  gameCam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
+  cam.position.copy(s.pos);
+  const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
 }
 
 // ---------- HUD ----------
 function hudStatic() {
-  const me = game.player; $('hName').textContent = me.char.truck; $('hName').style.color = me.char.color; $('hDriver').textContent = me.char.driver;
+  for (const [me, x] of [[game.player, ''], [game.player2, '2']]) if (me) { $('hName' + x).textContent = (game.player2 ? `P${me.human} · ` : '') + me.char.truck; $('hName' + x).style.color = me.char.color; $('hDriver' + x).textContent = me.char.driver; $('hHint' + x).innerHTML = `Hold ${Gk('report', x ? 1 : 0)} damage report`; $('hReport' + x).hidden = true; }
 }
 const PART_STATE = { ok: 'OK', loose: 'LOOSE', cracked: 'CRACKED', gone: 'GONE' };
-let repHeld = false, repSeen = 0, repPing = 0;
+const HS = [{ held: false, seen: 0, ping: 0 }, { held: false, seen: 0, ping: 0 }]; // per player: holding the report button, last thing that broke, when the hint stops shouting
 // ---------- radar: rivals, pickups and anything with a red ring on it, turned to match the camera ----------
 const RADAR_R = 95, RV = new THREE.Vector3();
-function radar() {
-  const cv = $('hRadar'), c = cv.getContext('2d'), W = cv.width, H = W / 2, g = game, me = g.player.truck, k = (H - 10) / RADAR_R;
-  const p = me.center(), fw = new THREE.Vector3(); g.cam.getWorldDirection(fw); const yaw = Math.atan2(fw.x, fw.z);
+function radar(who = game.player, x = '', cam = gameCam) {
+  const cv = $('hRadar' + x), c = cv.getContext('2d'), W = cv.width, H = W / 2, g = game, me = who.truck, k = (H - 10) / RADAR_R;
+  const p = me.center(), fw = new THREE.Vector3(); cam.getWorldDirection(fw); const yaw = Math.atan2(fw.x, fw.z);
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   const map = (x, z) => { const dx = x - p.x, dz = z - p.z; return [H - (dx * cs - dz * sn) * k, H - (dx * sn + dz * cs) * k]; };
   c.clearRect(0, 0, W, W); c.save(); c.beginPath(); c.arc(H, H, H - 4, 0, 7); c.fillStyle = '#140d18b8'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#f6ecd6aa'; c.stroke(); c.clip();
@@ -485,7 +506,7 @@ function radar() {
   c.restore();
   const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
   for (const f of g.fighters) {
-    if (f.isPlayer || f.truck.dead) continue; const t = f.truck, q = t.center(); let [x, y] = map(q.x, q.z);
+    if (f === who || f.truck.dead) continue; const t = f.truck, q = t.center(); let [x, y] = map(q.x, q.z);
     const dx = x - H, dy = y - H, d = Math.hypot(dx, dy), lim = H - 12, off = d > lim; if (off) { x = H + dx / d * lim; y = H + dy / d * lim; } // off the scope: pinned to the rim
     const v = RV.set(0, 0, 1).applyQuaternion(t.body.quaternion), h = Math.atan2(-(v.x * cs - v.z * sn), v.x * sn + v.z * cs);
     if (off) { c.globalAlpha = .75; tri(x, y, Math.atan2(dy, dx) + Math.PI / 2, f.char.color, 9); c.globalAlpha = 1; } else tri(x, y, h, f.char.color, 13);
@@ -493,48 +514,52 @@ function radar() {
   tri(H, H, 0, '#ffffff', 13);
 }
 function hud() {
-  const g = game, me = g.player, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
-  $('hReport').hidden = !repHeld;
-  $('hBuff').innerHTML = (t.boost > 0 ? `<span class="java">☕ ${Math.ceil(t.boost)}s</span>` : '') + (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
+  hudFor(game.player, '', HS[0]); if (game.player2) hudFor(game.player2, '2', HS[1]);
+  const g = game, me = g.player;
+  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
+  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · first to ${g.fragLimit}`;
+  $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
+}
+function hudFor(me, x, hs) {
+  const $$ = id => $(id + x), g = game, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
+  $$('hReport').hidden = !hs.held;
+  $$('hBuff').innerHTML = (t.boost > 0 ? `<span class="java">☕ ${Math.ceil(t.boost)}s</span>` : '') + (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
-  const top = t.log[0]; if (top && top !== repSeen) { repSeen = top; repPing = g.time + 2.6; }
-  const ping = g.time < repPing && !repHeld; $('hHint').classList.toggle('ping', ping);
-  $('hHint').innerHTML = ping ? `${G('report')} ${top.s}` : `Hold ${G('report')} damage report`;
-  $('hBar').style.width = I + '%'; $('hPct').textContent = I + '%';
-  $('hMeter').className = 'meter' + (I < 25 ? ' low' : I < 55 ? ' mid' : '');
-  const keys = [GLYPH.fire1[padKind()], GLYPH.fire2[padKind()]];
-  $('hWpn').innerHTML = L.slots.map((s, i) => {
+  const top = t.log[0]; if (top && top !== hs.seen) { hs.seen = top; hs.ping = g.time + 2.6; }
+  const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping);
+  const k = x ? 1 : 0; $$('hHint').innerHTML = ping ? `${Gk('report', k)} ${top.s}` : `Hold ${Gk('report', k)} damage report`;
+  $$('hBar').style.width = I + '%'; $$('hPct').textContent = I + '%';
+  $$('hMeter').className = 'meter' + (I < 25 ? ' low' : I < 55 ? ' mid' : '');
+  const keys = [glyphFor('fire1', k), glyphFor('fire2', k)];
+  $$('hWpn').innerHTML = L.slots.map((s, i) => {
     const frac = s.ammo / s.w.max, amt = s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(frac * 100) + '%';
     const cited = (t.jammed || 0) > g.time;
     return `<div class="wslot${s.ammo < (s.w.cost || 1) || cited ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${cited ? 'CLOSED' : amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
-  }).join('') + `<div class="wslot sig"><span class="glyph">${GLYPH.sig[padKind()]}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
-  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? 'You · ' : ''}${f.char.truck}</span><span class="k">${f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
-  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
-  const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · first to ${g.fragLimit}`;
-  $('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
+  }).join('') + `<div class="wslot sig"><span class="glyph">${glyphFor('sig', k)}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
+  $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
-  if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
+  if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
   else if (t.dead) { const k = t.lastHit?.by; big = `WRECKED<small>${k && k !== t ? `by ${k.name} · ` : ''}back on the road in ${Math.max(0, Math.ceil(me.respawnAt - g.time))}</small>`; }
   else if (t.ghost > 0 && g.time > 2) big = '<small>Back in it. Debris can\'t touch you for a moment.</small>';
   else if (t.frozen > 0) big = 'FROZEN<small>Wiggle the stick!</small>';
-  $('hBig').innerHTML = big;
-  if (!$('hReport').hidden) {
+  $$('hBig').innerHTML = big;
+  if (!$$('hReport').hidden) {
     const hurt = t.parts.filter(p => p.state !== 'ok').sort((a, b) => (a.state === 'gone') - (b.state === 'gone'));
-    $('hReport').innerHTML = `<h4>Damage report</h4><ul>${hurt.slice(0, 12).map(p => `<li class="${p.state}"><span>${p.label}</span><b>${PART_STATE[p.state]}</b></li>`).join('') || '<li>Not a scratch. Yet.</li>'}</ul><ul class="log">${t.log.slice(0, 3).map(l => `<li>${l.s}</li>`).join('')}</ul>`;
+    $$('hReport').innerHTML = `<h4>Damage report</h4><ul>${hurt.slice(0, 12).map(p => `<li class="${p.state}"><span>${p.label}</span><b>${PART_STATE[p.state]}</b></li>`).join('') || '<li>Not a scratch. Yet.</li>'}</ul><ul class="log">${t.log.slice(0, 3).map(l => `<li>${l.s}</li>`).join('')}</ul>`;
   }
-  $('hFlash').style.opacity = g.flash > 0 ? .8 : (t.hurtT && t.time - t.hurtT < .15 ? .35 : 0);
 }
 function results() {
   const g = game, rows = [...g.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score);
   sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
-  $('rTitle').textContent = g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
+  $('rTitle').textContent = g.player2 && g.over.winner.human ? `Player ${g.over.winner.human} wins!` : g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
   const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, end = won && final && ENDINGS[g.over.winner.char.id];
   // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
   $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
   if (!T) {
-    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = 'Change it up'; rAction = { again: () => newGame(), menu: () => quit() };
-    if (won) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
+    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = 'Change it up'; rAction = { again: () => newGame(), menu: () => { if (g.player2) st.two = true; quit(); } };
+    if (won && !g.player2) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
   } else if (!won) {
     $('rTitle').textContent = `Knocked out in round ${T.round + 1}`;
     $('rAgain').textContent = 'Try this lot again'; $('rMenu').textContent = 'Quit the tournament'; rAction = { again: () => newGame(), menu: () => quit('title') };
@@ -557,8 +582,18 @@ function results() {
       ${photo ? `<figure><img alt="" src="${photo}"><figcaption>${esc(me.char.truck)} at ${esc(g.level.name)}, moments after the final horn. (Staff photo; photographer's car is a total loss.)</figcaption></figure>` : ''}
       <div class="cols">${end.body.map(p => `<p>${esc(p)}</p>`).join('')}<p><i>${esc(g.level.place.toUpperCase())}: ${me.kills} wrecked, ${me.deaths} times towed. Story continues on A6.</i></p></div>`;
   }
-  $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? '▶ ' : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
+  $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
   show_('results');
+}
+
+// two views, one canvas: each half gets its own camera and glow. The sun's shadow box slides over to player 2 for their half.
+function renderSplit() {
+  const w = Math.floor(innerWidth / 2), h = innerHeight, sun = game.sun;
+  R.setScissorTest(true); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h); comp.render();
+  let d = null; if (sun?.castShadow) { d = game.player2.truck.center().sub(game.player.truck.center()); d.y = 0; sun.position.add(d); sun.target.position.add(d); sun.target.updateMatrixWorld(); }
+  R.setViewport(w, 0, innerWidth - w, h); R.setScissor(w, 0, innerWidth - w, h); comp2.render();
+  if (d) { sun.position.sub(d); sun.target.position.sub(d); sun.target.updateMatrixWorld(); }
+  R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false);
 }
 
 // ---------- main loop ----------
@@ -573,21 +608,22 @@ function frame(ts) {
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs();
-  if (inp.report !== repHeld && game) { repHeld = !!inp.report; if (screen === 'hud') $('hReport').hidden = !repHeld; hudT = 0; }
+  if (game) [inp, input.p2].forEach((q, k) => { if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud' && (k === 0 || game.player2)) $('hReport' + (k ? '2' : '')).hidden = !HS[k].held; hudT = 0; } });
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results') {
-      inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp, input.p2); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
-    if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) chaseCam(paused ? 0 : dt, intro?.phase === 'fly' ? {} : inp);
+    if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); if (game.player2) chaseCam(paused ? 0 : dt, input.p2 || {}, 1); }
+    const two = !!game.player2 && intro?.phase !== 'fly'; if (two !== splitOn) layout(two);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
-    if (screen === 'hud' && !intro) radar();
+    if (screen === 'hud' && !intro) { radar(game.player, '', gameCam); if (game.player2) radar(game.player2, '2', gameCam2); }
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
@@ -600,7 +636,7 @@ function frame(ts) {
     }
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
-  R.info.reset(); const r0 = performance.now(); comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  R.info.reset(); const r0 = performance.now(); if (splitOn && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
 }
 
@@ -613,4 +649,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };
+window.__fh = { gameCam2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };

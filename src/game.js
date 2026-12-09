@@ -53,7 +53,7 @@ const DEBRIS = 8; // collision group for anything that fell off something
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 export class Game {
-  constructor({ level, player, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
+  constructor({ level, player, player2 = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
     this.skillBoost = skillBoost;
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
     const S = (this.S = new THREE.Scene());
@@ -85,8 +85,9 @@ export class Game {
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
     for (const b of this.liteProps) b.collisionFilterMask = ~16;
 
-    this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
-    this.player = this.fighters[0];
+    const humans = player2 ? 2 : 1;
+    this.fighters = [player, ...(player2 ? [player2] : []), ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
+    this.player = this.fighters[0]; this.player2 = player2 ? this.fighters[1] : null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
@@ -182,10 +183,10 @@ export class Game {
       killer.kills++; killer.score += 1000;
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
-      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase()); this.rumble?.(1, 400); }
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human === 1) this.rumble?.(1, 400); }
       if (killer.kills >= this.fragLimit) this.end(killer);
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
-    if (f.isPlayer) this.rumble?.(1, 600);
+    if (f.human === 1) this.rumble?.(1, 600);
   }
   end(winner) { if (this.over) return; this.over = { winner, at: this.time }; }
 
@@ -245,27 +246,27 @@ export class Game {
   }
   nearestFighter(p) { let best = null, bd = Infinity; for (const f of this.fighters) if (f.truck && !f.truck.dead) { const d = f.truck.center().distanceTo(p); if (d < bd) { bd = d; best = f; } } return best; }
 
-  addScore(pts, what, at) {
-    if (at && this.nearestFighter(at) !== this.player) return; // only your own wreckage counts
+  addScore(pts, what, at, who) {
+    who = who || (at ? this.nearestFighter(at) : this.player); if (!who?.human) return; // only your own wreckage counts (in split screen, whoever's closest)
     this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
     const mult = Math.min(5, this.combo.n), total = pts * mult;
-    this.player.score += total;
-    this.feed.unshift({ s: pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what, t: 2.6 });
+    who.score += total;
+    this.feed.unshift({ s: (this.player2 ? `P${who.human} ` : '') + (pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what), t: 2.6 });
     this.feed.length = Math.min(this.feed.length, 5);
   }
   say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
   shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
 
   // ---------- frame ----------
-  update(dt, input) {
+  update(dt, input, input2) {
     this.time += dt;
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
     for (const f of this.fighters) {
-      const t = f.truck, inp = f.isPlayer || this.hold ? input : f.bot.think(dt);
+      const t = f.truck, inp = this.hold ? input : f.human === 2 ? (input2 || HOLD) : f.human ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt);
-      if (f.isPlayer && inp.flip && !this.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) t.flip();
+      if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) t.flip();
       f.loadout.update(dt, inp);
-      if (f.isPlayer) this.prevFlip = inp.flip;
+      if (f.human) f.prevFlip = inp.flip;
     }
     this.W.step(1 / 60, dt, input.substeps || 4);
     for (const t of this.trucks) t.update(dt);
@@ -373,7 +374,7 @@ export class Game {
     const me = this.truck;
     for (const f of this.fighters) {
       const t = f.truck; if (!t) continue;
-      if ((!f.engine || !f.engine.alive) && audioReady()) f.engine = new Engine(f.char.voice || 'v8', { spatial: !f.isPlayer, level: f.isPlayer ? 1 : .85 });
+      if ((!f.engine || !f.engine.alive) && audioReady()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .85 });
       f.engine?.update(dt, t.speed(), t.throttle || 0, t.center(), !t.dead);
       if (!f.isPlayer && me && !t.dead && !me.dead && t.center().distanceTo(me.center()) < 22) this.heat = Math.max(this.heat, .75);
     }

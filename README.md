@@ -12,6 +12,8 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 
 **Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings. The final round brings a boss: **The Health Inspector** (`src/vehicles/inspector.js`), a county step van with armor plates, a giant CLOSED rubber stamp on the push bar and a grade-C clipboard on the roof. Half damage taken, hunts the player, and his Citation stamp locks your weapons for 4.5 seconds.
 
+**2 players:** split screen, side by side. Each player picks a driver and two weapons, then the two of them share the lot with two rivals. Two controllers give each player one; with one controller, player 1 takes the keyboard; with none, player 1 uses WASD + Space/E/F/Tab and player 2 the arrows + , . / and \\. Each half has its own camera, glow pass, HUD, radar and damage report, and the sun's shadow box follows each player for their half.
+
 **Power-ups:** each match two restock crates are swapped for a Jolt Java quad espresso (5 s speed boost) and a roll of Foil-Tuff (9 s of three-quarters-off damage, the truck wrapped in crinkled foil). Rivals grab them when they're close. **Settings** has Rivals: Easy / Normal / Hard.
 
 **HUD:** hold Tab / View / Share / − for the damage report. The radar (bottom left) turns with the camera: rival arrows (pinned to the rim when out of range), oil and ammo pickups, and red rings where something is about to land.

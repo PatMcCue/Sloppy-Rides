@@ -149,6 +149,13 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud .flash{position:absolute;inset:0;background:radial-gradient(#0000 50%,#d8352a88);opacity:0;transition:opacity .3s}
 #hud .radar{position:absolute;left:14px;bottom:14px;width:132px;height:132px;pointer-events:none}
 #hud.flying>.radar{display:none}
+#hud .p2{position:absolute;left:50%;top:0;right:0;bottom:0;display:none;pointer-events:none}#hud.split .p2{display:block}#hud.flying .p2{display:none}
+#hud.split::before{content:'';position:absolute;left:calc(50% - 2px);top:0;bottom:0;width:4px;background:#000;box-shadow:0 0 0 1px #f6ecd633;z-index:0}
+#hud.split .hp{width:min(280px,21vw)}#hud.split .hp .nm{font-size:13px;white-space:nowrap;gap:8px}#hud.split .hp .nm b{overflow:hidden;text-overflow:ellipsis}#hud.split .hp .nm span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud.split .wpn{width:min(180px,15vw)}#hud.split>.wpn{right:calc(50% + 14px)}#hud .p2 .wpn{right:auto;left:14px}
+#hud .p2 .hp{left:auto;right:18px}#hud .p2 .rhint{left:auto;right:18px}#hud .p2 .report{left:auto;right:18px}#hud .p2 .radar{left:auto;right:14px}#hud .p2 .scr{left:auto;right:156px;text-align:right}
+#hud.split>.timer{top:8px;bottom:auto;font-size:14px;z-index:1}#hud.split .rivals{top:42px;right:auto;left:calc(50% - 80px);width:160px;opacity:.9;z-index:1}#hud.split>.feed{top:auto;bottom:150px;width:min(400px,38vw)}#hud.split .feed div{font-size:13px}
+#hud.split>.big,#hud.split>.buff{left:25%}#hud .p2 .big,#hud .p2 .buff{left:50%}#hud.split .big{font-size:clamp(26px,3.4vw,52px)}#hud.split .scr{font-size:17px}
 #hud .scr{position:absolute;left:156px;bottom:14px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
 /* ---------- pause / results ---------- */
@@ -188,7 +195,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="title">
   <div class="marquee"><h1>FRY HARD</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tStart">Quick match</button><button class="chip" data-nav id="tTour">Tournament</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
+  <div class="menu hit"><button class="chip" data-nav id="tStart">Quick match</button><button class="chip" data-nav id="tTour">Tournament</button><button class="chip" data-nav id="tTwo">2 players</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
   <div class="pad" id="padTitle"></div>
 </section>
 
@@ -233,6 +240,12 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <canvas class="radar" id="hRadar" width="264" height="264"></canvas>
   <div class="timer" id="hTimer"></div>
   <div class="wpn" id="hWpn"></div>
+  <div class="p2" id="hud2">
+    <div class="hp"><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div></div>
+    <div class="report" id="hReport2" hidden></div><div class="rhint" id="hHint2"></div><div class="buff" id="hBuff2"></div>
+    <div class="big" id="hBig2"></div><div class="scr" id="hScore2"></div>
+    <canvas class="radar" id="hRadar2" width="264" height="264"></canvas><div class="wpn" id="hWpn2"></div>
+  </div>
 </section>
 
 <section class="screen" id="pause"><div class="board hit">
@@ -244,6 +257,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="controls"><div class="board hit">
   <h2>Controls</h2><p id="ctlPad" style="margin:0 0 10px"></p><dl class="ctl" id="ctlLive"></dl>
   <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch / Switch 2 Pro controllers over USB or Bluetooth.</p>
+  <p style="margin:6px 0 0;font-size:13px"><b>2 players:</b> with two controllers, each player gets one. With one controller, player 1 takes the keyboard and player 2 the controller. With none, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
   <div class="btns sets"></div>
   <div class="btns"><button data-nav id="cBack">Back</button></div>
 </div></section>

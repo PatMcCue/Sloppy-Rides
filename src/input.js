@@ -3,7 +3,7 @@
 //   Y signature · A handbrake · X flip over · Start pause · D-pad/stick + A/B in menus
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Tab') e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -12,35 +12,57 @@ addEventListener('gamepadconnected', e => { padName = e.gamepad.id; });
 addEventListener('gamepaddisconnected', () => { padName = ''; });
 const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
+// Split screen: who drives with what.
+//   two or more pads: P1 pad 1 (and the keyboard), P2 pad 2
+//   one pad: P1 the keyboard, P2 the pad
+//   no pads: P1 WASD + Space/E/F/R/LShift/Tab, P2 arrows + , . / and RShift
+const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'] };
+const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'] };
+const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'] };
+function drive(p, kb) {
+  const btn = i => !!p?.buttons[i]?.pressed, val = i => p?.buttons[i]?.value || 0;
+  const k = a => !!kb && kb[a].some(c => keys[c]);
+  return {
+    throttle: Math.max(-1, Math.min(1, val(B.RT) - val(B.LT) + (k('up') ? 1 : 0) - (k('down') ? 1 : 0))),
+    steer: Math.max(-1, Math.min(1, -dz(p?.axes[0] || 0) + (k('left') ? 1 : 0) - (k('right') ? 1 : 0))),
+    camX: dz(p?.axes[2] || 0, .2), camY: dz(p?.axes[3] || 0, .2),
+    brake: btn(B.A) || k('brake'),
+    fire1: btn(B.RB) || k('fire1'),
+    fire2: btn(B.LB) || k('fire2'),
+    special: btn(B.Y) || k('special'),
+    flip: btn(B.X) || k('flip'),
+    report: btn(B.BACK) || k('report'), // held: show the damage report
+  };
+}
+let prevAll = [];
+
 export const input = {
   get padName() { return padName; },
   get usingPad() { return !!lastPad; },
+  split: false, // set by the game for two-player matches
+  p2: null,     // player two's controls, read in the same poll
+  get pads() { return navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; },
   // read once per frame
   poll() {
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-    const p = pads[0] || null; lastPad = p;
-    const btn = i => !!p?.buttons[i]?.pressed, val = i => p?.buttons[i]?.value || 0;
-    const k = c => !!keys[c];
-    const out = {
-      throttle: Math.max(-1, Math.min(1, val(B.RT) - val(B.LT) + (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0))),
-      steer: Math.max(-1, Math.min(1, -dz(p?.axes[0] || 0) + (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0))),
-      camX: dz(p?.axes[2] || 0, .2), camY: dz(p?.axes[3] || 0, .2),
-      brake: btn(B.A) || k('ShiftLeft') || k('ShiftRight'),
-      fire1: btn(B.RB) || k('Space') || k('KeyJ'),
-      fire2: btn(B.LB) || k('KeyE') || k('KeyK'),
-      special: btn(B.Y) || k('KeyF') || k('KeyL'),
-      flip: btn(B.X) || k('KeyR'),
-      report: btn(B.BACK) || k('Tab'), // held: show the damage report
-    };
-    // menu edges: true only on the frame a button goes down
-    const now = p ? p.buttons.map(b => b.pressed) : [];
-    const edge = i => now[i] && !prevBtn[i];
-    const ax = p?.axes[0] || 0, ay = p?.axes[1] || 0;
+    const pads = this.pads;
+    let p1pad = pads[0] || null, p1kb = KB_ALL, p2pad = null, p2kb = null;
+    if (this.split) {
+      if (pads.length >= 2) { p2pad = pads[1]; }
+      else if (pads.length === 1) { p1pad = null; p1kb = KB_ALL; p2pad = pads[0]; }
+      else { p1kb = KB_P1; p2kb = KB_P2; }
+    }
+    lastPad = p1pad || p2pad; this.devs = [p1pad ? p1pad.id : 'kb', p2pad ? p2pad.id : 'kb2']; // what each player is holding, for the button labels
+    const out = drive(p1pad, p1kb);
+    this.p2 = this.split ? drive(p2pad, p2kb) : null;
+    // menu edges: true only on the frame a button goes down, on any pad
+    const p = pads[0] || null;
+    const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
+    const ax = pads.reduce((a, q) => Math.abs(q.axes[0] || 0) > Math.abs(a) ? q.axes[0] : a, 0), ay = pads.reduce((a, q) => Math.abs(q.axes[1] || 0) > Math.abs(a) ? q.axes[1] : a, 0);
     this._stickT = (this._stickT || 0) - 1;
     let sx = 0, sy = 0; if (this._stickT <= 0 && (Math.abs(ax) > .6 || Math.abs(ay) > .6)) { sx = Math.abs(ax) > .6 ? Math.sign(ax) : 0; sy = Math.abs(ay) > .6 ? Math.sign(ay) : 0; this._stickT = 14; }
     if (Math.abs(ax) < .3 && Math.abs(ay) < .3) this._stickT = 0;
     out.nav = { left: edge(B.LEFT) || sx < 0, right: edge(B.RIGHT) || sx > 0, up: edge(B.UP) || sy < 0, down: edge(B.DOWN) || sy > 0, ok: edge(B.A), back: edge(B.B), start: edge(B.START), select: edge(B.BACK) };
-    prevBtn = now;
+    prevAll = pads.map(q => q.buttons.map(b => b.pressed)); prevBtn = p ? p.buttons.map(b => b.pressed) : [];
     return out;
   },
   rumble(strength = .5, ms = 150) {
