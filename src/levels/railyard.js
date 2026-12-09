@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
+import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { wear } from './lkit.js';
 
@@ -151,6 +152,124 @@ function locomotive(g, x, z) {
   const b = g.solid(null, [[1.6, 2.4, 9, V(0, 2.4, 0)]], { pos: grp.position, quat: grp.quaternion });
   new P.Breakable(g, { obj: grp, body: b, deform: [hood], hp: 1e9, name: 'Locomotive', size: 8, dentScale: 1.2 });
   return grp;
+}
+
+// ---------- the through express ----------
+// Every minute or so a train comes through on the north track at full speed and does not stop. Crossing lights and a bell
+// give seven seconds' warning. Anything on the rails when it arrives gets wrecked; rivals know to get clear.
+const EXPRESS_Z = -64, EXPRESS_SPEED = 36;
+function expressLoco(g) {
+  const grp = car(g, 0, EXPRESS_Z, 17, grp => {
+    const liv = paint(1024, 256, (c, w, h) => {
+      c.fillStyle = '#c8ccd2'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h * .6; y += 6) { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, y, w, 2); } // fluted stainless
+      c.fillStyle = '#c4161c'; c.fillRect(0, h * .6, w, h * .14); c.fillStyle = '#ffc928'; c.fillRect(0, h * .74, w, h * .05); c.fillStyle = '#1d1d22'; c.fillRect(0, h * .82, w, h);
+      words(c, 'FRY EXPRESS', w * .42, h * .36, 64, '#c4161c', '#5a0a0a'); words(c, 'NO STOPS · NO REFUNDS', w * .42, h * .68, 22, '#fff', null);
+      grime(c, w, h, 300, .12); streaks(c, w, h, 14);
+    });
+    const lm = toon('#fff', { map: liv });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3, 3.4, 13), [lm, lm, toon('#b8bcc4'), toon('#222'), lm, lm]); body.position.set(0, 3, -1.5); addOutline(body, .03); grp.add(body);
+    // the bulldog nose: a stack of boxes stepping down, with the headlight and the stripes wrapping round
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 2.4), toon('#c4161c')); nose.position.set(0, 2.5, 6.2); addOutline(nose, .03); grp.add(nose);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 1.2), toon('#ffc928')); snout.position.set(0, 1.9, 7.9); addOutline(snout, .03); grp.add(snout);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(2.6, .9, .1), toon('#18242c')); wind.position.set(0, 4.1, 5.06); wind.rotation.x = -.3; grp.add(wind);
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(.32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(6) })); lamp.position.set(0, 2.9, 7.42); grp.add(lamp);
+    for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(.16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(5) })); d.position.set(s * 1, 1.9, 8.51); grp.add(d); }
+    const plow = new THREE.Mesh(new THREE.BoxGeometry(3, .7, .6), toon('#2a2a2e')); plow.position.set(0, .9, 8.4); plow.rotation.x = .5; grp.add(plow);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(.14, .6, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.5, 4.95, 3); grp.add(horn);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, .5, 10), toon('#222')); stack.position.set(0, 4.9, -5); grp.add(stack);
+  });
+  return grp;
+}
+function expressReefer(g, i) {
+  const cut = ['CRINKLE CUT', 'SHOESTRING', 'STEAK FRIES'][i % 3], col = ['#f4f2ea', '#e8e2d0', '#f0ece4'][i % 3];
+  return car(g, 0, EXPRESS_Z, 14, grp => {
+    const side = paint(1024, 256, (c, w, h) => {
+      c.fillStyle = col; c.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 28) { c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(x, 0, 3, h); } // ribbed panels
+      c.fillStyle = '#c4161c'; c.fillRect(0, h * .08, w, h * .06);
+      words(c, cut, w * .5, h * .38, 62, '#c4161c', '#5a0a0a'); words(c, 'FROZEN · KEEP BELOW 0°F · DO NOT THAW IN TRANSIT', w * .5, h * .62, 22, '#2a2a30', null);
+      c.fillStyle = '#5a6a7a'; c.fillRect(w * .44, h * .7, w * .12, h * .24); // the refrigeration unit grille
+      for (let k = 0; k < 6; k++) { c.fillStyle = '#2a3440'; c.fillRect(w * .45, h * .72 + k * 9, w * .1, 4); }
+      grime(c, w, h, 500, .14); streaks(c, w, h, 18);
+    });
+    const m = toon('#fff', { map: side }), roof = toon('#d8d4cc');
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 13.4), [m, m, roof, toon('#222'), toon(col), toon(col)]); body.position.y = 2.9; addOutline(body, .03); grp.add(body);
+    const unit = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, 1.4), toon('#7a8a9a')); unit.position.set(0, 4.85, 5.4); addOutline(unit, .02); grp.add(unit);
+  });
+}
+function crossing(g, x, z) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, 4.4, 8), toon('#e8e8e8')); pole.position.y = 2.2; addOutline(pole, .02); grp.add(pole);
+  const buck = paint(256, 64, (c, w, h) => { c.fillStyle = '#f4f4ee'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 4; c.strokeRect(2, 2, w - 4, h - 4); words(c, 'RAILROAD', w / 2, h * .55, 34, '#111', null); });
+  const bm = toon('#fff', { map: buck, side: THREE.DoubleSide });
+  for (const r of [.7, -.7]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .5), bm); b.position.set(0, 4.1, .12); b.rotation.z = r; grp.add(b); }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, .12, .12), toon('#222')); bar.position.set(0, 3.1, .1); grp.add(bar);
+  const lamps = [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.CircleGeometry(.2, 14), new THREE.MeshBasicMaterial({ color: '#3a0808' })); l.position.set(s * .62, 3.1, .2); grp.add(l);
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .2, 14, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111', { side: THREE.DoubleSide })); hood.position.set(s * .62, 3.15, .25); grp.add(hood); return l; });
+  const b = g.solid(null, [[.15, 2.2, .15, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion });
+  new P.Breakable(g, { obj: grp, body: b, hp: 30, name: 'Crossing signal', points: 120, size: 2, release: { mass: 80 } });
+  g.noBake = (g.noBake || []).concat(lamps);
+  return lamps;
+}
+function setupExpress(g) {
+  track(g, EXPRESS_Z, -250, 250);
+  const cars = [expressLoco(g), expressReefer(g, 0), expressReefer(g, 1), expressReefer(g, 2)], lens = [17, 14, 14, 14];
+  const bodies = cars.map((c, i) => {
+    const b = new CANNON.Body({ type: CANNON.Body.KINEMATIC, mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(lens[i] / 2, 2.4, 1.6)));
+    b.position.set(-400, 2.4, EXPRESS_Z); b.userData = { name: 'The Fry Express', train: true }; g.W.addBody(b); return b;
+  });
+  g.noBake = (g.noBake || []).concat(cars);
+  const lamps = [...crossing(g, -30, EXPRESS_Z + 3.4), ...crossing(g, 34, EXPRESS_Z + 3.4)];
+  const red = new THREE.Color('#ff2a1a').multiplyScalar(4), off = new THREE.Color('#3a0808');
+  const E = g.express = { x: -400, dir: 1, run: false, next: 38, hitT: new Map(), bellT: 0, rumbleT: 0, warned: false, horned: false, length: lens.reduce((a, b) => a + b + 1, 0) };
+  const place = () => {
+    let off0 = 0;
+    cars.forEach((c, i) => {
+      const cx = E.x - E.dir * (off0 + lens[i] / 2); off0 += lens[i] + 1;
+      c.position.x = cx; c.rotation.y = E.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      bodies[i].position.set(cx, 2.4, EXPRESS_Z); bodies[i].velocity.set(E.run ? E.dir * EXPRESS_SPEED : 0, 0, 0);
+    });
+  };
+  place();
+  // rivals read this like open water on the pier: don't be on the rails when it's coming
+  const prev = g.danger; g.danger = (x, z) => (prev && prev(x, z)) || ((E.run || E.next < 7) && Math.abs(z - EXPRESS_Z) < 4.5 && Math.abs(x - E.x) < (E.run ? 140 : 400));
+  g.tickers = g.tickers || [];
+  g.tickers.push(dt => {
+    const me = g.truck?.center();
+    if (!E.run) {
+      E.next -= dt;
+      const warn = E.next < 7, on = warn && Math.floor(g.time * 2.4) % 2;
+      lamps.forEach((l, i) => l.material.color.copy(warn && (i % 2 ? on : !on) ? red : off));
+      if (warn) {
+        if (!E.warned) { E.warned = true; g.say('Crossing bells: the Fry Express is coming through on the north track'); }
+        if ((E.bellT -= dt) <= 0) { E.bellT = .42; sfx.crossingBell(V(me ? Math.max(-30, Math.min(34, me.x)) : 0, 3, EXPRESS_Z + 3.4)); }
+      }
+      if (E.next <= 0) { E.run = true; E.x = -E.dir * 230; E.hitT.clear(); E.horned = false; }
+    } else {
+      E.x += E.dir * EXPRESS_SPEED * dt;
+      const head = V(E.x, 3, EXPRESS_Z), tail = E.x - E.dir * E.length;
+      lamps.forEach((l, i) => l.material.color.copy((Math.floor(g.time * 2.4) + i) % 2 ? red : off));
+      if (me && !E.horned && Math.abs(me.x - E.x) < 110 && Math.sign(me.x - E.x) === E.dir) { E.horned = true; sfx.trainHorn(head); g.after(.9, () => sfx.trainHorn(V(E.x, 3, EXPRESS_Z))); }
+      if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) sfx.rumble(V(Math.max(Math.min(E.x, tail), Math.min(Math.max(E.x, tail), me.x)), 1, EXPRESS_Z)); }
+      if (Math.random() < dt * 8) g.fx.emit('smoke', V(E.x - E.dir * 5, 5.2, EXPRESS_Z), { vel: V(-E.dir * 6, 3, 0), size: 1.2, grow: 4, life: 1.6, shade: .25, opacity: .6 });
+      // anything on the rails between head and tail gets wrecked, once per pass
+      const lo = Math.min(E.x, tail) - 1.5, hi = Math.max(E.x, tail) + 1.5;
+      for (const t of g.trucks) {
+        if (t.dead || E.hitT.has(t)) continue; const c = t.center();
+        if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 3.2 && c.y < 6) {
+          E.hitT.set(t, true); const side = Math.sign(c.z - EXPRESS_Z) || 1, dir = V(E.dir, .35, side * .6).normalize();
+          t.hit(c.clone().add(V(-E.dir * 1.2, 0, 0)), dir, 140, 1.6, 'ram', null);
+          t.push(c, dir, 5200); t.damage(70, 'Hit by the Fry Express');
+          g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4);
+          if (t !== g.truck || true) g.say(`${t.name} met the Fry Express`);
+        }
+      }
+      for (const br of g.breakables) { if (br.broken) continue; const c = br.center(); if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 2.8) br.hit(c, V(E.dir, .3, 0), 9999, 1, 'ram', null); }
+      if (Math.abs(tail) > 235 && Math.sign(tail) === E.dir) { E.run = false; E.dir = -E.dir; E.next = 48 + Math.random() * 24; E.warned = false; E.x = E.dir * -400; }
+    }
+    place();
+  });
 }
 
 // ---------- buildings ----------
@@ -301,6 +420,7 @@ export const railyard = {
 
     // three tracks with trains you can thread between
     for (const z of [-32, -20, -8, -52]) track(g, z);
+    setupExpress(g);
     locomotive(g, -62, -32);
     boxcar(g, -45.5, -32, 1); boxcar(g, -31.5, -32, 2);
     tanker(g, -4, -32); boxcar(g, 12, -32, 3); boxcar(g, 26, -32, 4); tanker(g, 56, -32);

@@ -162,6 +162,15 @@ export const sfx = {
     if (!ok() || busy('horn', .25)) return; const o = out(at, { wet: .25, range: 3, dur: 1 }); if (!o) return; const sh = shaper(3); sh.connect(o.node);
     for (const [f, d] of [[233, 0], [294, 7], [349, -5]]) { osc(sh, o.t, 'sawtooth', f, f, .5, .07, { att: .02, detune: d }); }
   },
+  trainHorn(at) { // a five-chime air horn: a big sour chord that hangs in the air
+    if (!ok() || busy('thorn', .9, 3)) return; const o = out(at, { wet: .45, range: 6, dur: 3, minGain: .004 }); if (!o) return; const sh = shaper(1.6); sh.connect(o.node);
+    for (const [f, d] of [[262, 0], [311, 5], [370, -4], [440, 3], [523, -6]]) osc(sh, o.t, 'sawtooth', f, f * .99, 1.9, .045, { att: .06, detune: d });
+  },
+  crossingBell(at) { if (!ok() || busy('bell', .22, 2)) return; const o = out(at, { wet: .22, range: 2.2, dur: 1 }); if (!o) return; metal(o.node, o.t, 1240, .45, .07, 4); },
+  rumble(at) { // the ground shaking under a train
+    if (!ok() || busy('rumble', .35, 2)) return; const o = out(at, { wet: .3, range: 4, dur: 1.4, minGain: .006 }); if (!o) return;
+    nz(o.node, o.t, 1.1, .4, 200, 90, 'lowpass', .7, { att: .12 }); for (let k = 0; k < 4; k++) { nz(o.node, o.t + k * .17 + .05, .06, .22, 900, 300, 'bandpass', 2); } // wheel clacks over the joints
+  },
   splash(at) {
     if (!ok() || busy('splash', .1, 1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
     nz(o.node, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(o.node, o.t, 1.2, 26, 900, 5000, .12, 4);

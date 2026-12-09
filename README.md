@@ -36,7 +36,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/bot.js`: rival drivers
 - `src/pickups.js`: fry oil (repairs) and restock crates (ammo)
 - `src/props.js`: everything in a level that dents, burns, sprays or explodes
-- `src/levels/railyard.js`: Sloppy Junction
+- `src/levels/railyard.js`: Sloppy Junction (switching yard, depot, water tower; the Fry Express runs through on the north track about once a minute, with crossing bells and lights for warning)
 - `src/levels/school.js`: Fightin' Frycooks High (stadium, drivable bleachers, three-level school with roof access, student lot, auto shop)
 - `src/levels/rally.js`: Mudlick Hollow (rolling terrain, crest jumps, creek ford, farm, picnic ground, forest)
 - `src/levels/pier.js`: Vinegar Pier (boardwalk shops, wooden roller coaster, carousel, bumper cars, a pier on stilts over open water that wrecks anything that falls in)
