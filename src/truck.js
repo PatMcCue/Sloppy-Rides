@@ -190,7 +190,7 @@ export class Truck {
     if (pt.state === 'gone') return; pt.state = 'gone'; pt.hp = 0;
     const obj = pt.root; obj.updateWorldMatrix(true, true);
     obj.getWorldPosition(_p);
-    if (pt.light) { pt.light.parent.remove(pt.light.target); pt.light.parent.remove(pt.light); }
+    if (pt.light) pt.light.intensity = 0; // never remove a light: that recompiles every shader
     if (pt.glass) { // glass shatters instead of flying off whole
       for (let i = 0; i < (pt.name === 'windshield' ? 40 : 12); i++)
         this.fx.chunk(_p.clone().add(new THREE.Vector3((Math.random() - .5) * (pt.name === 'windshield' ? 1.8 : .3), (Math.random() - .5) * .3, 0)), pushW.clone().multiplyScalar(2 + Math.random() * 3).add(new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 3, (Math.random() - .5) * 3)), true);

@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
 import { ROSTER } from './roster.js';
-import { WEAPONS, weaponById, mountWeapons } from './weapons.js';
+import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { railyard } from './levels/railyard.js';
 import { sfx, unlockAudio, engineSound } from './fx.js';
@@ -26,7 +26,7 @@ const LEVELS = [
 const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
-$('stage').appendChild(R.domElement);
+$('stage').appendChild(R.domElement); R.info.autoReset = false;
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
@@ -283,6 +283,10 @@ function newGame() {
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
   rp.scene = game.S; rp.camera = gameCam; paused = false; camState = null; bloom.threshold = 1.05;
+  // compile every shader now, including ones for things that only appear mid-fight
+  const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
+  game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {});
+  R.compile(game.S, gameCam); comp.render(); game.S.remove(warm);
   show_('hud'); $('hReport').hidden = innerWidth < 760; hudStatic();
   window.__fh.game = game;
 }
@@ -349,6 +353,7 @@ function results() {
 // ---------- main loop ----------
 const clock = new THREE.Timer(); clock.connect(document);
 const sim = { dtMax: 1 / 30, sub: 4 };
+const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs: 0 };
 let hudT = 0, menuT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -359,7 +364,7 @@ function frame(ts) {
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (!paused && screen !== 'results') {
-      inp.substeps = sim.sub; game.update(dt, inp);
+      inp.substeps = sim.sub; const t0 = performance.now(); game.update(dt, inp); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       engineSound(Math.abs(game.truck.speed()), !game.truck.dead);
       if (game.over && game.time - game.over.at > 3.5) { engineSound(0, false); results(); }
@@ -378,7 +383,8 @@ function frame(ts) {
     }
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
-  comp.render();
+  R.info.reset(); const r0 = performance.now(); comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
 }
 
 // ---------- boot ----------
@@ -389,4 +395,4 @@ function frame(ts) {
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
-window.__fh = { st, sim, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null };
+window.__fh = { st, sim, perf, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null };

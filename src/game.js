@@ -33,6 +33,8 @@ export class Game {
 
     this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.player = this.fighters[0];
+    // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
+    this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) f.bot = new Bot(this, f); }
   }
   get truck() { return this.player.truck; }
@@ -92,7 +94,7 @@ export class Game {
     for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
     const c = f.char;
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(initial ? 1.4 : 3.2),
-      spots: f.isPlayer, name: c.truck, engine: c.engine, grip: c.grip });
+      spots: false, name: c.truck, engine: c.engine, grip: c.grip });
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
@@ -140,10 +142,29 @@ export class Game {
     const pd = this.truck.body.position.distanceTo(P); if (pd < 20) this.rumble?.(Math.min(1, power * (1 - pd / 20)), 250);
   }
   // everything a weapon can hurt, minus the one shooting
+  // built once per frame (per shooter) and reused by every weapon and shot that frame
   hittables(except) {
-    const out = this.breakables.filter(b => !b.broken);
-    for (const t of this.trucks) if (t !== except && !t.dead && !(t.ghost > 0)) out.push(t);
-    return out;
+    if (this._hT !== this.time) {
+      this._hT = this.time; this._hMap = new Map();
+      this._hBase = []; for (const b of this.breakables) if (!b.broken) { b._c = b.center(); this._hBase.push(b); }
+      for (const t of this.trucks) t._c = t.center();
+    }
+    let a = this._hMap.get(except);
+    if (!a) { a = this._hBase.slice(); for (const t of this.trucks) if (t !== except && !t.dead && !(t.ghost > 0)) a.push(t); this._hMap.set(except, a); }
+    return a;
+  }
+  // first thing a ray hits, testing only things whose bounding sphere is near the ray
+  castRay(o, d, far, except) {
+    const meshes = this._rm || (this._rm = []); meshes.length = 0;
+    for (const h of this.hittables(except)) {
+      const c = h._c, vx = c.x - o.x, vy = c.y - o.y, vz = c.z - o.z; let t = vx * d.x + vy * d.y + vz * d.z; t = Math.max(0, Math.min(far, t));
+      const dx = vx - d.x * t, dy = vy - d.y * t, dz = vz - d.z * t, r = (h.isTruck ? 3.8 : h.radius) + .3;
+      if (dx * dx + dy * dy + dz * dz > r * r) continue;
+      for (const m of h.rayMeshes) meshes.push(m);
+    }
+    if (!meshes.length) return null;
+    const rc = this._rc || (this._rc = new THREE.Raycaster()); rc.set(o, d); rc.far = far;
+    return rc.intersectObjects(meshes, false)[0] || null;
   }
   rayTargets(except) {
     if (this._rtT !== this.time) { this._rtT = this.time; const a = (this._rt = []); for (const b of this.breakables) if (!b.broken) for (const m of b.rayMeshes) a.push(m); for (const t of this.trucks) if (!t.dead) for (const m of t.rayMeshes) a.push(m); }
@@ -174,6 +195,7 @@ export class Game {
     }
     this.W.step(1 / 60, dt, input.substeps || 4);
     for (const t of this.trucks) t.update(dt);
+    this.updateHeadlights();
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
     for (let i = this.dyn.length - 1; i >= 0; i--) {
       const d = this.dyn[i]; if (d.body.type === CANNON.Body.STATIC) continue;
@@ -191,6 +213,15 @@ export class Game {
     for (const f of this.fighters) { this.boundary(f); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) this.end([...this.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score)[0]);
     this.level.update?.(this, dt);
+  }
+  updateHeadlights() {
+    const t = this.truck, m = t.m.root;
+    ['headL', 'headR'].forEach((n, i) => {
+      const L = this.heads[i], pt = t.parts.find(p => p.name === n);
+      if (!pt || pt.state === 'gone' || t.dead) { L.intensity = 0; return; }
+      pt.root.getWorldPosition(L.position); L.target.position.copy(m.localToWorld(L.target.position.set(pt.root.position.x * 1.4, -1.6, 14)));
+      L.intensity = pt.cracked ? 7 : 20;
+    });
   }
   // drive past the edge and you get turned around
   boundary(f) {

@@ -22,6 +22,8 @@ export class Breakable {
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
     game.breakables.push(this);
+    // how far from center() the thing reaches, for cheap "could this ray hit it" checks
+    const bb = new THREE.Box3().setFromObject(this.obj), bc = bb.getCenter(V(0, 0, 0)); this.radius = bb.getSize(V(0, 0, 0)).length() / 2 + bc.distanceTo(this.center());
   }
   center() { return this.obj.localToWorld((this.centerOff || V(0, 0, 0)).clone()); }
   push(at, dir, imp) {

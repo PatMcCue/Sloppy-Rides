@@ -60,7 +60,18 @@ const rocketParts = (() => { const g = new THREE.Group(); g.add(tube(.11, .9, '#
 const shellGeo = new THREE.SphereGeometry(.22, 10, 8), shellMat = toon('#f4efe4'), kernelGeo = new THREE.DodecahedronGeometry(.12), kernelMat = toon('#fff6c8');
 const ballGeo = new THREE.SphereGeometry(.3, 14, 10), ballMat = toon('#7a3d1c'), dogGeo = new THREE.CapsuleGeometry(.08, .7, 4, 8).rotateX(Math.PI / 2), dogMat = toon('#c98a3a');
 const mineGeo = new THREE.CylinderGeometry(.38, .44, .14, 16), mineMat = toon('#2a2418'), ledGeo = new THREE.SphereGeometry(.06), ledMat = glowM('#ff2020');
-const _r = new THREE.Raycaster();
+const _r = new THREE.Raycaster(), _d = new THREE.Vector3();
+// one of everything that can appear mid-match, so its shader is compiled before the first shot
+export function warmupGroup() {
+  const g = new THREE.Group(), add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
+  add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat);
+  add(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); add(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true), glowM('#9ae6ff'));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), new THREE.LineBasicMaterial({ color: '#c98a3a' })));
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true;
+  const cracked = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .1), new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, emissiveMap: t, emissive: '#fff' })); cracked.castShadow = true; g.add(cracked);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
 
 export class Loadout {
   constructor(game, truck, ids, character) {
@@ -113,7 +124,7 @@ export class Loadout {
         if (Math.random() < dt * 8) sfx.hiss(); break;
       }
       case 'freeze': {
-        _r.set(from, f); _r.far = 30; const hit = _r.intersectObjects(this.targets(), false)[0], end = hit ? hit.point : from.clone().addScaledVector(f, 30);
+        const hit = g.castRay(from, f, 30, this.truck), end = hit ? hit.point : from.clone().addScaledVector(f, 30);
         if (!this.beam) { this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glowM('#9ae6ff')); g.S.add(this.beam); }
         this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
@@ -213,8 +224,8 @@ export function updateShots(g, dt) {
     }
     if (s.trail) g.fx.emit(s.trail, s.m.position.clone(), { size: .25, grow: 1, life: .4 });
     if (s.home || s.grav) s.m.lookAt(s.m.position.clone().add(s.v));
-    const step = s.v.length() * dt; _r.set(s.m.position, s.v.clone().normalize()); _r.far = step + .2;
-    const hit = _r.intersectObjects(g.rayTargets(s.by), false)[0], ground = s.m.position.y + s.v.y * dt < .05;
+    const step = s.v.length() * dt;
+    const hit = g.castRay(s.m.position, _d.copy(s.v).normalize(), step + .2, s.by), ground = s.m.position.y + s.v.y * dt < .05;
     if (hit || ground || s.life <= 0) {
       const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(.1, s.m.position.y)), dir = s.v.clone().normalize();
       g.S.remove(s.m); shots.splice(i, 1);
