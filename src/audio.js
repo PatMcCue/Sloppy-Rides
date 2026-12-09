@@ -376,6 +376,14 @@ export const SONGS = {
   mall: { bpm: 104, swing: .12, prog: [[53, 'M7'], [50, 'm7'], [58, 'M7'], [55, '7']],
     calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x..x..x...x.x...', pad: 'organ', mel: 'x...x.x.....x...', melOct: 76, melType: 'triangle' },
     heat: { k: 'x..x..x.x..x....', s: '....x..x....x...', c: 'x...............', mel: 'x.xx.x.xx.x.x.x.', melOct: 79, melType: 'sawtooth', stab: 'x.....x...x.....' } },
+  // "Ice Shanty Polka": oom-pah accordion polka (organ pad, tuba bass) for the frozen lake
+  lake: { bpm: 126, swing: 0, prog: [[55, 'M'], [55, 'M'], [50, '7'], [50, '7'], [55, 'M'], [60, 'M'], [50, '7'], [55, 'M']],
+    calm: { k: 'x.......x.......', s: '....x.......x...', bass: 'x.......x.......', bassAlt: true, pad: 'organ', stab: '....x.......x...', mel: 'x.x.x...x.x.x...', melOct: 74, melType: 'square' },
+    heat: { k: 'x...x...x...x...', s: '..x...x...x...x.', c: 'x...............', mel: 'xxx.xxx.x.x.xxx.', melOct: 79, melType: 'sawtooth' } },
+  // "Heat Shimmer": spaghetti-western twang, slow and wide, then a gallop when it heats up, for the desert
+  desert: { bpm: 96, swing: .1, prog: [[52, 'm'], [52, 'm'], [48, 'M'], [50, 'M'], [52, 'm'], [57, 'm'], [59, '7'], [52, 'm']],
+    calm: { k: 'x.......x.......', s: '............x...', bass: 'x.......x...x...', pad: null, gtr: 'x.....x.....x...', mel: '..x.......x.....', melOct: 76, melType: 'triangle' },
+    heat: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', c: 'x...............', gtr: 'x.xxx.xxx.xxx.xx', mel: 'x.x..x.xx.x..x..', melOct: 76, melType: 'sawtooth' } },
   // "Gravel In My Teeth": bluegrass-ish banjo roll for the dirt track
   rally: { bpm: 136, swing: .05, prog: [[55, 'M'], [55, 'M'], [60, 'M'], [55, 'M'], [62, 'M'], [60, 'M'], [55, 'M'], [62, '7']],
     calm: { k: 'x.......x.......', w: '....x.......x...', bass: 'x...x...x...x...', bassAlt: true, banjo: 'xxxxxxxxxxxxxxxx', pad: null },

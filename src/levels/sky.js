@@ -151,3 +151,30 @@ export function sky(g, o) {
   });
   return grp;
 }
+
+// rain or snow: streaks (or flakes) falling in a box around the camera, wrapping as they land
+export function precip(g, { n = 1500, speed = [22, 30], len = .55, color = '#9ab0d0', opacity = .35, wind = [0, 0], flutter = 0, flakes = false } = {}) {
+  const drops = []; for (let i = 0; i < n; i++) drops.push([rnd(-40, 40), rnd(0, 30), rnd(-40, 40), rnd(...speed), Math.random() * 7]);
+  let obj, pos;
+  if (flakes) {
+    pos = new Float32Array(n * 3); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    obj = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: .16, transparent: true, opacity, depthWrite: false }));
+  } else {
+    pos = new Float32Array(n * 6); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    obj = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  }
+  obj.material.userData.noBake = true; obj.frustumCulled = false; g.add(obj); (g.noBake || (g.noBake = [])).push(obj);
+  let t = 0;
+  (g.tickers || (g.tickers = [])).push(dt => {
+    t += dt; const c = g.cam.position, [wx, wz] = wind;
+    for (let i = 0; i < n; i++) {
+      const d = drops[i]; d[1] -= d[3] * dt; d[0] += (wx + Math.sin(t * 1.3 + d[4]) * flutter) * dt; d[2] += (wz + Math.cos(t * 1.1 + d[4]) * flutter) * dt;
+      if (d[1] < 0) { d[1] += 30; d[0] = rnd(-40, 40); d[2] = rnd(-40, 40); }
+      const x = c.x + d[0], y = c.y - 12 + d[1], z = c.z + d[2];
+      if (flakes) { const o = i * 3; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; }
+      else { const o = i * 6; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; pos[o + 3] = x + wx * .03; pos[o + 4] = y + len; pos[o + 5] = z + wz * .03; }
+    }
+    obj.geometry.attributes.position.needsUpdate = true;
+  });
+  return obj;
+}

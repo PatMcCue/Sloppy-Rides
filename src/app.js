@@ -16,6 +16,8 @@ import { railyard } from './levels/railyard.js';
 import { pier } from './levels/pier.js';
 import { drivein } from './levels/drivein.js';
 import { mall } from './levels/mall.js';
+import { lake } from './levels/lake.js';
+import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
@@ -29,6 +31,8 @@ const LEVELS = [
   { ...pier, art: paintPier, ready: true },
   { ...drivein, art: paintDriveIn, ready: true },
   { ...mall, art: paintMall, ready: true },
+  { ...lake, art: paintLake, ready: true },
+  { ...desert, art: paintDesert, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -176,12 +180,29 @@ function paintMall(g, w, h) {
   g.strokeStyle = 'rgba(160,180,210,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 90; i++) { const x = (i * 71) % w, y = (i * 37) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 14); g.stroke(); }
   g.fillStyle = '#c8bca6'; g.fillRect(0, h * .34, w, h * .26); g.fillStyle = '#3a3238'; g.fillRect(0, h * .34, w, h * .06);
   ['#1f6fb0', '#e8a020', '#ff4fa3', '#2a9a6a', '#c4161c', '#7a3a8a'].forEach((c, i) => { g.fillStyle = '#ffe8b0'; g.fillRect(i * w / 6 + 8, h * .43, w / 6 - 16, h * .15); g.fillStyle = c; g.fillRect(i * w / 6 + 12, h * .355, w / 6 - 24, h * .03); });
-  g.fillStyle = 'rgba(110,140,170,.8)'; g.fillRect(w * .4, h * .24, w * .2, h * .36); g.fillStyle = '#ffd0ec'; g.font = '900 22px Bungee, Impact'; g.textAlign = 'center'; g.shadowColor = '#ff4fa3'; g.shadowBlur = 12; g.fillText('CRINKLE CUT COMMONS', w / 2, h * .21); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(110,140,170,.8)'; g.fillRect(w * .4, h * .24, w * .2, h * .36); 
   g.fillStyle = '#26262c'; g.fillRect(0, h * .6, w, h * .4); g.fillStyle = 'rgba(240,240,230,.6)'; for (let x = 0; x < w; x += 40) { g.fillRect(x, h * .72, 3, h * .1); }
   for (const [x, y] of [[.15, .86], [.55, .9], [.8, .8]]) { g.fillStyle = 'rgba(255,200,140,.35)'; g.beginPath(); g.ellipse(w * x, h * y, 50, 10, 0, 0, 7); g.fill(); }
   g.fillStyle = '#3d3a40'; for (const x of [.2, .5, .8]) { g.fillRect(w * x, h * .45, 5, h * .35); g.fillStyle = '#ffd9a0'; g.fillRect(w * x - 12, h * .44, 28, 5); g.fillStyle = '#3d3a40'; }
   g.fillStyle = '#c8ccd2'; g.strokeStyle = '#c8ccd2'; g.lineWidth = 2; g.strokeRect(w * .64, h * .8, 34, 22); g.beginPath(); g.moveTo(w * .64 + 34, h * .8); g.lineTo(w * .64 + 44, h * .76); g.stroke();
   postcardTitle(g, w, h, 'CRINKLE CUT', 'Last-minute shopping at', '#ffd0ec', '#7a1a4a');
+}
+function paintLake(g, w, h) {
+  sky(g, w, h, [[0, '#7a90b0'], [.55, '#c8d4e4'], [.56, '#b8d6e8'], [1, '#e8f0f8']]);
+  g.fillStyle = '#1e4a32'; for (let i = 0; i < 30; i++) { const x = (i * 41) % w, s = 18 + (i * 7) % 16, y = h * .56; g.beginPath(); g.moveTo(x, y - s * 2.2); g.lineTo(x - s * .7, y); g.lineTo(x + s * .7, y); g.fill(); }
+  g.fillStyle = '#f4f8ff'; for (let i = 0; i < 30; i++) { const x = (i * 41) % w, s = 18 + (i * 7) % 16, y = h * .56; g.beginPath(); g.moveTo(x, y - s * 2.2); g.lineTo(x - s * .3, y - s * 1.3); g.lineTo(x + s * .3, y - s * 1.3); g.fill(); }
+  [['#c4161c', .18], ['#2f6fb0', .42], ['#e8a020', .66], ['#2a8a4a', .86]].forEach(([c, x], i) => { const y = h * (.7 + (i % 2) * .08); g.fillStyle = c; g.fillRect(w * x - 22, y - 30, 44, 30); g.fillStyle = '#3a3a40'; g.beginPath(); g.moveTo(w * x - 26, y - 30); g.lineTo(w * x, y - 48); g.lineTo(w * x + 26, y - 30); g.fill(); g.fillStyle = '#9aa0a8'; g.fillRect(w * x + 10, y - 56, 4, 14); });
+  g.fillStyle = '#fff'; for (let i = 0; i < 160; i++) g.fillRect((i * 83) % w, (i * 47) % h, 2.5, 2.5);
+  postcardTitle(g, w, h, 'LAKE SCHMALTZ', 'Bundle up at', '#fff6e6', '#1c2f55');
+}
+function paintDesert(g, w, h) {
+  sky(g, w, h, [[0, '#2a6ad0'], [.5, '#9ac8f0'], [.62, '#f0dcb8'], [.62, '#d8b07a'], [1, '#c89a64']]);
+  g.fillStyle = '#b86a40'; for (const [x, wd, ht] of [[.1, 90, 50], [.35, 140, 34], [.8, 110, 60]]) { g.fillRect(w * x - wd / 2, h * .62 - ht, wd, ht); }
+  g.fillStyle = '#fff8e0'; g.beginPath(); g.arc(w * .82, h * .16, 26, 0, 7); g.fill();
+  g.fillStyle = '#3a3634'; g.fillRect(0, h * .78, w, h * .08); g.fillStyle = '#e8b020'; for (let x = 0; x < w; x += 40) g.fillRect(x, h * .815, 24, 4);
+  g.fillStyle = '#d89030'; g.beginPath(); g.ellipse(w * .66, h * .38, 18, 70, 0, 0, 7); g.fill(); g.fillStyle = '#e8d0a0'; g.fillRect(w * .66 - 4, h * .5, 8, h * .2); g.fillStyle = '#c4161c'; g.fillRect(w * .66 - 30, h * .66, 60, 26);
+  g.fillStyle = '#4a8a4a'; for (const x of [.2, .48, .9]) { g.fillRect(w * x - 7, h * .5, 14, h * .26); g.fillRect(w * x + 7, h * .58, 14, 7); g.fillRect(w * x + 16, h * .5, 7, 15); g.fillRect(w * x - 20, h * .6, 14, 7); g.fillRect(w * x - 20, h * .54, 7, 12); }
+  postcardTitle(g, w, h, 'FRY GULCH', 'Greetings from', '#ffd84a', '#c4161c');
 }
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);

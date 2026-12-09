@@ -8,7 +8,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
-import { sky } from './sky.js';
+import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple, dumpster } from './school.js';
 
@@ -83,20 +83,6 @@ function xmasTree(g, x, z, s = 1, lights = true) {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(pick(cols)).multiplyScalar(2.5) }); m.userData.noBake = true; grp.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.07 * s, 5, 4), m), Math.cos(a) * r, y, Math.sin(a) * r)); } }
   grp.traverse(o => o.isMesh && (o.castShadow = true));
   return topple(g, grp, .7 * s, 1.4 * s, .7 * s, { name: 'Christmas tree', points: 30, release: { mass: 25 * s }, onRelease() { sfx.crunch(.4, grp.position); } });
-}
-
-// rain: streaks that fall in a box around the camera and wrap
-function rain(g, n = 1800) {
-  const pos = new Float32Array(n * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const drops = []; for (let i = 0; i < n; i++) drops.push([rnd(-40, 40), rnd(0, 30), rnd(-40, 40), rnd(22, 30)]);
-  const mat = new THREE.LineBasicMaterial({ color: '#9ab0d0', transparent: true, opacity: .35, depthWrite: false }); mat.userData.noBake = true;
-  const lines = new THREE.LineSegments(geo, mat); lines.frustumCulled = false; g.add(lines); (g.noBake || (g.noBake = [])).push(lines);
-  (g.tickers || (g.tickers = [])).push(dt => {
-    const c = g.cam.position, wx = -1.5, wz = .8; // a bit of wind
-    for (let i = 0; i < n; i++) { const d = drops[i]; d[1] -= d[3] * dt; d[0] += wx * dt; d[2] += wz * dt; if (d[1] < 0) { d[1] += 30; d[0] = rnd(-40, 40); d[2] = rnd(-40, 40); }
-      const x = c.x + d[0], y = c.y - 12 + d[1], z = c.z + d[2], o = i * 6; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; pos[o + 3] = x + wx * .03; pos[o + 4] = y + .55; pos[o + 5] = z + wz * .03; }
-    geo.attributes.position.needsUpdate = true;
-  });
 }
 
 export const mall = {
@@ -260,7 +246,7 @@ export const mall = {
     }
 
     boundsFence(g, g.bounds, '#666', [0]);
-    rain(g);
+    precip(g, { n: 1800, speed: [22, 30], len: .55, color: '#9ab0d0', opacity: .35, wind: [-1.5, .8] });
 
     g.spawns = [{ pos: V(20, 0, 24), yaw: Math.PI }, { pos: V(80, 0, -20), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -20), yaw: Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI },
       { pos: V(-50, 0, 70), yaw: Math.PI / 2 }, { pos: V(90, 0, 44), yaw: -Math.PI / 2 }, { pos: V(0, 0, -30), yaw: Math.PI }, { pos: V(60, 0, 4), yaw: 0 }];

@@ -301,8 +301,9 @@ export class Truck {
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
-    const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0;
-    if (slippy !== !!this.wasSlippy) { this.wasSlippy = slippy; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * (slippy ? .2 : 1); }); }
+    // and ice (set by the level each frame): about half the grip, so everything slides but still steers
+    const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .45 : 1;
+    if (grip !== (this.lastGrip ?? 1)) { this.lastGrip = grip; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip; }); }
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
     // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
     if (!this.dead && this.contacts <= 1 && this.up().y > .7 && vel.length() < 1.2) {
