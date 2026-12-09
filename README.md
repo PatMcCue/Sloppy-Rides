@@ -37,4 +37,9 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/pickups.js`: fry oil (repairs) and restock crates (ammo)
 - `src/props.js`: everything in a level that dents, burns, sprays or explodes
 - `src/levels/railyard.js`: Sloppy Junction
+- `src/levels/school.js`: Fightin' Frycooks High (stadium, drivable bleachers, three-level school with roof access, student lot, auto shop)
+- `src/levels/rally.js`: Mudlick Hollow (rolling terrain, crest jumps, creek ford, farm, picnic ground, forest)
+- `src/levels/lkit.js`: level helpers: blocks, ramps at any height, painted facades, terrain (heightfield + height lookup)
+- `src/audio.js`: all sound, synthesised live: positional effects, reverb, per-truck engines with a gearbox, tyre squeal, original music per level
+- `src/bake.js`: welds static meshes that share a look into one, to keep draw calls down
 - `MODELS.md`: how to replace the code-built trucks with real 3D models
