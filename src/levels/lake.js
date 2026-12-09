@@ -13,6 +13,22 @@ import { topple, picnicTable } from './school.js';
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
 const onIce = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1;
+const HOLE_LIFE = 32, OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color('#8aa4b8');
+const HOLE_GEO = (() => { const sh = new THREE.Shape(); for (let k = 0; k <= 18; k++) { const a = k / 18 * Math.PI * 2, r = .9 + Math.sin(k * 2.7) * .08 + Math.sin(k * 5.1) * .05; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } return new THREE.ShapeGeometry(sh); })();
+const RIM_GEO = new THREE.PlaneGeometry(4.6, 4.6), SLAB_GEO = new THREE.BoxGeometry(.42, .07, .3), SLAB_MAT = toon('#a8cce4');
+let _crack = null;
+function crackTex() { // radial cracks running out from the hole, painted once and shared
+  if (_crack) return _crack;
+  return (_crack = paint(512, 512, (c, w, h) => {
+    c.clearRect(0, 0, w, h); const cx = w / 2, cy = h / 2;
+    const gr = c.createRadialGradient(cx, cy, 0, cx, cy, w * .3); gr.addColorStop(0, 'rgba(230,244,255,0)'); gr.addColorStop(.6, 'rgba(230,244,255,0)'); gr.addColorStop(.66, 'rgba(230,244,255,.9)'); gr.addColorStop(1, 'rgba(230,244,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); // churned white ice right at the edge
+    for (let i = 0; i < 26; i++) {
+      let a = i / 26 * Math.PI * 2 + rnd(-.1, .1), r = w * .19, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      c.strokeStyle = i % 3 ? 'rgba(14,40,60,.85)' : 'rgba(255,255,255,.9)'; c.lineWidth = i % 3 ? 4 : 2.5; c.beginPath(); c.moveTo(x, y);
+      const len = rnd(.12, .3) * w; for (let d = 0; d < len; d += 12) { a += rnd(-.25, .25); x += Math.cos(a) * 12; y += Math.sin(a) * 12; c.lineTo(x, y); } c.stroke();
+    }
+  }));
+}
 
 const SHACKS = [ // name on the door, wall colour, roof colour
   ['THE OFFICE', '#c4161c', '#3a3a40'], ['NO BITES', '#2f6fb0', '#e8e0cc'], ['REEL LIFE', '#e8a020', '#3a2a20'], ['DAD\'S', '#2a8a4a', '#5a3a2a'],
@@ -51,7 +67,7 @@ function pine(g, x, z, s) {
 export const lake = {
   id: 'lake', bloom: 1.7, name: 'Lake Schmaltz', place: 'Frozen lake', surface: 'dirt', song: 'lake',
   puddles: null,
-  blurb: 'The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Splinter the fish shacks, jump the pressure ridge, score on the hockey rink, and stay away from the fish-fry propane.',
+  blurb: 'The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Explosions blow holes in it: drive into open water and you go through. Splinter the fish shacks, jump the pressure ridge, and stay away from the fish-fry propane.',
   build(g) {
     const S = g.S; g.smokers = [];
     S.background = new THREE.Color('#c8d4e4'); S.fog = new THREE.Fog('#c2cddc', 80, 290);
@@ -60,6 +76,7 @@ export const lake = {
     g.add(new THREE.HemisphereLight('#dfe8ff', '#8a9ab0', 1.5));
     keyLight(g, '#fff6e8', 1.4, V(.2, .55, -.8), 50);
     g.bounds = { x: 112, z: 86 };
+    g.holes = []; g.danger = (x, z) => g.holes.some(h => h.t > 4 && Math.hypot(h.x - x, h.z - z) < h.r + 1.5); // rivals steer round open water
 
     // ---------- snow everywhere, the lake's ice on top: blue-white, scratched, with snow drifts ----------
     const snowT = paint(256, 256, (c, w, h) => { c.fillStyle = '#eef2f8'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#ffffff', '#dfe6f0', '#e8eef6'], 3); });
@@ -162,8 +179,42 @@ export const lake = {
     g.pickupSpots = [{ kind: 'oil', pos: V(-30, 0, -56) }, { kind: 'oil', pos: V(6, 0, -6) }, { kind: 'oil', pos: V(-1, 0, 36) }, { kind: 'oil', pos: V(70, 0, 30) },
       { kind: 'ammo', pos: V(-50, 0, 2) }, { kind: 'ammo', pos: V(52, 0, 20) }, { kind: 'ammo', pos: V(40, 0, -56) }, { kind: 'ammo', pos: V(-70, 0, 30) }, { kind: 'ammo', pos: V(20, 0, 60) }];
   },
+  // an explosion on the ice blows a hole in it: open black water with a cracked rim, which skins over again in half a minute
+  onBlast(g, p, power) {
+    if (!onIce(p.x, p.z) || p.y > 3 || power < .45) return;
+    const r = Math.min(4.6, 1.6 + power * 1.7);
+    if (g.holes.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r + r * .5)) { const h = g.holes.find(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r + r * .5); h.t = HOLE_LIFE; h.r = Math.min(6, h.r + .6); h.grp.scale.setScalar(h.r); return; } // widen it
+    if (g.holes.length >= 7) g.holes.shift().grp.removeFromParent();
+    const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); grp.rotation.y = rnd(0, 6.3); grp.scale.setScalar(r); g.add(grp);
+    const water = new THREE.Mesh(HOLE_GEO, new THREE.MeshBasicMaterial({ color: '#0b2230', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); water.position.y = .04; water.rotation.x = -Math.PI / 2; grp.add(water);
+    const rim = new THREE.Mesh(RIM_GEO, new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); rim.position.y = .035; rim.rotation.x = -Math.PI / 2; grp.add(rim);
+    // broken slabs tipped up around the edge
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + rnd(-.15, .15), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * 1.0, .06, Math.sin(a) * 1.0); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.7, 1.3), 1, rnd(.7, 1.2)); addOutline(s, .02); grp.add(s); } // broken slabs tipped up round the edge
+    const at = V(p.x, .2, p.z); sfx.splash(at); sfx.crunch(1.2, at);
+    for (let k = 0; k < 40; k++) g.fx.emit('water', at.clone().add(V(rnd(-r, r) * .5, 0, rnd(-r, r) * .5)), { vel: V(rnd(-4, 4), rnd(5, 13), rnd(-4, 4)), size: .45, grow: 1.4, life: 1.3 });
+    for (let k = 0; k < 14; k++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-7, 7), rnd(3, 8), rnd(-7, 7)), size: .5, grow: 1.6, life: 1, shade: 1, opacity: .8 });
+    g.holes.push({ x: p.x, z: p.z, r, t: HOLE_LIFE, grp, water });
+  },
   update(g, dt) {
     followLight(g);
+    // holes: skin over (the water goes grey, then the hole is gone); anything that drives into open water goes through
+    for (let i = g.holes.length - 1; i >= 0; i--) {
+      const h = g.holes[i]; h.t -= dt;
+      if (h.t < 6) h.water.material.color.lerpColors(SLUSH, OPEN, Math.max(0, h.t / 6));
+      else if (Math.random() < dt * 7) { const a = rnd(0, 6.3), r = rnd(0, h.r * .8); g.fx.emit('smoke', V(h.x + Math.cos(a) * r, .3, h.z + Math.sin(a) * r), { vel: V(rnd(-.3, .3), rnd(1, 2), rnd(-.3, .3)), size: .8, grow: 3, life: 2.4, shade: 1, opacity: .4 }); } // open water steams in the cold
+      if (h.t <= 0) { h.grp.removeFromParent(); g.holes.splice(i, 1); }
+    }
+    for (const t of g.trucks) {
+      if (t.sunk) { if (t.sunk.d < 5) { const d = dt * 1.6; t.sunk.d += d; t.body.position.y -= d; t.body.velocity.set(0, 0, 0); } continue; }
+      if (t.ghost > 0) continue;
+      const c = t.body.position, h = g.holes.find(h => h.t > 4 && Math.hypot(h.x - c.x, h.z - c.z) < h.r * .82);
+      if (!h || c.y > 2.5) continue;
+      // through the ice: a splash, the truck tips in and goes under
+      const at = V(c.x, .2, c.z); sfx.splash(at); sfx.thud(.8, at); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .6 : .15);
+      for (let k = 0; k < 60; k++) g.fx.emit('water', at.clone().add(V(rnd(-1.5, 1.5), .2, rnd(-1.5, 1.5))), { vel: V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), size: .5, grow: 1.6, life: 1.4 });
+      t.burnT = 0; if (!t.dead) t.damage(999, 'Went through the ice');
+      if (t.dead) { t.sunk = { d: 0 }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, 12); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
+    }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
     // ice-shack stovepipes smoke; trucks on the ice throw up a little snow spray when they slide
     if (Math.random() < .25) { const s = pick(g.smokers); if (s) g.fx.emit('smoke', s.grp.localToWorld(s.off.clone()), { vel: V(rnd(.3, .8), 1.4, rnd(-.2, .2)), size: .6, grow: 2.5, life: 3, shade: .7 }); }
