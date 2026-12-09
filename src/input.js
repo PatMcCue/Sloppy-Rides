@@ -3,7 +3,7 @@
 //   Y signature · A handbrake · X flip over · Start pause · D-pad/stick + A/B in menus
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Tab') e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -30,6 +30,7 @@ export const input = {
       fire2: btn(B.LB) || k('KeyE') || k('KeyK'),
       special: btn(B.Y) || k('KeyF') || k('KeyL'),
       flip: btn(B.X) || k('KeyR'),
+      report: btn(B.BACK) || k('Tab'), // held: show the damage report
     };
     // menu edges: true only on the frame a button goes down
     const now = p ? p.buttons.map(b => b.pressed) : [];

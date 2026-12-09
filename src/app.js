@@ -78,7 +78,7 @@ function refreshGlyphs() {
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
-const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report'], ['pause', 'Pause']];
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
   const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
@@ -250,7 +250,6 @@ function move(dx, dy) { // spatial navigation: the nearest focusable thing in th
 function nav(n) {
   if (n.start && screen === 'hud') return pause(true);
   if (n.start && screen === 'pause') return pause(false);
-  if (n.select && screen === 'hud') return $('hReport').hidden = !$('hReport').hidden;
   if (screen === 'hud') return;
   if (screen === 'drivers') { if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1); }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
@@ -391,7 +390,7 @@ function newGame() {
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); chaseCam(0, {});
   R.compile(game.S, gameCam); comp.render(); game.S.remove(warm);
-  show_('hud'); $('hReport').hidden = innerWidth < 760; hudStatic(); beginIntro();
+  show_('hud'); $('hReport').hidden = true; $('hHint').innerHTML = `Hold ${G('report')} damage report`; repSeen = 0; hudStatic(); beginIntro();
   window.__fh.game = game;
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
@@ -458,8 +457,14 @@ function hudStatic() {
   const me = game.player; $('hName').textContent = me.char.truck; $('hName').style.color = me.char.color; $('hDriver').textContent = me.char.driver;
 }
 const PART_STATE = { ok: 'OK', loose: 'LOOSE', cracked: 'CRACKED', gone: 'GONE' };
+let repHeld = false, repSeen = 0, repPing = 0;
 function hud() {
   const g = game, me = g.player, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
+  $('hReport').hidden = !repHeld;
+  // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
+  const top = t.log[0]; if (top && top !== repSeen) { repSeen = top; repPing = g.time + 2.6; }
+  const ping = g.time < repPing && !repHeld; $('hHint').classList.toggle('ping', ping);
+  $('hHint').innerHTML = ping ? `${G('report')} ${top.s}` : `Hold ${G('report')} damage report`;
   $('hBar').style.width = I + '%'; $('hPct').textContent = I + '%';
   $('hMeter').className = 'meter' + (I < 25 ? ' low' : I < 55 ? ' mid' : '');
   const keys = [GLYPH.fire1[padKind()], GLYPH.fire2[padKind()]];
@@ -515,6 +520,7 @@ function frame(ts) {
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs();
+  if (inp.report !== repHeld && game) { repHeld = !!inp.report; if (screen === 'hud') $('hReport').hidden = !repHeld; hudT = 0; }
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });

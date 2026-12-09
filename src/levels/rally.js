@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { cropDuster } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
@@ -141,7 +142,7 @@ function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own b
 
 export const rally = {
   id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', surface: 'dirt',
-  blurb: 'A dirt rally stage through farm country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over.',
+  blurb: 'A dirt rally stage through farm country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over. Watch for the crop duster: when red rings show up, it’s about to drop fertilizer on them.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#e8b878'); S.fog = new THREE.Fog('#e8c090', 90, 330);
@@ -250,6 +251,7 @@ export const rally = {
     boundsFence(g, g.bounds, '#cbb');
     // distant hills with a farmhouse light or two (the terrain already rises past the fence)
     for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(200, 300); const t = new THREE.Mesh(new THREE.ConeGeometry(rnd(3, 6), rnd(10, 18), 6), new THREE.MeshBasicMaterial({ color: '#3a5a3a' })); t.position.set(Math.cos(a) * r, 8 + heightFn(Math.cos(a) * 170, Math.sin(a) * 140), Math.sin(a) * r); g.add(t); }
+    cropDuster(g);
   },
   update(g, dt) {
     followLight(g);

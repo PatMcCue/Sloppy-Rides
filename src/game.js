@@ -384,7 +384,7 @@ export class Game {
     music.heat(this.heat);
   }
   dispose() {
-    for (const f of this.fighters) f.engine?.stop(); tyres(0);
+    for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.dispose(); }); });
   }
 }

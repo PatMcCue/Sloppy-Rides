@@ -171,6 +171,23 @@ export const sfx = {
     if (!ok() || busy('rumble', .35, 2)) return; const o = out(at, { wet: .3, range: 4, dur: 1.4, minGain: .006 }); if (!o) return;
     nz(o.node, o.t, 1.1, .4, 200, 90, 'lowpass', .7, { att: .12 }); for (let k = 0; k < 4; k++) { nz(o.node, o.t + k * .17 + .05, .06, .22, 900, 300, 'bandpass', 2); } // wheel clacks over the joints
   },
+  paChime(at) { // the mall PA: a three-note ding-dong-dong before the announcement nobody hears
+    if (!ok() || busy('pa', .8, 1)) return; const o = out(at, { wet: .5, range: 4, dur: 2.5 }); if (!o) return;
+    [[784, 0], [659, .32], [523, .64]].forEach(([f, d]) => { osc(o.node, o.t + d, 'sine', f, f, 1.2, .12, { att: .01 }); osc(o.node, o.t + d, 'triangle', f * 2, f * 2, .5, .03); });
+  },
+  mortar(at) { // a firework tube going off: a hollow thump and a rising fizz
+    if (!ok() || busy('mortar', .08, 2)) return; const o = out(at, { wet: .4, range: 3.5, dur: 1.4, minGain: .006 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 160, 55, .3, .5); nz(o.node, o.t, .12, .4, 1800, 400); nz(o.node, o.t + .05, .9, .12, 1500, 6000, 'bandpass', 3, { att: .05 });
+  },
+  firework(at) { // the burst overhead, then the crackle raining down
+    if (!ok() || busy('fw', .12, 2)) return; const o = out(at, { wet: .55, range: 5, dur: 3, minGain: .006 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 90, 30, .7, .6); nz(o.node, o.t, .2, .7, 7000, 900, 'lowpass', .7, { att: .001 }); nz(o.node, o.t + .02, 1.2, .3, 1600, 150);
+    sprinkle(o.node, o.t + .4, 1.8, 40, 2000, 9000, .14, 6);
+  },
+  whistle(at) { // a dud on the way down
+    if (!ok() || busy('whistle', .4, 2)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 2400, 700, 1.5, .09, { att: .05 }); nz(o.node, o.t, 1.5, .05, 3000, 1500, 'bandpass', 6, { att: .1 });
+  },
   splash(at) {
     if (!ok() || busy('splash', .1, 1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
     nz(o.node, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(o.node, o.t, 1.2, 26, 900, 5000, .12, 4);
@@ -238,6 +255,7 @@ const VOICES = {
   marine: { cyl: 6, idle: 560, red: 3200, gears: [4.6, 2.8, 1.8, 1.25, .98], wave: 'square', sub: .75, lope: .15, grit: 3.6, cut: [240, 1200], whine: .05, clatter: .5 },
   kei: { cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
   hearse: { cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
+  radial: { cyl: 9, idle: 900, red: 2600, gears: [1], wave: 'sawtooth', sub: .65, lope: .42, grit: 2.8, cut: [320, 1700], whine: .12, clatter: .2 },
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
 export class Engine {

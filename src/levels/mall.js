@@ -8,6 +8,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { cartStampede } from './setpieces.js';
 import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
@@ -88,7 +89,7 @@ function xmasTree(g, x, z, s = 1, lights = true) {
 export const mall = {
   id: 'mall', name: 'Crinkle Cut Commons', place: 'Shopping mall', surface: 'asphalt', song: 'mall',
   puddles: { n: 26, rects: [[-55, -36, 100, 70], [-100, 56, 100, 84]], size: [2, 5] },
-  blurb: 'A dead mall in the December rain. Knock down the lot lights, launch the shopping carts, climb the parking garage, flatten the Christmas-tree lot, and leave the fountain alone (you won\'t).',
+  blurb: 'A dead mall in the December rain. Knock down the lot lights, launch the shopping carts, climb the parking garage, flatten the Christmas-tree lot, and leave the fountain alone (you won\'t). When the PA chimes, get clear of the doors: Black Friday carts.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#141824'); S.fog = new THREE.Fog('#232838', 60, 240);
@@ -255,6 +256,7 @@ export const mall = {
     g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(-76, DECK_Y, 26) }, { kind: 'oil', pos: V(0, 0, -36) }, { kind: 'oil', pos: V(90, 0, 4) }, { kind: 'oil', pos: V(-30, 0, 66) },
       { kind: 'ammo', pos: V(40, 0, -16) }, { kind: 'ammo', pos: V(-20, 0, 24) }, { kind: 'ammo', pos: V(70, 0, 44) }, { kind: 'ammo', pos: V(10, 0, 64) }, { kind: 'ammo', pos: V(-50, 0, -30) }];
+    cartStampede(g, shoppingCart, { x: 0, z: FRONT + 2 }); // doorbuster
   },
   update(g, dt) {
     followLight(g);

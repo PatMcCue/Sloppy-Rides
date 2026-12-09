@@ -37,11 +37,12 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/pickups.js`: fry oil (repairs) and restock crates (ammo)
 - `src/props.js`: everything in a level that dents, burns, sprays or explodes
 - `src/levels/railyard.js`: Sloppy Junction (switching yard, depot, water tower; the Fry Express runs through on the north track about once a minute, with crossing bells and lights for warning)
-- `src/levels/school.js`: Fightin' Frycooks High (stadium, drivable bleachers, three-level school with roof access, student lot, auto shop)
-- `src/levels/rally.js`: Mudlick Hollow (rolling terrain, crest jumps, creek ford, farm, picnic ground, forest)
-- `src/levels/pier.js`: Vinegar Pier (boardwalk shops, wooden roller coaster, carousel, bumper cars, a pier on stilts over open water that wrecks anything that falls in)
-- `src/levels/drivein.js`: Twin Spud Drive-In (two working movie screens, humped parking rows with speaker posts, snack shack, projector booth, playground)
-- `src/levels/mall.js`: Crinkle Cut Commons (rainy night outside a dead mall: storefront strip, fountain plaza, parking garage with a roof deck, cart corrals)
+- `src/levels/setpieces.js`: the signature event for the high school, rally, mall, drive-in and pier, each a timed state machine that telegraphs first (message, sound, red rings)
+- `src/levels/school.js`: Fightin' Frycooks High (stadium, drivable bleachers, three-level school with roof access, student lot, auto shop) The football-field sprinklers come on every so often and make the turf slick.
+- `src/levels/rally.js`: Mudlick Hollow (rolling terrain, crest jumps, creek ford, farm, picnic ground, forest) A crop duster buzzes the stage and drops fertilizer sacks onto red target rings.
+- `src/levels/pier.js`: Vinegar Pier (boardwalk shops, wooden roller coaster, carousel, bumper cars, a pier on stilts over open water that wrecks anything that falls in) A fireboat parks off the pier and sweeps a water cannon across the deck.
+- `src/levels/drivein.js`: Twin Spud Drive-In (two working movie screens, humped parking rows with speaker posts, snack shack, projector booth, playground) The midnight fireworks show, with misfires landing on red target rings.
+- `src/levels/mall.js`: Crinkle Cut Commons (rainy night outside a dead mall: storefront strip, fountain plaza, parking garage with a roof deck, cart corrals) Black Friday doorbuster: the doors open and a stampede of shopping carts pours out.
 - `src/levels/lake.js`: Lake Schmaltz (frozen lake where the ice is slippery and explosions blow holes in it that you can fall through: ice-fishing shacks, hockey rink, pressure ridge ramps, fish-fry tent)
 - `src/levels/desert.js`: Fry Gulch (desert truck stop: a big rig barrels down the highway every minute or so, gas pumps that explode, diner, motel, dry wash with a bridge, tumbleweeds, dust devils)
 - `src/levels/sky.js`: skies (gradient, sun or moon, clouds, stars, birds) and rain or snow

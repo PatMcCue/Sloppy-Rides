@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { fireboat } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
@@ -95,7 +96,7 @@ function bumperCar(g, x, z, yaw, col) {
 
 export const pier = {
   id: 'pier', puddles: { n: 10, rects: [[-100, -29, 100, -13], [55, -85, 95, -58], [-100, -60, 100, -32]] }, name: 'Vinegar Pier', place: 'Boardwalk & pier', surface: 'asphalt',
-  blurb: 'Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming.',
+  blurb: 'Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming. So will you, if the fireboat’s water cannon catches you broadside.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#e88a6a'); S.fog = new THREE.Fog('#e89a7a', 110, 340);
@@ -310,6 +311,7 @@ export const pier = {
     g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, 78) }, { kind: 'oil', pos: V(-50, 0, -60) }, { kind: 'oil', pos: V(80, 0, -20) }, { kind: 'oil', pos: V(-80, 0, 15) },
       { kind: 'ammo', pos: V(42, .22, -58 + 4) }, { kind: 'ammo', pos: V(80, 0, 15) }, { kind: 'ammo', pos: V(4, 0, -56) }, { kind: 'ammo', pos: V(0, 0, 55) }, { kind: 'ammo', pos: V(-24, 0, -20) }];
+    fireboat(g, { shore: SHORE, waterY: WATER_Y, onDeck: onPier });
   },
   update(g, dt) {
     followLight(g);

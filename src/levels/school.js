@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { sprinklers } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
 
@@ -223,7 +224,7 @@ function portable(g, x, z, yaw, n) {
 
 export const school = {
   id: 'school', puddles: { n: 16, rects: [[12, 8, 104, 80], [10, -82, 106, -70], [30, -50, 100, -36]] }, name: "Fightin' Frycooks High", place: 'High school', surface: 'asphalt',
-  blurb: "Friday night lights, no game. Drive the running track, launch off the bleachers, climb the cafeteria roof to the main roof, and knock Spuddy the mascot off his pedestal.",
+  blurb: "Friday night lights, no game. Drive the running track, launch off the bleachers, climb the cafeteria roof to the main roof, and knock Spuddy the mascot off his pedestal. When the field sprinklers kick on, the turf turns into a slip-n-slide.",
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#101a34'); S.fog = new THREE.Fog('#1a2444', 80, 280);
@@ -398,6 +399,7 @@ export const school = {
     // a water tower on the horizon with the town's name on it
     const wt = paint(512, 128, (c, w, h) => { c.fillStyle = '#c8ccd2'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK', w / 2, h / 2, 64, MAROON); });
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 8, 24), new THREE.MeshBasicMaterial({ map: wt })); tank.position.set(-170, 34, 140); g.add(tank);
+    sprinklers(g, { x0: ST.cx - 28, x1: ST.cx + 28, z0: ST.cz - 14, z1: ST.cz + 14 }); // Friday night: the field's on a timer
   },
   update(g, dt) { followLight(g); },
 };

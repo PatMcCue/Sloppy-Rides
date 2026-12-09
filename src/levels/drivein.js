@@ -6,6 +6,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
+import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, picnicTable } from './school.js';
@@ -95,7 +96,7 @@ function speaker(g, x, z) {
 
 export const drivein = {
   id: 'drivein', puddles: { n: 12, rects: [[-85, -60, 85, 75]], size: [2, 3.5] }, name: 'Twin Spud Drive-In', place: 'Drive-in theater', surface: 'dirt',
-  blurb: 'Midnight double feature. Two giant screens, humped parking rows to launch off, a hundred speaker posts to snap, and a snack shack you are asked very politely not to ram.',
+  blurb: 'Midnight double feature. Two giant screens, humped parking rows to launch off, a hundred speaker posts to snap, and a snack shack you are asked very politely not to ram. At midnight the fireworks go up, and not all of them make it: red ring, move.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#0a0e22'); S.fog = new THREE.Fog('#141a36', 70, 260);
@@ -202,6 +203,7 @@ export const drivein = {
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, -14) }, { kind: 'oil', pos: V(-40, 0, -56) }, { kind: 'oil', pos: V(40, 0, -56) }, { kind: 'oil', pos: V(0, 0, 50) },
       { kind: 'ammo', pos: V(-40, 0, 14) }, { kind: 'ammo', pos: V(40, 0, 14) }, { kind: 'ammo', pos: V(-80, 0, 0) }, { kind: 'ammo', pos: V(80, 0, 0) }, { kind: 'ammo', pos: V(0, 0, 30) }];
     g.filmT = 0;
+    fireworks(g, { x: 0, z: SCREEN_Z - 16, spread: 42 });
   },
   update(g, dt) {
     followLight(g);
