@@ -19,7 +19,7 @@ import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
-import { music, listen, audioReady, meterRead, setVolume } from './audio.js';
+import { music, ambience, listen, audioReady, meterRead, setVolume } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
 
@@ -539,6 +539,7 @@ let hudT = 0, menuT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
+  if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs();
@@ -582,4 +583,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, music };
+window.__fh = { get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };

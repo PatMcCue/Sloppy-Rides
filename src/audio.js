@@ -461,6 +461,66 @@ class Music {
   setHeat(h) { this.heatTarget = Math.max(0, Math.min(1, h)); }
   stop(fade = 1.2) { this.stopped = true; clearInterval(this.timer); const t = AC.currentTime; this.out.gain.cancelScheduledValues(t); this.out.gain.setValueAtTime(this.out.gain.value, t); this.out.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => this.out.disconnect(), fade * 1000 + 200); }
 }
+// ---------- ambience: each level's bed of background sound, plus little events dropped in at random ----------
+// (waves and gulls at the pier, rain on the mall lot, crickets at the drive-in, the lake's ice singing)
+const AMB = (() => {
+  const chirp = (d, t, f = 4400, n = 3, v = .012) => { for (let i = 0; i < n; i++) osc(d, t + i * .07, 'sine', f, f * .97, .035, v, { att: .004 }); };
+  const crickets = (d, t) => { const f = 4100 + Math.random() * 700; for (let k = 0; k < 1 + (Math.random() * 3 | 0); k++) chirp(d, t + k * .35, f, 3, .006 + Math.random() * .008); };
+  const bird = (d, t) => { const n = 3 + (Math.random() * 4 | 0), b = 2400 + Math.random() * 1600; for (let i = 0; i < n; i++) { const f = b * (.8 + Math.random() * .5); osc(d, t + i * (.08 + Math.random() * .06), 'sine', f, f * (Math.random() < .5 ? 1.3 : .75), .07, .01, { att: .005 }); } };
+  const gull = (d, t) => { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) { const tt = t + i * .32, f = 1500 + Math.random() * 300; osc(d, tt, 'sawtooth', f * 1.25, f * .8, .26, .006, { att: .03 }); osc(d, tt, 'sine', f * 1.25, f * .8, .26, .008, { att: .03 }); } };
+  const clank = (d, t) => metal(d, t, 260 + Math.random() * 400, 1.4, .012, 5);
+  const dog = (d, t) => { for (let i = 0; i < 2 + (Math.random() * 2 | 0); i++) nz(d, t + i * .28, .12, .03, 700, 450, 'bandpass', 4, { att: .01 }); };
+  const thunder = (d, t) => { nz(d, t, 4.5, .07, 260, 60, 'lowpass', .7, { att: .4 }); nz(d, t + .3, 2, .03, 900, 200, 'lowpass', .7, { att: .1 }); };
+  const drip = (d, t) => sprinkle(d, t, 1.2, 6, 1800, 5200, .03, 10);
+  const iceSing = (d, t) => { const f = 900 + Math.random() * 900; osc(d, t, 'sine', f, f * .25, 1.1 + Math.random(), .016, { att: .01 }); osc(d, t + .02, 'sine', f * 1.5, f * .4, .8, .006, { att: .01 }); };
+  const creak = (d, t) => { osc(d, t, 'triangle', 70 + Math.random() * 40, 45, 1.2, .03, { att: .2 }); nz(d, t, .9, .02, 300, 120, 'bandpass', 5, { att: .2 }); };
+  const hawk = (d, t) => { osc(d, t, 'sine', 2900, 1900, 1.3, .016, { att: .05 }); osc(d, t, 'sawtooth', 2900, 1900, 1.3, .003, { att: .05 }); };
+  const buoy = (d, t) => metal(d, t, 520, 3, .012, 4);
+  const farHorn = (d, t) => { for (const f of [262, 330, 392]) osc(d, t, 'sawtooth', f, f * .99, 2.2, .004, { att: .3 }); };
+  return {
+    //        noise beds: [filter, freq, Q, gain, swell rate (Hz), swell depth]   tone: [freq, gain]   events: [per second, fn]
+    railyard: { beds: [['lowpass', 200, .7, .05, .05, .3]], tone: [58, .008], ev: [[.14, clank], [.012, farHorn], [.04, dog]] },
+    school: { beds: [['lowpass', 700, .7, .02, .03, .2]], ev: [[.9, crickets], [.03, dog]] },
+    rally: { beds: [['bandpass', 520, .6, .035, .09, .6]], ev: [[.35, bird], [.25, crickets]] },
+    pier: { beds: [['lowpass', 520, .8, .07, .14, .85], ['highpass', 3200, .5, .012, .14, .9]], ev: [[.09, gull], [.03, buoy]] },
+    drivein: { beds: [['bandpass', 380, 2, .012, 2.3, .7]], ev: [[1.4, crickets], [.02, dog]] },
+    mall: { beds: [['highpass', 2600, .5, .05, .02, .15], ['lowpass', 380, .7, .035, .03, .2]], ev: [[.6, drip], [.018, thunder]] },
+    lake: { beds: [['bandpass', 650, 5, .03, .06, .8]], ev: [[.07, iceSing], [.05, creak]] },
+    desert: { beds: [['bandpass', 340, .8, .04, .08, .7], ['highpass', 6500, 3, .004, .5, .6]], ev: [[.025, hawk], [.05, bird]] },
+  };
+})();
+let amb = null;
+export const ambience = {
+  get name() { return amb?.name; },
+  play(name) {
+    this.stop(); const R = AMB[name]; if (!ok() || !R) return;
+    const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.6, t + 2.5); out.connect(bus.sfx); // under everything: you notice it when it stops
+    const send = AC.createGain(); send.gain.value = .25; out.connect(send).connect(bus.verb);
+    const nodes = [];
+    for (const [type, f, q, g, rate, depth] of R.beds) {
+      const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+      s.buffer = NB; s.loop = true; s.playbackRate.value = .9 + Math.random() * .2; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = g;
+      lfo.frequency.value = rate; lg.gain.value = g * depth; lfo.connect(lg).connect(gn.gain); // the swell: waves, gusts
+      const pan = AC.createStereoPanner(); pan.pan.value = (Math.random() - .5) * .4;
+      s.connect(fl).connect(gn).connect(pan).connect(out); s.start(t, Math.random()); lfo.start(t); nodes.push(s, lfo);
+    }
+    if (R.tone) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = R.tone[0]; g.gain.value = R.tone[1]; o.connect(g).connect(out); o.start(t); nodes.push(o); }
+    const timer = setInterval(() => {
+      if (!ok()) return;
+      for (const [rate, fn] of R.ev) if (Math.random() < rate * .25) {
+        const pan = AC.createStereoPanner(); pan.pan.value = (Math.random() * 2 - 1) * .8; pan.connect(out);
+        fn(pan, AC.currentTime + Math.random() * .2); setTimeout(() => pan.disconnect(), 8000);
+      }
+    }, 250);
+    amb = { name, out, nodes, timer };
+  },
+  stop(fade = 1.5) {
+    if (!amb) return; const a = amb; amb = null; clearInterval(a.timer);
+    const t = AC.currentTime; a.out.gain.cancelScheduledValues(t); a.out.gain.setValueAtTime(a.out.gain.value, t); a.out.gain.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => { for (const n of a.nodes) try { n.stop(); } catch (e) { /* done */ } a.out.disconnect(); }, fade * 1000 + 200);
+  },
+};
+
 export const music = {
   play(name) { if (!ok() || !SONGS[name]) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); mus = new Music(name); },
   stop(fade) { mus?.stop(fade); mus = null; },
