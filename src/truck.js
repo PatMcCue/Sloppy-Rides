@@ -299,6 +299,14 @@ export class Truck {
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
+    // On rolling terrain the wheels (raycasts) do the work; testing the chassis against the terrain mesh is costly,
+    // so it only collides with it when it's about to touch down or is rolled over.
+    if (this.heightAt) {
+      const p = b.position, gy = this.heightAt(p.x, p.z), base = this.ghost > 0 ? (1 | 2 | 4) : -1;
+      this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy));
+      const need = this.dead || this.up().y < .8 || p.y + this._bottom - gy < .5;
+      b.collisionFilterMask = need ? base : (base & ~16);
+    }
     if (this.ghost > 0) { // keep it the right way up while it drops in
       const u = this.up(); b.angularVelocity.x *= .9; b.angularVelocity.z *= .9;
       if (u.y < .9) { const ax = u.cross(new CANNON.Vec3(0, 1, 0)); b.angularVelocity.vadd(ax.scale(dt * 30), b.angularVelocity); }

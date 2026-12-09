@@ -11,6 +11,7 @@ import { ROSTER } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { school } from './levels/school.js';
+import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, listen, audioReady, meterRead } from './audio.js';
@@ -21,7 +22,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LEVELS = [
   { ...railyard, art: paintRailyard, ready: true },
   { ...school, art: paintSchool, ready: true },
-  { id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', blurb: 'A dirt rally loop in the hills, a picnic ground and a pine forest to get lost in.', art: paintRally, ready: false },
+  { ...rally, art: paintRally, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -308,7 +309,7 @@ function chaseCam(dt, inp) {
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
   const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
-  s.pos.lerp(want, 1 - Math.exp(-dt * 6)); s.pos.y = Math.max(.8, s.pos.y);
+  s.pos.lerp(want, 1 - Math.exp(-dt * 6)); s.pos.y = Math.max(game.heightAt(s.pos.x, s.pos.z) + .9, s.pos.y);
   gameCam.position.copy(s.pos);
   const sh = game.fx.shake; gameCam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
   gameCam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));

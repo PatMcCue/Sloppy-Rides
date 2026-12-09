@@ -183,7 +183,7 @@ export class Loadout {
   }
   rocket(from, f, power = 1) { sfx.launch(from); const m = rocketParts.clone(); m.position.copy(from); m.lookAt(from.clone().add(f)); this.game.S.add(m); this.game.shots.push({ m, by: this.truck, v: f.clone().setY(.02).normalize().multiplyScalar(38), life: 3, home: true, onHit: at => this.game.blastAt(at, power, null, this.truck) }); sfx.whoosh(); }
   mine() {
-    const p = this.truck.m.root.localToWorld(V(0, 0, -3.8)).setY(.08), m = new THREE.Group(); m.add(new THREE.Mesh(mineGeo, mineMat)); const led = new THREE.Mesh(ledGeo, ledMat); led.position.y = .09; m.add(led);
+    const p = this.truck.m.root.localToWorld(V(0, 0, -3.8)); p.y = this.game.heightAt(p.x, p.z) + .08; const m = new THREE.Group(); m.add(new THREE.Mesh(mineGeo, mineMat)); const led = new THREE.Mesh(ledGeo, ledMat); led.position.y = .09; m.add(led);
     m.position.copy(p); this.game.S.add(m); this.game.mines.push({ m, led, pos: p, arm: 1.5, t: Infinity, power: 1.4, by: this.truck }); sfx.thud(.4, p); sfx.clank(p);
   }
   popcorn(at) {
@@ -226,9 +226,9 @@ export function updateShots(g, dt) {
     if (s.trail) g.fx.emit(s.trail, s.m.position.clone(), { size: .25, grow: 1, life: .4 });
     if (s.home || s.grav) s.m.lookAt(s.m.position.clone().add(s.v));
     const step = s.v.length() * dt;
-    const hit = g.castRay(s.m.position, _d.copy(s.v).normalize(), step + .2, s.by), ground = s.m.position.y + s.v.y * dt < .05;
+    const hit = g.castRay(s.m.position, _d.copy(s.v).normalize(), step + .2, s.by), gy = g.heightAt(s.m.position.x, s.m.position.z), ground = s.m.position.y + s.v.y * dt < gy + .05;
     if (hit || ground || s.life <= 0) {
-      const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(.1, s.m.position.y)), dir = s.v.clone().normalize();
+      const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(gy + .1, s.m.position.y)), dir = s.v.clone().normalize();
       g.S.remove(s.m); shots.splice(i, 1);
       if (!hit && !ground) { s.onEnd?.(at); continue; }
       if (s.onHit) { s.onHit(at.addScaledVector(dir, -.2), dir, hit); continue; }
@@ -245,9 +245,9 @@ export function updateMines(g, dt) {
     const m = g.mines[i]; m.arm -= dt;
     m.led.visible = m.arm > 0 ? Math.sin(g.time * 30) > 0 : Math.sin(g.time * 6) > .3;
     if (m.arm <= 0 && m.t === Infinity) {
-      const P = new CANNON.Vec3(m.pos.x, .5, m.pos.z);
+      const P = new CANNON.Vec3(m.pos.x, m.pos.y + .42, m.pos.z);
       for (const d of [...g.dyn, ...g.trucks]) { const b = d.body; if (d.ghost > 0 || d.dead) continue; if (b.type === CANNON.Body.DYNAMIC && b.mass > 50 && b.position.distanceTo(P) < 2.6) { m.t = .12; sfx.click(); break; } }
     }
-    if ((m.t -= dt) <= 0) { g.S.remove(m.m); g.mines.splice(i, 1); g.blastAt(m.pos.clone().setY(.4), m.power, null, m.by); }
+    if ((m.t -= dt) <= 0) { g.S.remove(m.m); g.mines.splice(i, 1); g.blastAt(m.pos.clone().setY(m.pos.y + .32), m.power, null, m.by); }
   }
 }

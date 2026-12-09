@@ -1,0 +1,260 @@
+// MUDLICK HOLLOW: a dirt rally stage through rolling farm country at golden hour.
+// The loop has crest jumps, a creek ford that sprays everyone, a kicker by the start, hay chicanes,
+// a picnic ground with a pavilion and the Bait & Ice, a farm with a barn and a windmill, and pine forest.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
+import * as P from '../props.js';
+import { Breakable } from '../props.js';
+import { sfx } from '../fx.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { picnicTable, topple } from './school.js';
+
+// ---------- the course ----------
+const LOOP = [[-92, -48], [-40, -70], [20, -66], [70, -56], [100, -22], [96, 26], [66, 58], [16, 66], [-22, 44], [-56, 62], [-96, 46], [-108, 0]];
+const curve = new THREE.CatmullRomCurve3(LOOP.map(([x, z]) => V(x, 0, z)), true, 'centripetal');
+const SAMPLES = curve.getSpacedPoints(400);
+const TRACK_W = 13;
+function trackDist(x, z) { let best = 1e9, bi = 0; for (let i = 0; i < SAMPLES.length; i++) { const p = SAMPLES[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } } return [Math.sqrt(best), bi]; }
+const at = t => curve.getPointAt(((t % 1) + 1) % 1);
+const tangent = t => curve.getTangentAt(((t % 1) + 1) % 1);
+const CRESTS = [.12, .36, .55, .8].map(t => ({ p: at(t), h: 2.4 }));
+const PICNIC = V(-58, 0, 22), START = at(.02), FARM = V(40, 0, 20), CREEK_T = .29;
+const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-south through the east side
+const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function heightFn(x, z) {
+  let h = 1.6 + 2.6 * Math.sin(x * .038 + 1.3) * Math.sin(z * .046 + .4) + 1.5 * Math.sin(x * .085 + z * .031) + .8 * Math.sin(z * .12 - x * .05);
+  const [d] = trackDist(x, z);
+  h = THREE.MathUtils.lerp(1.6 + (h - 1.6) * .45, h, smooth(TRACK_W * .5, TRACK_W * 1.6, d)); // the track is gentler than the fields
+  for (const c of CRESTS) { const dd = Math.hypot(x - c.p.x, z - c.p.z); h += c.h * Math.exp(-((dd / 6.5) ** 2)); }
+  for (const [c, r] of [[PICNIC, 24], [START, 16], [FARM, 26]]) { const dd = Math.hypot(x - c.x, z - c.z); h = THREE.MathUtils.lerp(1.6, h, smooth(r * .7, r * 1.3, dd)); }
+  const cx = Math.abs(x - creekX(z)); h -= 1.7 * Math.exp(-((cx / 4.5) ** 2)); // the creek bed
+  const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += edge * edge * .02 + edge * .5; // hills close in past the fence
+  return h;
+}
+
+function groundTex() {
+  const x0 = -180, x1 = 180, z0 = -150, z1 = 150, ppm = 5.6, W = 2016, H = 1680, X = x => (x - x0) * ppm, Z = z => (z - z0) * ppm;
+  return paint(W, H, (c) => {
+    c.fillStyle = '#6a8a3a'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 260; i++) { c.fillStyle = pick(['rgba(130,150,60,.35)', 'rgba(80,110,40,.35)', 'rgba(150,140,70,.3)', 'rgba(60,90,40,.3)']); c.beginPath(); c.ellipse(rnd(0, W), rnd(0, H), rnd(20, 120), rnd(14, 70), rnd(0, 3), 0, 7); c.fill(); }
+    speckle(c, W, H, 60000, ['#7a9a44', '#5a7a30', '#8aa050', '#4f6e2a', '#a0a060'], 2);
+    // plowed field rows by the farm
+    c.save(); c.translate(X(10), Z(40)); c.rotate(.3); for (let k = 0; k < 40; k++) { c.fillStyle = k % 2 ? '#6a4a2a' : '#7a5834'; c.fillRect(-60 * ppm, (-20 + k) * ppm, 50 * ppm, ppm * .9); } c.restore();
+    // the dirt road: a wide band with worn ruts and gravel
+    const path = (w, col) => { c.strokeStyle = col; c.lineWidth = w * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.stroke(); };
+    path(TRACK_W + 3, 'rgba(120,100,60,.6)'); path(TRACK_W, '#9a7a52'); path(TRACK_W - 3, '#a8865a');
+    for (const off of [-3, -1.6, 1.6, 3]) { c.strokeStyle = 'rgba(80,60,35,.45)'; c.lineWidth = .7 * ppm; c.beginPath(); SAMPLES.forEach((p, i) => { const t = SAMPLES[(i + 1) % SAMPLES.length], dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * off, nz = dx / l * off; i ? c.lineTo(X(p.x + nx), Z(p.z + nz)) : c.moveTo(X(p.x + nx), Z(p.z + nz)); }); c.closePath(); c.stroke(); }
+    c.save(); c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.lineWidth = TRACK_W * ppm; c.strokeStyle = '#000'; c.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['#c8a878', '#7a5a38', '#b09068', '#6a4a2a']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), 2, 2); }
+    c.restore();
+    // puddles on the road
+    for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = 'rgba(70,60,45,.75)'; c.beginPath(); c.ellipse(X(p.x + rnd(-3, 3)), Z(p.z + rnd(-3, 3)), rnd(6, 16), rnd(4, 10), rnd(0, 3), 0, 7); c.fill(); }
+    // creek bed: wet mud and stones
+    c.strokeStyle = '#5a4a30'; c.lineWidth = 10 * ppm; c.beginPath(); for (let z = z0; z <= z1; z += 4) { z === z0 ? c.moveTo(X(creekX(z)), Z(z)) : c.lineTo(X(creekX(z)), Z(z)); } c.stroke();
+    c.strokeStyle = '#4a5a50'; c.lineWidth = 5 * ppm; c.stroke();
+    // picnic ground: mown lawn and a gravel lot
+    c.fillStyle = 'rgba(120,160,70,.55)'; c.beginPath(); c.arc(X(PICNIC.x), Z(PICNIC.z), 20 * ppm, 0, 7); c.fill();
+    c.fillStyle = '#9a9488'; c.fillRect(X(PICNIC.x - 6), Z(PICNIC.z + 10), 26 * ppm, 10 * ppm); speckle(c, W, H, 0, []);
+    // farmyard dirt
+    c.fillStyle = 'rgba(140,110,70,.8)'; c.beginPath(); c.ellipse(X(FARM.x), Z(FARM.z), 22 * ppm, 16 * ppm, 0, 0, 7); c.fill();
+  });
+}
+
+// ---------- props ----------
+function hayBale(g, x, z, yaw = 0, y0 = 0) {
+  const t = paint(128, 64, (c, w, h) => { c.fillStyle = '#d8b25a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.strokeStyle = pick(['#c09040', '#e8c878', '#a87a30']); c.lineWidth = 1; c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-6, 6), y0 + rnd(-3, 3)); c.stroke(); } c.fillStyle = '#7a4a2a'; c.fillRect(w * .3, 0, 3, h); c.fillRect(w * .7, 0, 3, h); });
+  const grp = new THREE.Group(); const m = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .8, 4, 2, 2), toon('#fff', { map: t, vc: true }))); grp.add(m); grp.rotation.y = yaw;
+  const b = new CANNON.Body({ mass: 45, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.7, .35, .4))); b.position.set(x, .36 + y0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, deform: [m], hp: 30, name: 'Hay bale', points: 15, size: .8, burn: true, burnTime: 18,
+    onBreak() { for (let i = 0; i < 24; i++) g.fx.emit('dust', grp.position.clone().add(V(0, .4, 0)), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.5, life: 1.4, tint: '#e0c070' }); } });
+}
+function roundBale(g, x, z, yaw = 0) {
+  const t = paint(256, 64, (c, w, h) => { c.fillStyle = '#c8a050'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.strokeStyle = pick(['#b08838', '#e0c070', '#987028']); c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-10, 10), y0 + rnd(-1, 1)); c.stroke(); } });
+  const end = paint(128, 128, (c, w, h) => { c.fillStyle = '#c8a050'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(120,80,30,.6)'; for (let r = 4; r < 64; r += 5) { c.beginPath(); c.arc(64, 64, r, 0, 7); c.stroke(); } });
+  const grp = new THREE.Group(); const em = toon('#fff', { map: end }), sm = toon('#fff', { map: t });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 1.3, 20).rotateZ(Math.PI / 2), [sm, em, em]); m.castShadow = true; addOutline(m, .02); grp.add(m); grp.rotation.y = yaw;
+  const b = new CANNON.Body({ mass: 220, material: g.mats.prop, angularDamping: .1 }); b.addShape(new CANNON.Cylinder(.8, .8, 1.3, 12), new CANNON.Vec3(), new CANNON.Quaternion().setFromEuler(0, 0, Math.PI / 2)); b.position.set(x, .8, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Round bale', points: 30, size: 1.2, burn: true, burnTime: 25, fireSize: 1.3 });
+}
+function pine(g, x, z, s = 1, breakable = true) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(pick(['#2a4a2a', '#2f5230', '#244026'])), trunkM = toon('#5a3a22');
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
+  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry((2.2 - k * .55) * s, 2.6 * s, 8), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
+  trunk.castShadow = true;
+  if (!breakable) { g.add(grp); return grp; }
+  return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.crunch(.8, grp.position); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
+}
+function splitRail(g, x, z, yaw) {
+  const grp = new THREE.Group(); grp.position.set(x, .55, z); grp.rotation.y = yaw; const wood = toon('#8a6a48');
+  for (const y of [-.1, .3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, .12), wood); r.position.y = y; r.rotation.z = rnd(-.03, .03); grp.add(r); }
+  for (const px of [-1.75, 1.75]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.16, 1.2, .16), wood); p.position.x = px; grp.add(p); }
+  grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 30, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.8, .55, .12))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Fence', points: 10, size: 1 });
+}
+function portaJohn(g, x, z, yaw, n) {
+  const t = paint(128, 256, (c, w, h) => { c.fillStyle = pick(['#2f6fb0', '#2f8a4a', '#d8d4c8']); c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(10, 20, w - 20, 40); words(c, 'MUDLICK', w / 2, 32, 16, '#2a2a2a'); words(c, 'SANITATION', w / 2, 50, 11, '#2a2a2a', null, 'Rubik, Arial', 800); c.fillStyle = '#c4161c'; c.fillRect(w * .65, h * .5, 22, 10); words(c, n % 3 ? 'VACANT' : 'OCCUPIED', w * .5, h * .9, 12, '#fff', null, 'Rubik, Arial', 800); grime(c, w, h, 300, .2); });
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), [toon('#ddd'), toon('#ddd'), toon('#eee'), toon('#ddd'), toon('#fff', { map: t }), toon('#ddd')]); box.position.y = 1.15; addOutline(box, .02); box.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, .2, 16), toon('#eee')); roof.position.y = 2.4; grp.add(box, roof);
+  const b = new CANNON.Body({ mass: 90, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, 1.15, .6)), new CANNON.Vec3(0, 1.15, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Porta-john', points: n % 3 ? 40 : 250, size: 1, centerOff: V(0, 1, 0) });
+}
+function grill(g, x, z) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const blk = toon('#222');
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), blk); bowl.position.y = 1; const lid = new THREE.Mesh(new THREE.SphereGeometry(.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), blk); lid.position.y = 1.02;
+  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1), toon('#555')); const a = k / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .25, .5, Math.sin(a) * .25); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); grp.add(l); }
+  grp.add(bowl, lid);
+  const b = new CANNON.Body({ mass: 18, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.4, .7, .4)), new CANNON.Vec3(0, .7, 0)); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 20, name: 'Grill', points: 30, size: .6, burn: true, burnTime: 8, fireOff: V(0, 1.1, 0), centerOff: V(0, .7, 0) });
+}
+function chevronSign(g, x, z, yaw, left) {
+  const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#ffd21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; for (let k = 0; k < 3; k++) { const x0 = 30 + k * 70; c.beginPath(); if (left) { c.moveTo(x0 + 50, 14); c.lineTo(x0, h / 2); c.lineTo(x0 + 50, h - 14); c.lineTo(x0 + 70, h - 14); c.lineTo(x0 + 22, h / 2); c.lineTo(x0 + 70, 14); } else { c.moveTo(x0, 14); c.lineTo(x0 + 50, h / 2); c.lineTo(x0, h - 14); c.lineTo(x0 + 20, h - 14); c.lineTo(x0 + 70, h / 2); c.lineTo(x0 + 20, 14); } c.fill(); } });
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2, 1, .06), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: t }), toon('#444')]); board.position.y = 1.3;
+  for (const px of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.3, .1), toon('#7a5a3a')); p.position.set(px, .65, -.05); grp.add(p); }
+  grp.add(board); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .9, .1)), new CANNON.Vec3(0, .9, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Corner sign', points: 20, size: .8, centerOff: V(0, 1, 0) });
+}
+function canopy(g, x, z, yaw, col, label) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
+  const t = paint(512, 96, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); words(c, label, w / 2, h / 2, 40, '#fff', 'rgba(0,0,0,.4)'); for (let k = 0; k < 12; k++) { c.fillStyle = '#fff'; c.beginPath(); c.arc(k * 44 + 22, h, 22, Math.PI, 0); c.fill(); } });
+  const top = new THREE.Mesh(new THREE.ConeGeometry(2.4, .9, 4, 1, true), toon(col, { side: THREE.DoubleSide })); top.rotation.y = Math.PI / 4; top.position.y = 2.7;
+  const val = new THREE.Mesh(new THREE.BoxGeometry(3.4, .35, 3.4), [0, 1, 2, 3, 4, 5].map(i => i === 2 || i === 3 ? toon(col) : toon('#fff', { map: t }))); val.position.y = 2.2;
+  for (const [px, pz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.2), chrome()); l.position.set(px, 1.1, pz); grp.add(l); }
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .8), toon('#f4f0e6')); table.position.y = .8; grp.add(top, val, table); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const b = new CANNON.Body({ mass: 40, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.7, .2, 1.7)), new CANNON.Vec3(0, 2.3, 0)); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .4, .4)), new CANNON.Vec3(0, .5, 0));
+  b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Pop-up tent', points: 50, size: 1.6, centerOff: V(0, 1.5, 0) });
+}
+function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own bomb
+  const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); words(c, 'FARM DIESEL', w / 2, h * .4, 30, '#fff'); words(c, 'NO SMOKING · NO FOOD TRUCKS', w / 2, h * .7, 14, '#ffd84a', null, 'Rubik, Arial', 800); grime(c, w, h, 400, .25); });
+  const grp = new THREE.Group(); grp.position.set(x, 0, z);
+  const tank = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3, 18, 4).rotateZ(Math.PI / 2), toon('#fff', { map: t, vc: true }))); tank.position.y = 2.4; grp.add(tank);
+  for (const [px, pz] of [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), toon('#555')); l.position.set(px, .8, pz); grp.add(l); }
+  const hose = new THREE.Mesh(new THREE.TorusGeometry(.3, .04, 6, 16), toon('#111')); hose.position.set(1.5, 1.2, 0); grp.add(hose);
+  return topple(g, grp, 1.5, 1.6, .9, { deform: [tank], hp: 60, name: 'Farm diesel tank', points: 300, burn: true, explosive: 1.6, fireOff: V(0, 2.6, 0), centerOff: V(0, 2.2, 0), release: { mass: 900 } });
+}
+
+export const rally = {
+  id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', surface: 'dirt',
+  blurb: 'A dirt rally stage through farm country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over.',
+  build(g) {
+    const S = g.S;
+    S.background = new THREE.Color('#e8b878'); S.fog = new THREE.Fog('#e8c090', 90, 330);
+    g.add(skyDome('#5a8ac8', '#e8b07a', '#f4d0a0'));
+    g.add(new THREE.HemisphereLight('#bcd4ff', '#6a5030', 1.0));
+    keyLight(g, '#ffc890', 2.4, V(-.8, .55, -.35), 50);
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd8a0').multiplyScalar(2.4), fog: false })); sun.position.set(-300, 120, -130); sun.lookAt(0, 0, 0); g.add(sun);
+
+    const gt = groundTex();
+    terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt });
+    g.bounds = { x: 118, z: 86 };
+
+    // water in the creek, plus a wooden bridge to cut across
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(9, 320, 1, 80), new THREE.MeshToonMaterial({ color: '#3f7890', transparent: true, opacity: .82 }));
+    water.rotation.x = -Math.PI / 2; { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const z = -p.getY(i); p.setX(i, p.getX(i) + creekX(z)); } } water.position.y = .55; g.add(water);
+    g.creek = { y: .55 };
+
+    // spawns and pickups follow the course
+    g.spawns = [.035, .14, .27, .4, .52, .64, .77, .9].map(t => { const p = at(t), d = tangent(t); return { pos: p, yaw: Math.atan2(d.x, d.z) }; });
+    g.spawn = { pos: g.spawns[0].pos.clone().setY(2), yaw: g.spawns[0].yaw };
+    g.spawnOrder = [0, 4, 2, 6];
+    const pk = (kind, x, z) => ({ kind, pos: V(x, g.heightAt(x, z), z) });
+    g.pickupSpots = [pk('oil', PICNIC.x + 6, PICNIC.z), pk('oil', FARM.x - 12, FARM.z - 4), pk('oil', at(.47).x, at(.47).z), pk('oil', at(.95).x, at(.95).z),
+      pk('ammo', at(.2).x, at(.2).z), pk('ammo', at(.62).x, at(.62).z), pk('ammo', -20, -20), pk('ammo', 50, -20), pk('ammo', -90, 70)];
+
+    onGround(g, () => {
+      // ===== START / FINISH =====
+      const s0 = at(.02), d0 = tangent(.02), yaw0 = Math.atan2(d0.x, d0.z);
+      const gantry = new THREE.Group(); gantry.position.copy(s0); gantry.rotation.y = yaw0; g.add(gantry); gantry.updateMatrixWorld();
+      const banner = paint(1024, 192, (c, w, h) => { for (let k = 0; k < 32; k++) for (let r = 0; r < 2; r++) { c.fillStyle = (k + r) % 2 ? '#111' : '#fff'; c.fillRect(k * 32, r * 20, 32, 20); c.fillRect(k * 32, h - 40 + r * 20, 32, 20); } c.fillStyle = '#c4161c'; c.fillRect(0, 40, w, h - 80); words(c, 'MUDLICK HOLLOW RALLY', w / 2, 82, 60, '#ffd21a', '#111'); words(c, 'STAGE 4 · SPONSORED BY MUDLICK FEED & TIRE', w / 2, 128, 24, '#fff', null, 'Rubik, Arial', 800); });
+      const bn = new THREE.Mesh(new THREE.BoxGeometry(17, 2.4, .2), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: banner }), toon('#fff', { map: banner })]); bn.position.y = 6.4; addOutline(bn, .03); gantry.add(bn);
+      for (const s of [-1, 1]) { const tw = new THREE.Mesh(new THREE.BoxGeometry(.6, 7.6, .6), toon('#c8ccd2')); tw.position.set(s * 8.2, 3.8, 0); addOutline(tw, .02); gantry.add(tw); g.solid(null, [[.3, 3.8, .3]], { pos: gantry.localToWorld(V(s * 8.2, 3.8, 0)).setY(3.8), quat: new THREE.Quaternion() }); }
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const p = s0.clone().add(V(d0.z * s * (8 + k * 1.2), 0, -d0.x * s * (8 + k * 1.2))); P.tireStack(g, p.x, p.z, 3); }
+      // kicker ramp just after the start
+      { const p = at(.06), d = tangent(.06); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); }
+      // ===== hay chicanes and tyre walls on the corners =====
+      for (const t of [.17, .5, .72]) { const p = at(t), d = tangent(t), n = V(d.z, 0, -d.x); for (let k = -1; k <= 1; k++) { const side = k * 4.2; hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2); hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2 + .08, .72); } }
+      for (let i = 0; i < LOOP.length; i++) {
+        const t = i / LOOP.length + .005, p = at(t), d = tangent(t), d2 = tangent(t + .03), turn = d.x * d2.z - d.z * d2.x, n = V(d.z, 0, -d.x).multiplyScalar(turn > 0 ? 1 : -1);
+        for (let k = -2; k <= 2; k++) { const q = p.clone().addScaledVector(n, TRACK_W * .62).addScaledVector(d, k * 1.4); P.tireStack(g, q.x, q.z, 2); }
+        const sp = p.clone().addScaledVector(n, TRACK_W * .62 + 2).addScaledVector(d, -9); chevronSign(g, sp.x, sp.z, Math.atan2(-n.x, -n.z), turn < 0);
+      }
+      // ===== PICNIC GROUND =====
+      const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = toon('#3a5a6a');
+      for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new THREE.BoxGeometry(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
+      for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(15, .2, 5.2), roofM); r.position.set(0, 3.8, s * 2.3); r.rotation.x = s * .38; r.castShadow = true; addOutline(r, .03); pv.add(r); }
+      const ps = paint(512, 96, (c, w, h) => { c.fillStyle = '#5a3a22'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK HOLLOW PICNIC GROUND', w / 2, h * .42, 30, '#f4e4b8'); words(c, 'EST. 1961 · NO ENGINES PAST THIS POINT', w / 2, h * .78, 16, '#f4e4b8', null, 'Rubik, Arial', 700); });
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(5, 1, .12), toon('#fff', { map: ps })); sign.position.set(0, 4.6, 4.7); pv.add(sign);
+      for (let i = 0; i < 6; i++) picnicTable(g, PICNIC.x - 5 + (i % 3) * 5, PICNIC.z + (i < 3 ? -1.4 : 1.4), rnd(-.1, .1));
+      for (let i = 0; i < 4; i++) picnicTable(g, PICNIC.x + rnd(-16, 16), PICNIC.z + rnd(-16, -8), rnd(0, 3));
+      for (const [dx, dz] of [[-10, 6], [9, -9], [12, 8]]) grill(g, PICNIC.x + dx, PICNIC.z + dz);
+      for (let i = 0; i < 4; i++) P.trashCan(g, PICNIC.x + rnd(-14, 14), PICNIC.z + rnd(-12, 12));
+      for (let i = 0; i < 4; i++) portaJohn(g, PICNIC.x - 18 + i * 1.5, PICNIC.z - 14, Math.PI / 2, i);
+      // the Bait & Ice: a shack, a cooler of nightcrawlers, propane out back
+      const bait = paint(1024, 256, (c, w, h) => { c.fillStyle = '#6a8a9a'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 24) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(x, 0, 3, h); } c.fillStyle = '#f4ecd8'; c.fillRect(w * .05, h * .08, w * .9, h * .34); words(c, 'BAIT · ICE · PROPANE · BOILED PEANUTS', w / 2, h * .25, 44, '#c4161c'); c.fillStyle = '#2a2420'; c.fillRect(w * .42, h * .5, w * .16, h * .5); c.fillStyle = '#ffe7a8'; c.fillRect(w * .1, h * .55, w * .22, h * .25); c.fillRect(w * .68, h * .55, w * .22, h * .25); words(c, 'OPEN', w * .21, h * .68, 30, '#c4161c'); words(c, 'LIVE WORMS', w * .79, h * .68, 26, '#2a4a2a'); grime(c, w, h, 1200, .2); });
+      block(g, 12, 4, 6, [toon('#6a8a9a'), toon('#6a8a9a'), toon('#5a3a2a'), toon('#333'), toon('#fff', { map: bait }), toon('#6a8a9a')], PICNIC.x + 4, 0, PICNIC.z + 26, 0);
+      for (let i = 0; i < 5; i++) P.propaneTank(g, PICNIC.x - 3 + i * .8, PICNIC.z + 22.5);
+      P.vendingMachine(g, PICNIC.x + 11, PICNIC.z + 23, 0); P.hydrant(g, PICNIC.x + 14, PICNIC.z + 19);
+      P.junkCar(g, PICNIC.x + 14, PICNIC.z + 14, .2, '#6a8a4a'); P.junkCar(g, PICNIC.x - 2, PICNIC.z + 15, -.1, '#9aa0a8');
+      // ===== FARM =====
+      const barnF = paint(1024, 640, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } c.strokeStyle = '#f4ecd8'; c.lineWidth = 14; c.strokeRect(w * .3, h * .4, w * .4, h * .6); c.beginPath(); c.moveTo(w * .3, h * .4); c.lineTo(w * .7, h); c.moveTo(w * .7, h * .4); c.lineTo(w * .3, h); c.stroke(); words(c, 'MUDLICK FEED & TIRE', w / 2, h * .2, 64, '#f4ecd8'); words(c, 'SINCE 1948 · WE FIX FLATS', w / 2, h * .31, 30, '#f4ecd8', null, 'Rubik, Arial', 800); grime(c, w, h, 2000, .2); });
+      const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
+      const bm = toon('#fff', { map: barnS });
+      block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4);
+      { const r = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
+      const silo = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
+      // windmill (its blades turn in update)
+      { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); g.add(wm); const st = toon('#8a8f96');
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 12.4), st); leg.position.set(a * .9, 6, b * .9); leg.rotation.set(-b * .08, 0, a * .08); wm.add(leg); }
+        g.solid(null, [[1, 6, 1, V(0, 6, 0)]], { pos: wm.position, quat: new THREE.Quaternion() });
+        const head = new THREE.Group(); head.position.y = 12.4; head.userData.noBake = true; wm.add(head); const hub = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .4).rotateX(Math.PI / 2), st); head.add(hub);
+        const rotor = new THREE.Group(); rotor.userData.noBake = true; head.add(rotor); for (let k = 0; k < 16; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.2, .03), toon('#c8ccd2')); bl.userData.noBake = true; const a = k / 16 * Math.PI * 2; bl.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, .25); bl.rotation.z = -a; bl.rotation.y = .4; rotor.add(bl); }
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; }
+      fuelTank(g, FARM.x - 4, FARM.z + 10);
+      for (const [dx, dz] of [[-20, 4], [-24, 10], [-18, 14], [-28, -2], [-12, 22], [-30, 18]]) roundBale(g, FARM.x + dx, FARM.z + dz, rnd(0, 3));
+      for (let i = 0; i < 8; i++) hayBale(g, FARM.x + 2 + (i % 4) * 1.5, FARM.z + 12 + Math.floor(i / 4) * .9, 0);
+      for (let i = 0; i < 6; i++) P.oilDrum(g, FARM.x + 16 + (i % 3) * .95, FARM.z + 8 + Math.floor(i / 3) * .95, { kind: pick(['oil', 'fuel', 'water']) });
+      P.junkCar(g, FARM.x + 2, FARM.z - 20, 1.2, '#2f5a8a'); P.junkCar(g, FARM.x + 24, FARM.z + 4, 2.6, '#8a6a3a');
+      for (const [x, z, n] of [[FARM.x + 14, FARM.z + 14, 4], [FARM.x + 15.2, FARM.z + 14, 3]]) P.tireStack(g, x, z, n);
+      for (let k = 0; k < 9; k++) splitRail(g, FARM.x - 34 + k * 3.7, FARM.z + 26, 0);
+      for (let k = 0; k < 6; k++) splitRail(g, FARM.x - 36, FARM.z + 23 - k * 3.7, Math.PI / 2);
+      // mailbox and a sign about cows
+      { const grp = new THREE.Group(); grp.position.set(at(.66).x + 9, 0, at(.66).z + 4); const pst = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.1, .1), toon('#6a4a2a')); pst.position.y = .55; const box = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .55, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), toon('#2a4a7a')); box.position.y = 1.15; grp.add(pst, box); topple(g, grp, .1, .6, .1, { name: 'Mailbox', points: 50, release: { mass: 8 }, onRelease() { for (let i = 0; i < 10; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 1.2, 0)), { vel: V(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), size: .25, grow: 0, life: 3, tint: '#f4f0e6' }); g.say('Federal offense. Probably.'); } }); }
+      // ===== THE FOREST =====
+      // trees near the road can be knocked down; the deep forest is scenery (welded into a few meshes)
+      let placed = 0;
+      for (let i = 0; i < 1400 && placed < 330; i++) {
+        const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
+        if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.abs(x - creekX(z)) < 7 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+        const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
+        if (!forest && Math.random() > .12) continue;
+        pine(g, x, z, rnd(.8, 1.4), d < TRACK_W * 2.2 && placed % 2 === 0); placed++;
+      }
+      for (let i = 0; i < 18; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
+      for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
+    });
+    boundsFence(g, g.bounds, '#cbb');
+    // distant hills with a farmhouse light or two (the terrain already rises past the fence)
+    for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(200, 300); const t = new THREE.Mesh(new THREE.ConeGeometry(rnd(3, 6), rnd(10, 18), 6), new THREE.MeshBasicMaterial({ color: '#3a5a3a' })); t.position.set(Math.cos(a) * r, 8 + heightFn(Math.cos(a) * 170, Math.sin(a) * 140), Math.sin(a) * r); g.add(t); }
+  },
+  update(g, dt) {
+    followLight(g);
+    if (g.windmill) g.windmill.rotation.z += dt * 1.6;
+    // dust behind every truck on the dirt, and spray in the creek
+    for (const t of g.trucks) {
+      if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 6) continue;
+      const p = t.body.position, gy = g.heightAt(p.x, p.z); if (p.y - gy > 2.2) continue; // airborne
+      const inCreek = Math.abs(p.x - creekX(p.z)) < 4.2;
+      if (Math.random() < dt * sp * (inCreek ? 3 : 1.1)) {
+        const back = t.m.root.localToWorld(V(rnd(-1, 1), -.6, -2.4));
+        if (inCreek) { for (let k = 0; k < 3; k++) g.fx.emit('water', back.clone(), { vel: V(rnd(-4, 4) - v.x * .2, rnd(3, 7), rnd(-4, 4) - v.z * .2), size: .4, grow: 1.4, life: 1 }); if (t === g.truck && Math.random() < dt * 8) sfx.splash(back); }
+        else g.fx.emit('dust', back, { vel: V(-v.x * .12 + rnd(-1, 1), rnd(.5, 1.8), -v.z * .12 + rnd(-1, 1)), size: .9, grow: 3.5, life: 1.8, tint: '#c8a070' });
+      }
+    }
+  },
+};

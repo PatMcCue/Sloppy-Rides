@@ -29,12 +29,14 @@ export class Game {
     this.fx = new FX(S, 0);
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
+    this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
     level.build(this);
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     this.bakeStats = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.pickups = new Pickups(this, this.pickupSpots);
+    for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
 
     this.fighters = [player, ...rivals].map((f, i) => ({ ...f, isPlayer: i === 0, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.player = this.fighters[0];
@@ -98,12 +100,12 @@ export class Game {
     // clear any loose junk from the landing spot so it can't flip the truck
     for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
     const c = f.char;
-    const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(initial ? 1.4 : 3.2),
+    const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
       spots: false, name: c.truck, engine: c.engine, grip: c.grip });
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
-    t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position;
+    t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }

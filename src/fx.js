@@ -72,6 +72,7 @@ const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fade
   dust: [.42, .38, .33, .3, .28, .25, -.3, 2, .55, 1, 0], water: [.8, .95, 1.25, .55, .75, .95, 16, .25, .75, 0, 0], mist: [.75, .85, .95, .6, .7, .8, 1, 1.5, .3, 1, 0],
   steam: [.9, .9, .92, .6, .6, .65, -2.5, 1, .35, 1, 0], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
 };
+const TINTS = {};
 const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
 
 export class FX {
@@ -102,7 +103,8 @@ export class FX {
     const k = KIND[kind] || KIND.smoke, v = o.vel;
     const p = { L, kind, x: pos.x, y: pos.y, z: pos.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, age: 0, life: o.life ?? 1, s0: o.size ?? 1, s1: o.grow ?? (o.size ?? 1),
       rot: Math.random() * 6, spin: (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' };
-    if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
+    if (o.tint) { const c = TINTS[o.tint] || (TINTS[o.tint] = new THREE.Color(o.tint)); p.c = [c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r * .85, c.g * .85, c.b * .85]; }
+    else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
     else p.c = k;
     this.parts.push(p); return p;
   }
@@ -118,7 +120,7 @@ export class FX {
   }
   scorch(pos, size) {
     const i = this.decalN++ % this.decalMax; this.decals.count = Math.min(this.decalMax, this.decalN);
-    _q4.setFromEuler(_e.set(0, Math.random() * 6, 0)); _m4.compose(_p3.set(pos.x, this.floorY + .012, pos.z), _q4, _s3.set(size, 1, size));
+    _q4.setFromEuler(_e.set(0, Math.random() * 6, 0)); _m4.compose(_p3.set(pos.x, (this.heightAt ? this.heightAt(pos.x, pos.z) + .08 : this.floorY + .012), pos.z), _q4, _s3.set(size, 1, size));
     this.decals.setMatrixAt(i, _m4); this.decals.instanceMatrix.needsUpdate = true;
   }
   ring(pos, size) {
@@ -147,7 +149,7 @@ export class FX {
     }
   }
   update(dt) {
-    const fy = this.floorY, fog = this.scene.fog;
+    const fy = this.floorY, fog = this.scene.fog, HA = this.heightAt;
     for (const L of [this.glow, this.puff]) { L.n = 0; if (fog) { L.u.fogColor.value.copy(fog.color); L.u.fogNear.value = fog.near; L.u.fogFar.value = fog.far; } }
     const parts = this.parts; let w = 0;
     for (let i = 0; i < parts.length; i++) {
@@ -155,8 +157,8 @@ export class FX {
       if (t >= 1) continue;
       p.vy -= p.grav * dt; const dr = Math.max(0, 1 - p.drag * dt); p.vx *= dr; p.vy *= dr; p.vz *= dr;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.splash && p.y < fy + .1) { p.age = p.life; if (Math.random() < .25) this.emit('mist', _p3.set(p.x, fy + .3, p.z), { vel: _s3.set((Math.random() - .5) * 3, .5, (Math.random() - .5) * 3), size: .8, grow: 2.5, life: .8 }); continue; }
-      if (p.bounce && p.y < fy + .05) { p.y = fy + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
+      if (p.splash && p.y < (HA ? HA(p.x, p.z) : fy) + .1) { p.age = p.life; if (Math.random() < .25) this.emit('mist', _p3.set(p.x, p.y + .2, p.z), { vel: _s3.set((Math.random() - .5) * 3, .5, (Math.random() - .5) * 3), size: .8, grow: 2.5, life: .8 }); continue; }
+      if (p.bounce && p.y < (HA ? HA(p.x, p.z) : fy) + .05) { p.y = (HA ? HA(p.x, p.z) : fy) + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
       parts[w++] = p;
       const L = p.L; if (L.n >= L.cap) continue; const j = L.n++;
       const sz = p.s0 + (p.s1 - p.s0) * (1 - (1 - t) ** 2); p.rot += p.spin * dt;
@@ -174,7 +176,7 @@ export class FX {
       const p = ch[i]; p.age += dt; if (p.age >= p.life) continue;
       p.vy -= 14 * dt; const dr = Math.max(0, 1 - .3 * dt); p.vx *= dr; p.vy *= dr; p.vz *= dr;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.y < fy + .05) { p.y = fy + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
+      const gy = HA ? HA(p.x, p.z) : fy; if (p.y < gy + .05) { p.y = gy + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
       const moving = p.vx * p.vx + p.vy * p.vy + p.vz * p.vz > .5; if (moving) { p.rx += p.sx * dt; p.ry += p.sy * dt; }
       ch[cw++] = p;
       const idx = p.M === this.rock ? nr++ : ni++; if (idx >= p.M.instanceMatrix.count) continue;

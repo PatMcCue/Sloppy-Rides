@@ -1,5 +1,6 @@
 // Little helpers every level uses: painting signs, blocks you can crash into, ramps at any height, skies, fences.
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import { toon, paint, addOutline } from '../kit.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -91,3 +92,34 @@ export function keyLight(g, color, intensity, dir, span = 45) {
   g.add(L); g.add(L.target); return L;
 }
 export function followLight(g) { const p = g.truck.body.position, d = g.sunDir; g.sun.position.set(p.x + d.x * 70, d.y * 70, p.z + d.z * 70); g.sun.target.position.set(p.x, 0, p.z); }
+
+// ---------- terrain ----------
+// Rolling ground: one visual mesh and one physics heightfield sampled from the same height function h(x, z).
+// Sets g.heightAt(x, z) (fast bilinear lookup) for spawns, pickups, the camera and particles.
+export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
+  const nx = Math.round((x1 - x0) / es), nz = Math.round((z1 - z0) / es), grid = new Float32Array((nx + 1) * (nz + 1));
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) grid[i * (nz + 1) + j] = Math.max(.02, h(x0 + i * es, z0 + j * es));
+  const at = (x, z) => {
+    const fx = THREE.MathUtils.clamp((x - x0) / es, 0, nx - 1e-4), fz = THREE.MathUtils.clamp((z - z0) / es, 0, nz - 1e-4), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const a = grid[i * (nz + 1) + j], b = grid[(i + 1) * (nz + 1) + j], c = grid[i * (nz + 1) + j + 1], d = grid[(i + 1) * (nz + 1) + j + 1];
+    return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+  };
+  const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  const p = geo.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, at(p.getX(k), p.getZ(k)));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; g.add(mesh);
+  // physics: Heightfield data[i][j] at local (i*es, j*es); the body is turned so local +z is up and local +y is world -z
+  const data = []; for (let i = 0; i <= nx; i++) { const col = []; for (let j = 0; j <= nz; j++) col.push(grid[i * (nz + 1) + (nz - j)]); data.push(col); }
+  const hf = new CANNON.Heightfield(data, { elementSize: es });
+  const body = new CANNON.Body({ mass: 0, material: g.mats.ground }); body.addShape(hf);
+  body.quaternion.setFromEuler(-Math.PI / 2, 0, 0); body.position.set(x0, 0, z1); body.collisionFilterGroup = 2 | 16; body.userData = { isFloor: true }; // 16: terrain (see Truck.update)
+  g.W.addBody(body); g.heightAt = at; g.fx.heightAt = at; g.terrainBody = body;
+  return { mesh, body, at };
+}
+// Build things, then sit everything that was just added on the ground
+export function onGround(g, fn) {
+  const S = g.S, n0 = S.children.length, b0 = g.W.bodies.length; fn();
+  const h = g.heightAt;
+  for (const b of g.W.bodies.slice(b0)) if (b !== g.terrainBody) b.position.y += h(b.position.x, b.position.z);
+  for (const o of S.children.slice(n0)) o.position.y += h(o.position.x, o.position.z);
+}

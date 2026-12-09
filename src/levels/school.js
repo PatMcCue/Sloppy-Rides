@@ -62,7 +62,7 @@ function schoolBus(g, x, z, yaw, n) {
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 420, name: 'School bus', points: 500, size: 3.5, burn: true, explosive: 1.1, linger: 30, fireSize: 1.8, fireOff: V(0, 1.2, 3), toughness: 2, dentScale: 1.3 });
 }
-function dumpster(g, x, z, yaw, label = 'FRYCOOK FOOD SERVICE') {
+export function dumpster(g, x, z, yaw, label = 'FRYCOOK FOOD SERVICE') {
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#2f6b3a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(i * 32, 0, 4, h); } words(c, label, w / 2, h * .4, 14, '#fff', null, 'Rubik, Arial', 800); words(c, 'NO GREASE · NO TIRES · NO MASCOTS', w / 2, h * .62, 9, '#ffd84a', null, 'Rubik, Arial', 700); grime(c, w, h, 500, .3); });
   const grp = new THREE.Group(); grp.position.set(x, .75, z); grp.rotation.y = yaw;
   const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(3, 1.5, 1.8, 8, 4, 5), toon('#fff', { map: t, vc: true }))); grp.add(box);
@@ -70,7 +70,7 @@ function dumpster(g, x, z, yaw, label = 'FRYCOOK FOOD SERVICE') {
   const b = new CANNON.Body({ mass: 600, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.5, .75, .9))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 1e9, name: 'Dumpster', size: 1.6, dentScale: 1.3 });
 }
-function picnicTable(g, x, z, yaw) {
+export function picnicTable(g, x, z, yaw) {
   const wood = toon('#9a6a3e'), grp = new THREE.Group(); grp.position.set(x, .4, z); grp.rotation.y = yaw;
   for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .2), wood); p.position.set(0, .38, -.33 + i * .22); grp.add(p); }
   for (const s of [-1, 1]) { const seat = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .28), wood); seat.position.set(0, .05, s * .72); grp.add(seat);
@@ -103,7 +103,7 @@ function cooler(g, x, z) {
     onBreak() { g.geyser(grp.position.clone().setY(.2), 3); for (let i = 0; i < 30; i++) g.fx.emit('water', grp.position.clone(), { vel: V(rnd(-4, 4), rnd(2, 7), rnd(-4, 4)), size: .35, grow: 1, life: 1, tint: '#ff9a3a' }); g.say('Fry-Ade shower!'); } });
 }
 // tall things that topple when rammed: a static collider that lets go (see Breakable.letGo)
-function topple(g, grp, hx, hy, hz, o) {
+export function topple(g, grp, hx, hy, hz, o) {
   g.add(grp); const b = g.solid(null, [[hx, hy, hz, V(0, hy, 0)]], { pos: grp.position, quat: grp.quaternion }); g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, size: .5, centerOff: V(0, 1, 0), ...o });
 }
