@@ -68,3 +68,6 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 ## Fire and quirks
 - Wood, hay, plastic and canvas props catch fire from blasts and flamethrowers, blacken as they burn, spread to anything flammable nearby, then cave in and smoulder. Big blasts leave burning patches on the ground. Props sound like what they're made of (`matFor` in `src/props.js`).
 - `src/quirks.js` scatters silly interactive things around each level, on open ground near the pickups: tube men that deflate, bouncy castles and mattress piles that launch you, a strongman bell that rates your ram, gumball machines that spill, wandering cows you can tip, and pitching machines that throw baseballs at the nearest truck. `PLAN` says which level gets what.
+
+## Detail pass
+`src/detail.js` runs on every level after it's built: a fine world-space grain on large ground surfaces (off on Low graphics), instanced ground clutter picked per level (weeds, grass, wildflowers, pebbles, rocks, litter, dropped fries, popcorn, shells, rail spikes, snow lumps, sagebrush; scaled down on Medium/Low), and soft contact shadows under every prop, quirk and truck.

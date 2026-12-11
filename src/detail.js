@@ -1,0 +1,171 @@
+// Detail pass, run once per level after it's built:
+//  - groundGrain: a fine world-space grain multiplied into every big ground surface, so up close it reads as dirt/asphalt, not paint
+//  - scatter: thousands of tiny instanced bits (weeds, pebbles, litter, leaves...) chosen per level, a handful of draw calls in all
+//  - contact shadows: a soft dark patch under every prop and truck so nothing looks like it's hovering
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { toon } from './kit.js';
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------------- ground grain ----------------
+let grainTex = null;
+function grain() {
+  if (grainTex) return grainTex;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
+  // value noise-ish: blotches at several sizes, then fine grit, all tileable by drawing wrapped copies
+  const blot = (n, r0, r1, a) => { for (let i = 0; i < n; i++) { const x = Math.random() * S, y = Math.random() * S, r = rnd(r0, r1), v = Math.random() < .5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * Math.random()})`; for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); } } };
+  blot(60, 20, 50, .12); blot(260, 5, 14, .14); blot(1400, 1, 3.5, .2);
+  for (let i = 0; i < 9000; i++) { const v = Math.random() < .5 ? 30 : 230; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * .22})`; g.fillRect(Math.random() * S, Math.random() * S, 1, 1); }
+  grainTex = new THREE.CanvasTexture(c); grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.anisotropy = 8; return grainTex;
+}
+function patchGrain(mat, strength) {
+  if (mat.userData.grain) return; mat.userData.grain = true;
+  const t = grain();
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
+        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`);
+  };
+  mat.customProgramCacheKey = () => 'grain' + strength; mat.needsUpdate = true;
+}
+export function groundGrain(g, strength = .55) {
+  const box = new THREE.Box3(), size = new THREE.Vector3(); g.S.updateMatrixWorld(true);
+  g.S.traverse(m => {
+    if (!m.isMesh || !m.receiveShadow || m.isInstancedMesh || !m.material || Array.isArray(m.material) || m.material.transparent) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size);
+    if (size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25) patchGrain(m.material, strength);
+  });
+}
+
+// ---------------- scatter ----------------
+const C = (...a) => a.map(h => new THREE.Color(h));
+function blades(n = 6, h = .32, w = .05) { // a tuft: thin tapering blades fanned out, dark at the root
+  const pos = [], col = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + rnd(-.3, .3), lean = rnd(.1, .45), hh = h * rnd(.6, 1.2), ca = Math.cos(a), sa = Math.sin(a);
+    const bx = ca * .03, bz = sa * .03, tx = ca * (.03 + lean * hh), tz = sa * (.03 + lean * hh), px = -sa * w / 2, pz = ca * w / 2;
+    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, tx, hh, tz);
+    col.push(.45, .45, .45, .45, .45, .45, 1, 1, 1);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  return geo;
+}
+const vc = (geo, v = 1) => { const n = geo.attributes.position.count; geo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(v), 3)); if (geo.index) geo = geo.toNonIndexed(); return geo; };
+const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(s, s, s)));
+const strip = g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; };
+const merge = list => mergeGeometries(list.map(strip));
+
+const KIND = {
+  weeds: { geo: () => blades(7, .38, .05), cols: C('#7a8a3a', '#8a9a48', '#9a8a4a', '#6a7a30'), side: true, n: 1, s: [.7, 1.5] },
+  grass: { geo: () => blades(9, .26, .045), cols: C('#5a9a3a', '#6aaa42', '#4a8a30', '#7ab04a'), side: true, n: 1, s: [.8, 1.4] },
+  drygrass: { geo: () => blades(8, .3, .04), cols: C('#c8a860', '#b89a58', '#d8b870', '#a88a48'), side: true, n: 1, s: [.7, 1.4] },
+  pebbles: { geo: () => merge([0, 1, 2, 3].map(() => at(vc(new THREE.IcosahedronGeometry(rnd(.04, .09), 0), rnd(.8, 1)), rnd(-.25, .25), .02, rnd(-.25, .25), rnd(0, 3), rnd(0, 3), 0))), cols: C('#8a8478', '#6e6a62', '#a09a8c', '#7a6a58'), n: 1, s: [.7, 1.6], flat: .6 },
+  rocks: { geo: () => vc(new THREE.IcosahedronGeometry(.28, 0)), cols: C('#9a7a5a', '#8a6a4a', '#aa8a68', '#7a6050'), n: 1, s: [.5, 1.8], flat: .55, sink: .08 },
+  litter: { geo: () => merge([
+    at(vc(new THREE.CylinderGeometry(.035, .035, .12, 8), .95), 0, .035, 0, 0, 0, Math.PI / 2),                                  // a can on its side
+    at(vc(new THREE.PlaneGeometry(.16, .2), 1), .25, .006, .1, -Math.PI / 2, rnd(0, 3), 0),                                           // a receipt
+    at(vc(new THREE.CylinderGeometry(.05, .035, .14, 8), 1), -.2, .05, -.12, 0, 0, Math.PI / 2 - .2),                                // a cup
+  ]), cols: C('#d23a2a', '#f4f0e8', '#3a7ad0', '#e8c23a', '#ffffff'), n: 1, s: [.8, 1.2] },
+  fries: { geo: () => merge([at(vc(new THREE.BoxGeometry(.1, .1, .06), 1), 0, .05, 0), ...[0, 1, 2, 3, 4].map(i => at(vc(new THREE.BoxGeometry(.015, .11, .015), 1.6), -.03 + i * .015, .11, 0, 0, 0, rnd(-.3, .3))), ...[0, 1, 2].map(() => at(vc(new THREE.BoxGeometry(.014, .014, .09), 1.6), rnd(-.2, .2), .007, rnd(-.2, .2), 0, rnd(0, 3), 0))]), cols: C('#d62a1e', '#e8302a'), n: 1, s: [.9, 1.3] },
+  leaves: { geo: () => merge([0, 1, 2, 3, 4].map(() => at(vc(new THREE.CircleGeometry(.06, 4), rnd(.7, 1)), rnd(-.3, .3), .008, rnd(-.3, .3), -Math.PI / 2 + rnd(-.3, .3), rnd(0, 6), 0))), cols: C('#c86a2a', '#d8a02a', '#8a4a20', '#a8782a'), side: true, n: 1, s: [.8, 1.6] },
+  flowers: { geo: () => merge([blades(5, .22, .035), ...[0, 1, 2].map(() => at(vc(new THREE.IcosahedronGeometry(.035, 0), 1.4), rnd(-.06, .06), rnd(.2, .28), rnd(-.06, .06)))]), cols: C('#e8d84a', '#f4f0f8', '#d86ab0', '#8a6ad8'), side: true, n: 1, s: [.8, 1.3] },
+  snow: { geo: () => vc(new THREE.SphereGeometry(.3, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2)), cols: C('#f4f8ff', '#e8eef8', '#dce4f0'), n: 1, s: [.5, 2.2], flat: .45 },
+  sage: { geo: () => merge([0, 1, 2, 3, 4].map(() => at(vc(new THREE.IcosahedronGeometry(rnd(.14, .22), 0), rnd(.7, 1.1)), rnd(-.16, .16), rnd(.1, .22), rnd(-.16, .16)))), cols: C('#8a9a7a', '#7a8a6a', '#9aa880', '#a8a078'), n: 1, s: [.8, 1.8] },
+  popcorn: { geo: () => merge([0, 1, 2, 3, 4, 5].map(() => at(vc(new THREE.IcosahedronGeometry(.025, 0), 1), rnd(-.2, .2), .02, rnd(-.2, .2)))), cols: C('#fff8e0', '#f8e8b0'), n: 1, s: [.8, 1.6] },
+  shells: { geo: () => merge([0, 1, 2].map(() => at(vc(new THREE.SphereGeometry(.045, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 1), rnd(-.2, .2), 0, rnd(-.2, .2), 0, rnd(0, 3), 0, 1))), cols: C('#f4e8d8', '#e8c8b0', '#f8f0e8', '#d8b8a0'), n: 1, s: [.8, 1.6], flat: .5 },
+  spikes: { geo: () => merge([0, 1, 2].map(() => at(vc(new THREE.BoxGeometry(.03, .03, .16), .8), rnd(-.25, .25), .015, rnd(-.25, .25), 0, rnd(0, 3), 0))), cols: C('#5a4a40', '#6a4a30', '#4a4440'), n: 1, s: [.9, 1.2] },
+};
+// how many clusters of each per level, and how tight they bunch
+const PLAN = {
+  railyard: [['weeds', 260, 4], ['pebbles', 420, 3], ['spikes', 120, 1], ['litter', 90, 1], ['drygrass', 120, 3]],
+  school: [['grass', 360, 5], ['litter', 140, 1], ['leaves', 160, 3], ['fries', 30, 1], ['pebbles', 140, 2]],
+  rally: [['grass', 520, 6], ['drygrass', 220, 4], ['flowers', 180, 4], ['pebbles', 260, 3], ['rocks', 70, 2], ['leaves', 120, 3]],
+  pier: [['shells', 220, 3], ['litter', 120, 1], ['drygrass', 140, 4], ['fries', 40, 1], ['pebbles', 160, 2]],
+  drivein: [['weeds', 240, 4], ['popcorn', 160, 2], ['litter', 150, 1], ['pebbles', 260, 3], ['drygrass', 120, 3]],
+  mall: [['litter', 280, 1], ['leaves', 200, 3], ['weeds', 120, 2], ['fries', 50, 1], ['pebbles', 120, 2]],
+  lake: [['snow', 360, 4], ['pebbles', 120, 2], ['drygrass', 120, 3], ['litter', 40, 1]],
+  desert: [['sage', 200, 2], ['rocks', 220, 3], ['pebbles', 380, 3], ['drygrass', 200, 3], ['litter', 70, 1]],
+};
+
+export function scatter(g, quality = 1) {
+  const plan = PLAN[g.level.id]; if (!plan) return;
+  const B = g.bounds, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sv = new THREE.Vector3();
+  const near = g.pickupSpots.length ? g.pickupSpots : null;
+  // where we'll check against props so bits don't poke through them
+  const props = g.breakables.map(b => { const c = b.center(); return [c.x, c.z, Math.min(b.radius, 3) * .7]; });
+  for (const [kind, clusters, spread] of plan) {
+    const K = KIND[kind], geo = K.geo(), n = Math.round(clusters * quality * (spread > 1 ? spread * .8 : 1));
+    const mat = toon('#fff', { vc: true, side: K.side ? THREE.DoubleSide : THREE.FrontSide });
+    const im = new THREE.InstancedMesh(geo, mat, n); im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false;
+    let k = 0;
+    for (let c = 0; c < clusters * quality && k < n; c++) {
+      let cx, cz;
+      if (near && Math.random() < .55) { const p = pick(near), a = rnd(0, 6.28), d = rnd(4, 40); cx = p.x + Math.cos(a) * d; cz = p.z + Math.sin(a) * d; }
+      else { cx = rnd(-B.x, B.x); cz = rnd(-B.z, B.z); }
+      const per = spread > 1 ? Math.max(1, Math.round(rnd(.5, 1.5) * spread)) : 1;
+      for (let i = 0; i < per && k < n; i++) {
+        const x = cx + (per > 1 ? rnd(-1, 1) * spread * .5 : 0), z = cz + (per > 1 ? rnd(-1, 1) * spread * .5 : 0);
+        if (Math.abs(x) > B.x + 8 || Math.abs(z) > B.z + 8) continue;
+        if (props.some(([px, pz, r]) => (px - x) ** 2 + (pz - z) ** 2 < r * r)) continue;
+        const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 1.5);
+        if (y == null || Math.abs(y - h) > .3) continue;
+        const s = rnd(K.s[0], K.s[1]);
+        Q.setFromEuler(E.set(K.side ? rnd(-.1, .1) : 0, rnd(0, 6.28), K.side ? rnd(-.1, .1) : 0));
+        M.compose(P.set(x, y - (K.sink || 0) * s, z), Q, Sv.set(s, s * (K.flat || 1), s)); im.setMatrixAt(k, M);
+        im.setColorAt(k, pick(K.cols).clone().multiplyScalar(rnd(.85, 1.1))); k++;
+      }
+    }
+    im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    if (k) { g.S.add(im); (g.noBake || (g.noBake = [])).push(im); }
+  }
+}
+
+// ---------------- contact shadows ----------------
+let blobTex = null;
+function blob() {
+  if (blobTex) return blobTex;
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.45, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S); blobTex = new THREE.CanvasTexture(c); return blobTex;
+}
+export function contactShadows(g) {
+  const items = [], TS = 8;
+  for (const b of g.breakables) { if (b.radius > 9) continue; items.push({ b, r: Math.min(3.2, b.radius * .9 + .2) }); }
+  if (g.quirks) for (const q of g.quirks) if (q.pos) items.push({ q, r: { castle: 4.6, mattress: 3, striker: 1.2, cow: 1.4, tubeMan: .9, gumball: .7, pitcher: 1 }[q.kind] || 1 });
+  const mat = new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, color: '#000', opacity: 1 });
+  mat.color.set('#fff'); // the texture carries the darkness
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, items.length + TS); im.frustumCulled = false; im.renderOrder = 1;
+  g.S.add(im); (g.noBake || (g.noBake = [])).push(im);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sv = new THREE.Vector3();
+  const ground = new Map();
+  const place = (i, x, z, yRef, r, k) => {
+    let gy = ground.get(i); if (gy == null || Math.abs(gy.x - x) + Math.abs(gy.z - z) > .5) { const y = g.groundAt(x, z, yRef + .5); gy = { x, z, y }; ground.set(i, gy); }
+    if (gy.y == null || k <= .02) { M.makeScale(0, 0, 0); im.setMatrixAt(i, M); return; }
+    const lift = Math.max(0, yRef - gy.y), f = Math.max(0, 1 - lift / 4) * k, s = r * 2 * (.55 + .45 * f) * (1 + lift * .1);
+    if (f < .05) M.makeScale(0, 0, 0); else M.compose(P.set(x, gy.y + .03, z), Q.identity(), Sv.set(s, 1, s)); im.setMatrixAt(i, M);
+  };
+  let tick = 0;
+  const update = () => {
+    tick++;
+    items.forEach((it, i) => {
+      if (it.q) { const p = it.q.at || it.q.pos; place(i, p.x, p.z, p.y, it.r, 1); return; }
+      const b = it.b; if (b.burntOut) { place(i, 0, 0, 0, 0, 0); return; }
+      const moving = b.body && b.body.type === 1; // dynamic
+      if (!moving && tick > 2 && !b.broken) return; // static things only need placing once
+      const c = b.center(); place(i, c.x, c.z, c.y - b.radius * .5, it.r, b.broken && !moving ? .5 : 1);
+    });
+    // trucks come and go (respawns, wrecks), so they get a few slots filled fresh each frame
+    const ts = [...g.trucks, ...g.wrecks.map(w => w.truck)];
+    for (let k = 0; k < TS; k++) { const i = items.length + k, t = ts[k]; if (!t || !t.body) { M.makeScale(0, 0, 0); im.setMatrixAt(i, M); continue; } ground.delete(i); const p = t.body.position; place(i, p.x, p.z, p.y - .8, 2.5, t.dead ? .7 : 1); }
+    im.instanceMatrix.needsUpdate = true;
+  };
+  update(); update(); update();
+  (g.tickers || (g.tickers = [])).push(update);
+}

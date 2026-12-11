@@ -1,6 +1,7 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import * as THREE from 'three';
 import { placeQuirks } from './quirks.js';
+import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
 import { Engine, tyres, music, audioReady } from './audio.js';
 import * as CANNON from 'cannon-es';
@@ -77,6 +78,8 @@ export class Game {
     const pre = new Set(S.children);
     level.build(this); placeQuirks(this);
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
+    const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
+    if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
@@ -92,6 +95,7 @@ export class Game {
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
+    contactShadows(this);
   }
   get truck() { return this.player.truck; }
   get weapons() { return this.player.loadout; }
