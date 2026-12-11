@@ -30,6 +30,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
+import { wear, surfaceK, dirtK } from './surface.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -73,16 +74,27 @@ const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 6
 const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
 let splitOn = false;
+// Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
+// ~600 MB per composer, and player 2's composer was kept full-size even in single player. Chrome kills a tab that runs
+// the GPU out of memory and the page reloads onto the title screen. So: MSAA samples step down as pixel counts climb
+// (hi-dpi pixels are small, 2x is plenty), and player 2's chain is only full size in split screen.
+function fitMSAA(c, w, h) {
+  const px = w * h * c._pixelRatio * c._pixelRatio, n = px > 9e6 ? 0 : px > 1.5e6 ? 2 : 4;
+  for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt.samples !== n) { rt.samples = n; rt.dispose(); }
+  c.setSize(w, h);
+}
 function layout(two) {
   splitOn = two; const w = two ? Math.floor(innerWidth / 2) : innerWidth;
-  comp.setSize(w, innerHeight); if (two) comp2.setSize(w, innerHeight);
+  fitMSAA(comp, w, innerHeight);
+  if (two) { comp2._pixelRatio = res.pr; fitMSAA(comp2, w, innerHeight); } else if (comp2._width > 2) { comp2._pixelRatio = 1; comp2.setSize(2, 2); }
   for (const c of [gameCam, gameCam2]) { c.aspect = w / innerHeight; c.updateProjectionMatrix(); }
   R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false); $('hud').classList.toggle('split', two); fitOutlines();
 }
 // Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
 // for a moment instead of stuttering; creep back up once things calm down.
 const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: devicePixelRatio >= 1.5 ? 1 : .85, acc: 0, n: 0, calm: 0, slow: 0, cap: 2, capUntil: 0 };
-function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp2.setPixelRatio(pr); layout(splitOn); }
+function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitOn); }
+layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
 function fitOutlines(fov = 60) { outlinePx.value = 2 * Math.tan(fov * Math.PI / 360) / Math.max(200, innerHeight * res.pr); }
 fitOutlines();
@@ -101,7 +113,7 @@ addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.a
 // ---------- button labels that match the controller in your hands ----------
 function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
 const GLYPH = {
-  ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
+  ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
@@ -347,21 +359,24 @@ const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high;
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
-  bloom.enabled = bloom2.enabled = q.bloom;
+  bloom.enabled = bloom2.enabled = q.bloom; surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   if (game) {
     game.fx.budget = q.fx;
     const L = game.sun; if (L) { L.castShadow = !!q.shadow; if (q.shadow && L.shadow.mapSize.x !== q.shadow) { L.shadow.mapSize.set(q.shadow, q.shadow); L.shadow.map?.dispose(); L.shadow.map = null; } }
   }
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
+  // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
+  const pct = v => Math.round(v * 100) + '%', cap = v => v[0].toUpperCase() + v.slice(1);
+  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], cap]];
   document.querySelectorAll('.sets').forEach(row => {
-    row.innerHTML = '';
-    const pct = v => Math.round(v * 100) + '%';
-    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], v => v[0].toUpperCase() + v.slice(1)]]) {
-      const b = document.createElement('button'); b.dataset.nav = ''; b.textContent = `${label}: ${show(SET[key])}`;
-      b.onclick = () => { const at = [...row.children].indexOf(b), i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); setFocus(row.children[at]); };
+    if (!row.children.length) for (const [, key, opts] of SETS) {
+      const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.set = key;
+      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); };
       row.appendChild(b);
     }
+    for (const b of row.children) { const [label, key, , show] = SETS.find(x => x[1] === b.dataset.set); b.textContent = `${label}: ${show(SET[key])}`; }
   });
 }
 function go(id) {
@@ -472,7 +487,11 @@ const MAXANI = R.capabilities.getMaxAnisotropy();
 function sharpen(scene) {
   const seen = new Set();
   scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    // every solid lit surface takes shadows (props, walls and trucks used to ignore them, so shade only ever
+    // landed on the ground) and gets a bit of surface wear
+    if (o.isMesh && !o.userData.outline && ms.length && ms.every(m => m.type !== 'MeshBasicMaterial' && !m.transparent && m.type !== 'ShaderMaterial')) o.receiveShadow = true;
     for (const m of ms) {
+      if (surfaceK.value > 0) wear(m);
       for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(16, MAXANI); t.needsUpdate = true; } } }
     } });
 }
@@ -483,7 +502,7 @@ function newGame() {
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
-  sharpen(game.S);
+  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S);
   applySettings();
   rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
@@ -752,10 +771,10 @@ function frame(ts) {
 // ---------- boot ----------
 (async () => {
   try { await Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts are a nice-to-have */ }
-  buildShowroom(); court = buildCourt(envTex); paintPostcards();
+  buildShowroom(); court = buildCourt(envTex); paintPostcards(); sharpen(show); sharpen(court.scene);
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, comp, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
