@@ -48,7 +48,7 @@ export const sw2 = {
   // a click on "Connect": ask for whichever permission is still missing (each needs its own click), then wake the pad
   async connect() {
     if (!this.supported) { this.status = 'This browser has no USB access. Use Chrome or Edge.'; return; }
-    if (!this.allowed) { this.status = 'USB is blocked on this page. Open the game in its own Chrome tab.'; return; }
+    if (!this.allowed) { this.status = 'USB is blocked inside the Claude page. Open the downloaded Sloppy Rides.html file in Chrome instead.'; return; }
     try {
       if (!this._usb) {
         this._usb = (await navigator.usb.getDevices()).find(match) || await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
@@ -63,7 +63,7 @@ export const sw2 = {
       if (!this._hid) this.status = 'Click Connect once more and pick the controller to let the game read its buttons.';
     } catch (e) {
       this.status = /NotFound|No device selected/i.test(e.message || e.name) ? 'No controller picked. Plug it in with a USB-C cable and try again.'
-        : /SecurityError|permissions policy|disallowed/i.test(e.message + e.name) ? 'USB is blocked on this page. Open the game in its own Chrome tab.'
+        : /SecurityError|permissions policy|disallowed/i.test(e.message + e.name) ? 'USB is blocked inside the Claude page. Open the downloaded Sloppy Rides.html file in Chrome instead.'
         : 'Could not connect: ' + (e.message || e);
     }
   },
