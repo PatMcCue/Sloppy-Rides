@@ -30,6 +30,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
+import { wear, surfaceK } from './surface.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -347,7 +348,7 @@ const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high;
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
-  bloom.enabled = bloom2.enabled = q.bloom;
+  bloom.enabled = bloom2.enabled = q.bloom; surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   if (game) {
     game.fx.budget = q.fx;
     const L = game.sun; if (L) { L.castShadow = !!q.shadow; if (q.shadow && L.shadow.mapSize.x !== q.shadow) { L.shadow.mapSize.set(q.shadow, q.shadow); L.shadow.map?.dispose(); L.shadow.map = null; } }
@@ -472,7 +473,11 @@ const MAXANI = R.capabilities.getMaxAnisotropy();
 function sharpen(scene) {
   const seen = new Set();
   scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    // every solid lit surface takes shadows (props, walls and trucks used to ignore them, so shade only ever
+    // landed on the ground) and gets a bit of surface wear
+    if (o.isMesh && !o.userData.outline && ms.length && ms.every(m => m.type !== 'MeshBasicMaterial' && !m.transparent && m.type !== 'ShaderMaterial')) o.receiveShadow = true;
     for (const m of ms) {
+      if (surfaceK.value > 0) wear(m);
       for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(16, MAXANI); t.needsUpdate = true; } } }
     } });
 }
@@ -752,7 +757,7 @@ function frame(ts) {
 // ---------- boot ----------
 (async () => {
   try { await Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts are a nice-to-have */ }
-  buildShowroom(); court = buildCourt(envTex); paintPostcards();
+  buildShowroom(); court = buildCourt(envTex); paintPostcards(); sharpen(show); sharpen(court.scene);
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
