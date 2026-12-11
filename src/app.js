@@ -32,6 +32,7 @@ import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth,
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK } from './surface.js';
+import { initModels } from './models.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -60,6 +61,7 @@ const LEVELS = [
 }
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
 $('stage').appendChild(R.domElement); R.info.autoReset = false;

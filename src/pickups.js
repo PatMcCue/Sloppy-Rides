@@ -41,7 +41,7 @@ function oilJug() {
   const g = new THREE.Group(), L = looks;
   const plastic = new THREE.MeshStandardMaterial({ color: '#f2c033', roughness: .25, metalness: 0, transparent: true, opacity: .85, emissive: '#5a3a00', emissiveIntensity: .6 });
   const body = new THREE.Mesh(new Box(.9, 1.1, .6, 2, 2, 2), plastic); body.castShadow = true; addOutline(body, .02); g.add(body);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.84, .5), toon('#fff', { map: L.label })); lab.position.set(0, -.05, .305); g.add(lab);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.66, .4), toon('#fff', { map: L.label })); lab.position.set(0, -.05, .305); g.add(lab);
   const lab2 = lab.clone(); lab2.rotation.y = Math.PI; lab2.position.z = -.305; g.add(lab2);
   const neck = new THREE.Mesh(new Cyl(.13, .16, .2, 14), plastic); neck.position.set(.22, .65, 0); g.add(neck);
   const cap = new THREE.Mesh(new Cyl(.15, .15, .14, 14), toon('#c4161c')); cap.position.set(.22, .8, 0); addOutline(cap, .015); g.add(cap);

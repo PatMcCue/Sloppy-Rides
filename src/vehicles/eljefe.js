@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Box, Cyl, tyreGeometry } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
-import { menuBoard } from './vkit.js';
+import { menuBoard, fenders } from './vkit.js';
 
 const GREEN = '#1f9d55', DARK = '#13703b', MUSTARD = '#ffc928', RED = '#d8352a';
 
@@ -242,6 +242,7 @@ export function buildElJefe({ spots = true } = {}) {
 
   exP.smokeAt = new THREE.Vector3(0, 1.8, 0);
   const mounts = { roofA: { pos: new THREE.Vector3(0, .98, 1.95) }, roofB: { pos: new THREE.Vector3(-.2, 1.66, .85) }, front: { pos: new THREE.Vector3(0, -.1, 3.78) }, rear: { pos: new THREE.Vector3(-.45, 1.66, -2.35), yaw: Math.PI } };
+  fenders({ root, part }, [[WX, WF], [-WX, WF], [WX, WR], [-WX, WR]], .47, .38);
   return { root, panels, parts, wheels, lights, mounts, roofAt: new THREE.Vector3(0, 1.45, -.75), fireAt: new THREE.Vector3(0, .35, 3.1), exhaustTop: new THREE.Vector3(1.22, 2.0, 1.05),
     physics: { boxes: [[KW / 2, KH / 2, KL / 2, KC], [1.13, CH / 2, CL / 2, CC], [1.1, .375, .375, new THREE.Vector3(0, -.075, 3.075)]], mass: 950, wheelRadius: .47 } };
 }

@@ -159,8 +159,21 @@ export function exhaust(v, x, y, z, len = 1.7, label = 'Exhaust stack') {
   p.smokeAt = V(0, len, 0); return p;
 }
 // Wheels: tyre with tread blocks, rim, hubcap (pops off first). style: 'steel' | 'mag' | 'white' | 'spoke'
-export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style = 'steel', tire = '#1c1c1c' } = {}) {
+// Rubber fender flares: a fat, rounded lip arching over each wheel, standing proud of the body side. Breaks the slab
+// side of the truck and makes the wheels look tucked into the body instead of stuck on. Rip off like any trim.
+const flareMat = toon('#26262a');
+export function fenders(v, list, r = .47, wdt = .38, { color } = {}) {
+  const mat = color ? toon(color) : flareMat;
+  list.forEach(([x, z], i) => {
+    const s = Math.sign(x), R = r + .13, geo = new THREE.TorusGeometry(R, .065, 10, 28, Math.PI * .8).rotateZ(Math.PI * .1).rotateY(Math.PI / 2).scale(3.2, 1, 1);
+    const f = new THREE.Mesh(geo, mat); f.position.set(x + s * .05, -.25, z); f.castShadow = true; addOutline(f, .015);
+    const nm = (z > 0 ? 'F' : 'R') + (s > 0 ? 'L' : 'R');
+    v.part('flare' + nm, `${z > 0 ? 'Front' : 'Rear'} ${s > 0 ? 'left' : 'right'} fender flare`, f, { hp: 18, mass: 4, pivot: V(x + s * .05, -.25 + R, z - R * .9), swing: { axis: 'x', angle: .5 } });
+  });
+}
+export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style = 'steel', tire = '#1c1c1c', flares = true } = {}) {
   const tireMat = toon(tire), rimMat = toon(rim);
+  if (flares) fenders(v, list, r, wdt);
   for (const [x, z] of list) {
     const g = new THREE.Group(); v.root.add(g); const sx = Math.sign(x);
     const t = new THREE.Mesh(tyreGeometry(r, wdt), tireMat); t.castShadow = true; addOutline(t, .015); g.add(t);
