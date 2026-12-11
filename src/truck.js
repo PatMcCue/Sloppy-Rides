@@ -134,7 +134,7 @@ export class Truck {
   // so a bit of throttle and steering gets you going again (the 4 s tow is still there if this isn't enough)
   nudge(gear, side) {
     const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), g = gear || 1; b.wakeUp();
-    b.velocity.x -= f.x * g * 3; b.velocity.z -= f.z * g * 3; b.velocity.y = Math.max(b.velocity.y, 1.6);
+    b.velocity.x -= f.x * g * 3; b.velocity.z -= f.z * g * 3; b.velocity.y = Math.max(b.velocity.y, 1.1);
     b.angularVelocity.y = side * 2.6;
   }
   selfRight() {
@@ -481,6 +481,14 @@ export class Truck {
     if (!this.dead && !this.righting && this.contacts >= 1 && this.contacts <= 3) { const u = this.up(); if (u.y > .25 && u.y < .985) {
       const ax = new CANNON.Vec3(-u.z, 0, u.x), k = (1 - u.y) * 9 * dt; // axis = up × worldUp
       b.angularVelocity.x += ax.x * k; b.angularVelocity.z += ax.z * k; b.angularVelocity.x *= 1 - 1.5 * dt; b.angularVelocity.z *= 1 - 1.5 * dt; } }
+    // anti-roll bar: hard cornering leans you but doesn't roll you over. Leaves weapon hits alone (a big one is
+    // meant to tip you) and ignores the first 8 degrees so banked ground and two-wheel lurches still read
+    if (!this.dead && !this.righting && this.contacts >= 1 && this.time - (this.lastKnockT ?? -9) > .9) {
+      const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), rt = b.quaternion.vmult(new CANNON.Vec3(1, 0, 0));
+      const roll = Math.asin(Math.max(-1, Math.min(1, rt.y))), ex = Math.sign(roll) * Math.max(0, Math.abs(roll) - .14);
+      if (ex && Math.abs(roll) < 1.1) { const w = b.angularVelocity.dot(fw), outw = w * Math.sign(roll) > 0 ? 1 : 0, dw = -(ex * 22 + w * (1 + 5 * outw)) * dt; // +w about the nose raises the right side
+        b.angularVelocity.x += fw.x * dw; b.angularVelocity.y += fw.y * dw; b.angularVelocity.z += fw.z * dw; }
+    }
     // landed on its side or roof: after a beat it hops and rolls itself back onto its wheels (R still does it instantly)
     if (this.righting) this.stepRighting(dt);
     else if (!this.dead && this.up().y < .5 && b.velocity.length() < 6) { if ((this.upsideT += dt) > .6) this.selfRight(); } else this.upsideT = 0;

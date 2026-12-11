@@ -289,7 +289,7 @@ export class Game {
       t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
-      if (!t.dead && !this.hold && f.stuckT > .5 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.2) { f.nudgeT = this.time; t.nudge(Math.sign(inp.throttle), this.openSide(t, Math.sign(inp.throttle))); }
+      if (!t.dead && !this.hold && f.stuckT > .8 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.5) { f.nudgeT = this.time; const side = this.openSide(t, Math.sign(inp.throttle)); if (side) t.nudge(Math.sign(inp.throttle), side); }
       if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }
       else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.'); }
       f.loadout.update(dt, inp);
@@ -357,14 +357,15 @@ export class Game {
     }
     if (f.isPlayer && (!f.edgeT || this.time - f.edgeT > 6)) { f.edgeT = this.time; this.say('Edge of town. Back in the fight.', 1.6); }
   }
-  // which way is clearer, left (-1) or right (+1) of where the truck is trying to go
+  // which way is clearer, left (-1) or right (+1) of where the truck is trying to go; 0 if nothing is in the way
   openSide(t, gear = 1) {
-    const b = t.body, r = this._or || (this._or = new CANNON.RaycastResult()), from = new CANNON.Vec3(b.position.x, b.position.y + .5, b.position.z);
+    const b = t.body, r = this._or || (this._or = new CANNON.RaycastResult()), from = new CANNON.Vec3(b.position.x, b.position.y - .15, b.position.z);
     const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, gear || 1)), free = s => {
       const a = s * .75, c = Math.cos(a), sn = Math.sin(a), dx = fw.x * c + fw.z * sn, dz = -fw.x * sn + fw.z * c; r.reset();
-      this.W.raycastClosest(from, new CANNON.Vec3(from.x + dx * 9, from.y, from.z + dz * 9), { collisionFilterMask: 1 | 4 | 16, skipBackfaces: true }, r);
+      this.W.raycastClosest(from, new CANNON.Vec3(from.x + dx * 9, from.y, from.z + dz * 9), { collisionFilterMask: 1 | 2 | 4 | 16, skipBackfaces: true }, r);
       return r.hasHit && r.body !== b ? r.distance : 9;
     };
+    if (t.contacts >= 3 && free(0) > 4.5) return 0; // nothing in the way: just slow to get going, leave it be
     const L = free(1), R = free(-1); return Math.abs(L - R) < .5 ? (Math.random() < .5 ? -1 : 1) : L > R ? 1 : -1;
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
