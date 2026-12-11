@@ -136,6 +136,50 @@ export const sfx = {
     metal(node, t + .01, 180 + Math.random() * 160, .5 + v * .4, .14 * v, 4);
     sprinkle(node, t + .05, .5, 8 + Math.round(v * 8), 1500, 6000, .16 * v, 6);
   },
+  // ---------- what things are made of: every prop crash and bullet hit sounds like its material ----------
+  // mat: wood | metal | plastic | glass | stone | soft | hay | rubber | ice
+  impact(mat = 'metal', s = 1, at) {
+    if (!ok() || busy('imp-' + mat, .04)) return; const v = Math.min(1.3, Math.max(.2, s));
+    if (mat === 'metal') return sfx.crunch(v, at); if (mat === 'glass') return sfx.glass(at);
+    const o = out(at, { wet: .16, range: 1.1, dur: 1.4, room: .2 }); if (!o) return; const { node, t } = o, r = () => .85 + Math.random() * .3;
+    if (mat === 'wood') { // a hollow knock, the crack of a board going, splinters
+      osc(node, t, 'triangle', 180 * r(), 90, .16, .35 * v); nz(node, t, .05, .5 * v, 2400 * r(), 900, 'bandpass', 3);
+      if (v > .5) { nz(node, t + .02, .22, .45 * v, 3500, 1200, 'bandpass', 1.2); sprinkle(node, t + .04, .45, 10 + Math.round(v * 10), 1800, 6500, .18 * v, 7); } // splintering
+      osc(node, t, 'sine', 95 * r(), 60, .25, .25 * v);
+    } else if (mat === 'plastic') { // a bright hollow tock and a skittering bounce
+      osc(node, t, 'square', 520 * r(), 380, .06, .12 * v); nz(node, t, .05, .35 * v, 3200 * r(), 2000, 'bandpass', 4);
+      for (let i = 1; i < 4; i++) { const tt = t + i * (.11 - i * .02); osc(node, tt, 'square', 480 * r(), 360, .04, .07 * v / i); }
+    } else if (mat === 'stone') { // a dead heavy thud, grit and chips
+      osc(node, t, 'sine', 70 * r(), 38, .35, .55 * v); nz(node, t, .3, .4 * v, 1200, 200, 'lowpass', .8); sprinkle(node, t + .02, .6, 12, 600, 3000, .2 * v, 4);
+    } else if (mat === 'soft' || mat === 'hay') { // a muffled whump and a rustle
+      osc(node, t, 'sine', 90 * r(), 50, .2, .4 * v); nz(node, t, .4, .35 * v, mat === 'hay' ? 2600 : 900, 400, 'bandpass', .8, { att: .01 });
+      if (mat === 'hay') sprinkle(node, t + .03, .5, 16, 2000, 7000, .07 * v, 3);
+    } else if (mat === 'rubber') { osc(node, t, 'sine', 140 * r(), 70, .18, .45 * v); osc(node, t + .12, 'sine', 120, 70, .12, .18 * v); }
+    else if (mat === 'ice') { nz(node, t, .08, .5 * v, 6000, 3000, 'highpass', 1); for (let i = 0; i < 8; i++) { const f = 1800 + Math.random() * 3000; osc(node, t + Math.random() * .3, 'sine', f, f * .97, .1, .05 * v); } osc(node, t, 'sine', 110, 60, .3, .3 * v); }
+  },
+  // a bullet / fry pellet / shrapnel striking something
+  hitMat(mat = 'metal', at) {
+    if (!ok() || busy('hit-' + mat, .035, 1)) return; const o = out(at, { wet: .12, range: .9, dur: .8, minGain: .03 }); if (!o) return; const { node, t } = o;
+    if (mat === 'metal') { const f = 1800 + Math.random() * 1600; osc(node, t, 'sine', f, f * (Math.random() < .35 ? .45 : .92), Math.random() < .35 ? .35 : .12, .08); nz(node, t, .03, .3, 7000, 4000, 'highpass', 1); } // a ping, sometimes a ricochet whine
+    else if (mat === 'wood') { nz(node, t, .04, .4, 1800, 900, 'bandpass', 4); osc(node, t, 'triangle', 240, 140, .06, .15); }
+    else if (mat === 'glass') { nz(node, t, .05, .3, 8000, 5000, 'highpass', 1); for (let i = 0; i < 4; i++) { const f = 3000 + Math.random() * 4000; osc(node, t + Math.random() * .1, 'sine', f, f, .08, .04); } }
+    else if (mat === 'stone') { nz(node, t, .05, .45, 2600, 900, 'bandpass', 2); sprinkle(node, t + .01, .15, 4, 1500, 5000, .1, 5); }
+    else if (mat === 'plastic') { osc(node, t, 'square', 700, 500, .03, .08); nz(node, t, .03, .25, 3800, 2500, 'bandpass', 5); }
+    else { nz(node, t, .06, .3, 900, 500, 'bandpass', 1.5); }
+  },
+  // something big made of wood or canvas giving way after burning: a groan, a crack, the crash and a flurry of sparks
+  collapse(mat = 'wood', at) {
+    if (!ok() || busy('collapse', .3)) return; const o = out(at, { wet: .3, range: 1.6, dur: 3, room: .3 }); if (!o) return; const { node, t } = o;
+    osc(node, t, 'sawtooth', 85, 55, .8, .05, { att: .2, curve: 'lin' }); nz(node, t + .55, .12, .6, 3000, 1200, 'bandpass', 2);
+    osc(node, t + .6, 'sine', 80, 34, .6, .55); nz(node, t + .6, .9, .5, 1600, 200, 'lowpass', .8); sprinkle(node, t + .7, 1.4, 30, 1200, 7000, .18, 6);
+  },
+  // a fire that keeps going: called every so often by anything burning near the camera
+  crackle(at, big = 1) {
+    if (!ok() || busy('crackle', .09, 1)) return; const o = out(at, { wet: .12, range: .8 + big * .4, dur: 1.4, minGain: .02 }); if (!o) return; const { node, t } = o;
+    nz(node, t, 1.2, .07 * big, 700, 500, 'bandpass', .6, { att: .3, shape: 'lin' }); // the roar under it
+    sprinkle(node, t, 1.2, 6 + Math.round(big * 8), 1500, 8000, .12, 6);                // pops and snaps
+    if (Math.random() < .25) { const tt = t + Math.random() * .8; nz(node, tt, .03, .35, 2400, 1200, 'bandpass', 3); }  // a knot popping
+  },
   clank(at) {
     if (!ok() || busy('clank', .03, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
     metal(o.node, o.t, 380 + Math.random() * 520, .55, .16, 5); nz(o.node, o.t, .03, .3, 6000, 3000, 'highpass');

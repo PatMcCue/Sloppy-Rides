@@ -21,7 +21,23 @@ function puffTex() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// A flame tongue: hot white-yellow core, ragged licking edge, pointed top. Rotated a little per particle so a fire flickers.
+function flameTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(2.5px)';
+  for (const [w, top, a] of [[46, 8, .5], [32, 26, .75], [18, 48, 1]]) { // outer lick, body, hot core
+    const j = () => (Math.random() - .5) * 10;
+    g.beginPath(); g.moveTo(64, 122);
+    g.bezierCurveTo(64 - w * 1.25, 118, 64 - w + j(), 72, 64 - w * .35 + j(), top + 34);
+    g.quadraticCurveTo(64 - 4 + j(), top + 10, 64 + j() * .6, top);
+    g.quadraticCurveTo(64 + 6 + j(), top + 14, 64 + w * .4 + j(), top + 36);
+    g.bezierCurveTo(64 + w + j(), 74, 64 + w * 1.25, 118, 64, 122); g.closePath();
+    const gr = g.createLinearGradient(0, 122, 0, top); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.55, `rgba(255,255,255,${a * .8})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 const TEX = {
+  flame: flameTex(),
   glow: softTex([[0, 'rgba(255,255,255,1)'], [.25, 'rgba(255,255,255,.8)'], [1, 'rgba(255,255,255,0)']]),
   puff: puffTex(),
   scorch: softTex([[0, 'rgba(10,8,6,.95)'], [.45, 'rgba(20,14,10,.75)'], [.8, 'rgba(30,20,12,.25)'], [1, 'rgba(0,0,0,0)']]),
@@ -70,7 +86,9 @@ class Layer {
 const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fades like smoke
   fire: [1.6, 1.1, .45, .8, .15, .02, -3, 2.5, 1, 0, 1], flash: [3, 2.6, 1.8, 1.4, .5, .1, 0, 0, 1, 0, 1], spark: [3, 2.2, 1, 1.5, .4, .05, 14, .4, 1, 0, 1],
   dust: [.42, .38, .33, .3, .28, .25, -.3, 2, .55, 1, 0], water: [.8, .95, 1.25, .55, .75, .95, 16, .25, .75, 0, 0], mist: [.75, .85, .95, .6, .7, .8, 1, 1.5, .3, 1, 0],
-  steam: [.9, .9, .92, .6, .6, .65, -2.5, 1, .35, 1, 0], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
+  steam: [.9, .9, .92, .6, .6, .65, -2.5, 1, .35, 1, 0],
+  // tongue: a licking flame (white-yellow at the root, deep red as it climbs); ember: a glowing fleck that drifts up on the heat
+  tongue: [2.2, 1.5, .55, 1.3, .32, .06, -4, 2, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
 };
 const TINTS = {};
 const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
@@ -78,7 +96,7 @@ const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e = new THREE.Eu
 export class FX {
   constructor(scene, floorY = 0) {
     this.scene = scene; this.floorY = floorY; this.parts = []; this.shake = 0;
-    this.glow = new Layer(scene, TEX.glow, true, 3000); this.puff = new Layer(scene, TEX.puff, false, 2500);
+    this.glow = new Layer(scene, TEX.glow, true, 3000); this.puff = new Layer(scene, TEX.puff, false, 2500); this.flame = new Layer(scene, TEX.flame, true, 2500); this.layers = [this.glow, this.puff, this.flame];
     // shrapnel and glass: two instanced meshes, a few hundred pieces each
     this.chunks = []; const cg = new THREE.TetrahedronGeometry(.12);
     this.rock = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: .9 }), 400);
@@ -94,15 +112,18 @@ export class FX {
     // flash lights: a FIXED pool that never leaves the scene. Adding or removing a light makes
     // three.js recompile every material, which was the big stutter on every explosion.
     this.lights = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xff9a40, 0, 30, 1.4); l.position.set(0, -50, 0); scene.add(l); return { l, i0: 0, age: 1, life: 1 }; });
+    // fires light up what's around them: two pooled lights (made now, so no shader rebuilds mid-match) go to the fires nearest the camera
+    this.fireLights = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xff7a2a, 0, 16, 1.6); l.position.set(0, -50, 0); scene.add(l); return l; });
+    this.fires = []; this.camPos = null;
   }
   get n() { return this.parts.length + this.chunks.length; }
   // kind: fire | smoke | spark | flash | dust | steam | water | mist
   emit(kind, pos, o = {}) {
-    const additive = kind === 'fire' || kind === 'spark' || kind === 'flash', L = additive ? this.glow : this.puff;
+    const additive = kind === 'fire' || kind === 'spark' || kind === 'flash' || kind === 'ember' || kind === 'tongue', L = kind === 'tongue' ? this.flame : additive ? this.glow : this.puff;
     const n = this.parts.length, cap = this.budget || 5200; if (n > cap || (n > cap * .6 && kind === 'smoke' && Math.random() < (n / cap - .6) * 2.5)) return null; // thin the smoke before hitting the cap
     const k = KIND[kind] || KIND.smoke, v = o.vel;
     const p = { L, kind, x: pos.x, y: pos.y, z: pos.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, age: 0, life: o.life ?? 1, s0: o.size ?? 1, s1: o.grow ?? (o.size ?? 1),
-      rot: Math.random() * 6, spin: (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' };
+      rot: kind === 'tongue' ? (Math.random() - .5) * .5 : Math.random() * 6, spin: kind === 'tongue' ? (Math.random() - .5) * .8 : (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' };
     if (o.tint) { const c = TINTS[o.tint] || (TINTS[o.tint] = new THREE.Color(o.tint)); p.c = [c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r * .85, c.g * .85, c.b * .85]; }
     else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
     else p.c = k;
@@ -141,6 +162,16 @@ export class FX {
     if (camPos) this.shake = Math.max(this.shake, P * .9 * Math.max(0, 1 - camPos.distanceTo(pos) / 45));
     sfx.boom(power, pos);
   }
+// a fire that keeps burning, per frame: licking tongues, a hot glow at the base, embers riding the heat, and a smoke
+  // column whose colour says what's burning (wood: grey-brown, plastic and fuel: black, hay: pale)
+  fireAt(pos, big = 1, dt = 1 / 60, smoke = .1, spread = .5) {
+    const r = (a) => (Math.random() - .5) * a;
+    if (this.fires.length < 40) this.fires.push(pos.x, pos.y, pos.z, big);
+    const n = dt * 34 * big; for (let i = 0; i < n || Math.random() < n - i; i++) _p3.set(pos.x + r(spread * 2 * big), pos.y + Math.random() * .2, pos.z + r(spread * 2 * big)), this.emit('tongue', _p3, { vel: _s3.set(r(.6), 1.8 + big * 1.2 + Math.random() * 1.5, r(.6)), size: (.55 + Math.random() * .45) * big, grow: .25 * big, life: .45 + Math.random() * .35 });
+    if (Math.random() < dt * 14 * big) this.emit('fire', _p3.set(pos.x + r(spread * big), pos.y + .2, pos.z + r(spread * big)), { vel: _s3.set(0, 1, 0), size: 1.4 * big, grow: .8 * big, life: .3, opacity: .55 });
+    if (Math.random() < dt * 5 * big) this.emit('ember', _p3.set(pos.x + r(spread * big), pos.y + .5 * big, pos.z + r(spread * big)), { vel: _s3.set(r(1.6), 2 + Math.random() * 3, r(1.6)), size: .12, grow: .04, life: 1.2 + Math.random() * 1.4 });
+    if (Math.random() < dt * 9 * big) this.emit('smoke', _p3.set(pos.x + r(spread * big), pos.y + 1.2 * big + .6, pos.z + r(spread * big)), { vel: _s3.set(r(.7), 2.2 + big * .6, r(.7)), size: .9 * big, grow: 4.5 * big, life: 4 + big, shade: smoke, rise: 1.2 });
+  }
   sparks(pos, n = 8, dir) {
     const d = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
@@ -148,9 +179,25 @@ export class FX {
       this.emit('spark', pos, { vel: d.multiplyScalar(5 + Math.random() * 8), size: .18, grow: .04, life: .25 + Math.random() * .45 });
     }
   }
+  updateFireLights() {
+    const F = this.fires, c = this.camPos, best = [-1, -1], bd = [1e9, 1e9];
+    if (c) for (let i = 0; i < F.length; i += 4) {
+      const d = (F[i] - c.x) ** 2 + (F[i + 2] - c.z) ** 2 - F[i + 3] * 60;
+      if (d < bd[0]) { bd[1] = bd[0]; best[1] = best[0]; bd[0] = d; best[0] = i; } else if (d < bd[1]) { bd[1] = d; best[1] = i; }
+    }
+    const t = performance.now() / 1000;
+    this.fireLights.forEach((l, k) => {
+      const i = best[k]; if (i < 0) { l.intensity = 0; l.position.y = -50; return; }
+      l.position.set(F[i], F[i + 1] + .9 + F[i + 3] * .4, F[i + 2]);
+      l.intensity = (14 + F[i + 3] * 10) * (.8 + .12 * Math.sin(t * 17 + k * 3) + .08 * Math.sin(t * 41 + k));
+      l.distance = 10 + F[i + 3] * 5;
+    });
+    F.length = 0;
+  }
   update(dt) {
+    this.updateFireLights();
     const fy = this.floorY, fog = this.scene.fog, HA = this.heightAt;
-    for (const L of [this.glow, this.puff]) { L.n = 0; if (fog) { L.u.fogColor.value.copy(fog.color); L.u.fogNear.value = fog.near; L.u.fogFar.value = fog.far; } }
+    for (const L of this.layers) { L.n = 0; if (fog) { L.u.fogColor.value.copy(fog.color); L.u.fogNear.value = fog.near; L.u.fogFar.value = fog.far; } }
     const parts = this.parts; let w = 0;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i]; p.age += dt; const t = p.age / p.life;
@@ -169,7 +216,7 @@ export class FX {
       L.col.array[j * 4 + 3] = p.op * fadeIn * (p.soft ? (1 - t) ** 1.3 : 1 - t);
     }
     parts.length = w;
-    for (const L of [this.glow, this.puff]) { L.g.instanceCount = L.n; for (const a of [L.pos, L.sr, L.col]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
+    for (const L of this.layers) { L.g.instanceCount = L.n; for (const a of [L.pos, L.sr, L.col]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
     // chunks
     const ch = this.chunks; let cw = 0, nr = 0, ni = 0;
     for (let i = 0; i < ch.length; i++) {

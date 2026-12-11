@@ -16,11 +16,29 @@ function stencil(g, text, x, y, size, color, font = 'Bungee, Impact, sans-serif'
 function grime(g, w, h, n = 300, a = .12) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(40,30,20,${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, 1 + Math.random() * 3); } }
 function rust(g, w, h, n = 30) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${120 + Math.random() * 50},${55 + Math.random() * 20},20,${.2 + Math.random() * .4})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 2 + Math.random() * 6, Math.random() * 3, 0, 7); g.fill(); } }
 
+// what a thing is made of decides how it sounds when hit and whether it burns
+const MAT_RX = [
+  [/hay|bale|dummy/i, 'hay'],
+  [/tent/i, 'cloth'],
+  [/snowman$/i, 'snow'], [/inflatable/i, 'plastic'],
+  [/cooler|hockey net|porta|bumper car|trash can|spuddy|mascot/i, 'plastic'],
+  [/vending|coin viewer|bus shelter/i, 'glass'],
+  [/gull|crab|saguaro/i, 'soft'],
+  [/barrier|jersey|statue/i, 'stone'],
+  [/pallet|bench|picnic|fence|phone pole|ice shack|crate|leaderboard|carousel|railing|pine|christmas tree|salty/i, 'wood'],
+];
+export function matFor(name) { for (const [rx, m] of MAT_RX) if (rx.test(name)) return m; return 'metal'; }
+const FLAM = { wood: 26, hay: 13, plastic: 15, cloth: 10 };
+const CHAR = new THREE.Color('#17120e');
+const SMOKE = { wood: .1, hay: .16, plastic: .03, cloth: .08, metal: .05 };
+
 export class Breakable {
   constructor(game, o) {
     Object.assign(this, { game, hp: 100, points: 0, deform: [], explosive: 0, burn: false, size: 1, dentScale: 1, name: 'Thing', toughness: 1 }, o);
     bake(this.obj, { keep: o.keep || [] }); // fewer draw calls; parts that come off are kept whole
     this.max = this.hp; this.broken = false; this.burning = false; this.cool = new Map(); this.mass = o.body?.mass || o.release?.mass || 0;
+    this.mat = o.mat || matFor(this.name); this.flammable = !this.explosive && (o.flammable ?? (FLAM[this.mat] != null)); this.heat = 0; this.char = 0;
+    if (this.flammable) this.burn = true;
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
     game.breakables.push(this);
@@ -53,7 +71,17 @@ export class Breakable {
   hit(at, dir, dmg, sev, cause) {
     const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
     if (sev > .05) for (const m of this.deform) dentWorld(m, at, dir, r, d, cause === 'blast' ? 1 : .6);
-    if (sev > .4 && this.deform.length) sfx.crunch(Math.min(1, sev * .5), at);
+    if (cause === 'gun') { if (Math.random() < .5) sfx.hitMat(this.mat, at); }
+    else if (cause !== 'fire' && cause !== 'blast' && sev > .2) {
+      if (this.mat === 'metal' && this.deform.length) { if (sev > .4) sfx.crunch(Math.min(1, sev * .5), at); }
+      else sfx.impact(this.mat, Math.min(1.2, sev * .7), at);
+    }
+    // heat: flamethrowers and blasts set flammable things alight, and they stay lit
+    if (this.flammable && !this.burning && !this.burntOut) {
+      if (cause === 'fire') this.heat += dmg * .4 + .6;
+      else if (cause === 'blast' && Math.random() < .35 + sev * .4) this.heat = 99;
+      if (this.heat > 5) this.ignite();
+    }
     if (this.broken) return;
     this.hp -= dmg;
     if (this.burn && !this.burning && this.hp < this.max * .5) this.ignite();
@@ -68,7 +96,23 @@ export class Breakable {
       this.onRelease?.(this); if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
     });
   }
-  ignite() { this.burning = true; this.burnT = this.explosive ? rnd(2.2, 4) : (this.burnTime || 14); sfx.hiss(this.center()); sfx.flame(this.center()); }
+  ignite() {
+    if (this.burning || this.burntOut) return;
+    this.burning = true; this.burnT0 = this.burnT = this.explosive ? rnd(2.2, 4) : this.flammable ? (this.burnTime || FLAM[this.mat] || 14) * rnd(.85, 1.15) : (this.burnTime || 14);
+    this.spreadT = rnd(1, 2); this.charMats(); sfx.hiss(this.center()); sfx.flame(this.center());
+  }
+  // give this thing its own copy of its materials so it can blacken without blackening every other bench in the level
+  charMats() {
+    if (this.charList) return; this.charList = [];
+    this.obj.traverse(m => {
+      if (!m.isMesh || m.userData.outline || !m.material?.color) return;
+      m.material = m.material.clone(); this.charList.push({ m: m.material, c0: m.material.color.clone(), e: !!m.material.emissive });
+    });
+  }
+  setChar(k, glow) {
+    this.char = k;
+    for (const it of this.charList || []) { it.m.color.copy(it.c0).lerp(CHAR, k); if (it.e) it.m.emissive.setRGB(glow * .9, glow * .32, glow * .06); }
+  }
   scorch(p, r, a) { for (const m of this.deform) scorchWorld(m, p, r, a); }
   smash() {
     if (this.broken) return; this.broken = true; this.hp = 0;
@@ -82,12 +126,57 @@ export class Breakable {
     this.onBreak?.(this);
   }
   update(dt) {
+    if (this.smolderT > 0) return this.smolder(dt);
     if (!this.burning) return;
-    const top = this.center().add(this.fireOff || V(0, .6, 0)), big = this.fireSize || 1;
-    if (Math.random() < dt * 40 * big) this.game.fx.emit('fire', top.clone().add(V(rnd(-.3, .3) * big, 0, rnd(-.3, .3) * big)), { vel: V(rnd(-.3, .3), 2.5 + big, rnd(-.3, .3)), size: .7 * big, grow: .2, life: .45 + .2 * big });
-    if (Math.random() < dt * 10 * big) this.game.fx.emit('smoke', top.clone().add(V(0, .8 * big, 0)), { vel: V(rnd(-.4, .4), 2.4, rnd(-.4, .4)), size: .8 * big, grow: 4 * big, life: 3.5, shade: .06 });
-    for (const t of this.game.trucks) { if (!t.dead && t.center().distanceTo(top) < 2.2 + big) { t.damage(dt * 6, 'Fire'); if (Math.random() < dt) t.ignite(); } }
-    if ((this.burnT -= dt) <= 0) { if (this.explosive) { this.burning = false; this.smash(); } else this.burning = false; }
+    const g = this.game, fx = g.fx;
+    const big = (this.fireSize || Math.max(.7, Math.min(2.2, this.radius * .55))) * (this.flammable ? .6 + .6 * Math.min(1, (this.burnT0 - this.burnT) / 4) : 1);
+    const top = this.center().add(this.fireOff || V(0, this.flammable ? this.radius * .25 : .6, 0));
+    fx.fireAt(top, big, dt, SMOKE[this.mat] ?? .06, this.flammable ? .35 + this.radius * .12 : .3);
+    if (Math.random() < dt * 1.2) sfx.crackle(top, big);
+    if (this.flammable) {
+      const k = 1 - this.burnT / this.burnT0; this.setChar(Math.min(1, k * 1.4), (.25 + .25 * Math.sin(g.time * 9 + this.radius * 7)) * Math.min(1, k * 3));
+      this.hp -= dt * this.max / this.burnT0 * .6;
+      // fire spreads to anything flammable close by
+      if ((this.spreadT -= dt) <= 0 && (g.burningN || 0) < 16) {
+        this.spreadT = rnd(.8, 1.6); const r = 2.2 + this.radius * .6;
+        for (const b of g.breakables) {
+          if (b === this || !b.flammable || b.burning || b.burntOut || b.broken) continue;
+          const d = b.center().distanceTo(top); if (d > r + b.radius * .5) continue;
+          b.heat += 2.2 * (1 - d / (r + b.radius)) + .4; if (b.heat > 5) b.ignite();
+        }
+      }
+    }
+    for (const t of g.trucks) { if (!t.dead && t.center().distanceTo(top) < 1.6 + big) { t.damage(dt * 6, 'Fire'); if (Math.random() < dt) t.ignite(); } }
+    if ((this.burnT -= dt) <= 0) {
+      this.burning = false;
+      if (this.explosive) this.smash(); else if (this.flammable) this.burnDown();
+      else if (this.charList) this.setChar(this.char, 0);
+    }
+  }
+  // it's done: what's left caves in, goes black and smoulders for a while
+  burnDown() {
+    const g = this.game; this.burntOut = true; this.setChar(1, .35);
+    if (!this.broken) { this.broken = true; this.hp = 0; if (this.points && !this.scored) { this.scored = true; g.addScore(this.points, this.name + ' (burned down)', this.center()); } this.onBreak?.(this); }
+    if (this.body) {
+      g.W.removeBody(this.body); const i = g.dyn.findIndex(d => d.body === this.body); if (i >= 0) g.dyn.splice(i, 1);
+    }
+    sfx.collapse(this.mat, this.center());
+    const c = this.center(); g.fx.fireAt(c, 1.6, .25, .1, .6);
+    for (let i = 0; i < 10; i++) g.fx.emit('ember', c.clone().add(V(rnd(-.5, .5), rnd(0, 1), rnd(-.5, .5))), { vel: V(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), size: .14, grow: .04, life: rnd(1, 2) });
+    this.sy0 = this.obj.scale.y; this.y0 = this.obj.position.y; this.fallT = 0; this.smolderT = 22 + rnd(0, 8);
+  }
+  smolder(dt) {
+    const fx = this.game.fx;
+    if (this.fallT < 1.3) {
+      this.fallT += dt; const k = Math.min(1, this.fallT / 1.3), e = k * k;
+      this.obj.scale.y = this.sy0 * (1 - .72 * e); this.obj.position.y = this.y0 - this.radius * .35 * e;
+      this.obj.rotation.z += dt * .15 * (1 - k);
+    }
+    this.smolderT -= dt; const k = Math.min(1, this.smolderT / 10), c = this.center();
+    this.setChar(1, (.1 + .12 * Math.sin(this.game.time * 3 + this.radius)) * k);
+    if (Math.random() < dt * 4 * (.3 + k)) fx.emit('smoke', c.clone().add(V(rnd(-.4, .4) * this.radius, .3, rnd(-.4, .4) * this.radius)), { vel: V(rnd(-.3, .3), 1.4, rnd(-.3, .3)), size: .5, grow: 2.6, life: 3.5, shade: .22 });
+    if (k > .3 && Math.random() < dt * 1.5) fx.emit('ember', c.clone().add(V(rnd(-.5, .5) * this.radius, .2, rnd(-.5, .5) * this.radius)), { vel: V(rnd(-.5, .5), rnd(1, 2.5), rnd(-.5, .5)), size: .09, grow: .02, life: 1.2 });
+    if (k > .5 && Math.random() < dt * .8) fx.emit('tongue', c.clone().add(V(rnd(-.3, .3) * this.radius, 0, rnd(-.3, .3) * this.radius)), { vel: V(0, 1.2, 0), size: .45, grow: .1, life: .5 });
   }
 }
 

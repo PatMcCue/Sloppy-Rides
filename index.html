@@ -87,7 +87,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .slot.full{border-style:solid;border-color:var(--mustard);background:#2a1410e6}
 .slot small{display:block;font:600 12px Rubik,sans-serif;letter-spacing:.08em;color:#f6ecd6aa}
 .slot b{font:400 18px Bungee,sans-serif;color:var(--mustard)}
-.tickets{position:absolute;left:28px;top:96px;width:min(560px,52vw);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tickets{position:absolute;left:28px;top:96px;width:min(560px,52vw);max-height:calc(100vh - 150px);overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .ticket{position:relative;text-align:left;background:var(--cream);color:var(--ink);padding:14px 10px 10px;min-height:82px;font:13px/1.25 "Courier Prime",monospace;
   -webkit-mask:radial-gradient(circle 5px at 8px 0,#0000 98%,#000) -8px 0/16px 100% repeat-x;mask:radial-gradient(circle 5px at 8px 0,#0000 98%,#000) -8px 0/16px 100% repeat-x;box-shadow:none;filter:drop-shadow(3px 4px 0 #0008)}
 .ticket .no{position:absolute;right:8px;top:8px;font-weight:700;opacity:.55}
@@ -96,7 +96,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .ticket.picked{background:#ffe9a6}
 .ticket .pin{position:absolute;right:6px;bottom:6px;font:400 12px Bungee,sans-serif;color:#fff;background:var(--ketchup);padding:2px 6px;transform:rotate(-6deg)}
 .ticket.focus{outline:4px solid var(--mustard);outline-offset:2px}
-.blurb{position:absolute;left:28px;bottom:58px;width:min(560px,52vw);background:#000b;border-left:6px solid var(--mustard);padding:10px 14px;font-size:15px;min-height:52px}
+.blurb{background:#000c;border-left:6px solid var(--mustard);padding:10px 14px;font-size:14px;line-height:1.35;min-height:52px;margin-top:6px}.blurb:empty{display:none}
 
 /* ---------- HUD ---------- */
 #hud .hp .face{position:absolute;left:-6px;top:-8px;width:48px;height:60px;border:3px solid var(--cream);box-shadow:3px 3px 0 #000a;transform:rotate(-3deg);background:#8fa6b8}#hud .hp{padding-left:52px!important}
@@ -223,8 +223,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="loadout">
   <div class="plank">Bolt on two weapons<small><span id="loStep">Step 3 of 3</span> · <span id="loWho"></span></small></div>
   <div class="tickets hit" id="tickets"></div>
-  <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div></div>
-  <div class="blurb" id="blurb"></div>
+  <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div><div class="blurb" id="blurb"></div></div>
   <button class="go hit" data-nav id="lGo" disabled>Fire it up</button>
   <div class="hints"><span><span class="g-ok"></span> bolt on / take off</span><span><span class="g-y"></span> surprise me</span><span><span class="g-start"></span> fire it up</span><span><span class="g-back"></span> back</span></div>
 </section>

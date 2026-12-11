@@ -69,7 +69,7 @@ export class Game {
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
     this.fx = new FX(S, 0);
-    this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = [];
+    this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = []; this.fires = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
@@ -213,6 +213,16 @@ export class Game {
       br.scorch(p, 1.5 + power, .8 * f);
     }
     for (const m of this.mines) if (m.pos.distanceTo(p) < 4 * power) m.t = Math.min(m.t, .15);
+    // big blasts splash burning fuel around: little ground fires that keep going for a while
+    if (power >= .6 && this.fires.length < 18 && !this.level.noGroundFire) {
+      const n = power >= 1.2 ? 3 : power >= .9 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, d = i ? 1.5 + Math.random() * 2.5 * power : Math.random() * 1.2;
+        const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = this.groundAt(x, z, p.y + 1);
+        if (y == null || Math.abs(y - p.y) > 3) continue;
+        this.addFire(new THREE.Vector3(x, y + .05, z), .6 + Math.random() * .5 * power, 6 + Math.random() * 6 * power);
+      }
+    }
     const pd = this.truck.body.position.distanceTo(P); if (pd < 20) this.rumble?.(Math.min(1, power * (1 - pd / 20)), 250);
   }
   // everything a weapon can hurt, minus the one shooting
@@ -284,7 +294,8 @@ export class Game {
     if (this.terrainBody) this.settleDebris();
     for (const d of this.debris) { d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion); }
     updateShots(this, dt); updateMines(this, dt);
-    for (const b of this.breakables) b.update(dt);
+    let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
+    this.updateFires(dt); this.fx.camPos = this.cam.position;
     this.pickups.update(dt);
     this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
@@ -319,6 +330,30 @@ export class Game {
     if (f.isPlayer) { this.say('Wrong way, partner. Turned you around.'); sfx.horn(); this.flash = .5; }
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
+  // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there
+  groundAt(x, z, y) {
+    const r = this._gr || (this._gr = new CANNON.RaycastResult()); r.reset();
+    this.W.raycastClosest(new CANNON.Vec3(x, y + 1, z), new CANNON.Vec3(x, y - 6, z), { collisionFilterMask: ~4 & 0xffff, skipBackfaces: true }, r);
+    if (!r.hasHit) return null; const b = r.body;
+    if (b.type !== CANNON.Body.STATIC || b.userData?.water) return null;
+    return r.hitPointWorld.y;
+  }
+  // a patch of burning fuel on the ground: hurts trucks in it, lights up anything flammable it touches, then gutters out
+  addFire(pos, r = .8, life = 8) { this.fires.push({ pos, r, life, t: 0, tick: Math.random() }); }
+  updateFires(dt) {
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const f = this.fires[i]; f.t += dt;
+      const k = Math.min(1, f.t * 4) * Math.min(1, (f.life - f.t) / 2.5);
+      if (f.t > f.life) { this.fires.splice(i, 1); continue; }
+      this.fx.fireAt(f.pos, f.r * (.45 + .55 * k), dt, .07, .55);
+      if ((f.tick -= dt) > 0) continue; f.tick = .25;
+      for (const t of this.trucks) { if (t.dead) continue; const c = t.center(); if (Math.hypot(c.x - f.pos.x, c.z - f.pos.z) < f.r + 1.2 && Math.abs(c.y - f.pos.y) < 2.5) { t.damage(1.4, 'Fire'); if (Math.random() < .08) t.ignite(); } }
+      for (const b of this.breakables) {
+        if (!b.flammable || b.burning || b.burntOut || b.broken) continue;
+        const c = b.center(); if (Math.hypot(c.x - f.pos.x, c.z - f.pos.z) < f.r + b.radius * .6 && Math.abs(c.y - f.pos.y) < 3) { b.heat += 1.2; if (b.heat > 5) b.ignite(); }
+      }
+    }
+  }
   // brine puddle: anything driving through it loses most of its grip for a moment
   slick(pos, r = 7, life = 10) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: slickTex(), transparent: true, depthWrite: false, roughness: .05, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2 }));

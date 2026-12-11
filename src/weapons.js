@@ -335,7 +335,7 @@ export function updateShots(g, dt) {
       if (!hit && !ground) { s.onEnd?.(at); continue; }
       if (s.onHit) { s.onHit(at.addScaledVector(dir, -.2), dir, hit); continue; }
       const br = hit?.object.userData.breakable || hit?.object.userData.truck;
-      if (br) { br.hit(at, dir, s.dmg || 5, .25, 'gun', s.by); br.push(at, dir, s.push || 60); }
+      if (br) { br.hit(at, dir, s.dmg || 5, .25, 'gun', s.by); if (br.isTruck && Math.random() < .45) sfx.hitMat('metal', at); br.push(at, dir, s.push || 60); }
       g.fx.sparks(at, 3, dir.clone().negate());
       continue;
     }
