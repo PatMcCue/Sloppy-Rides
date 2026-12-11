@@ -39,6 +39,10 @@ function underbody(m) {
 }
 
 const WHP = 160; // wheel toughness
+// Boost: every truck carries a little nitrous. A full tank is about three seconds of shove; it starts refilling a
+// moment after you let go and takes about twelve seconds to fill from empty. Run it dry and it has to refill to a
+// quarter before it lights again, so it comes in bursts, not a constant hum. Java (the espresso pickup) tops it up.
+export const NITRO = { drain: 33, refill: 8.5, delay: 1.1, relight: 25, minStart: 12, thrust: 13, topSpeed: 36 };
 
 export class Truck {
   constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1 }) {
@@ -48,7 +52,7 @@ export class Truck {
     // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
     for (const pt of m.parts) bake(pt.root);
     bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
-    this.boost = 0; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
+    this.boost = 0; this.nitro = 100; this.boosting = false; this.boostedAt = -9; this.nitroWait = 0; this.dry = false; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
     this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline) { o.userData.truck = this; this.rayMeshes.push(o); } });
     scene.add(m.root);
     this.parts = m.parts; this.panels = m.panels; this.integrity = 100; this.dead = false; this.time = 0;
@@ -81,8 +85,9 @@ export class Truck {
   }
 
   // ---------- driving ----------
-  drive(throttle, steer, brake, dt) {
+  drive(throttle, steer, brake, dt, boost = false) {
     if (this.dead) throttle = steer = 0;
+    this.boostTick(boost, dt);
     this.throttle = throttle; this.handbrake = !!brake;
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
     const v = this.vehicle, sp = this.speed();
@@ -95,6 +100,24 @@ export class Truck {
     v.setSteeringValue(this.steer, 0); v.setSteeringValue(this.steer, 1);
     for (let i = 0; i < 4; i++) v.setBrake(brake ? 60 : (throttle === 0 ? 4 : 0), i);
   }
+  // ---------- boost ----------
+  boostTick(want, dt) {
+    const N = NITRO, java = this.boost > 0;
+    if (this.dead || this.frozen > 0 || this.righting || this.up().y < .3) want = false;
+    if (this.dry && this.nitro >= N.relight) this.dry = false;
+    if (want && (this.dry || (!this.boosting && this.nitro < N.minStart))) { if (!this.boosting && !this.dry) this.boostDenied = this.time; want = false; }
+    if (want && !this.boosting) { sfx.whoosh(this.center()); this.boostStart = this.time; }
+    this.boosting = want;
+    if (want) {
+      this.boostedAt = this.time; this.nitroWait = N.delay;
+      if (!java) { this.nitro = Math.max(0, this.nitro - N.drain * dt); if (this.nitro <= 0) { this.dry = true; this.boosting = false; } }
+      // the shove: straight out of the tailpipe, along the nose (up a ramp, or level in the air), fading out near top speed
+      const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), sp = f.dot(b.velocity);
+      const k = Math.max(0, Math.min(1, (N.topSpeed - sp) / 10)) * (this.wheelLost.some(Boolean) ? .8 : 1);
+      const F = b.mass * N.thrust * k * (this.engine || 1); b.applyForce(new CANNON.Vec3(f.x * F, f.y * F, f.z * F), b.position);
+    } else if ((this.nitroWait -= dt) <= 0 || java) this.nitro = Math.min(100, this.nitro + N.refill * (java ? 6 : 1) * dt);
+  }
+  get boostHot() { return this.time - this.boostedAt < .3; } // boosting now or a blink ago: rams land harder
   speed() { const q = this.body.quaternion, f = q.vmult(new CANNON.Vec3(0, 0, 1)); return f.dot(this.body.velocity); }
   up() { return this.body.quaternion.vmult(new CANNON.Vec3(0, 1, 0)); }
   // stuck (wedged on a post, pinned against a wall, high-centred on a kerb): put the truck back where it was last
@@ -181,6 +204,14 @@ export class Truck {
       const myZ = this.world2local(pW).z, theirZ = ot.world2local(pW).z;
       if (ot.ram?.ammo > 0 && theirZ > ot.noseZ - 1) sev *= 1.8;                                   // their spike plow
       if (this.ram?.ammo > 0 && myZ > this.noseZ - 1) { sev *= .35; this.ram.ammo = Math.max(0, this.ram.ammo - 8); } // mine takes it
+      // boost rams: their nose, lit up, into me hits much harder and shoves me along; my own boosted nose takes less of it
+      if (ot.boostHot && theirZ > ot.noseZ - 1.4) {
+        sev = Math.min(2.6, sev * 1.7 + .25);
+        const f = ot.m.root.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), dv = Math.min(6, 2 + Math.max(0, ot.speed()) * .12);
+        this.pending.push({ t: 0, fn: () => !this.dead && this.knock(f, dv, .6, pW) });
+        if (!this.boostRamCd || this.time > this.boostRamCd) { this.boostRamCd = this.time + .8; ot.onBoostRam?.(this, sev); }
+      }
+      if (this.boostHot && myZ > this.noseZ - 1.4) sev *= .6;
       if (this.isPlayer || ot.isPlayer) this.onRam?.(sev);
     }
     this.impact(pW, dirW, sev, other.userData?.isFloor ? 'ground' : 'ram');
@@ -463,6 +494,17 @@ export class Truck {
         this.fx.emit('fire', k, { vel: new THREE.Vector3(0, 3, 0), size: 1.2, grow: .3, life: .6 });
         if (Math.random() < .4) this.fx.emit('smoke', k.add(new THREE.Vector3(0, 1, 0)), { vel: new THREE.Vector3(0, 2.5, 0), size: 1.4, grow: 5, life: 4, shade: .05 });
       }
+    }
+    // boost: twin tongues of flame out of the back bumper, a white-hot nozzle and a little smoke
+    if (this.boosting && !this.dead) {
+      const back = new THREE.Vector3(0, 0, -1).applyQuaternion(r.quaternion), rz = this._rearZ ??= Math.min(...this.m.physics.boxes.map(([, , hz, c]) => c.z - hz));
+      for (const sx of [-.45, .45]) {
+        const at = r.localToWorld(new THREE.Vector3(sx, .35, rz - .15)), jit = () => (Math.random() - .5) * 1.2;
+        // two tongues per frame, one a half-frame back, so the trail has no gaps at speed
+        for (const lag of [0, .5]) this.fx.emit('tongue', lag ? at.clone().addScaledVector(V3(this.body.velocity), -dt * lag) : at, { vel: back.clone().multiplyScalar(9 + Math.random() * 4).add(V3(this.body.velocity).multiplyScalar(.85)).add(new THREE.Vector3(jit(), jit() * .4, jit())), size: .85, grow: .25, life: .2 + Math.random() * .1 });
+        this.fx.emit('flash', at, { vel: V3(this.body.velocity), size: .7 + Math.random() * .3, grow: .2, life: .06 }); // the bright nozzle
+      }
+      if (Math.random() < dt * 12) this.fx.emit('smoke', r.localToWorld(new THREE.Vector3(0, .5, rz - 1)), { vel: back.clone().multiplyScalar(3), size: .4, grow: 2.2, life: .9, shade: .25, opacity: .35 });
     }
     // exhaust puffs while driving
     const ex = this.exhaustPart ??= this.parts.find(p => p.name === 'exhaust') || false;
