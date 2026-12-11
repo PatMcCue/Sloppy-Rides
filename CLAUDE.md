@@ -1,0 +1,46 @@
+# Sloppy Rides — notes for Claude
+
+An original vehicular-combat game in the spirit of Twisted Metal / Vigilante 8 (not a clone): food trucks
+fighting in small-town locations. Cartoon world, gritty explosions. Browser game: three.js + cannon-es + Vite.
+
+## Working agreements (from the owner)
+- Push to `main` when a piece of work is done, and republish the playable artifact.
+- Keep going without waiting for approval; if out of tasks, add levels, characters and detail.
+- Aim: high detail and personality, "not generic AI". Real menus, signs, jokes, backstories.
+- Chaos should stay fun and free-flowing: hits damage you but keep you on the road; trucks right themselves;
+  losing a wheel slows you (axle drags, sparks) but never strands you.
+
+## Run, build, publish
+- `npm install`, `npm run dev`, `npx vite build` → `dist/`.
+- Playable artifact: https://claude.ai/artifact/SqD5m2KquG3RCdHSitqNfr (slug d12f9d00-7ec5-46be-8cc3-9ad116087b51,
+  private to the owner). Republish with publish_files, mode "replace": dist `index.html`, `testlot.html`,
+  `arena.html` and the three hashed files in `dist/assets/` (names change every build). Get the live version
+  with get_artifact first and pass it as base_version.
+- Settings live in localStorage `fryhard.settings` (old name kept so saves survive).
+
+## Testing
+- Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
+  with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
+- Test hooks on `window.__fh`: `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
+  `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
+- Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert.
+- Wrap `input.poll` (don't replace it) to script driving.
+- Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
+
+## Map of the code
+- `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
+- `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
+- `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
+  (`knock()`), stabiliser and self-righting, generated underbody.
+- `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
+- `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
+  (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
+  `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.
+- `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
+  `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
+- Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
+
+## Conventions
+- Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
+- Big edits are done with small Python replace scripts that assert each match is unique.
+- Commit messages end with the session's Co-Authored-By / Claude-Session lines.
