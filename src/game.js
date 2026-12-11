@@ -264,7 +264,10 @@ export class Game {
     for (const f of this.fighters) {
       const t = f.truck, inp = this.hold ? input : f.human === 2 ? (input2 || HOLD) : f.human ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt);
-      if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) t.flip();
+      // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
+      if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
+      if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }
+      else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.'); }
       f.loadout.update(dt, inp);
       if (f.human) f.prevFlip = inp.flip;
     }

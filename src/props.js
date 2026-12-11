@@ -34,6 +34,11 @@ export class Breakable {
   }
   onCollide(e) {
     const other = e.body, c = e.contact, now = this.game.time;
+    // a truck leaning on a post or a sign (too slowly to knock it over) pushes it over after a moment instead of wedging against it
+    if (this.release && this.body.type === CANNON.Body.STATIC && other.collisionFilterGroup === 4) {
+      this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
+      if (this.pressAcc > .3) { this.letGo(other); return; }
+    }
     const v = Math.abs(c.getImpactVelocityAlongNormal()); if (v < 2.5) return;
     if (other.userData?.isFloor && v < 7) return;
     if ((this.cool.get(other.id) || 0) > now) return; this.cool.set(other.id, now + .15);

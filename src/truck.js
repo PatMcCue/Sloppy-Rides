@@ -64,6 +64,15 @@ export class Truck {
   }
   speed() { const q = this.body.quaternion, f = q.vmult(new CANNON.Vec3(0, 0, 1)); return f.dot(this.body.velocity); }
   up() { return this.body.quaternion.vmult(new CANNON.Vec3(0, 1, 0)); }
+  // stuck (wedged on a post, pinned against a wall, high-centred on a kerb): put the truck back where it was last
+  // driving freely a couple of seconds ago, upright, with a moment of passing through things
+  unstick() {
+    const tr = this.trail || [], spot = tr.length >= 4 ? tr[tr.length - 4] : tr[0];
+    if (!spot || spot.p.distanceTo(V3(this.body.position)) < 1.5) { this.flip(); const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); b.velocity.set(-f.x * 5, 5, -f.z * 5); return; }
+    const b = this.body; b.position.set(spot.p.x, spot.p.y + .6, spot.p.z); b.quaternion.set(spot.q.x, spot.q.y, spot.q.z, spot.q.w);
+    b.velocity.setZero(); b.angularVelocity.setZero(); this.trail = tr.slice(0, Math.max(0, tr.length - 4));
+    this.ghostFor(1.5); this.upsideT = 0;
+  }
   flip() { // put it back on its wheels
     const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), yaw = Math.atan2(f.x, f.z);
     b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.position.y += 1.5; b.velocity.setZero(); b.angularVelocity.setZero();
@@ -302,6 +311,8 @@ export class Truck {
   update(dt) {
     this.time += dt; this.sync();
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
+    // breadcrumbs: where the truck was moving freely, for unstick()
+    if ((this.trailT = (this.trailT || 0) - dt) <= 0 && !this.dead && sp > 4 && this.up().y > .85) { this.trailT = .5; (this.trail ||= []).push({ p: V3(b.position), q: b.quaternion.clone() }); if (this.trail.length > 14) this.trail.shift(); }
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.foil) { this.shieldT -= dt; const m = this.foil.userData.mat; m.opacity = this.shieldT < 2 ? (Math.sin(this.shieldT * 20) > 0 ? .4 : .12) : .4; if (this.shieldT <= 0 || this.dead) this.unwrapFoil(); }
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)

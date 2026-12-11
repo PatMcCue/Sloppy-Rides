@@ -563,6 +563,7 @@ function hudFor(me, x, hs) {
   else if (t.dead) { const k = t.lastHit?.by; big = `WRECKED<small>${k && k !== t ? `by ${k.name} · ` : ''}back on the road in ${Math.max(0, Math.ceil(me.respawnAt - g.time))}</small>`; }
   else if (t.ghost > 0 && g.time > 2) big = '<small>Back in it. Debris can\'t touch you for a moment.</small>';
   else if (t.frozen > 0) big = 'FROZEN<small>Wiggle the stick!</small>';
+  else if ((me.stuckT || 0) > 1.3) big = `<small>Stuck? Tap ${Gk('flip', k)} to get towed free</small>`;
   $$('hBig').innerHTML = big;
   if (!$$('hReport').hidden) {
     const hurt = t.parts.filter(p => p.state !== 'ok').sort((a, b) => (a.state === 'gone') - (b.state === 'gone'));
