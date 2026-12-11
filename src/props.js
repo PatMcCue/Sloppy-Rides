@@ -73,7 +73,7 @@ export class Breakable {
     if (sev > .05) for (const m of this.deform) dentWorld(m, at, dir, r, d, cause === 'blast' ? 1 : .6);
     if (cause === 'gun') { if (Math.random() < .5) sfx.hitMat(this.mat, at); }
     else if (cause !== 'fire' && cause !== 'blast' && sev > .2) {
-      if (this.mat === 'metal' && this.deform.length) { if (sev > .4) sfx.crunch(Math.min(1, sev * .5), at); }
+      if (this.mat === 'metal' && this.deform.length) { if (sev > .3) sfx.metalHit(Math.min(1.3, sev * .6), at, { against: 'metal', heavy: Math.min(2, (this.mass || 200) / 300), key: 'mh-prop' }); }
       else sfx.impact(this.mat, Math.min(1.2, sev * .7), at);
     }
     // heat: flamethrowers and blasts set flammable things alight, and they stay lit

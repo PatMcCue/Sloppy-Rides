@@ -30,10 +30,15 @@ function shaper(amount) {
   const w = AC.createWaveShaper(); w.curve = c; w.oversample = 'none'; return w;
 }
 
+// Everything that keeps running between sounds, so a reboot can stop it and the game can rebuild it.
+const engines = new Set();
+let watch = null, lastReboot = -1e9, clockWas = -1, clockStuck = 0;
+export const audioHealth = { reboots: 0, lastReason: '', resumes: 0 };
 export function unlockAudio() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      AC.onstatechange = () => { if (AC && AC.state !== 'running' && AC.state !== 'closed' && document.visibilityState === 'visible') tryResume(); };
       NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NB.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const master = AC.createGain(); master.gain.value = vol.master;
@@ -47,24 +52,56 @@ export function unlockAudio() {
       const musB = AC.createGain(); musB.gain.value = vol.music; musB.connect(master);
       const engB = AC.createGain(); engB.gain.value = vol.engine; engB.connect(master);
       // music ducks a little under big explosions so they hit harder
-      bus = { master, sfx: sfxB, music: musB, engine: engB, verb, room };
+      // one tap per bus, so when something goes wrong we can say where it started
+      const probes = {}; for (const [k, n] of Object.entries({ sfx: sfxB, music: musB, engine: engB, reverb: verbOut, room: roomOut })) { const a = AC.createAnalyser(); a.fftSize = 512; n.connect(a); probes[k] = a; }
+      bus = { master, sfx: sfxB, music: musB, engine: engB, verb, room, probes };
+      if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', tryResume); }
     }
-    if (AC.state === 'suspended') AC.resume();
+    if (AC.state !== 'running') tryResume();
+    loadSamples();
   } catch (e) { AC = null; /* no audio available */ }
+}
+// Browsers suspend or "interrupt" audio (tab hidden, headphones unplugged, another app grabbing the device, the laptop sleeping).
+// Nothing asked it to come back before, so the game went quiet for good. Now we ask whenever the page is in front.
+function tryResume() { if (!AC || AC.state === 'running' || AC.state === 'closed') return; audioHealth.resumes++; try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
+const finite = an => { const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); for (let i = 0; i < d.length; i++) if (!Number.isFinite(d[i])) return false; return true; };
+function watchdog() {
+  if (!AC) return;
+  if (AC.state !== 'running') { clockStuck = 0; if (document.visibilityState === 'visible') tryResume(); return; }
+  // One NaN or Infinity sample (a filter blowing up, say) turns the master compressor's memory into NaN and it never
+  // makes a sound again: total silence until reload. Spot it on the output and rebuild the whole graph.
+  if (meter && !finite(meter)) { const bad = Object.entries(bus.probes).filter(([, a]) => !finite(a)).map(([k]) => k); return reboot('non-finite audio' + (bad.length ? ' from ' + bad.join('+') : '')); }
+  // The audio clock stopping while the context claims to be running: the output device went away under us.
+  if (document.visibilityState === 'visible') { clockStuck = AC.currentTime === clockWas ? clockStuck + 1 : 0; clockWas = AC.currentTime; if (clockStuck >= 6) reboot('audio clock stalled'); }
+}
+// Throw the old context away and build a fresh one. Music and ambience restart from the app's frame loop, truck engines
+// from the game's (they rebuild whenever theirs is not alive).
+function reboot(reason) {
+  const now = performance.now(); if (now - lastReboot < 4000) return; lastReboot = now;
+  audioHealth.reboots++; audioHealth.lastReason = reason; console.warn('[audio] rebooting sound:', reason);
+  for (const e of engines) e.alive = false; engines.clear();
+  if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
+  if (amb) { clearInterval(amb.timer); amb = null; }
+  skid = null; legacy = null; voices = 0; lastPlay.clear(); clockStuck = 0; clockWas = -1;
+  const old = AC; AC = null; bus = null; meter = null; try { old.onstatechange = null; old.close(); } catch (e) { /* already gone */ }
+  unlockAudio();
 }
 const ok = () => AC && AC.state === 'running' && bus;
 export const audioReady = ok;
+// tests only: push one Infinity through a filter into the sfx bus, which is what poisons the graph
+export function _poisonForTest() { if (!ok()) return; const b = AC.createBuffer(1, 128, AC.sampleRate); b.getChannelData(0)[5] = 1e38; const s = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type = 'peaking'; f.gain.value = 40; f.Q.value = .0001; s.buffer = b; s.connect(f).connect(bus.sfx); s.start(); }
 // loudness right now (0..1 peak, rms), for the debug overlay and tests
 export function meterRead() { if (!meter) return null; const d = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(d); let pk = 0, s = 0; for (const x of d) { pk = Math.max(pk, Math.abs(x)); s += x * x; } return { peak: pk, rms: Math.sqrt(s / d.length), voices }; }
 export function setVolume(k, v) { vol[k] = v; if (bus) (k === 'master' ? bus.master : bus[k]).gain.setTargetAtTime(v, AC.currentTime, .05); }
 export function getVolume(k) { return vol[k]; }
-export function listen(pos, right) { listener.pos.copy(pos); if (right) listener.right.copy(right); }
+export function listen(pos, right) { if (Number.isFinite(pos.x + pos.y + pos.z)) listener.pos.copy(pos); if (right && Number.isFinite(right.x + right.y + right.z)) listener.right.copy(right); }
 
 // Where a sound is, relative to the camera: loudness, stereo, how muffled, how late.
 const _d = new THREE.Vector3();
 function place(at, range = 1) {
   if (!at) return { g: 1, pan: 0, cut: 20000, delay: 0, d: 0 };
   _d.copy(at).sub(listener.pos); const d = _d.length();
+  if (!Number.isFinite(d)) return { g: 0, pan: 0, cut: 500, delay: 0, d: 1e9 };
   const g = 1 / (1 + Math.pow(d / (14 * range), 1.5));
   const pan = d > .5 ? THREE.MathUtils.clamp(_d.dot(listener.right) / d, -1, 1) * .75 : 0;
   return { g, pan, cut: Math.max(500, 18000 / (1 + d / 30)), delay: d > 25 ? d / 343 : 0, d };
@@ -77,14 +114,36 @@ function out(at, { wet = .18, range = 1, dur = 1, room = 0, busName = 'sfx', min
   inp.connect(lp).connect(pan).connect(g).connect(bus[busName]);
   const send = AC.createGain(); send.gain.value = wet * (.6 + (1 - p.g) * .8); g.connect(send).connect(bus.verb);
   let rs = null; if (room) { rs = AC.createGain(); rs.gain.value = room; g.connect(rs).connect(bus.room); }
-  voices++;
-  setTimeout(() => { voices--; for (const n of [inp, lp, pan, g, send, rs]) n?.disconnect(); }, (dur + p.delay + 3) * 1000);
+  voices++; const ctx = AC;
+  setTimeout(() => { if (AC === ctx) voices = Math.max(0, voices - 1); }, (dur + p.delay + .2) * 1000);
+  setTimeout(() => { for (const n of [inp, lp, pan, g, send, rs]) n?.disconnect(); }, (dur + p.delay + 3) * 1000);
   return { node: inp, t: AC.currentTime + p.delay + .005, g: p.g };
 }
 function busy(key, gap, prio = 0) {
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
   if (voices > 70 - prio * 20) return true;
   lastPlay.set(key, now); return false;
+}
+
+// ---------- recorded samples (optional) ----------
+// Drop audio files into src/sfx/<group>/ (e.g. src/sfx/metal-heavy/clang1.ogg) and Vite bundles them. Groups used now:
+//   metal-heavy, metal-light, metal-scrape. Each hit picks a random file from its group and nudges the pitch, and the
+//   synthesised layers still play underneath, so a handful of files goes a long way. With no files, it's all synth.
+const SAMPLE_URLS = import.meta.glob('./sfx/**/*.{ogg,mp3,wav,m4a}', { query: '?url', import: 'default', eager: true });
+const samples = {}; let samplesFor = null;
+function loadSamples() {
+  if (samplesFor === AC) return; samplesFor = AC; const ctx = AC;
+  for (const k of Object.keys(samples)) delete samples[k];
+  for (const [path, url] of Object.entries(SAMPLE_URLS)) {
+    const group = path.split('/').slice(-2)[0];
+    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
+  }
+}
+export const sampleGroups = () => Object.fromEntries(Object.entries(samples).map(([k, v]) => [k, v.length]));
+function sample(dst, t, group, v, rate = 1) {
+  const list = samples[group]; if (!list?.length) return false;
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = list[Math.random() * list.length | 0];
+  s.playbackRate.value = rate * (.9 + Math.random() * .2); g.gain.value = v; s.connect(g).connect(dst); s.start(t); return true;
 }
 
 // ---------- building blocks ----------
@@ -113,6 +172,21 @@ function metal(dst, t, base, dur, v, n = 5) {
   for (let i = 0; i < n; i++) osc(dst, t, i ? 'sine' : 'triangle', base * ratios[i] * (1 + (Math.random() - .5) * .02), base * ratios[i] * .985, dur * (1 - i * .12), v / (1 + i * .7));
 }
 
+// a struck steel box: a short noise burst through a bank of narrow resonant filters at the box's (inharmonic) modes.
+// No feedback loops: a resonant loop is exactly the kind of thing that can blow up and silence the whole mix.
+function box(dst, t, base, v, n = 7, q = 28) {
+  const ex = AC.createGain(); ex.gain.value = 1; nz(ex, t, .025, v, 5000, 1200, 'lowpass', .7, { att: .0005 });
+  const g = AC.createGain(); g.gain.value = Math.sqrt(q) * .9; g.connect(dst); // narrow filters pass little level: make it back up
+  for (let i = 0; i < n; i++) { const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q * (1 - i * .06); f.frequency.value = Math.min(9000, base * Math.pow(1.53, i) * (1 + (Math.random() - .5) * .08)); ex.connect(f).connect(g); }
+  setTimeout(() => { ex.disconnect(); g.disconnect(); }, (t - AC.currentTime + 1.5) * 1000);
+}
+// sheet steel flexing: a low inharmonic cluster whose loudness wobbles like a thunder sheet
+function panel(dst, t, base, dur, v) {
+  const wob = AC.createOscillator(), wg = AC.createGain(), g = AC.createGain(); wob.frequency.value = 7 + Math.random() * 6; wg.gain.value = v * .45;
+  g.gain.value = v; wob.connect(wg).connect(g.gain); g.connect(dst); wob.start(t); wob.stop(t + dur + .1);
+  for (const [r, a] of [[1, 1], [1.37, .8], [1.93, .55], [2.61, .4], [3.32, .3], [4.47, .2]]) osc(g, t, 'sine', base * r * (1 + (Math.random() - .5) * .03), base * r * .93, dur * (1.1 - r * .12), a * .5, { att: .003 });
+}
+
 // ---------- one-shot effects. Every one takes an optional world position as its last argument. ----------
 export const sfx = {
   boom(p = 1, at) {
@@ -136,11 +210,47 @@ export const sfx = {
     metal(node, t + .01, 180 + Math.random() * 160, .5 + v * .4, .14 * v, 4);
     sprinkle(node, t + .05, .5, 8 + Math.round(v * 8), 1500, 6000, .16 * v, 6);
   },
+  // ---------- metal on metal ----------
+  // s: how hard (0..2). against: 'truck' (two food trucks: two bodies ringing), 'metal' (a dumpster, a sign, a rail car),
+  // 'ground' (landing on a roof or side), anything else (a wall: only your own panels ring). glance: 0..1, how much it was
+  // a sideswipe rather than a head-on, which turns some of the bang into a grinding screech. heavy: mass of what you hit.
+  metalHit(s = 1, at, { against = 'metal', glance = 0, heavy = 1, key = 'mh' } = {}) {
+    if (!ok() || busy(key, .06)) return; const v = Math.min(2, Math.max(.15, s));
+    const o = out(at, { wet: .2 + v * .06, range: 1.2 + v * .4, dur: 2.2, room: .3 }); if (!o) return; const t = o.t, r = () => .85 + Math.random() * .3;
+    const node = AC.createGain(); node.gain.value = .6; node.connect(o.node); // sit it level with the other crashes
+    const hard = Math.min(1, v), big = Math.max(0, v - 1), gl = Math.min(1, glance), head = 1 - gl * .7;
+    // the hit: a hard broadband crack and the thump of a few tonnes meeting
+    nz(node, t, .03 + hard * .02, .55 * hard * head + .1, 7000 * r(), 2500, 'highpass', .8, { att: .0005 });
+    osc(node, t, 'sine', (against === 'ground' ? 75 : 95) * r(), 38, .2 + v * .12, (.35 + .25 * hard) * head * Math.min(1.5, heavy), { att: .002 });
+    // the big panels: a hollow "bwong", lower and longer the harder it is; a truck on a truck gets two, slightly apart
+    panel(node, t, (88 + Math.random() * 40) / (1 + big * .3), .35 + v * .35, .26 * hard * head);
+    if (against === 'truck') panel(node, t + .012, (120 + Math.random() * 50) / (1 + big * .25), .3 + v * .3, .2 * hard * head);
+    // the box ringing: a noise burst into two combs tuned to the truck body (and the thing it hit)
+    box(node, t, 180 + Math.random() * 90, .3 * hard + .08);
+    if (against === 'truck' || against === 'metal') box(node, t + .006, (against === 'truck' ? 240 : 300 / Math.min(2, Math.max(.5, heavy))) + Math.random() * 80, .25 * hard + .06);
+    // the clang: bright inharmonic partials, hubcaps, the serving hatch, the menu board
+    metal(node, t + .004, (230 + Math.random() * 200) / (against === 'truck' ? 1 : Math.min(1.6, Math.max(.7, heavy))), .35 + v * .4, .09 * hard * head + .03, 5);
+    if (against === 'truck' || against === 'metal') metal(node, t + .011, 520 + Math.random() * 380, .25 + v * .3, .05 * hard + .02, 4);
+    // crumple: the panel giving way, a dry crackle of bending sheet
+    if (v > .45) { sprinkle(node, t + .015, .12 + big * .15, 10 + Math.round(v * 10), 700, 3200, .22 * Math.min(1, v - .3), 2.2); nz(node, t + .01, .18 + big * .1, .3 * hard, 1600, 500, 'bandpass', 2.2); }
+    if (v > 1) osc(node, t + .03, 'sawtooth', 70 * r(), 46, .25 + big * .2, .05 * big, { att: .02 }); // a groan as the frame twists
+    // a sideswipe: steel dragging on steel
+    if (gl > .25) {
+      const d = .18 + gl * .35 + v * .1; nz(node, t, d, .22 * gl * (.6 + hard * .4), 2600 * r(), 1700, 'bandpass', 7, { att: .02 });
+      osc(node, t, 'sawtooth', 1150 * r(), 980, d * .8, .012 * gl, { att: .03, curve: 'lin' }); metal(node, t + .01, 1300 + Math.random() * 900, d, .025 * gl, 3);
+    }
+    // the bits that come loose: a bolt, a hubcap, a napkin dispenser
+    if (v > .7) { sprinkle(node, t + .12, .5 + big * .4, 5 + Math.round(v * 6), 2500, 8000, .1, 10); for (let i = 0; i < 1 + Math.round(big * 2); i++) metal(node, t + .2 + Math.random() * .5, 1500 + Math.random() * 1500, .12, .03, 3); }
+    // recorded layers, if any have been dropped into src/sfx/
+    if (v > .9 || against === 'truck') sample(node, t, 'metal-heavy', .55 * Math.min(1.3, v), 1.1 - big * .15) || sample(node, t, 'metal-light', .5 * v, .9);
+    else sample(node, t, 'metal-light', .55 * v + .1);
+    if (gl > .35) sample(node, t, 'metal-scrape', .4 * gl);
+  },
   // ---------- what things are made of: every prop crash and bullet hit sounds like its material ----------
   // mat: wood | metal | plastic | glass | stone | soft | hay | rubber | ice
   impact(mat = 'metal', s = 1, at) {
     if (!ok() || busy('imp-' + mat, .04)) return; const v = Math.min(1.3, Math.max(.2, s));
-    if (mat === 'metal') return sfx.crunch(v, at); if (mat === 'glass') return sfx.glass(at);
+    if (mat === 'metal') return sfx.metalHit(v * .8, at, { against: 'metal', key: 'mh-prop' }); if (mat === 'glass') return sfx.glass(at);
     const o = out(at, { wet: .16, range: 1.1, dur: 1.4, room: .2 }); if (!o) return; const { node, t } = o, r = () => .85 + Math.random() * .3;
     if (mat === 'wood') { // a hollow knock, the crack of a board going, splinters
       osc(node, t, 'triangle', 180 * r(), 90, .16, .35 * v); nz(node, t, .05, .5 * v, 2400 * r(), 900, 'bandpass', 3);
@@ -360,11 +470,12 @@ export class Engine {
       this.clat = AC.createOscillator(); this.clat.type = 'square'; const cg = AC.createGain(); cg.gain.value = v.clatter * .25; this.clat.connect(cg).connect(gate.gain); cn.connect(hf).connect(gate).connect(out); cn.start(t); this.clat.start(t); this.clatSrc = cn; }
     // gear / supercharger whine
     if (v.whine) { this.wh = mk('sine', 0); this.wh.g.disconnect(); this.wh.g.connect(out); }
-    Object.assign(this, { sum, lp, out, pan });
+    Object.assign(this, { sum, lp, out, pan }); engines.add(this);
   }
   // speed in m/s, throttle -1..1; pos for rivals
   update(dt, speed, throttle, pos, alive = true) {
     if (!this.alive) return;
+    if (!Number.isFinite(speed)) speed = 0; if (!Number.isFinite(throttle)) throttle = 0; if (!Number.isFinite(this.rpm)) this.rpm = this.v.idle;
     const v = this.v, sp = Math.abs(speed), thr = Math.abs(throttle);
     // gearbox: shift up near redline, down when lugging
     const ratio = v.gears[this.gear], wheelRpm = sp * 60 / (2 * Math.PI * .47);
@@ -389,7 +500,7 @@ export class Engine {
     this.out.gain.setTargetAtTime(g, t, .06); this.pan.pan.setTargetAtTime(pan, t, .06);
   }
   stop() {
-    if (!this.alive) return; this.alive = false; const t = AC.currentTime;
+    engines.delete(this); if (!this.alive) return; this.alive = false; const t = AC.currentTime;
     this.out.gain.setTargetAtTime(0, t, .1);
     setTimeout(() => { for (const n of [this.main.o, this.subO.o, this.harm.o, this.lfo, this.air, this.clat, this.clatSrc, this.wh?.o]) try { n?.stop(); } catch (e) { /* already stopped */ } this.out.disconnect(); }, 600);
   }

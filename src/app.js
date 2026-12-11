@@ -26,7 +26,7 @@ import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
-import { music, ambience, listen, audioReady, meterRead, setVolume } from './audio.js';
+import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome } from './kit.js';
 
@@ -718,4 +718,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, comp, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };
+window.__fh = { gameCam2, comp, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };

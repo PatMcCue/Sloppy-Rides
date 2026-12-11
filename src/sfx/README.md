@@ -1,0 +1,14 @@
+# Recorded sound effects (optional)
+
+Drop `.ogg`, `.mp3`, `.wav` or `.m4a` files into a folder here named for the group, and the next build picks
+them up (Vite bundles them; no list to edit). Each hit picks a random file from its group and nudges its pitch,
+and the synthesised layers in `audio.js` still play underneath, so three to six files per group is plenty.
+
+Groups the game uses now:
+- `metal-heavy/`: truck-on-truck rams and big hits on metal props (dumpsters, rail cars)
+- `metal-light/`: lighter knocks on metal (signs, bins, railings)
+- `metal-scrape/`: sideswipes, steel dragging on steel
+
+Only add files you are allowed to ship: CC0 (Kenney, CC0-filtered Freesound) is simplest. Keep each file
+short (under ~1.5 s) and mono; OGG at ~96 kbps keeps a group to a few hundred KB.
+When republishing the artifact, the bundled sound files appear in `dist/assets/` and must be included too.

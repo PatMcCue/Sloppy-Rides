@@ -183,9 +183,20 @@ export class Truck {
       if (this.ram?.ammo > 0 && myZ > this.noseZ - 1) { sev *= .35; this.ram.ammo = Math.max(0, this.ram.ammo - 8); } // mine takes it
       if (this.isPlayer || ot.isPlayer) this.onRam?.(sev);
     }
-    this.impact(pW, dirW, sev, other.userData?.isFloor ? 'ground' : 'ram');
+    // what it sounds like: your panels are steel whatever you hit; another truck or a metal prop rings too
+    let snd = null;
+    if (!other.userData?.isFloor) {
+      const rel = V3(this.body.velocity).sub(V3(other.velocity)), vn = Math.abs(rel.dot(n)), vt = rel.addScaledVector(n, -rel.dot(n)).length();
+      const br = other.userData?.breakable, mat = ot ? 'truck' : br ? (br.mat === 'metal' ? 'metal' : br.mat) : 'wall';
+      const glance = Math.min(1, vt / (vt + vn + 2)), heavy = om === 0 ? 2 : Math.min(2, om / 400);
+      const soft = { soft: 0, hay: 0, rubber: 0, plastic: .5, wood: .6, glass: .6, ice: .6 }[mat];
+      if (soft === undefined) snd = { s: sev, opt: { against: mat === 'truck' || mat === 'metal' ? mat : 'wall', glance, heavy, key: ot ? 'mh-truck' : 'mh-' + this.body.id } };
+      else if (soft > 0 && sev > .5) snd = { s: sev * soft, opt: { against: 'wall', glance, heavy: .6, key: 'mh-' + this.body.id } };
+      else snd = false;
+    }
+    this.impact(pW, dirW, sev, other.userData?.isFloor ? 'ground' : 'ram', snd);
   }
-  impact(pW, dirW, sev, kind) {
+  impact(pW, dirW, sev, kind, snd = null) {
     const p = this.world2local(pW), dir = this.dir2local(dirW);
     const radius = Math.min(1.9, .8 + sev * .6), depth = Math.min(.6, .1 + sev * .3);
     this.dent(p, dir, radius, depth, kind === 'ground' ? .9 : .65);
@@ -196,7 +207,7 @@ export class Truck {
     this.fx.sparks(pW, 6 + sev * 12, dirW.clone().negate());
     if (kind === 'ground') for (let i = 0; i < 4; i++) this.fx.emit('dust', pW, { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1.2 });
     this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35));
-    sfx.crunch(sev, this.center());
+    if (snd) sfx.metalHit(snd.s, this.center(), snd.opt); else if (snd === null) sfx.crunch(sev, this.center());
   }
   // Rockets, mines, exploding propane
   blast(pW, power, radius = 6, by) {

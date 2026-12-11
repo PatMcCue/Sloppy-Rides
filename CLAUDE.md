@@ -36,6 +36,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.
+- Audio (`audio.js`): all synthesised. A watchdog resumes a suspended context and, if any NaN/Infinity reaches the
+  output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;
+  `__fh.audio.health` counts reboots/resumes, `__fh.audio.poison()` tests it. Avoid feedback loops in the graph.
+  Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
+  in `src/sfx/<group>/` (see its README).
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
