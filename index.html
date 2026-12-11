@@ -107,6 +107,14 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .meter::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 2px),#000a calc(10% - 2px) 10%)}
 .meter.low i{background:linear-gradient(#ff8a7a,#d8352a);animation:blink .5s steps(2) infinite}
 .meter.mid i{background:linear-gradient(#ffe48a,#e8a020)}
+.nitro{position:relative;height:15px;background:#000;margin-top:4px;border:2px solid #0008;overflow:hidden}
+.nitro i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#9fe8ff,#2a8fe0);transition:width .1s linear}
+.nitro b{position:absolute;left:6px;top:0;z-index:1;font:400 10px/15px Bungee,sans-serif;letter-spacing:.06em;text-shadow:0 1px 2px #000;white-space:nowrap}.nitro b .glyph{font-size:9px;height:12px;padding:0 4px;vertical-align:1px}
+.nitro.full{box-shadow:0 0 6px #6cc8ff88}
+.nitro.on i{background:linear-gradient(#fff3a0,#ff7a1a);animation:nitroOn .12s steps(2) infinite}.nitro.on{border-color:#ffb04088}
+.nitro.dry i{background:linear-gradient(#7a8a96,#3d4a55)}.nitro.dry b{color:#ff9a8a;animation:blink .6s steps(2) infinite}
+.nitro.java i{background:linear-gradient(#ffd28a,#e8883a)}
+@keyframes nitroOn{50%{filter:brightness(1.35)}}
 #hud .hp .pct{position:absolute;right:6px;top:0;z-index:1;font:400 15px/22px Bungee,sans-serif;text-shadow:0 1px 2px #000}
 #hud .wpn{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:5px;width:min(205px,30vw)}
 .wslot{display:grid;grid-template-columns:auto 1fr auto;gap:3px 7px;align-items:center;background:#140d18d0;border:2px solid #f6ecd6cc;box-shadow:3px 3px 0 #000a;padding:4px 7px;font-size:12px}
@@ -231,7 +239,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 
 <section class="screen" id="hud">
   <div class="flash" id="hFlash"></div>
-  <div class="hp"><img class="face" id="hFace" alt=""><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div></div>
+  <div class="hp"><img class="face" id="hFace" alt=""><div class="nm"><b id="hName"></b><span id="hDriver"></span></div><div class="meter" id="hMeter"><i id="hBar"></i><b class="pct" id="hPct"></b></div><div class="nitro" id="hNitro"><i id="hNitroBar"></i><b id="hNitroLbl"></b></div></div>
   <div class="report" id="hReport" hidden></div>
   <div class="rhint" id="hHint"></div>
   <div class="buff" id="hBuff"></div>
@@ -246,7 +254,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <div class="timer" id="hTimer"></div>
   <div class="wpn" id="hWpn"></div>
   <div class="p2" id="hud2">
-    <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div></div>
+    <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div><div class="nitro" id="hNitro2"><i id="hNitroBar2"></i><b id="hNitroLbl2"></b></div></div>
     <div class="report" id="hReport2" hidden></div><div class="rhint" id="hHint2"></div><div class="buff" id="hBuff2"></div>
     <div class="big" id="hBig2"></div><div class="scr" id="hScore2"></div>
     <canvas class="radar" id="hRadar2" width="264" height="264"></canvas><div class="wpn" id="hWpn2"></div>
