@@ -106,6 +106,13 @@ export class Truck {
     b.velocity.setZero(); b.angularVelocity.setZero(); this.trail = tr.slice(0, Math.max(0, tr.length - 4));
     this.ghostFor(1.5); this.upsideT = 0;
   }
+  // stuck against something while trying to drive: hop back off it a touch and swing the nose toward the open side,
+  // so a bit of throttle and steering gets you going again (the 4 s tow is still there if this isn't enough)
+  nudge(gear, side) {
+    const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), g = gear || 1; b.wakeUp();
+    b.velocity.x -= f.x * g * 3; b.velocity.z -= f.z * g * 3; b.velocity.y = Math.max(b.velocity.y, 1.6);
+    b.angularVelocity.y = side * 2.6;
+  }
   selfRight() {
     const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); let yaw = Math.atan2(f.x, f.z);
     if (Math.abs(f.y) > .9) { const u = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0)); yaw = Math.atan2(-u.x, -u.z); } // nose-down: use the roof
@@ -132,20 +139,23 @@ export class Truck {
   // ---------- the same interface props have, so weapons can treat trucks and props alike ----------
   get broken() { return this.dead; }
   center() { return V3(this.body.position); }
-  push(at, dir, imp) { const m = this.body.mass; this.knock(dir, Math.min(5, imp * 2 / m), Math.min(1.4, imp / m * .9), at); }
-  // weapon knockback, tuned for staying in the fight: a shove sideways, a little lift, and at most a lurch onto two
-  // wheels (a roll around the truck's long axis) that the stabiliser below settles back down. Never a launch or a tumble.
+  push(at, dir, imp) { const m = this.body.mass; this.knock(dir, Math.min(5, imp * 2 / m), Math.min(4.6, imp / m * .9), at); }
+  // weapon knockback, tuned for staying in the fight: a shove sideways, a little lift, and a roll around the truck's long
+  // axis. Ordinary hits lurch you onto two wheels and the stabiliser settles you back; the biggest (a mine under you, the
+  // sausage ram) tip you onto your side, and after a beat the truck hops back onto its wheels. Never a launch or a tumble.
   knock(dir, dv, tilt = 0, at = null) {
     const b = this.body; b.wakeUp();
-    const recent = this.time - (this.lastKnockT ?? -9) < .35; this.lastKnockT = this.time; if (recent) { dv *= .35; tilt *= .3; } // volleys don't stack
+    const recent = this.time - (this.lastKnockT ?? -9) < .35; this.lastKnockT = this.time;
+    if (recent) { const pd = this.lastKnock[0], pt = this.lastKnock[1]; this.lastKnock = [Math.max(pd, dv), Math.max(pt, tilt)]; dv = Math.max(dv * .35, dv - pd); tilt = Math.max(tilt * .3, tilt - pt); } // volleys don't stack: only what's bigger than the last hit lands in full
+    else this.lastKnock = [dv, tilt];
     const h = new THREE.Vector3(dir.x, 0, dir.z); if (h.lengthSq() < 1e-4) h.set(1, 0, 0); h.normalize();
-    b.velocity.x += h.x * dv; b.velocity.z += h.z * dv; b.velocity.y = Math.max(b.velocity.y, Math.min(2.5, dv * .35));
+    b.velocity.x += h.x * dv; b.velocity.z += h.z * dv; b.velocity.y = Math.max(b.velocity.y, Math.min(2.5, dv * .35) + Math.max(0, tilt - 3.5) * 1.4); // a big roll needs the wheels unloaded
     if (tilt > 0) {
       const fwd = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), right = b.quaternion.vmult(new CANNON.Vec3(1, 0, 0));
       const side = h.x * right.x + h.z * right.z; // hit from the left rolls you toward the right
       b.angularVelocity.x += fwd.x * -side * tilt; b.angularVelocity.y += fwd.y * -side * tilt; b.angularVelocity.z += fwd.z * -side * tilt;
     }
-    const av = b.angularVelocity, L = av.length(); if (L > 3.2) av.scale(3.2 / L, av);
+    const av = b.angularVelocity, L = av.length(), cap = Math.max(3.2, Math.min(5.2, tilt)); if (L > cap) av.scale(cap / L, av);
   }
   ignite() { if (!this.dead) this.burnT = Math.max(this.burnT, 3); }
   scorchW(pW, r, a) { this.scorch(this.world2local(pW), r, a); }
@@ -205,7 +215,7 @@ export class Truck {
     const fall = Math.max(0, 1 - dist / (radius + 3));
     const push = c.clone().sub(pW).normalize(); push.y = Math.max(push.y, .45); push.normalize();
     if (this.ghost > 0) return;
-    const kick = power * fall; this.knock(push, Math.min(6, 4.2 * kick), kick > .65 ? 2.3 + kick * .8 : kick * 1.5);
+    const kick = power * fall; this.knock(push, Math.min(6, 4.2 * kick), kick > 1 ? 4.3 + (kick - 1) * 2 : kick > .65 ? 2.4 + kick * 1.1 : kick * 1.5); // past 1: onto your side
     // find the nearest point on the body to dent: cast from the blast toward the truck
     const p = this.closestSurface(pW), dir = this.dir2local(c.clone().sub(pW).normalize());
     this.dent(p, dir, .7 + power * .45, Math.min(.6, .26 * power * (.4 + fall)), 1);

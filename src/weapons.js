@@ -139,7 +139,7 @@ export class Loadout {
       case 'soda': {
         for (let k = 0; k < 40; k++) g.fx.emit('water', from.clone(), { vel: f.clone().multiplyScalar(rnd(18, 28)).add(V(rnd(-3, 3), rnd(0, 4), rnd(-3, 3))), size: .4, grow: 1.2, life: .9 });
         const P = new CANNON.Vec3(from.x, from.y, from.z);
-        for (const d of [...g.dyn, ...g.debris, ...g.trucks.filter(t => t !== this.truck)]) { const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue; const to = V(b.position.x - from.x, b.position.y - from.y, b.position.z - from.z), dist = to.length(); if (dist > 16 || to.normalize().dot(f) < .7) continue; b.wakeUp(); const k = b.mass * 16 * (1 - dist / 16); b.applyImpulse(new CANNON.Vec3(f.x * k, k * .45, f.z * k)); }
+        for (const d of [...g.dyn, ...g.debris, ...g.trucks.filter(t => t !== this.truck)]) { const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue; const to = V(b.position.x - from.x, b.position.y - from.y, b.position.z - from.z), dist = to.length(); if (dist > 16 || to.normalize().dot(f) < .7) continue; if (d.knock) { d.knock(f, 5 * (1 - dist / 16), .9 * (1 - dist / 16)); continue; } b.wakeUp(); const k = b.mass * 16 * (1 - dist / 16); b.applyImpulse(new CANNON.Vec3(f.x * k, k * .45, f.z * k)); }
         this.cone(from, f, 16, .7, br => br.hit(br.center(), f, 8, .5, 'crash', this.truck));
         this.truck.body.applyImpulse(new CANNON.Vec3(-f.x * 3000, 0, -f.z * 3000)); sfx.splash(from); break;
       }
@@ -201,7 +201,7 @@ export class Loadout {
         if (!t) return done();
         t.hit(at, dir, 16, .6, 'ram', me); g.say(`${me.name} has ${t.name} by the bumper`);
         // reel in: a few hard tugs toward her, then let go
-        for (let k = 0; k < 6; k++) g.after(.1 * k, () => { if (t.dead || me.dead) return; const to = me.center().sub(t.center()), d = to.length(); if (d < 4) return; to.normalize(); t.body.wakeUp(); t.body.applyImpulse(new CANNON.Vec3(to.x * t.body.mass * 4, t.body.mass * 1.2, to.z * t.body.mass * 4), t.body.position); line.position.copy(me.m.root.localToWorld(V(0, 1.1, 2.6))); line.lookAt(t.center()); line.scale.set(1, 1, d); });
+        for (let k = 0; k < 6; k++) g.after(.1 * k, () => { if (t.dead || me.dead) return; const to = me.center().sub(t.center()), d = to.length(); if (d < 4) return; to.setY(0).normalize(); const v = t.body.velocity, toward = v.x * to.x + v.z * to.z, add = Math.max(0, Math.min(5, 12 - toward)); t.body.wakeUp(); v.x += to.x * add; v.z += to.z * add; v.y = Math.max(v.y, 1.1); line.position.copy(me.m.root.localToWorld(V(0, 1.1, 2.6))); line.lookAt(t.center()); line.scale.set(1, 1, d); });
         g.after(.7, () => { if (!t.dead) { t.hit(t.center(), V(0, 1, 0), 14, .5, 'ram', me); sfx.crunch(1, t.center()); } done(); });
       },
       onEnd: () => done() });
