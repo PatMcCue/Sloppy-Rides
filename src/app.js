@@ -260,7 +260,7 @@ function show_(id) {
   screen = id; setFocus(null);
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('dGo') };
+const focusDefault = { levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { loadout: el => { const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -276,7 +276,12 @@ function nav(n) {
   if (n.start && screen === 'hud') return pause(true);
   if (n.start && screen === 'pause') return pause(false);
   if (screen === 'hud') return;
-  if (screen === 'drivers') { if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1); }
+  // driver select: the roster is a grid, and every direction moves through it, picking as it goes; confirm goes to weapons
+  if (screen === 'drivers') {
+    if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1);
+    if (n.up || n.down) return rosterRow(n.down ? 1 : -1);
+    if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
+  }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
   if (screen === 'title' && (n.ok || n.start) && !focused) return $('tStart').onclick();
   if (n.left) move(-1, 0); if (n.right) move(1, 0); if (n.up) move(0, -1); if (n.down) move(0, 1);
@@ -365,10 +370,18 @@ function unlockInspector() {
 }
 $('dPrev').onclick = () => pickDriver(st.driver - 1); $('dNext').onclick = () => pickDriver(st.driver + 1);
 $('dGo').onclick = () => { st.picks = st.picksFor?.[ROSTER[st.driver].id] || []; go('loadout'); };
+// up/down in the roster: the button in the next row whose centre is nearest, by where they actually sit on screen
+function rosterRow(dir) {
+  const btns = [...$('rosterBar').children].slice(0, ROSTER.length), cur = btns[st.driver]?.getBoundingClientRect(); if (!cur) return;
+  const cx = cur.left + cur.width / 2, rows = [...new Set(btns.map(b => Math.round(b.getBoundingClientRect().top)))].sort((a, b) => a - b);
+  const ri = rows.indexOf(Math.round(cur.top)), want = rows[ri + dir]; if (want === undefined) return;
+  let best = -1, bd = 1e9; btns.forEach((b, i) => { const r = b.getBoundingClientRect(); if (Math.round(r.top) !== want) return; const d = Math.abs(r.left + r.width / 2 - cx); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) pickDriver(best);
+}
 function pickDriver(i, quiet) {
   st.driver = (i + ROSTER.length) % ROSTER.length; const c = ROSTER[st.driver];
   if (!quiet) sfx.click();
-  [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); b.classList.toggle('champ', !!ROSTER[k] && champs.has(ROSTER[k].id)); });
+  [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); if (k === st.driver && screen === 'drivers') setFocus(b); b.classList.toggle('champ', !!ROSTER[k] && champs.has(ROSTER[k].id)); });
   const permitNo = String(4170 + st.driver * 313).padStart(5, '0');
   $('permit').innerHTML = `<div class="hd"><span>COUNTY MOBILE FOOD VENDOR PERMIT</span><span>No. ${permitNo}</span></div>
     <img class="photo" alt="" src="${portraitURL(c.id)}"><span class="approved">Approved-ish</span>
