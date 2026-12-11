@@ -1,6 +1,7 @@
 // GLAZE DAZE DONUTS: a lifted, two-tone '60s split-window bus on big mag wheels, a giant strawberry
 // donut on the roof rack, and a HOT NOW neon sign that never, ever turns off. Balanced, bouncy.
 import * as THREE from 'three';
+import { Box, Cyl } from '../shape.js';
 import { V, vehicle, livery, letter, arcText, menuBoard, arch, ux, toon, chrome, paint, addOutline, panelBox, om,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -78,25 +79,25 @@ export function buildGlaze({ spots = true } = {}) {
   // HOT NOW neon sign: glass, glows, breaks
   const neon = new THREE.Group(); neon.position.set(-1.12, 1.15, .95);
   const neonT = paint(256, 96, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff2050'; g.shadowBlur = 16; letter(g, 'HOT NOW', w / 2, h / 2, 46, '#ff8ab0', null, { font: '"Arial Rounded MT Bold", Rubik, sans-serif', weight: 700 }); });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(.04, .34, .9), [new THREE.MeshBasicMaterial({ map: neonT, color: new THREE.Color(2.2, 2.2, 2.2) }), toon('#111'), toon('#111'), toon('#111'), toon('#111'), toon('#111')]);
+  const sign = new THREE.Mesh(new Box(.04, .34, .9), [new THREE.MeshBasicMaterial({ map: neonT, color: new THREE.Color(2.2, 2.2, 2.2) }), toon('#111'), toon('#111'), toon('#111'), toon('#111'), toon('#111')]);
   sign.rotation.y = Math.PI; neon.add(sign);
   part('neon', 'HOT NOW sign', neon, { hp: 10, mass: 4, glass: true });
   // roof rack with stacked pink donut boxes and THE DONUT
   const rack = new THREE.Group(); rack.position.set(0, 1.55, -.9);
-  for (const x of [-.95, .95]) rack.add(om(new THREE.BoxGeometry(.05, .05, 2.6), chrome(), x, 0, 0, 0));
-  for (let i = 0; i < 5; i++) rack.add(om(new THREE.BoxGeometry(1.95, .04, .04), chrome(), 0, 0, -1.2 + i * .6, 0));
+  for (const x of [-.95, .95]) rack.add(om(new Box(.05, .05, 2.6), chrome(), x, 0, 0, 0));
+  for (let i = 0; i < 5; i++) rack.add(om(new Box(1.95, .04, .04), chrome(), 0, 0, -1.2 + i * .6, 0));
   const boxT = paint(256, 128, (g, w, h) => { g.fillStyle = '#ffd6e4'; g.fillRect(0, 0, w, h); g.strokeStyle = HOT; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); letter(g, 'GLAZE DAZE', w / 2, h / 2, 30, HOT, null); });
-  for (const [x, z, y] of [[.55, -.85, .14], [.55, -.85, .4], [-.5, .85, .14]]) rack.add(om(new THREE.BoxGeometry(.7, .26, .7), toon('#fff', { map: boxT }), x, y, z, .012));
+  for (const [x, z, y] of [[.55, -.85, .14], [.55, -.85, .4], [-.5, .85, .14]]) rack.add(om(new Box(.7, .26, .7), toon('#fff', { map: boxT }), x, y, z, .012));
   part('rack', 'Roof rack', rack, { hp: 35, mass: 30 });
   const donut = new THREE.Group(); donut.position.set(-.1, 2.55, -.35); donut.rotation.y = Math.PI / 2;
   donut.add(om(new THREE.TorusGeometry(.72, .34, 16, 32), toon('#d89a50'), 0, 0, 0, .02));
   const icing = new THREE.Mesh(new THREE.TorusGeometry(.72, .35, 14, 32, Math.PI * 2).scale(1, 1, .6), toon(HOT)); icing.position.z = .1; donut.add(icing);
-  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + i, r = .72 + Math.sin(i * 3.7) * .24; const s = new THREE.Mesh(new THREE.BoxGeometry(.04, .14, .04), toon(['#fff', '#5ac8ff', SUN, '#7ae05a'][i % 4])); s.position.set(Math.cos(a) * r, Math.sin(a) * r, .33); s.rotation.z = i * 1.3; donut.add(s); }
+  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + i, r = .72 + Math.sin(i * 3.7) * .24; const s = new THREE.Mesh(new Box(.04, .14, .04), toon(['#fff', '#5ac8ff', SUN, '#7ae05a'][i % 4])); s.position.set(Math.cos(a) * r, Math.sin(a) * r, .33); s.rotation.z = i * 1.3; donut.add(s); }
   posts(donut, [[-.4, 0], [.4, 0]], .7, toon('#555'));
   part('donut', 'Giant donut', donut, { hp: 60, mass: 55, pivot: V(-.1, 1.6, -.35), swing: { axis: 'z', angle: .4 } });
   // spare tyre on the back and a surfboard-sized coffee stirrer on the side (because why not)
   const spare = new THREE.Group(); spare.position.set(0, .7, -2.55);
-  spare.add(om(new THREE.CylinderGeometry(.42, .42, .26, 22).rotateX(Math.PI / 2), toon('#1c1c1c'))); spare.add(om(new THREE.CylinderGeometry(.24, .24, .28, 16).rotateX(Math.PI / 2), toon(TEAL), 0, 0, 0, 0));
+  spare.add(om(new Cyl(.42, .42, .26, 22).rotateX(Math.PI / 2), toon('#1c1c1c'))); spare.add(om(new Cyl(.24, .24, .28, 16).rotateX(Math.PI / 2), toon(TEAL), 0, 0, 0, 0));
   part('spare', 'Spare tyre', spare, { hp: 30, mass: 20 });
   const tank = new THREE.Group(); tank.position.set(.7, -.25, -2.15);
   tank.add(om(new THREE.CapsuleGeometry(.15, .35, 6, 14).rotateX(Math.PI / 2), toon('#f4f1ea')));

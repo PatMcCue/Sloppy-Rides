@@ -2,6 +2,7 @@
 // HORN OK PLEASE on the tailgate, eyes on the nose, marigolds along the roof, strings of chillies, and a
 // five-high steel tiffin tower lashed to the bed. Fastest thing in the lot. Folds like a samosa.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -42,27 +43,27 @@ export function buildCurry({ spots = true } = {}) {
   // ---------- tiffin tower: five steel canisters, a carry handle, a lid knob ----------
   const tif = new THREE.Group(); tif.position.set(0, .4, -.7);
   const steel = new THREE.MeshStandardMaterial({ color: '#d8dce2', metalness: .9, roughness: .25 });
-  for (let k = 0; k < 5; k++) { tif.add(om(new THREE.CylinderGeometry(.52, .5, .34, 22), steel, 0, .17 + k * .36, 0, .015)); tif.add(om(new THREE.TorusGeometry(.52, .025, 6, 22).rotateX(Math.PI / 2), steel, 0, .34 + k * .36, 0, 0)); }
-  for (const s of [-1, 1]) tif.add(om(new THREE.BoxGeometry(.05, 2.1, .08), steel, s * .58, 1.0, 0, .01));
-  tif.add(om(new THREE.TorusGeometry(.58, .045, 6, 20, Math.PI), steel, 0, 2.05, 0, .01), om(new THREE.SphereGeometry(.09, 10, 8), steel, 0, 1.92, 0, 0));
+  for (let k = 0; k < 5; k++) { tif.add(om(new Cyl(.52, .5, .34, 22), steel, 0, .17 + k * .36, 0, .015)); tif.add(om(new THREE.TorusGeometry(.52, .025, 6, 22).rotateX(Math.PI / 2), steel, 0, .34 + k * .36, 0, 0)); }
+  for (const s of [-1, 1]) tif.add(om(new Box(.05, 2.1, .08), steel, s * .58, 1.0, 0, .01));
+  tif.add(om(new THREE.TorusGeometry(.58, .045, 6, 20, Math.PI), steel, 0, 2.05, 0, .01), om(new Ball(.09, 10, 8), steel, 0, 1.92, 0, 0));
   part('tiffin', 'Tiffin tower', tif, { hp: 30, mass: 25, pivot: V(0, .4, -1.2), swing: { axis: 'x', angle: -.35 } });
   // a pressure cooker next to it, whistle and all
   const pc = new THREE.Group(); pc.position.set(.55, .4, -1.75);
-  pc.add(om(new THREE.CylinderGeometry(.24, .24, .4, 16), steel, 0, .2, 0, .01), om(new THREE.BoxGeometry(.55, .06, .1), toon(BLACK), .2, .42, 0, 0), om(new THREE.CylinderGeometry(.04, .05, .14, 8), toon(BLACK), 0, .5, 0, 0));
+  pc.add(om(new Cyl(.24, .24, .4, 16), steel, 0, .2, 0, .01), om(new Box(.55, .06, .1), toon(BLACK), .2, .42, 0, 0), om(new Cyl(.04, .05, .14, 8), toon(BLACK), 0, .5, 0, 0));
   part('cooker', 'Pressure cooker', pc, { hp: 12, mass: 8, explosive: true });
   // marigold garland along the cab roof, chilli strings off the mirrors
   const gar = new THREE.Group(); gar.position.set(0, 1.35, 1.45);
   const mg = [toon(SAFF), toon('#ffc21a')];
-  for (let k = 0; k < 22; k++) { const t = k / 21, x = -.78 + t * 1.56, y = -Math.sin(t * Math.PI) * .18; gar.add(om(new THREE.SphereGeometry(.07, 7, 5), mg[k % 2], x, y, .64, 0)); }
-  for (let k = 0; k < 12; k++) { const t = k / 11; gar.add(om(new THREE.SphereGeometry(.065, 7, 5), mg[(k + 1) % 2], -.8, -t * .7, .55 - t * .1, 0), om(new THREE.SphereGeometry(.065, 7, 5), mg[k % 2], .8, -t * .7, .55 - t * .1, 0)); }
+  for (let k = 0; k < 22; k++) { const t = k / 21, x = -.78 + t * 1.56, y = -Math.sin(t * Math.PI) * .18; gar.add(om(new Ball(.07, 7, 5), mg[k % 2], x, y, .64, 0)); }
+  for (let k = 0; k < 12; k++) { const t = k / 11; gar.add(om(new Ball(.065, 7, 5), mg[(k + 1) % 2], -.8, -t * .7, .55 - t * .1, 0), om(new Ball(.065, 7, 5), mg[k % 2], .8, -t * .7, .55 - t * .1, 0)); }
   part('marigolds', 'Marigold garland', gar, { hp: 6, mass: 1, swing: { axis: 'z', angle: .5 } });
   const chil = new THREE.Group(); chil.position.set(0, .9, 2.2);
-  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) chil.add(om(new THREE.ConeGeometry(.04, .2, 5).rotateX(Math.PI), toon(k === 3 ? '#2a8a2a' : '#d81a1a'), s * .95, -k * .13, 0, 0)); // seven chillies and a lime, for luck
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) chil.add(om(new Cone(.04, .2, 5).rotateX(Math.PI), toon(k === 3 ? '#2a8a2a' : '#d81a1a'), s * .95, -k * .13, 0, 0)); // seven chillies and a lime, for luck
   part('chillies', 'Chilli strings', chil, { hp: 5, mass: 1, swing: { axis: 'x', angle: .9 } });
   // the roof sign
   const sg = new THREE.Group(); sg.position.set(0, 1.42, 1.25);
   const st = paint(512, 160, (g, w, h) => { g.fillStyle = '#2a1440'; g.fillRect(0, 0, w, h); g.fillStyle = SAFF; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); letter(g, 'CURRY UP!', w / 2, h * .45, 66, SAFF, PINK); letter(g, 'WE ARE ALREADY LATE', w / 2, h * .8, 20, CREAM, null); });
-  sg.add(om(new THREE.BoxGeometry(1.5, .45, .08), [toon('#2a1440'), toon('#2a1440'), toon('#2a1440'), toon('#2a1440'), toon('#fff', { map: st }), toon('#fff', { map: st })], 0, .32, 0, .02));
+  sg.add(om(new Box(1.5, .45, .08), [toon('#2a1440'), toon('#2a1440'), toon('#2a1440'), toon('#2a1440'), toon('#fff', { map: st }), toon('#fff', { map: st })], 0, .32, 0, .02));
   posts(sg, [[-.6, 0], [.6, 0]], .12, toon('#555'));
   part('sign', 'Roof sign', sg, { hp: 12, mass: 6, pivot: V(0, 1.42, 1.25), swing: { axis: 'x', angle: .7 } });
 

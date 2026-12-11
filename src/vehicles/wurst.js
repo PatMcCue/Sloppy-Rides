@@ -2,6 +2,7 @@
 // who used to drive it. Gold-leaf lettering, chrome bell, a light bar, a ladder on the roof, and on the
 // ladder a bratwurst the size of a canoe. The hose reel now dispenses mustard. Heavy, long, mean.
 import * as THREE from 'three';
+import { Box, Cyl } from '../shape.js';
 import { V, vehicle, livery, letter, arcText, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -65,21 +66,21 @@ export function buildWurst({ spots = true } = {}) {
 
   // light bar: red and white, really lights up
   const bar = new THREE.Group(); bar.position.set(0, 1.5, 2.6);
-  bar.add(om(new THREE.BoxGeometry(1.9, .14, .3), toon('#222')));
+  bar.add(om(new Box(1.9, .14, .3), toon('#222')));
   const lr = new THREE.MeshStandardMaterial({ color: '#ff2a1a', emissive: '#ff1a0a', emissiveIntensity: 2.6 }), lw = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff4e0', emissiveIntensity: 2 });
-  for (let k = 0; k < 6; k++) bar.add(om(new THREE.BoxGeometry(.28, .16, .26), k === 2 || k === 3 ? lw : lr, -.75 + k * .3, .1, 0, 0));
+  for (let k = 0; k < 6; k++) bar.add(om(new Box(.28, .16, .26), k === 2 || k === 3 ? lw : lr, -.75 + k * .3, .1, 0, 0));
   part('lightbar', 'Light bar', bar, { hp: 14, mass: 6, glass: true });
   // brass bell on the front
   const bell = new THREE.Group(); bell.position.set(.7, .6, 3.2);
   const brass = new THREE.MeshStandardMaterial({ color: '#d8a83a', metalness: .9, roughness: .3 });
-  bell.add(om(new THREE.CylinderGeometry(.08, .2, .28, 16, 1, true), brass, 0, 0, 0, .01)); bell.add(om(new THREE.TorusGeometry(.2, .02, 6, 16).rotateX(Math.PI / 2), brass, 0, -.14, 0, 0));
-  bell.add(om(new THREE.BoxGeometry(.05, .3, .05), brass, 0, .2, 0, 0));
+  bell.add(om(new Cyl(.08, .2, .28, 16, 1, true), brass, 0, 0, 0, .01)); bell.add(om(new THREE.TorusGeometry(.2, .02, 6, 16).rotateX(Math.PI / 2), brass, 0, -.14, 0, 0));
+  bell.add(om(new Box(.05, .3, .05), brass, 0, .2, 0, 0));
   part('bell', 'Brass bell', bell, { hp: 10, mass: 6, swing: { axis: 'x', angle: .9 } });
   // ladder along the roof, with the bratwurst strapped to it
   const rack = new THREE.Group(); rack.position.set(0, 1.45, -.9);
   const al = toon('#c8ccd0');
-  for (const s of [-.5, .5]) rack.add(om(new THREE.BoxGeometry(.08, .1, 5.2), al, s, 0, 0, .01));
-  for (let k = 0; k < 13; k++) rack.add(om(new THREE.BoxGeometry(1, .05, .05), al, 0, 0, -2.4 + k * .4, 0));
+  for (const s of [-.5, .5]) rack.add(om(new Box(.08, .1, 5.2), al, s, 0, 0, .01));
+  for (let k = 0; k < 13; k++) rack.add(om(new Box(1, .05, .05), al, 0, 0, -2.4 + k * .4, 0));
   const skin = paint(512, 128, (g, w, h) => { g.fillStyle = '#9a4a2a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(60,20,10,${.3 + Math.random() * .3})`; g.lineWidth = 3 + Math.random() * 3; const x = Math.random() * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 30, h); g.stroke(); } for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(255,200,150,.18)'; g.fillRect(Math.random() * w, Math.random() * h, 8, 2); } });
   const brat = om(new THREE.CapsuleGeometry(.48, 3.6, 8, 18).rotateX(Math.PI / 2), toon('#fff', { map: skin }), 0, .55, 0, .03); rack.add(brat);
   // a mustard zigzag along the top
@@ -90,8 +91,8 @@ export function buildWurst({ spots = true } = {}) {
   part('brat', 'Giant bratwurst', rack, { hp: 70, mass: 70, pivot: V(0, 1.1, -.9), swing: { axis: 'x', angle: -.3 } });
   // hose reel (mustard now) on the side
   const reel = new THREE.Group(); reel.position.set(-1.22, .55, -2.4);
-  reel.add(om(new THREE.CylinderGeometry(.42, .42, .08, 20).rotateZ(Math.PI / 2), toon('#c8ccd0'), .1, 0, 0, .01)); reel.add(om(new THREE.CylinderGeometry(.42, .42, .08, 20).rotateZ(Math.PI / 2), toon('#c8ccd0'), -.2, 0, 0, .01));
-  reel.add(om(new THREE.CylinderGeometry(.34, .34, .26, 20).rotateZ(Math.PI / 2), toon(MUSTARD), -.05, 0, 0, .01));
+  reel.add(om(new Cyl(.42, .42, .08, 20).rotateZ(Math.PI / 2), toon('#c8ccd0'), .1, 0, 0, .01)); reel.add(om(new Cyl(.42, .42, .08, 20).rotateZ(Math.PI / 2), toon('#c8ccd0'), -.2, 0, 0, .01));
+  reel.add(om(new Cyl(.34, .34, .26, 20).rotateZ(Math.PI / 2), toon(MUSTARD), -.05, 0, 0, .01));
   part('reel', 'Mustard reel', reel, { hp: 20, mass: 14 });
   // propane for the grill
   const tank = new THREE.Group(); tank.position.set(1.24, .05, -2.5);

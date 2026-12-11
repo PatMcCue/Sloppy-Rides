@@ -1,6 +1,7 @@
 // MISTER SPRINKLES: a pastel ice cream van with a dripping-icing paint job, a giant soft-serve on
 // the roof and a chime speaker that plays one song, badly, forever. Light, quick, fragile.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, arcText, menuBoard, arch, ux, toon, chrome, paint, addOutline, panelBox, om,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -89,26 +90,26 @@ export function buildSprinkles({ spots = true } = {}) {
   // giant soft-serve: the van's crown and its weakest point
   const cone = new THREE.Group(); cone.position.set(0, 2.25, -.9);
   const waffle = paint(256, 256, (g, w, h) => { g.fillStyle = '#e8a85a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b87830'; g.lineWidth = 5; for (let i = -h; i < w + h; i += 28) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i + h, 0); g.lineTo(i, h); g.stroke(); } });
-  cone.add(om(new THREE.ConeGeometry(.55, 1.4, 24).rotateX(Math.PI), toon('#fff', { map: waffle }), 0, 0, 0));
+  cone.add(om(new Cone(.55, 1.4, 24).rotateX(Math.PI), toon('#fff', { map: waffle }), 0, 0, 0));
   const swirl = toon('#fff8ec');
   [[.62, .78], [.52, 1.08], [.4, 1.34], [.27, 1.56], [.14, 1.72]].forEach(([r, y], i) => { const t = om(new THREE.TorusGeometry(r, .2 - i * .025, 12, 28).rotateX(Math.PI / 2), i % 2 ? toon('#fbe0c8') : swirl, 0, y, 0, .015); t.rotation.z = i * .3; cone.add(t); });
-  cone.add(om(new THREE.SphereGeometry(.16, 14, 12), toon(BERRY), 0, 1.92, 0));
-  const stem = om(new THREE.CylinderGeometry(.015, .015, .25), toon('#3a7a2a'), .05, 2.1, 0, 0); stem.rotation.z = -.4; cone.add(stem);
-  for (let i = 0; i < 40; i++) { const a = Math.random() * 7, y = .8 + Math.random() * .9, r = .62 - (y - .8) * .5; const sp = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .1), toon(['#ff5a7a', '#5ac8ff', '#ffe14a', '#7ae05a'][i % 4])); sp.position.set(Math.cos(a) * r, y + .1, Math.sin(a) * r); sp.rotation.set(Math.random() * 3, Math.random() * 3, 0); cone.add(sp); }
+  cone.add(om(new Ball(.16, 14, 12), toon(BERRY), 0, 1.92, 0));
+  const stem = om(new Cyl(.015, .015, .25), toon('#3a7a2a'), .05, 2.1, 0, 0); stem.rotation.z = -.4; cone.add(stem);
+  for (let i = 0; i < 40; i++) { const a = Math.random() * 7, y = .8 + Math.random() * .9, r = .62 - (y - .8) * .5; const sp = new THREE.Mesh(new Box(.03, .03, .1), toon(['#ff5a7a', '#5ac8ff', '#ffe14a', '#7ae05a'][i % 4])); sp.position.set(Math.cos(a) * r, y + .1, Math.sin(a) * r); sp.rotation.set(Math.random() * 3, Math.random() * 3, 0); cone.add(sp); }
   posts(cone, [[0, 0]], .7);
   part('cone', 'Giant soft-serve', cone, { hp: 60, mass: 50, pivot: V(0, 1.55, -.9), swing: { axis: 'x', angle: -.4 } });
 
   // chime speaker horn on the cab roof
   const horn = new THREE.Group(); horn.position.set(0, 1.0, 1.75);
-  horn.add(om(new THREE.BoxGeometry(.3, .2, .3), toon('#d8dde2'), 0, 0, 0));
-  for (const s of [1, -1]) { const bell = om(new THREE.CylinderGeometry(.08, .24, .42, 16, 1, true).rotateZ(s * Math.PI / 2), toon('#e8ecf0', { side: THREE.DoubleSide }), s * .3, .08, 0, .012); horn.add(bell); }
+  horn.add(om(new Box(.3, .2, .3), toon('#d8dde2'), 0, 0, 0));
+  for (const s of [1, -1]) { const bell = om(new Cyl(.08, .24, .42, 16, 1, true).rotateZ(s * Math.PI / 2), toon('#e8ecf0', { side: THREE.DoubleSide }), s * .3, .08, 0, .012); horn.add(bell); }
   part('horn', 'Chime speaker', horn, { hp: 18, mass: 6 });
   // roof freezer vents and a cooler on the back
   const vent = new THREE.Group(); vent.position.set(.5, 1.6, -2.1);
-  vent.add(om(new THREE.BoxGeometry(.8, .3, .7), toon('#e8f4ff'))); for (let i = 0; i < 5; i++) vent.add(om(new THREE.BoxGeometry(.78, .03, .04), chrome(), 0, .17, -.28 + i * .14, 0));
+  vent.add(om(new Box(.8, .3, .7), toon('#e8f4ff'))); for (let i = 0; i < 5; i++) vent.add(om(new Box(.78, .03, .04), chrome(), 0, .17, -.28 + i * .14, 0));
   part('freezer', 'Freezer unit', vent, { hp: 35, mass: 30 });
   const cooler = new THREE.Group(); cooler.position.set(-.55, .1, -2.75);
-  cooler.add(om(new THREE.BoxGeometry(.7, .5, .35), toon('#5ac8ff'))); cooler.add(om(new THREE.BoxGeometry(.72, .1, .37), toon('#fff'), 0, .28, 0, .01));
+  cooler.add(om(new Box(.7, .5, .35), toon('#5ac8ff'))); cooler.add(om(new Box(.72, .1, .37), toon('#fff'), 0, .28, 0, .01));
   part('cooler', 'Cooler', cooler, { hp: 20, mass: 12 });
   // propane for the freezer: explosive like everyone's
   const tank = new THREE.Group(); tank.position.set(.6, .15, -2.78);

@@ -1,5 +1,6 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import * as THREE from 'three';
+import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
@@ -119,7 +120,7 @@ export class Game {
   // a wedge you can drive up: length along local +z rising to height h at the far end
   ramp(x, z, yaw, len, wid, h, mat) {
     const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .4;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(wid, t, L), mat); m.castShadow = m.receiveShadow = true;
+    const m = new THREE.Mesh(new Box(wid, t, L), mat); m.castShadow = m.receiveShadow = true;
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; this.S.add(g);
     m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); g.add(m);
     g.updateMatrixWorld(); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());

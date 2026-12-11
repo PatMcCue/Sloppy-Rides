@@ -2,6 +2,7 @@
 // anyone can remember, with a nine-foot fiberglass pickle bolted to the roof. Heavy, slow to turn,
 // sloshes when it brakes. Everything about it smells like garlic.
 import * as THREE from 'three';
+import { Box, Cyl, Ball } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -91,30 +92,30 @@ export function buildDill({ spots = true } = {}) {
   const body = om(new THREE.CapsuleGeometry(.62, 2.6, 8, 20).rotateX(Math.PI / 2), toon('#fff', { map: skin }), 0, 0, 0, .025); body.scale.set(1, .92, 1); pk.add(body);
   body.rotation.y = .03; // not quite straight. no pickle is.
   const wart = toon('#6f9a3a');
-  for (let i = 0; i < 46; i++) { const z = -1.5 + Math.random() * 3, a = Math.random() * Math.PI * 2, rr = .6 * (Math.abs(z) > 1.25 ? Math.cos((Math.abs(z) - 1.25) * 2.2) : 1); pk.add(om(new THREE.SphereGeometry(.06 + Math.random() * .04, 6, 5), wart, Math.cos(a) * rr, Math.sin(a) * rr * .92, z, 0)); }
+  for (let i = 0; i < 46; i++) { const z = -1.5 + Math.random() * 3, a = Math.random() * Math.PI * 2, rr = .6 * (Math.abs(z) > 1.25 ? Math.cos((Math.abs(z) - 1.25) * 2.2) : 1); pk.add(om(new Ball(.06 + Math.random() * .04, 6, 5), wart, Math.cos(a) * rr, Math.sin(a) * rr * .92, z, 0)); }
   // face at the front end: googly eyes, a grin, one raised eyebrow
   for (const s of [1, -1]) {
-    const eye = om(new THREE.SphereGeometry(.2, 14, 10), toon('#fff'), s * .26, .32, 1.62, .015); eye.scale.z = .5; pk.add(eye);
-    pk.add(om(new THREE.SphereGeometry(.09, 10, 8), toon('#111'), s * .26 + .04, .3, 1.73, 0));
-    const brow = om(new THREE.BoxGeometry(.24, .05, .05), toon(INK), s * .26, .56 + (s > 0 ? .06 : 0), 1.6, 0); brow.rotation.z = s * (s > 0 ? -.3 : .1); pk.add(brow);
+    const eye = om(new Ball(.2, 14, 10), toon('#fff'), s * .26, .32, 1.62, .015); eye.scale.z = .5; pk.add(eye);
+    pk.add(om(new Ball(.09, 10, 8), toon('#111'), s * .26 + .04, .3, 1.73, 0));
+    const brow = om(new Box(.24, .05, .05), toon(INK), s * .26, .56 + (s > 0 ? .06 : 0), 1.6, 0); brow.rotation.z = s * (s > 0 ? -.3 : .1); pk.add(brow);
   }
   const grin = new THREE.Mesh(new THREE.TorusGeometry(.2, .03, 6, 16, Math.PI), toon(INK)); grin.position.set(0, .05, 1.82); grin.rotation.set(-.3, 0, Math.PI); pk.add(grin);
   // a fork stuck in its back, for scale
   const fork = new THREE.Group(); fork.position.set(.1, .5, -1); fork.rotation.set(-.5, 0, .25);
-  fork.add(om(new THREE.BoxGeometry(.12, 1.2, .04), chrome(), 0, .6, 0, .01)); for (const x of [-.12, -.04, .04, .12]) fork.add(om(new THREE.BoxGeometry(.03, .4, .03), chrome(), x, 1.38, 0, 0));
-  fork.add(om(new THREE.BoxGeometry(.34, .06, .04), chrome(), 0, 1.2, 0, 0)); pk.add(fork);
+  fork.add(om(new Box(.12, 1.2, .04), chrome(), 0, .6, 0, .01)); for (const x of [-.12, -.04, .04, .12]) fork.add(om(new Box(.03, .4, .03), chrome(), x, 1.38, 0, 0));
+  fork.add(om(new Box(.34, .06, .04), chrome(), 0, 1.2, 0, 0)); pk.add(fork);
   posts(pk, [[-.4, -1.2], [.4, -1.2], [-.4, 1.0], [.4, 1.0]], .55);
   part('pickle', 'Giant pickle', pk, { hp: 80, mass: 90, pivot: V(0, 2.2, -.6), swing: { axis: 'x', angle: .35 } });
 
   // ---------- brine barrels on the rear rack, and a garlic braid ----------
   const rack = new THREE.Group(); rack.position.set(0, -.05, -3.2);
-  rack.add(om(new THREE.BoxGeometry(2.1, .08, .7), toon('#3a3a3a'), 0, 0, 0, .01));
+  rack.add(om(new Box(2.1, .08, .7), toon('#3a3a3a'), 0, 0, 0, .01));
   const stave = paint(256, 128, (g, w, h) => { g.fillStyle = OAK; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 22) { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, 0, 2, h); } g.fillStyle = '#2a2a2a'; g.fillRect(0, h * .15, w, 8); g.fillRect(0, h * .8, w, 8); letter(g, 'DILL', w / 2, h * .5, 34, CREAM, null); });
-  for (const x of [-.62, .62]) { const b = om(new THREE.CylinderGeometry(.3, .3, .8, 16), toon('#fff', { map: stave }), x, .45, 0); rack.add(b); }
+  for (const x of [-.62, .62]) { const b = om(new Cyl(.3, .3, .8, 16), toon('#fff', { map: stave }), x, .45, 0); rack.add(b); }
   part('barrels', 'Brine barrels', rack, { hp: 40, mass: 70 });
   const braid = new THREE.Group(); braid.position.set(1.17, 1.6, -1.6);
-  for (let i = 0; i < 7; i++) braid.add(om(new THREE.SphereGeometry(.09, 8, 6), toon('#f2ead8'), 0, -i * .14, Math.sin(i) * .03, .01));
-  braid.add(om(new THREE.CylinderGeometry(.015, .015, 1.1), toon('#c9b07a'), 0, -.45, 0, 0));
+  for (let i = 0; i < 7; i++) braid.add(om(new Ball(.09, 8, 6), toon('#f2ead8'), 0, -i * .14, Math.sin(i) * .03, .01));
+  braid.add(om(new Cyl(.015, .015, 1.1), toon('#c9b07a'), 0, -.45, 0, 0));
   part('garlic', 'Garlic braid', braid, { hp: 6, mass: 1, pivot: V(1.17, 1.65, -1.6), swing: { axis: 'z', angle: -.7 } });
   // serving hatch awning (green and cream)
   const stripes = paint(128, 256, (g, w, h) => { for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? CREAM : DILL; g.fillRect(0, i * h / 10, w, h / 10 + 1); } });

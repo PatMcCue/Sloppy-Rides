@@ -2,6 +2,7 @@
 // same shape ({root, panels, parts, wheels, lights, fireAt}) can replace it, including a .glb
 // loaded with GLTFLoader whose nodes follow the naming in MODELS.md.
 import * as THREE from 'three';
+import { Box, Cyl, tyreGeometry } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
 import { menuBoard } from './vkit.js';
@@ -105,7 +106,7 @@ export function buildElJefe({ spots = true } = {}) {
   const glassMat = new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, envMapIntensity: 1.4 });
 
   // windshield (cracks, then shatters)
-  const ws = new THREE.Mesh(new THREE.BoxGeometry(2.0, .5, .04), glassMat.clone()); ws.position.set(0, .58, 2.715); ws.rotation.x = -.08;
+  const ws = new THREE.Mesh(new Box(2.0, .5, .04), glassMat.clone()); ws.position.set(0, .58, 2.715); ws.rotation.x = -.08;
   part('windshield', 'Windshield', ws, { hp: 22, mass: 8, glass: true });
 
   // cab doors: swing open on their front hinge before they rip off
@@ -122,34 +123,34 @@ export function buildElJefe({ spots = true } = {}) {
 
   // bumpers: hang off one end when loose
   for (const [nm, lb, z] of [['bumperF', 'Front bumper', 3.5], ['bumperR', 'Rear bumper', -2.8]]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, .22, .24), chrome()); b.position.set(0, -.35, z); b.castShadow = true; addOutline(b);
+    const b = new THREE.Mesh(new Box(2.4, .22, .24), chrome()); b.position.set(0, -.35, z); b.castShadow = true; addOutline(b);
     part(nm, lb, b, { hp: 45, mass: 25, pivot: new THREE.Vector3(1.1, -.35, z), swing: { axis: 'z', angle: .45 } });
   }
   // grill with chrome bars
   const grill = new THREE.Group(); grill.position.set(0, -.04, 3.46);
-  grill.add(new THREE.Mesh(new THREE.BoxGeometry(1.15, .46, .04), toon('#111')));
-  for (let i = 0; i < 5; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, .035, .05), chrome()); bar.position.y = -.18 + i * .09; grill.add(bar); }
+  grill.add(new THREE.Mesh(new Box(1.15, .46, .04), toon('#111')));
+  for (let i = 0; i < 5; i++) { const bar = new THREE.Mesh(new Box(1.1, .035, .05), chrome()); bar.position.y = -.18 + i * .09; grill.add(bar); }
   part('grill', 'Grill', grill, { hp: 35, mass: 12 });
 
   // headlights: real spotlights that go dark when smashed
   for (const s of [1, -1]) {
     const h = new THREE.Group(); h.position.set(s * .82, .05, 3.46);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .06, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 }));
+    const lens = new THREE.Mesh(new Cyl(.15, .15, .06, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 }));
     const ringM = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 8, 20), chrome()); h.add(lens, ringM);
     let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); lights.push(L); }
     part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
   }
   // taillights
   for (const s of [1, -1]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(.26, .36, .05), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1a1a', emissiveIntensity: 2 }));
+    const t = new THREE.Mesh(new Box(.26, .36, .05), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1a1a', emissiveIntensity: 2 }));
     t.position.set(s * .95, -.1, -2.73);
     part(s > 0 ? 'tailL' : 'tailR', s > 0 ? 'Left taillight' : 'Right taillight', t, { hp: 10, mass: 2, glass: true });
   }
   // side mirrors
   for (const s of [1, -1]) {
     const m = new THREE.Group(); m.position.set(s * 1.13, .62, 2.55);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .32).rotateZ(Math.PI / 2), chrome()); arm.position.x = s * .16;
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(.06, .32, .2), toon('#111')); glass.position.x = s * .34; m.add(arm, glass);
+    const arm = new THREE.Mesh(new Cyl(.025, .025, .32).rotateZ(Math.PI / 2), chrome()); arm.position.x = s * .16;
+    const glass = new THREE.Mesh(new Box(.06, .32, .2), toon('#111')); glass.position.x = s * .34; m.add(arm, glass);
     part(s > 0 ? 'mirrorL' : 'mirrorR', s > 0 ? 'Left mirror' : 'Right mirror', m, { hp: 10, mass: 4 });
   }
 
@@ -164,11 +165,11 @@ export function buildElJefe({ spots = true } = {}) {
   awn.position.set(-1.16, 1.28, -.5); awn.rotation.z = .35; awn.castShadow = true;
   part('awning', 'Awning', awn, { hp: 25, mass: 15, swing: { axis: 'z', angle: .95 } });
   const counter = new THREE.Group(); counter.position.set(-1.31, .26, -.5);
-  counter.add(new THREE.Mesh(new THREE.BoxGeometry(.32, .05, 2.0), chrome()));
+  counter.add(new THREE.Mesh(new Box(.32, .05, 2.0), chrome()));
   [['#c0392b', -.6], ['#2e8b3a', -.45], ['#c0392b', .5], ['#f39c12', .65]].forEach(([c, z]) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .2, 10), toon(c)); b.position.set(0, .12, z); counter.add(b);
+    const b = new THREE.Mesh(new Cyl(.04, .045, .2, 10), toon(c)); b.position.set(0, .12, z); counter.add(b);
   });
-  const napkin = new THREE.Mesh(new THREE.BoxGeometry(.14, .16, .1), chrome()); napkin.position.set(0, .1, 0); counter.add(napkin);
+  const napkin = new THREE.Mesh(new Box(.14, .16, .1), chrome()); napkin.position.set(0, .1, 0); counter.add(napkin);
   part('counter', 'Counter', counter, { hp: 30, mass: 10, pivot: new THREE.Vector3(-1.16, .26, -.5), swing: { axis: 'z', angle: .5 } });
 
   // THE TACO. Big, heavy, the best thing to knock off.
@@ -177,48 +178,48 @@ export function buildElJefe({ spots = true } = {}) {
     g.fillStyle = '#f2b84b'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${150 + Math.random() * 40},${90 + Math.random() * 30},20,${.25 + Math.random() * .4})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, 0, 7); g.fill(); }
   });
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(.78, .78, 2.5, 28, 1, true, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), toon('#fff', { map: shellTex, side: THREE.DoubleSide }));
+  const shell = new THREE.Mesh(new Cyl(.78, .78, 2.5, 28, 1, true, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), toon('#fff', { map: shellTex, side: THREE.DoubleSide }));
   shell.castShadow = true; taco.add(shell);
-  const meat = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 2.3, 20, 1, false, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), toon('#7a3d1c')); meat.position.y = .12; taco.add(meat);
+  const meat = new THREE.Mesh(new Cyl(.6, .6, 2.3, 20, 1, false, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), toon('#7a3d1c')); meat.position.y = .12; taco.add(meat);
   const lettuce = toon('#57c13b'), tomato = toon('#e8392b'), cheese = toon('#ffd84a');
   for (let i = 0; i < 26; i++) {
     const z = -1.15 + i * .092, l = new THREE.Mesh(new THREE.IcosahedronGeometry(.16 + Math.random() * .06, 0), lettuce); l.position.set((Math.random() - .5) * 1.05, .12 + Math.random() * .1, z); taco.add(l);
-    if (i % 3 === 0) { const t = new THREE.Mesh(new THREE.BoxGeometry(.18, .08, .18), tomato); t.position.set((Math.random() - .5) * .8, .24, z); t.rotation.y = Math.random(); taco.add(t); }
-    if (i % 2 === 0) { const c = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .3), cheese); c.position.set((Math.random() - .5) * .9, .26, z); c.rotation.y = Math.random() * 3; taco.add(c); }
+    if (i % 3 === 0) { const t = new THREE.Mesh(new Box(.18, .08, .18), tomato); t.position.set((Math.random() - .5) * .8, .24, z); t.rotation.y = Math.random(); taco.add(t); }
+    if (i % 2 === 0) { const c = new THREE.Mesh(new Box(.04, .04, .3), cheese); c.position.set((Math.random() - .5) * .9, .26, z); c.rotation.y = Math.random() * 3; taco.add(c); }
   }
-  for (const z of [-.9, .9]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .5), chrome()); post.position.set(0, -.72, z); taco.add(post); }
+  for (const z of [-.9, .9]) { const post = new THREE.Mesh(new Cyl(.06, .06, .5), chrome()); post.position.set(0, -.72, z); taco.add(post); }
   part('taco', 'Giant taco', taco, { hp: 70, mass: 70, pivot: new THREE.Vector3(0, 1.45, -.75), swing: { axis: 'x', angle: .35 } });
 
   // exhaust stack (puffs smoke), roof A/C unit, rear propane tanks (they explode), ladder, plate, mud flaps
   const ex = new THREE.Group(); ex.position.set(1.22, 1.05, 1.05);
-  ex.add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.7, 14), chrome()));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.11, .09, .14, 14), toon('#222')); cap.position.y = .88; ex.add(cap);
+  ex.add(new THREE.Mesh(new Cyl(.08, .08, 1.7, 14), chrome()));
+  const cap = new THREE.Mesh(new Cyl(.11, .09, .14, 14), toon('#222')); cap.position.y = .88; ex.add(cap);
   const exP = part('exhaust', 'Exhaust stack', ex, { hp: 30, mass: 10, pivot: new THREE.Vector3(1.2, .2, 1.05), swing: { axis: 'z', angle: -.6 } });
   const ac = new THREE.Group(); ac.position.set(.45, 1.63, -2.05);
-  const acBox = new THREE.Mesh(new THREE.BoxGeometry(1.0, .35, .8), toon('#d8dde2')); acBox.castShadow = true; addOutline(acBox); ac.add(acBox);
-  const fan = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .04, 20), toon('#333')); fan.position.y = .18; ac.add(fan);
+  const acBox = new THREE.Mesh(new Box(1.0, .35, .8), toon('#d8dde2')); acBox.castShadow = true; addOutline(acBox); ac.add(acBox);
+  const fan = new THREE.Mesh(new Cyl(.28, .28, .04, 20), toon('#333')); fan.position.y = .18; ac.add(fan);
   part('ac', 'Roof A/C', ac, { hp: 35, mass: 30 });
   for (const s of [1, -1]) {
     const tank = new THREE.Group(); tank.position.set(s * .62, .2, -2.92);
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(.17, .4, 6, 14), toon('#f4f1ea')); body.castShadow = true; addOutline(body); tank.add(body);
-    const valve = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .1), chrome()); valve.position.y = .4; tank.add(valve);
+    const valve = new THREE.Mesh(new Cyl(.05, .05, .1), chrome()); valve.position.y = .4; tank.add(valve);
     const band = new THREE.Mesh(new THREE.TorusGeometry(.175, .015, 6, 20).rotateX(Math.PI / 2), toon(RED)); tank.add(band);
     part(s > 0 ? 'propaneL' : 'propaneR', s > 0 ? 'Left propane tank' : 'Right propane tank', tank, { hp: 25, mass: 20, explosive: true });
   }
   const lad = new THREE.Group(); lad.position.set(0, .55, -2.76);
-  for (const x of [-.2, .2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.8), chrome()); r.position.x = x; lad.add(r); }
-  for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .4).rotateZ(Math.PI / 2), chrome()); r.position.y = -.75 + i * .3; lad.add(r); }
+  for (const x of [-.2, .2]) { const r = new THREE.Mesh(new Cyl(.025, .025, 1.8), chrome()); r.position.x = x; lad.add(r); }
+  for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new Cyl(.02, .02, .4).rotateZ(Math.PI / 2), chrome()); r.position.y = -.75 + i * .3; lad.add(r); }
   part('ladder', 'Ladder', lad, { hp: 20, mass: 8, pivot: new THREE.Vector3(.2, 1.45, -2.76), swing: { axis: 'z', angle: .5 } });
   const plateTex = paint(256, 128, (g, w, h) => {
     g.fillStyle = '#f6f1e2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1b3a8a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
     g.font = '900 64px "Arial Black", Impact, sans-serif'; g.fillStyle = '#1b3a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JEFE 01', w / 2, h / 2 + 6);
   });
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .02), [toon('#ccc'), toon('#ccc'), toon('#ccc'), toon('#ccc'), toon('#fff', { map: plateTex }), toon('#ccc')]);
+  const plate = new THREE.Mesh(new Box(.5, .25, .02), [toon('#ccc'), toon('#ccc'), toon('#ccc'), toon('#ccc'), toon('#fff', { map: plateTex }), toon('#ccc')]);
   plate.rotation.y = Math.PI; plate.position.set(0, -.12, -2.92);
   part('plate', 'License plate', plate, { hp: 8, mass: 1, pivot: new THREE.Vector3(0, -.02, -2.92), swing: { axis: 'x', angle: .6 } });
   for (const s of [1, -1]) {
     const flapTex = paint(64, 96, (g, w, h) => { g.fillStyle = '#151515'; g.fillRect(0, 0, w, h); g.fillStyle = RED; g.beginPath(); g.ellipse(w / 2, h / 2, 12, 30, .3, 0, 7); g.fill(); });
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(.04, .42, .38), toon('#fff', { map: flapTex })); flap.position.set(s * 1.06, -.7, -2.45);
+    const flap = new THREE.Mesh(new Box(.04, .42, .38), toon('#fff', { map: flapTex })); flap.position.set(s * 1.06, -.7, -2.45);
     part(s > 0 ? 'flapL' : 'flapR', s > 0 ? 'Left mud flap' : 'Right mud flap', flap, { hp: 8, mass: 2 });
   }
 
@@ -226,14 +227,14 @@ export function buildElJefe({ spots = true } = {}) {
   const tireMat = toon('#1c1c1c'), rimMat = toon('#8d939a');
   [[WX, WF], [-WX, WF], [WX, WR], [-WX, WR]].forEach(([x, z], i) => {
     const g = new THREE.Group(); root.add(g);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(.47, .47, .38, 28).rotateZ(Math.PI / 2), tireMat); tire.castShadow = true; addOutline(tire, .015); g.add(tire);
+    const tire = new THREE.Mesh(tyreGeometry(.47, .38), tireMat); tire.castShadow = true; addOutline(tire, .015); g.add(tire);
     for (let k = 0; k < 14; k++) { // chunky tread blocks
-      const tb = new THREE.Mesh(new THREE.BoxGeometry(.36, .05, .12), tireMat); const a = k / 14 * Math.PI * 2;
+      const tb = new THREE.Mesh(new Box(.3, .05, .12), tireMat); const a = k / 14 * Math.PI * 2;
       tb.position.set(0, Math.cos(a) * .47, Math.sin(a) * .47); tb.rotation.x = a; g.add(tb);
     }
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .4, 20).rotateZ(Math.PI / 2), rimMat); g.add(rim);
-    const hc = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.position.x = Math.sign(x) * .21;
-    for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(Math.sign(x) * .02, Math.cos(a) * .12, Math.sin(a) * .12); hc.add(nut); }
+    const rim = new THREE.Mesh(new Cyl(.27, .27, .4, 20).rotateZ(Math.PI / 2), rimMat); g.add(rim);
+    const hc = new THREE.Mesh(new Cyl(.22, .2, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.position.x = Math.sign(x) * .21;
+    for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new Cyl(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(Math.sign(x) * .02, Math.cos(a) * .12, Math.sin(a) * .12); hc.add(nut); }
     const hub = new THREE.Group(); hub.add(hc); g.add(hub);
     bake(hub); bake(g, { keep: [hub] });
     wheels.push({ group: g, pos: new THREE.Vector3(x, -.25, z), hubcap: hub, r: .47 });

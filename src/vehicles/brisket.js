@@ -1,6 +1,7 @@
 // BRISKET BILL'S: a rust-red '79 crew-cab with a black offset smoker welded to the flatbed, a steer
 // skull on the grille and a cord of hickory on the rack. Heavy, slow, built like a bank vault.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, addOutline, panelBox, om,
   windshield, rearWindow, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, wheelSet } from './vkit.js';
 
@@ -64,47 +65,47 @@ export function buildBrisket({ spots = true } = {}) {
 
   // grille with a steer skull bolted to it (the skull is its own part)
   const grille = new THREE.Group(); grille.position.set(0, .02, 3.86);
-  grille.add(om(new THREE.BoxGeometry(1.25, .55, .05), toon('#141414'), 0, 0, 0, 0));
-  for (let i = 0; i < 6; i++) grille.add(om(new THREE.BoxGeometry(.05, .5, .06), chrome(), -.55 + i * .22, 0, .01, 0));
+  grille.add(om(new Box(1.25, .55, .05), toon('#141414'), 0, 0, 0, 0));
+  for (let i = 0; i < 6; i++) grille.add(om(new Box(.05, .5, .06), chrome(), -.55 + i * .22, 0, .01, 0));
   part('grill', 'Grille', grille, { hp: 40, mass: 14 });
   const skull = new THREE.Group(); skull.position.set(0, .42, 3.95);
   const bone = toon('#e8e0cc');
-  skull.add(om(new THREE.SphereGeometry(.17, 12, 10).scale(1, 1.3, .7), bone));
-  for (const s of [1, -1]) { const h = om(new THREE.CylinderGeometry(.03, .065, .75, 8).rotateZ(s * 1.25), bone, s * .4, .12, 0, .012); skull.add(h); const tip = om(new THREE.ConeGeometry(.03, .2, 8).rotateZ(s * .2), toon('#3a2a1a'), s * .76, .3, 0, 0); skull.add(tip); }
-  for (const s of [1, -1]) skull.add(om(new THREE.SphereGeometry(.04), toon('#111'), s * .07, .04, .1, 0));
+  skull.add(om(new Ball(.17, 12, 10).scale(1, 1.3, .7), bone));
+  for (const s of [1, -1]) { const h = om(new Cyl(.03, .065, .75, 8).rotateZ(s * 1.25), bone, s * .4, .12, 0, .012); skull.add(h); const tip = om(new Cone(.03, .2, 8).rotateZ(s * .2), toon('#3a2a1a'), s * .76, .3, 0, 0); skull.add(tip); }
+  for (const s of [1, -1]) skull.add(om(new Ball(.04), toon('#111'), s * .07, .04, .1, 0));
   part('skull', 'Steer skull', skull, { hp: 20, mass: 8 });
   // bull bar
   const bar = new THREE.Group(); bar.position.set(0, -.1, 4.15);
-  for (const x of [-.65, .65]) bar.add(om(new THREE.CylinderGeometry(.05, .05, .9), toon('#2a2724'), x, .15, 0, .01));
-  bar.add(om(new THREE.CylinderGeometry(.05, .05, 1.5).rotateZ(Math.PI / 2), toon('#2a2724'), 0, .55, 0, .01));
+  for (const x of [-.65, .65]) bar.add(om(new Cyl(.05, .05, .9), toon('#2a2724'), x, .15, 0, .01));
+  bar.add(om(new Cyl(.05, .05, 1.5).rotateZ(Math.PI / 2), toon('#2a2724'), 0, .55, 0, .01));
   part('bullbar', 'Bull bar', bar, { hp: 60, mass: 30, pivot: V(.65, -.1, 4.15), swing: { axis: 'z', angle: .4 } });
 
   // ---------- the smoker: barrel, firebox, chimney, wood rack ----------
   const iron = new THREE.MeshStandardMaterial({ color: '#1f1d1c', metalness: .6, roughness: .55 });
   const smoker = new THREE.Group(); smoker.position.set(0, .82, -1.4);
-  smoker.add(om(new THREE.CylinderGeometry(.62, .62, 2.3, 24).rotateX(Math.PI / 2), iron, 0, 0, 0, .025));
+  smoker.add(om(new Cyl(.62, .62, 2.3, 24).rotateX(Math.PI / 2), iron, 0, 0, 0, .025));
   for (const z of [-1.15, 1.15]) { const c = om(new THREE.CircleGeometry(.62, 24), iron, 0, 0, z, 0); c.rotation.y = z > 0 ? 0 : Math.PI; smoker.add(c); }
-  const lid = om(new THREE.CylinderGeometry(.64, .64, 1.9, 24, 1, true, -Math.PI / 2 - .9, 1.8).rotateX(Math.PI / 2), iron, 0, .01, 0, .02); smoker.add(lid);
+  const lid = om(new Cyl(.64, .64, 1.9, 24, 1, true, -Math.PI / 2 - .9, 1.8).rotateX(Math.PI / 2), iron, 0, .01, 0, .02); smoker.add(lid);
   for (const z of [-.6, .6]) smoker.add(om(new THREE.TorusGeometry(.64, .03, 6, 24), toon('#2c2a28'), 0, 0, z, 0));
-  smoker.add(om(new THREE.CylinderGeometry(.03, .03, 1.4).rotateX(Math.PI / 2), chrome(), 0, .72, 0, 0)); // lid handle
-  for (const z of [-.6, .6]) smoker.add(om(new THREE.CylinderGeometry(.025, .025, .14), chrome(), 0, .66, z, 0));
-  const gauge = om(new THREE.CylinderGeometry(.09, .09, .04, 16).rotateZ(Math.PI / 2), toon('#f4efe4'), .63, .15, .5, .01); smoker.add(gauge);
-  for (const z of [-.6, .6]) smoker.add(om(new THREE.BoxGeometry(1, .35, .12), iron, 0, -.6, z, 0)); // cradle
+  smoker.add(om(new Cyl(.03, .03, 1.4).rotateX(Math.PI / 2), chrome(), 0, .72, 0, 0)); // lid handle
+  for (const z of [-.6, .6]) smoker.add(om(new Cyl(.025, .025, .14), chrome(), 0, .66, z, 0));
+  const gauge = om(new Cyl(.09, .09, .04, 16).rotateZ(Math.PI / 2), toon('#f4efe4'), .63, .15, .5, .01); smoker.add(gauge);
+  for (const z of [-.6, .6]) smoker.add(om(new Box(1, .35, .12), iron, 0, -.6, z, 0)); // cradle
   part('smoker', 'Smoker barrel', smoker, { hp: 110, mass: 160, pivot: V(0, .2, -1.4), swing: { axis: 'z', angle: .3 } });
   const firebox = new THREE.Group(); firebox.position.set(0, .7, -2.85);
-  firebox.add(om(new THREE.BoxGeometry(1.05, .9, .75), iron));
+  firebox.add(om(new Box(1.05, .9, .75), iron));
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(.6, .18), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff6a20').multiplyScalar(3) })); glow.position.set(0, -.22, -.38); glow.rotation.y = Math.PI; firebox.add(glow);
-  for (let i = 0; i < 4; i++) firebox.add(om(new THREE.BoxGeometry(.04, .2, .02), iron, -.22 + i * .15, -.22, -.39, 0));
+  for (let i = 0; i < 4; i++) firebox.add(om(new Box(.04, .2, .02), iron, -.22 + i * .15, -.22, -.39, 0));
   part('firebox', 'Firebox', firebox, { hp: 70, mass: 90, explosive: true });
   const stack = new THREE.Group(); stack.position.set(.38, 1.7, -.35);
-  stack.add(om(new THREE.CylinderGeometry(.13, .13, 1.9, 16), iron, 0, .5, 0, .015));
-  stack.add(om(new THREE.ConeGeometry(.28, .2, 16), iron, 0, 1.55, 0, .015));
+  stack.add(om(new Cyl(.13, .13, 1.9, 16), iron, 0, .5, 0, .015));
+  stack.add(om(new Cone(.28, .2, 16), iron, 0, 1.55, 0, .015));
   const sp = part('exhaust', 'Smokestack', stack, { hp: 45, mass: 25, pivot: V(.38, 1.35, -.35), swing: { axis: 'z', angle: -.7 } });
   sp.smokeAt = V(0, 1.45, 0); sp.heavySmoke = true;
   const rack = new THREE.Group(); rack.position.set(.88, .26, -1.5);
   const bark = toon('#5a3a22'), cut = toon('#d8b07a');
   for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) {
-    const log = om(new THREE.CylinderGeometry(.11, .12, 1.8, 7).rotateX(Math.PI / 2), bark, -.11 + i * .22 + (r % 2) * .06, r * .2, 0, .012); log.rotation.z = r + i; rack.add(log);
+    const log = om(new Cyl(.11, .12, 1.8, 7).rotateX(Math.PI / 2), bark, -.11 + i * .22 + (r % 2) * .06, r * .2, 0, .012); log.rotation.z = r + i; rack.add(log);
     for (const s of [1, -1]) { const c = om(new THREE.CircleGeometry(.1, 7), cut, log.position.x, log.position.y, s * .901, 0); c.rotation.y = s > 0 ? 0 : Math.PI; rack.add(c); }
   }
   part('wood', 'Hickory rack', rack, { hp: 30, mass: 45 });
@@ -114,12 +115,12 @@ export function buildBrisket({ spots = true } = {}) {
     menuBoard(g, 8, 8, w - 16, h - 16, { bg: '#22302a', frame: '#8a6a40', frameW: 14, title: 'PIT MENU', titleSize: 52, titleColor: '#f4efe4', titleStroke: null, ink: '#e8e4d8', dots: '#6a7a70', itemSize: 32, font: '"Comic Sans MS", "Chalkboard SE", Rubik, sans-serif',
       items: [['Brisket /lb', '$24'], ['Burnt Ends', '$14'], ['Hot Link', '$6'], ['Pulled Pork Sammy', '$10'], ['Banana Puddin\'', '$5'], ['Sweet Tea', '$2'], ['Sauce', 'NO.']] });
   });
-  board.add(om(new THREE.BoxGeometry(.04, 1.0, .8), [toon('#fff', { map: chalk }), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22')], 0, 0, 0, .012));
+  board.add(om(new Box(.04, 1.0, .8), [toon('#fff', { map: chalk }), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22'), toon('#5a3a22')], 0, 0, 0, .012));
   part('menu', 'Chalkboard menu', board, { hp: 15, mass: 8, pivot: V(-1.05, .3, -2.2), swing: { axis: 'z', angle: -.8 } });
   // roof lights and an air horn
   const lb = new THREE.Group(); lb.position.set(0, 1.08, 1.2);
-  lb.add(om(new THREE.BoxGeometry(1.7, .1, .14), toon('#2a2724')));
-  for (const x of [-.6, -.2, .2, .6]) lb.add(om(new THREE.CylinderGeometry(.1, .1, .14, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff3c0', emissive: '#ffd070', emissiveIntensity: 2 }), x, .12, .03, .012));
+  lb.add(om(new Box(1.7, .1, .14), toon('#2a2724')));
+  for (const x of [-.6, -.2, .2, .6]) lb.add(om(new Cyl(.1, .1, .14, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff3c0', emissive: '#ffd070', emissiveIntensity: 2 }), x, .12, .03, .012));
   part('lightbar', 'Roof lights', lb, { hp: 18, mass: 10 });
 
   wheelSet(v, [[WX, WF], [-WX, WF], [WX, WR], [-WX, WR]], .5, .42, { style: 'steel', rim: '#d8d0c0' });

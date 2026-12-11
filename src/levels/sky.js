@@ -2,6 +2,7 @@
 // drifting cartoon clouds tinted for the hour, and now and then a flock of something crossing overhead.
 // Everything but the birds rides along with the camera, so it reads as infinitely far away.
 import * as THREE from 'three';
+import { Box, Ball } from '../shape.js';
 import { paint } from '../kit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,7 +16,7 @@ function dome(o) {
     c.fillStyle = gr; c.fillRect(0, 0, w, h);
   });
   t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
+  const m = new THREE.Mesh(new Ball(R, 40, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
   m.renderOrder = -10; return m;
 }
 
@@ -63,7 +64,7 @@ function cloudTex(lit, shade, rim, seed) {
 
 // birds: a little body and two wings that flap; silhouettes against the sky
 const WING = new THREE.PlaneGeometry(.9, .32).translate(.45, 0, 0).rotateX(-Math.PI / 2);
-const BODY = new THREE.BoxGeometry(.18, .14, .6);
+const BODY = new Box(.18, .14, .6);
 function bird(color, scale) {
   const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: true }); mat.userData.noBake = true;
   const b = new THREE.Group(), w1 = new THREE.Mesh(WING, mat), w2 = new THREE.Mesh(WING, mat); w2.scale.x = -1;

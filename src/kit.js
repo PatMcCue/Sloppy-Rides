@@ -1,5 +1,6 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
+import { Box, twins, smoothNormals } from './shape.js';
 
 // 4-step cartoon shading ramp
 const ramp = (() => {
@@ -60,8 +61,9 @@ export function addOutline(mesh, w = .025) {
 }
 
 // A box subdivided finely enough to dent, with per-vertex colour (for scorch) and a copy of its original shape.
-export function panelBox(w, h, d, [sx, sy, sz], mats) {
-  const g = new THREE.BoxGeometry(w, h, d, sx, sy, sz);
+// Panels get softer edges than trim: a food truck's body is all rolled seams and rounded corners.
+export function panelBox(w, h, d, [sx, sy, sz], mats, r = Math.min(.22, Math.min(w, h, d) * .15)) {
+  const g = new Box(w, h, d, sx, sy, sz, { r }); twins(g);
   const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.userData.orig = g.attributes.position.array.slice();
   const m = new THREE.Mesh(g, mats); m.castShadow = m.receiveShadow = true; addOutline(m); return m;
@@ -71,7 +73,7 @@ export function panelBox(w, h, d, [sx, sy, sz], mats) {
 export function deformable(mesh, outline = true) {
   const g = mesh.geometry;
   if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
-  g.userData.orig = g.attributes.position.array.slice();
+  g.userData.orig = g.attributes.position.array.slice(); if (g.userData.round) twins(g);
   const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => { m.vertexColors = true; });
   mesh.castShadow = mesh.receiveShadow = true; if (outline) addOutline(mesh); return mesh;
 }
@@ -116,7 +118,7 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
     if (L > maxDef) { const s = maxDef / L; _v.set(ox + dx * s, oy + dy * s, oz + dz * s); }
     pos.setXYZ(i, _v.x, _v.y, _v.z); hit = true;
   }
-  if (hit) { pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+  if (hit) { pos.needsUpdate = true; g.computeVertexNormals(); smoothNormals(g); g.computeBoundingSphere(); }
   return hit;
 }
 export function dentFalloff(p, q, radius) { const d = p.distanceTo(q); if (d >= radius) return 0; const k = 1 - d / radius; return k * k * (3 - 2 * k); }

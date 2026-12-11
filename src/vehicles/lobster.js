@@ -2,6 +2,7 @@
 // now the kitchen. Traps stacked on the stern, buoys hung off the rails, and a fiberglass lobster the
 // size of a sofa bolted to the cab roof, claws up.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -35,7 +36,7 @@ export function buildLobster({ spots = true } = {}) {
   const bed = panelBox(KW, KH, KL, [12, 4, 20], [toon('#fff', { map: bedSide(1), vc: true }), toon('#fff', { map: bedSide(-1), vc: true }), toon('#fff', { map: deckT, vc: true }), toon(BLACK, { vc: true }), toon(NAVY, { vc: true }), toon(NAVY, { vc: true })]);
   bed.position.copy(KC); v.panel(bed);
   const rails = new THREE.Group(); rails.position.set(0, .1, -1.15);
-  for (const s of [-1, 1]) { rails.add(om(new THREE.BoxGeometry(.06, .06, 4.2), toon('#8a6a4a'), s * 1.12, .55, 0, .01)); for (let k = 0; k < 6; k++) rails.add(om(new THREE.BoxGeometry(.08, .6, .08), toon('#6a4a2a'), s * 1.12, .28, -1.9 + k * .76, .01)); }
+  for (const s of [-1, 1]) { rails.add(om(new Box(.06, .06, 4.2), toon('#8a6a4a'), s * 1.12, .55, 0, .01)); for (let k = 0; k < 6; k++) rails.add(om(new Box(.08, .6, .08), toon('#6a4a2a'), s * 1.12, .28, -1.9 + k * .76, .01)); }
   part('rails', 'Stake rails', rails, { hp: 22, mass: 18 });
   // ---------- the boat: SECOND CHANCE, white hull, red bottom, a little wheelhouse ----------
   const boat = new THREE.Group(); boat.position.set(0, .34, -1.25);
@@ -52,15 +53,15 @@ export function buildLobster({ spots = true } = {}) {
   for (const s of [-1, 1]) { const m = om(new THREE.PlaneGeometry(1.5, .75), toon('#fff', { map: menuSide(s), side: THREE.DoubleSide }), s * .95, .55, -.2, 0); m.rotation.y = s * Math.PI / 2 + s * .02; boat.add(m); }
   const wh = new THREE.Group(); wh.position.set(0, .95, .45);
   const whT = paint(256, 128, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3; i++) { g.fillStyle = '#1a2a38'; g.fillRect(16 + i * 80, 20, 64, 54); } g.fillStyle = RED; g.fillRect(0, h - 18, w, 18); });
-  wh.add(om(new THREE.BoxGeometry(1.2, .95, 1), [toon('#fff', { map: whT }), toon('#fff', { map: whT }), toon(CREAM), toon(CREAM), toon('#fff', { map: whT }), toon('#fff', { map: whT })], 0, .47, 0, .02));
-  wh.add(om(new THREE.BoxGeometry(1.35, .08, 1.2), toon(NAVY), 0, 1, 0, .015));
-  wh.add(om(new THREE.CylinderGeometry(.025, .025, 1.3, 6), toon('#ddd'), .4, 1.65, -.2, 0), om(new THREE.BoxGeometry(.5, .06, .06), toon('#ddd'), .4, 2.1, -.2, 0)); // antenna
+  wh.add(om(new Box(1.2, .95, 1), [toon('#fff', { map: whT }), toon('#fff', { map: whT }), toon(CREAM), toon(CREAM), toon('#fff', { map: whT }), toon('#fff', { map: whT })], 0, .47, 0, .02));
+  wh.add(om(new Box(1.35, .08, 1.2), toon(NAVY), 0, 1, 0, .015));
+  wh.add(om(new Cyl(.025, .025, 1.3, 6), toon('#ddd'), .4, 1.65, -.2, 0), om(new Box(.5, .06, .06), toon('#ddd'), .4, 2.1, -.2, 0)); // antenna
   boat.add(wh);
   part('boat', 'Lobster boat', boat, { hp: 90, mass: 60, pivot: V(0, .35, -3.2), swing: { axis: 'x', angle: -.25 } });
   // ---------- traps on the stern and buoys off the rails ----------
   const traps = new THREE.Group(); traps.position.set(0, 1.3, -2.6);
   const wire = new THREE.MeshBasicMaterial({ color: '#3a7a4a', wireframe: true });
-  for (const [x, y, z] of [[-.4, 0, 0], [.4, 0, 0], [0, .5, .05]]) { traps.add(om(new THREE.BoxGeometry(.75, .45, .6), wire, x, y, z, 0)); traps.add(om(new THREE.BoxGeometry(.7, .04, .55), toon('#5a4030'), x, y - .2, z, 0)); }
+  for (const [x, y, z] of [[-.4, 0, 0], [.4, 0, 0], [0, .5, .05]]) { traps.add(om(new Box(.75, .45, .6), wire, x, y, z, 0)); traps.add(om(new Box(.7, .04, .55), toon('#5a4030'), x, y - .2, z, 0)); }
   part('traps', 'Lobster traps', traps, { hp: 18, mass: 12 });
   const buoyT = paint(64, 128, (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = (y / 32) % 2 ? RED : YEL; g.fillRect(0, y, w, 32); } });
   for (const s of [-1, 1]) {
@@ -72,16 +73,16 @@ export function buildLobster({ spots = true } = {}) {
   const lob = new THREE.Group(); lob.position.set(0, 1.62, 2.05);
   const shell = toon(RED), shellD = toon('#a8261a');
   lob.add(om(new THREE.CapsuleGeometry(.32, .8, 6, 14).rotateX(Math.PI / 2), shell, 0, .3, .1, .03));
-  for (let k = 0; k < 4; k++) lob.add(om(new THREE.SphereGeometry(.3 - k * .045, 12, 8).scale(1, .55, .8), k % 2 ? shell : shellD, 0, .28 - k * .02, -.55 - k * .26, .02)); // tail segments
-  lob.add(om(new THREE.ConeGeometry(.32, .3, 5).rotateX(-Math.PI / 2).scale(1.2, .4, 1), shell, 0, .24, -1.6, .02)); // tail fan
+  for (let k = 0; k < 4; k++) lob.add(om(new Ball(.3 - k * .045, 12, 8).scale(1, .55, .8), k % 2 ? shell : shellD, 0, .28 - k * .02, -.55 - k * .26, .02)); // tail segments
+  lob.add(om(new Cone(.32, .3, 5).rotateX(-Math.PI / 2).scale(1.2, .4, 1), shell, 0, .24, -1.6, .02)); // tail fan
   for (const s of [-1, 1]) {
     const arm = new THREE.Group(); arm.position.set(s * .28, .4, .55); arm.rotation.set(-.7, s * .35, 0);
-    arm.add(om(new THREE.CylinderGeometry(.07, .09, .6, 8), shell, 0, .3, 0, .015));
-    const claw = om(new THREE.SphereGeometry(.24, 12, 10).scale(.8, 1.6, .6), shell, 0, .8, 0, .02); arm.add(claw);
-    arm.add(om(new THREE.ConeGeometry(.09, .4, 6), shellD, s * .1, 1.15, 0, .01), om(new THREE.ConeGeometry(.07, .34, 6), shellD, -s * .1, 1.1, 0, .01));
+    arm.add(om(new Cyl(.07, .09, .6, 8), shell, 0, .3, 0, .015));
+    const claw = om(new Ball(.24, 12, 10).scale(.8, 1.6, .6), shell, 0, .8, 0, .02); arm.add(claw);
+    arm.add(om(new Cone(.09, .4, 6), shellD, s * .1, 1.15, 0, .01), om(new Cone(.07, .34, 6), shellD, -s * .1, 1.1, 0, .01));
     lob.add(arm);
-    lob.add(om(new THREE.CylinderGeometry(.012, .012, 1.3, 4).rotateX(-1.1).translate(0, .4, .5), shellD, s * .1, .45, .45, 0)); // antennae
-    lob.add(om(new THREE.SphereGeometry(.06, 8, 6), toon(BLACK), s * .12, .58, .55, 0));
+    lob.add(om(new Cyl(.012, .012, 1.3, 4).rotateX(-1.1).translate(0, .4, .5), shellD, s * .1, .45, .45, 0)); // antennae
+    lob.add(om(new Ball(.06, 8, 6), toon(BLACK), s * .12, .58, .55, 0));
   }
   posts(lob, [[-.2, -.3], [.2, -.3], [-.2, .4], [.2, .4]], .25, toon('#555'));
   part('lobster', 'Fiberglass lobster', lob, { hp: 40, mass: 30, pivot: V(0, 1.62, 1.3), swing: { axis: 'x', angle: -.4 } });

@@ -3,6 +3,7 @@
 // week's letter grade, a meat-thermometer antenna, and a violations board where the menu should be.
 // He is not here to eat.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, arcText, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -56,8 +57,8 @@ export function buildInspector({ spots = true } = {}) {
   const plateM = toon('#7a7e86');
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
     const p = new THREE.Group(); p.position.set(s * 1.25, .05, -1.9 + k * 1.55);
-    p.add(om(new THREE.BoxGeometry(.06, .55, 1.35), plateM, 0, 0, 0, .015));
-    for (const [dy, dz] of [[-.2, -.55], [.2, -.55], [-.2, .55], [.2, .55]]) p.add(om(new THREE.SphereGeometry(.035, 6, 4), chrome(), s * .04, dy, dz, 0));
+    p.add(om(new Box(.06, .55, 1.35), plateM, 0, 0, 0, .015));
+    for (const [dy, dz] of [[-.2, -.55], [.2, -.55], [-.2, .55], [.2, .55]]) p.add(om(new Ball(.035, 6, 4), chrome(), s * .04, dy, dz, 0));
     part(`armor${s > 0 ? 'R' : 'L'}${k}`, `Armor plate ${s > 0 ? 'R' : 'L'}${k + 1}`, p, { hp: 40, mass: 30, swing: { axis: 'z', angle: s * .6 }, pivot: V(s * 1.25, .33, -1.9 + k * 1.55) });
   }
 
@@ -74,19 +75,19 @@ export function buildInspector({ spots = true } = {}) {
   // ---------- the stamp: a giant rubber stamp on the push bar. CLOSED, backwards, as stamps are ----------
   const stamp = new THREE.Group(); stamp.position.set(0, .2, 3.05);
   const wood = toon('#8a5a34'), rubber = toon('#b8261c');
-  stamp.add(om(new THREE.BoxGeometry(2.2, .9, .3), wood, 0, 0, 0, .025));
+  stamp.add(om(new Box(2.2, .9, .3), wood, 0, 0, 0, .025));
   const face = paint(512, 192, (g, w, h) => { g.fillStyle = '#b8261c'; g.fillRect(0, 0, w, h); g.save(); g.translate(w, 0); g.scale(-1, 1); letter(g, 'CLOSED', w / 2, h / 2, 120, '#6a0e08', null); g.restore(); });
-  stamp.add(om(new THREE.BoxGeometry(2.3, 1, .14), [rubber, rubber, rubber, rubber, toon('#fff', { map: face }), rubber], 0, 0, .2, .02));
-  stamp.add(om(new THREE.CylinderGeometry(.16, .2, .7, 10).rotateX(Math.PI / 2), wood, 0, .1, -.45, .02)); // the handle, pointing at the van
-  stamp.add(om(new THREE.SphereGeometry(.3, 12, 10), wood, 0, .1, -.85, .02));
-  for (const x of [-.8, .8]) stamp.add(om(new THREE.BoxGeometry(.12, .12, .7), toon('#3a3c40'), x, -.25, -.4, .015));
+  stamp.add(om(new Box(2.3, 1, .14), [rubber, rubber, rubber, rubber, toon('#fff', { map: face }), rubber], 0, 0, .2, .02));
+  stamp.add(om(new Cyl(.16, .2, .7, 10).rotateX(Math.PI / 2), wood, 0, .1, -.45, .02)); // the handle, pointing at the van
+  stamp.add(om(new Ball(.3, 12, 10), wood, 0, .1, -.85, .02));
+  for (const x of [-.8, .8]) stamp.add(om(new Box(.12, .12, .7), toon('#3a3c40'), x, -.25, -.4, .015));
   part('stamp', 'Giant rubber stamp', stamp, { hp: 90, mass: 60, pivot: V(0, .2, 2.7), swing: { axis: 'x', angle: .35 } });
 
   // ---------- roof: light bar (amber and county blue), the clipboard, the thermometer antenna ----------
   const bar = new THREE.Group(); bar.position.set(0, 2.02, 1.7);
-  bar.add(om(new THREE.BoxGeometry(2, .14, .32), toon('#222')));
+  bar.add(om(new Box(2, .14, .32), toon('#222')));
   const la = new THREE.MeshStandardMaterial({ color: AMBER, emissive: '#ff9a00', emissiveIntensity: 2.4 }), lb = new THREE.MeshStandardMaterial({ color: '#3a6aff', emissive: '#2a5aff', emissiveIntensity: 2.6 });
-  for (let k = 0; k < 6; k++) bar.add(om(new THREE.BoxGeometry(.28, .16, .28), k % 2 ? la : lb, -.8 + k * .32, .1, 0, 0));
+  for (let k = 0; k < 6; k++) bar.add(om(new Box(.28, .16, .28), k % 2 ? la : lb, -.8 + k * .32, .1, 0, 0));
   part('lightbar', 'Light bar', bar, { hp: 14, mass: 6, glass: true });
   const clip = new THREE.Group(); clip.position.set(0, 2.05, -.6);
   const sheet = paint(384, 512, (g, w, h) => {
@@ -97,20 +98,20 @@ export function buildInspector({ spots = true } = {}) {
     letter(g, 'C', w / 2, h * .57, 190, NAVY, null);
     g.font = '600 20px Rubik, Arial'; g.fillStyle = '#6a7080'; g.textAlign = 'center'; g.fillText('(this is his own grade)', w / 2, h * .87);
   });
-  clip.add(om(new THREE.BoxGeometry(1.5, 2, .08), [toon('#a8743a'), toon('#a8743a'), toon('#a8743a'), toon('#a8743a'), toon('#fff', { map: sheet }), toon('#fff', { map: sheet })], 0, 1.05, 0, .03));
+  clip.add(om(new Box(1.5, 2, .08), [toon('#a8743a'), toon('#a8743a'), toon('#a8743a'), toon('#a8743a'), toon('#fff', { map: sheet }), toon('#fff', { map: sheet })], 0, 1.05, 0, .03));
   clip.rotation.y = Math.PI / 2;
   posts(clip, [[0, -.4], [0, .4]], .3, toon('#555'));
   part('clipboard', 'Clipboard sign', clip, { hp: 30, mass: 12, pivot: V(0, 2.05, -.6), swing: { axis: 'z', angle: .5 } });
   // meat thermometer as a radio antenna
   const therm = new THREE.Group(); therm.position.set(-.9, 2.05, -2.3);
-  therm.add(om(new THREE.CylinderGeometry(.03, .015, 2.2, 6), chrome(), 0, 1.1, 0, 0));
+  therm.add(om(new Cyl(.03, .015, 2.2, 6), chrome(), 0, 1.1, 0, 0));
   const dial = paint(128, 128, (g, w, h) => { g.fillStyle = '#f4f1ea'; g.beginPath(); g.arc(w / 2, h / 2, 60, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 4; g.stroke(); g.fillStyle = RED; g.fillRect(w * .2, h * .46, w * .45, 8); letter(g, '165°', w / 2, h * .72, 20, '#333', null, { font: 'Rubik, Arial', weight: 700 }); });
-  therm.add(om(new THREE.CylinderGeometry(.24, .24, .08, 18).rotateX(Math.PI / 2), [chrome(), toon('#fff', { map: dial }), toon('#fff', { map: dial })], 0, 2.3, 0, .015));
+  therm.add(om(new Cyl(.24, .24, .08, 18).rotateX(Math.PI / 2), [chrome(), toon('#fff', { map: dial }), toon('#fff', { map: dial })], 0, 2.3, 0, .015));
   part('therm', 'Thermometer antenna', therm, { hp: 10, mass: 3, swing: { axis: 'x', angle: .8 } });
   // a rack of traffic cones on the back, for closing things
   const cones = new THREE.Group(); cones.position.set(.7, 2.05, -2.6);
   const coneM = toon('#ff6a1a');
-  for (let k = 0; k < 3; k++) { cones.add(om(new THREE.ConeGeometry(.22, .6, 10), coneM, -k * .4, .3, 0, .015)); cones.add(om(new THREE.CylinderGeometry(.21, .21, .08, 10), toon('#f4f1ea'), -k * .4, .28, 0, 0)); }
+  for (let k = 0; k < 3; k++) { cones.add(om(new Cone(.22, .6, 10), coneM, -k * .4, .3, 0, .015)); cones.add(om(new Cyl(.21, .21, .08, 10), toon('#f4f1ea'), -k * .4, .28, 0, 0)); }
   part('cones', 'Cone rack', cones, { hp: 12, mass: 6 });
 
   wheelSet(v, [[WX, WF], [-WX, WF], [WX, WR], [-WX, WR]], .55, .44, { style: 'steel', rim: '#c8ccd0' });

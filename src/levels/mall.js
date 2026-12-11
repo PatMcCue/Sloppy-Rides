@@ -3,6 +3,7 @@
 // poles to knock down and carts to send flying, a two-level parking garage to drive up onto, a
 // Christmas-tree lot, an inflatable snowman, a bus stop, and rain.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
@@ -54,12 +55,12 @@ function storefronts() { // one long texture: ten shopfronts, a sign band each, 
 function shoppingCart(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
   const wire = chrome(), red = toon('#c4161c');
-  const basket = PO(new THREE.Mesh(new THREE.BoxGeometry(.6, .45, .9), new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: .8, roughness: .3, wireframe: true })), 0, .72, 0);
-  const floor = PO(new THREE.Mesh(new THREE.BoxGeometry(.58, .03, .88), wire), 0, .5, 0);
-  const handle = PO(new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .62, 6).rotateZ(Math.PI / 2), red), 0, 1.02, -.5);
-  const frame = PO(new THREE.Mesh(new THREE.BoxGeometry(.5, .04, .9), wire), 0, .18, 0);
+  const basket = PO(new THREE.Mesh(new Box(.6, .45, .9), new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: .8, roughness: .3, wireframe: true })), 0, .72, 0);
+  const floor = PO(new THREE.Mesh(new Box(.58, .03, .88), wire), 0, .5, 0);
+  const handle = PO(new THREE.Mesh(new Cyl(.025, .025, .62, 6).rotateZ(Math.PI / 2), red), 0, 1.02, -.5);
+  const frame = PO(new THREE.Mesh(new Box(.5, .04, .9), wire), 0, .18, 0);
   grp.add(basket, floor, handle, frame);
-  for (const [sx, sz] of [[-.22, .38], [.22, .38], [-.22, -.38], [.22, -.38]]) grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .05, 8).rotateZ(Math.PI / 2), toon('#222')), sx, .06, sz));
+  for (const [sx, sz] of [[-.22, .38], [.22, .38], [-.22, -.38], [.22, -.38]]) grp.add(PO(new THREE.Mesh(new Cyl(.06, .06, .05, 8).rotateZ(Math.PI / 2), toon('#222')), sx, .06, sz));
   grp.traverse(m => m.isMesh && (m.castShadow = true)); g.add(grp);
   const b = new CANNON.Body({ mass: 14, material: g.mats.prop, linearDamping: .15, angularDamping: .3 });
   b.addShape(new CANNON.Box(new CANNON.Vec3(.3, .45, .45)), new CANNON.Vec3(0, .55, 0)); b.position.set(x, 0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true;
@@ -68,8 +69,8 @@ function shoppingCart(g, x, z, yaw) {
 }
 function cartCorral(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; const m = chrome();
-  for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 5).rotateX(Math.PI / 2), m), s * .55, .9, 0));
-  for (const zz of [-2.4, 2.4]) for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .9), m), s * .55, .45, zz));
+  for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.05, .05, 5).rotateX(Math.PI / 2), m), s * .55, .9, 0));
+  for (const zz of [-2.4, 2.4]) for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.05, .05, .9), m), s * .55, .45, zz));
   const sg = paint(256, 128, (c, w, h) => { c.fillStyle = '#1f6fb0'; c.fillRect(0, 0, w, h); words(c, 'CART RETURN', w / 2, h * .35, 26, '#fff'); c.font = '700 15px Rubik'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('THANK YOU FOR NOT', w / 2, h * .68); c.fillText('RAMMING THE CARTS', w / 2, h * .85); });
   grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.2, .6), toon('#fff', { map: sg, side: THREE.DoubleSide })), 0, 1.5, 2.45));
   grp.traverse(o => o.isMesh && (o.castShadow = true));
@@ -78,11 +79,11 @@ function cartCorral(g, x, z, yaw) {
 }
 function xmasTree(g, x, z, s = 1, lights = true) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
-  const green = toon('#1e5a32');
-  for (let k = 0; k < 3; k++) grp.add(PO(new THREE.Mesh(new THREE.ConeGeometry((1.3 - k * .3) * s, 1.6 * s, 8), green), 0, (1 + k * .8) * s, 0));
-  grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.12 * s, .14 * s, .6 * s, 6), toon('#4a3020')), 0, .3 * s, 0));
+  const green = toon('#1e5a32', { vc: true });
+  for (let k = 0; k < 3; k++) grp.add(PO(new THREE.Mesh(pineTier((1.3 - k * .3) * s, 1.6 * s), green), 0, (1 + k * .8) * s, 0));
+  grp.add(PO(new THREE.Mesh(new Cyl(.12 * s, .14 * s, .6 * s, 6), toon('#4a3020')), 0, .3 * s, 0));
   if (lights) { const cols = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff', '#ff6af0']; for (let i = 0; i < 16; i++) { const a = i * 2.4, y = (.6 + (i / 16) * 2.2) * s, r = (1.25 - (i / 16) * .95) * s;
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(pick(cols)).multiplyScalar(2.5) }); m.userData.noBake = true; grp.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.07 * s, 5, 4), m), Math.cos(a) * r, y, Math.sin(a) * r)); } }
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(pick(cols)).multiplyScalar(2.5) }); m.userData.noBake = true; grp.add(PO(new THREE.Mesh(new Ball(.07 * s, 5, 4), m), Math.cos(a) * r, y, Math.sin(a) * r)); } }
   grp.traverse(o => o.isMesh && (o.castShadow = true));
   return topple(g, grp, .7 * s, 1.4 * s, .7 * s, { name: 'Christmas tree', points: 30, release: { mass: 25 * s }, onRelease() { sfx.crunch(.4, grp.position); } });
 }
@@ -151,20 +152,20 @@ export const mall = {
 
     // ---------- the plaza: fountain, holiday tree, benches, planters ----------
     {
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.3, .8, 28, 1, true), toon('#b8ac98')); rim.position.set(0, .4, -46); addOutline(rim, .03); g.add(rim);
+      const rim = new THREE.Mesh(new Cyl(5, 5.3, .8, 28, 1, true), toon('#b8ac98')); rim.position.set(0, .4, -46); addOutline(rim, .03); g.add(rim);
       g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.4, .4, 1.4, V(Math.cos(a) * 5, .4, Math.sin(a) * 5), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(0, 0, -46), quat: new THREE.Quaternion() });
       const water = new THREE.Mesh(new THREE.CircleGeometry(4.9, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', metalness: .5, roughness: .1, emissive: '#1a4a6a', emissiveIntensity: .6 })); water.position.set(0, .55, -46); g.add(water);
-      const tier = new THREE.Mesh(new THREE.CylinderGeometry(1.6, .5, 1.8, 18), toon('#b8ac98')); tier.position.set(0, .9, -46); addOutline(tier, .02); g.add(tier);
+      const tier = new THREE.Mesh(new Cyl(1.6, .5, 1.8, 18), toon('#b8ac98')); tier.position.set(0, .9, -46); addOutline(tier, .02); g.add(tier);
       g.fountain = V(0, 1.9, -46);
       for (let i = 0; i < 6; i++) P.bench(g, Math.cos(i / 6 * Math.PI * 2 + .3) * 9, -46 + Math.sin(i / 6 * Math.PI * 2 + .3) * 7, -(i / 6 * Math.PI * 2 + .3) - Math.PI / 2);
       xmasTree(g, 16, -48, 3.2); xmasTree(g, -16, -48, 2.4);
       for (const x of [-26, 26]) for (const z of [-52, -42]) { block(g, 2.4, .8, 2.4, toon('#8a7a68'), x, 0, z, 0, { outline: .02 }); xmasTree(g, x, z, .8, false); }
       // a giant inflatable snowman, tethered and wobbling
       const sm = new THREE.Group(); sm.position.set(-38, 0, -46); const white = toon('#f4f4fa');
-      sm.add(PO(new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12), white), 0, 2.1, 0), PO(new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), white), 0, 5.2, 0), PO(new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), white), 0, 7.4, 0));
-      sm.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, 1.1, 14), toon('#111')), 0, 8.7, 0), PO(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, .1, 14), toon('#111')), 0, 8.2, 0));
-      sm.add(PO(new THREE.Mesh(new THREE.ConeGeometry(.18, .9, 8).rotateX(Math.PI / 2), toon('#ff7a1a')), 0, 7.4, 1.4));
-      for (const s of [-1, 1]) sm.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.12, 6, 4), toon('#111')), s * .35, 7.7, .98));
+      sm.add(PO(new THREE.Mesh(new Ball(2.2, 16, 12), white), 0, 2.1, 0), PO(new THREE.Mesh(new Ball(1.6, 16, 12), white), 0, 5.2, 0), PO(new THREE.Mesh(new Ball(1.1, 16, 12), white), 0, 7.4, 0));
+      sm.add(PO(new THREE.Mesh(new Cyl(.75, .75, 1.1, 14), toon('#111')), 0, 8.7, 0), PO(new THREE.Mesh(new Cyl(1.1, 1.1, .1, 14), toon('#111')), 0, 8.2, 0));
+      sm.add(PO(new THREE.Mesh(new Cone(.18, .9, 8).rotateX(Math.PI / 2), toon('#ff7a1a')), 0, 7.4, 1.4));
+      for (const s of [-1, 1]) sm.add(PO(new THREE.Mesh(new Ball(.12, 6, 4), toon('#111')), s * .35, 7.7, .98));
       sm.add(PO(new THREE.Mesh(new THREE.TorusGeometry(1.25, .25, 8, 20).rotateX(Math.PI / 2), toon('#c4161c')), 0, 6.5, 0));
       sm.traverse(o => o.isMesh && (o.castShadow = true)); g.snowman = sm;
       topple(g, sm, 1.8, 4.2, 1.8, { name: 'Inflatable snowman', points: 400, release: { mass: 30 }, onRelease() { g.say('Frosty has left the building.'); sfx.splash(sm.position); } });
@@ -184,11 +185,11 @@ export const mall = {
     for (let k = 0; k < 6; k++) P.cone(g, 34 + k * 3, -36);
     // a mall-security golf cart, abandoned mid-patrol
     { const gc = new THREE.Group(); gc.position.set(48, 0, -40); gc.rotation.y = .6;
-      gc.add(PO(new THREE.Mesh(new THREE.BoxGeometry(1.3, .7, 2.4), toon('#f4f4f0')), 0, .6, 0), PO(new THREE.Mesh(new THREE.BoxGeometry(1.3, .08, 1.8), toon('#222')), 0, 2, -.2));
-      for (const s of [-1, 1]) for (const z of [-.8, .6]) gc.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.2), chrome()), s * .6, 1.4, z));
+      gc.add(PO(new THREE.Mesh(new Box(1.3, .7, 2.4), toon('#f4f4f0')), 0, .6, 0), PO(new THREE.Mesh(new Box(1.3, .08, 1.8), toon('#222')), 0, 2, -.2));
+      for (const s of [-1, 1]) for (const z of [-.8, .6]) gc.add(PO(new THREE.Mesh(new Cyl(.04, .04, 1.2), chrome()), s * .6, 1.4, z));
       const st = paint(256, 64, (c, w, h) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h); words(c, 'MALL SECURITY', w / 2, h / 2, 26, '#1c2f55'); });
       for (const s of [-1, 1]) { const p = PO(new THREE.Mesh(new THREE.PlaneGeometry(2, .5), toon('#fff', { map: st })), s * .66, .65, 0); p.rotation.y = s * Math.PI / 2; gc.add(p); }
-      const bar = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa020').multiplyScalar(3) }); bar.userData.noBake = true; gc.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.8, .12, .2), bar), 0, 2.1, -.2));
+      const bar = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa020').multiplyScalar(3) }); bar.userData.noBake = true; gc.add(PO(new THREE.Mesh(new Box(.8, .12, .2), bar), 0, 2.1, -.2));
       gc.traverse(o => o.isMesh && (o.castShadow = true));
       topple(g, gc, .7, .9, 1.2, { name: 'Security cart', points: 250, release: { mass: 280 }, onRelease() { g.say('Mall security has been neutralized.'); } }); }
 
@@ -223,7 +224,7 @@ export const mall = {
       for (const s of [-1, 1]) block(g, .2, 2, .2, toon('#5a4030'), lx - 2 + s * 2.2, 0, lz - 12.5, 0, { outline: 0, solid: false });
       block(g, 7, 3, 2.6, [toon('#d8d0c0'), toon('#d8d0c0'), toon('#aaa'), toon('#333'), toon('#c4161c'), toon('#d8d0c0')], lx + 10, .4, lz + 6, 0, { outline: .03 }); // the trailer
       const bulbs = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff'].map(cc => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(cc).multiplyScalar(2.6) }); m.userData.noBake = true; return m; });
-      for (let k = 0; k < 40; k++) { const t = k / 39, x = lx - 14 + t * 28, y = 3.4 - Math.sin(t * Math.PI * 4) ** 2 * .6; g.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.1, 5, 4), bulbs[k % 4]), x, y, lz - 10.5)); }
+      for (let k = 0; k < 40; k++) { const t = k / 39, x = lx - 14 + t * 28, y = 3.4 - Math.sin(t * Math.PI * 4) ** 2 * .6; g.add(PO(new THREE.Mesh(new Ball(.1, 5, 4), bulbs[k % 4]), x, y, lz - 10.5)); }
       for (const x of [lx - 14, lx, lx + 14]) block(g, .2, 3.6, .2, toon('#5a4030'), x, 0, lz - 10.5, 0, { outline: 0 });
     }
 
@@ -231,11 +232,11 @@ export const mall = {
     {
       const bs = new THREE.Group(); bs.position.set(-30, 0, 76);
       const glass = new THREE.MeshStandardMaterial({ color: '#9ab8d0', transparent: true, opacity: .35, metalness: .3, roughness: .1 });
-      bs.add(PO(new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, .06), glass), 0, 1.5, -.8), PO(new THREE.Mesh(new THREE.BoxGeometry(5.4, .12, 2), toon('#3a3a40')), 0, 2.85, 0));
-      for (const s of [-1, 1]) bs.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.06, 2.6, 1.6), glass), s * 2.5, 1.5, 0));
+      bs.add(PO(new THREE.Mesh(new Box(5, 2.6, .06), glass), 0, 1.5, -.8), PO(new THREE.Mesh(new Box(5.4, .12, 2), toon('#3a3a40')), 0, 2.85, 0));
+      for (const s of [-1, 1]) bs.add(PO(new THREE.Mesh(new Box(.06, 2.6, 1.6), glass), s * 2.5, 1.5, 0));
       const ad = paint(256, 384, (c, w, h) => { c.fillStyle = '#ffd84a'; c.fillRect(0, 0, w, h); words(c, 'FRY', w / 2, h * .2, 80, '#c4161c'); words(c, 'HARDER', w / 2, h * .42, 50, '#c4161c'); c.font = '700 20px Rubik'; c.fillStyle = '#1c2f55'; c.textAlign = 'center'; c.fillText('COUNTY DEMOLITION', w / 2, h * .7); c.fillText('DERBY · SAT 7PM', w / 2, h * .78); });
       bs.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.1), new THREE.MeshBasicMaterial({ map: ad, color: new THREE.Color('#fff').multiplyScalar(1.4) })), 2.45, 1.5, 0)); bs.children.at(-1).rotation.y = -Math.PI / 2;
-      bs.add(PO(new THREE.Mesh(new THREE.BoxGeometry(3, .1, .5), toon('#5a4030')), 0, .5, -.4));
+      bs.add(PO(new THREE.Mesh(new Box(3, .1, .5), toon('#5a4030')), 0, .5, -.4));
       bs.traverse(o => o.isMesh && (o.castShadow = true));
       topple(g, bs, 2.5, 1.4, .9, { name: 'Bus shelter', points: 200, release: { mass: 160 }, onRelease() { sfx.glass(bs.position); g.fx.sparks(bs.position.clone().setY(1.5), 10); } });
       // pylon: every store on one sign, half the slots blank

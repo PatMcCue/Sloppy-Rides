@@ -1,5 +1,6 @@
 // A drivable, breakable truck: physics body + raycast wheels + dents + parts that loosen and fly off.
 import * as THREE from 'three';
+import { Box, Cyl } from './shape.js';
 import { bake } from './bake.js';
 import * as CANNON from 'cannon-es';
 import { dentPanel, dentFalloff, scorchPanel, paint, dentWorld, syncBody } from './kit.js';
@@ -20,8 +21,8 @@ function underbody(m) {
   const bottom = Math.min(...m.physics.boxes.map(([, hy, , c]) => c.y - hy));
   const axleY = ws[0].y - .32, railY = Math.max(axleY + .12, bottom - .08), r = m.physics.wheelRadius;
   const g = new THREE.Group(); g.name = 'underbody';
-  const bx = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = false; g.add(o); return o; };
-  const cyl = (rad, len, mat, x, y, z, axis) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len, 8), mat); o.position.set(x, y, z);
+  const bx = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new Box(w, h, d), mat); o.position.set(x, y, z); o.castShadow = false; g.add(o); return o; };
+  const cyl = (rad, len, mat, x, y, z, axis) => { const o = new THREE.Mesh(new Cyl(rad, rad, len, 8), mat); o.position.set(x, y, z);
     if (axis === 'x') o.rotation.z = Math.PI / 2; else if (axis === 'z') o.rotation.x = Math.PI / 2; g.add(o); return o; };
   const len = front - rear + 1.6, mid = (front + rear) / 2, rx = Math.min(.55, trackX * .5);
   for (const sx of [-1, 1]) bx(.14, .2, len, UB.frame, sx * rx, railY, mid);

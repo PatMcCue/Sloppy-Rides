@@ -3,6 +3,7 @@
 // Each truck file builds its own body and personality on top of these.
 // Conventions: +z is forward, +x is the driver's left, y up, metres. Wheels hang at y = -.25.
 import * as THREE from 'three';
+import { Box, Cyl, tyreGeometry } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
 
@@ -78,11 +79,11 @@ export function vehicle() {
 
 const glassMat = () => new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, envMapIntensity: 1.4 });
 export function windshield(v, w, h, pos, tilt = -.08, name = 'windshield', label = 'Windshield') {
-  const ws = new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), glassMat()); ws.position.copy(pos); ws.rotation.x = tilt;
+  const ws = new THREE.Mesh(new Box(w, h, .04), glassMat()); ws.position.copy(pos); ws.rotation.x = tilt;
   return v.part(name, label, ws, { hp: 22, mass: 8, glass: true });
 }
 export function rearWindow(v, w, h, pos) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), glassMat()); m.position.copy(pos);
+  const m = new THREE.Mesh(new Box(w, h, .04), glassMat()); m.position.copy(pos);
   return v.part('rearGlass', 'Rear window', m, { hp: 16, mass: 5, glass: true });
 }
 // Cab doors that swing open on the front hinge, then tear off. tex(side) paints each door.
@@ -102,7 +103,7 @@ export function doorTex(liveryFn, o = {}) {
 }
 export function bumpers(v, zF, zR, y, w, mat = chrome(), depth = .24) {
   for (const [nm, lb, z] of [['bumperF', 'Front bumper', zF], ['bumperR', 'Rear bumper', zR]]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, .22, depth), mat); b.position.set(0, y, z); addOutline(b);
+    const b = new THREE.Mesh(new Box(w, .22, depth), mat); b.position.set(0, y, z); addOutline(b);
     v.part(nm, lb, b, { hp: 45, mass: 25, pivot: V(w / 2 - .1, y, z), swing: { axis: 'z', angle: .45 } });
   }
 }
@@ -111,8 +112,8 @@ export function headlights(v, x, y, z, { spots = true, r = .15, square = false }
   for (const s of [1, -1]) {
     const h = new THREE.Group(); h.position.set(s * x, y, z);
     const lensMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 });
-    const lens = new THREE.Mesh(square ? new THREE.BoxGeometry(r * 2.2, r * 1.4, .06) : new THREE.CylinderGeometry(r, r, .06, 20).rotateX(Math.PI / 2), lensMat);
-    const ring = new THREE.Mesh(square ? new THREE.BoxGeometry(r * 2.5, r * 1.7, .04) : new THREE.TorusGeometry(r + .01, .025, 8, 20), chrome()); ring.position.z = -.02; h.add(lens, ring);
+    const lens = new THREE.Mesh(square ? new Box(r * 2.2, r * 1.4, .06) : new Cyl(r, r, .06, 20).rotateX(Math.PI / 2), lensMat);
+    const ring = new THREE.Mesh(square ? new Box(r * 2.5, r * 1.7, .04) : new THREE.TorusGeometry(r + .01, .025, 8, 20), chrome()); ring.position.z = -.02; h.add(lens, ring);
     let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); v.lights.push(L); }
     v.part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
   }
@@ -120,7 +121,7 @@ export function headlights(v, x, y, z, { spots = true, r = .15, square = false }
 export function taillights(v, x, y, z, w = .26, h = .36, round = false) {
   for (const s of [1, -1]) {
     const m = new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1a1a', emissiveIntensity: 2 });
-    const t = new THREE.Mesh(round ? new THREE.CylinderGeometry(w / 2, w / 2, .05, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, .05), m);
+    const t = new THREE.Mesh(round ? new Cyl(w / 2, w / 2, .05, 16).rotateX(Math.PI / 2) : new Box(w, h, .05), m);
     t.position.set(s * x, y, z);
     v.part(s > 0 ? 'tailL' : 'tailR', s > 0 ? 'Left taillight' : 'Right taillight', t, { hp: 10, mass: 2, glass: true });
   }
@@ -128,8 +129,8 @@ export function taillights(v, x, y, z, w = .26, h = .36, round = false) {
 export function mirrors(v, x, y, z) {
   for (const s of [1, -1]) {
     const m = new THREE.Group(); m.position.set(s * x, y, z);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .32).rotateZ(Math.PI / 2), chrome()); arm.position.x = s * .16;
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(.06, .32, .2), toon('#111')); glass.position.x = s * .34; m.add(arm, glass);
+    const arm = new THREE.Mesh(new Cyl(.025, .025, .32).rotateZ(Math.PI / 2), chrome()); arm.position.x = s * .16;
+    const glass = new THREE.Mesh(new Box(.06, .32, .2), toon('#111')); glass.position.x = s * .34; m.add(arm, glass);
     v.part(s > 0 ? 'mirrorL' : 'mirrorR', s > 0 ? 'Left mirror' : 'Right mirror', m, { hp: 10, mass: 4 });
   }
 }
@@ -139,21 +140,21 @@ export function plate(v, text, z, y, { ink = '#1b3a8a', bg = '#f6f1e2', state = 
     g.font = '900 58px "Arial Black", Impact, sans-serif'; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 8);
     if (state) { g.font = '700 18px Rubik, Arial, sans-serif'; g.fillText(state, w / 2, 22); }
   });
-  const gray = toon('#ccc'), p = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .02), [gray, gray, gray, gray, toon('#fff', { map: t }), gray]);
+  const gray = toon('#ccc'), p = new THREE.Mesh(new Box(.5, .25, .02), [gray, gray, gray, gray, toon('#fff', { map: t }), gray]);
   p.rotation.y = Math.PI; p.position.set(0, y, z);
   v.part('plate', 'License plate', p, { hp: 8, mass: 1, pivot: V(0, y + .1, z), swing: { axis: 'x', angle: .6 } });
 }
 export function flaps(v, x, y, z, art) {
   for (const s of [1, -1]) {
     const t = paint(64, 96, (g, w, h) => { g.fillStyle = '#151515'; g.fillRect(0, 0, w, h); art?.(g, w, h); });
-    const f = new THREE.Mesh(new THREE.BoxGeometry(.04, .42, .38), toon('#fff', { map: t })); f.position.set(s * x, y, z);
+    const f = new THREE.Mesh(new Box(.04, .42, .38), toon('#fff', { map: t })); f.position.set(s * x, y, z);
     v.part(s > 0 ? 'flapL' : 'flapR', s > 0 ? 'Left mud flap' : 'Right mud flap', f, { hp: 8, mass: 2 });
   }
 }
 export function exhaust(v, x, y, z, len = 1.7, label = 'Exhaust stack') {
   const ex = new THREE.Group(); ex.position.set(x, y, z);
-  ex.add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, len, 14), chrome()));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.11, .09, .14, 14), toon('#222')); cap.position.y = len / 2 + .03; ex.add(cap);
+  ex.add(new THREE.Mesh(new Cyl(.08, .08, len, 14), chrome()));
+  const cap = new THREE.Mesh(new Cyl(.11, .09, .14, 14), toon('#222')); cap.position.y = len / 2 + .03; ex.add(cap);
   const p = v.part('exhaust', label, ex, { hp: 30, mass: 10, pivot: V(x, y - len / 2, z), swing: { axis: 'z', angle: -.6 * Math.sign(x || 1) } });
   p.smokeAt = V(0, len, 0); return p;
 }
@@ -162,19 +163,19 @@ export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style =
   const tireMat = toon(tire), rimMat = toon(rim);
   for (const [x, z] of list) {
     const g = new THREE.Group(); v.root.add(g); const sx = Math.sign(x);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wdt, 28).rotateZ(Math.PI / 2), tireMat); t.castShadow = true; addOutline(t, .015); g.add(t);
+    const t = new THREE.Mesh(tyreGeometry(r, wdt), tireMat); t.castShadow = true; addOutline(t, .015); g.add(t);
     const n = Math.round(r * 30);
-    for (let k = 0; k < n; k++) { const tb = new THREE.Mesh(new THREE.BoxGeometry(wdt - .02, .05, .12 * r / .47), tireMat); const a = k / n * Math.PI * 2; tb.position.set(0, Math.cos(a) * r, Math.sin(a) * r); tb.rotation.x = a; g.add(tb); }
+    for (let k = 0; k < n; k++) { const tb = new THREE.Mesh(new Box(wdt * .78, .05, .12 * r / .47), tireMat); const a = k / n * Math.PI * 2; tb.position.set(0, Math.cos(a) * r, Math.sin(a) * r); tb.rotation.x = a; g.add(tb); }
     if (style === 'white') { const wall = new THREE.Mesh(new THREE.TorusGeometry(r * .7, r * .1, 6, 24).rotateY(Math.PI / 2), toon('#f4efe4')); wall.position.x = sx * (wdt / 2 + .005); g.add(wall); }
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .58, r * .58, wdt + .02, 20).rotateZ(Math.PI / 2), rimMat));
+    g.add(new THREE.Mesh(new Cyl(r * .58, r * .58, wdt + .02, 20).rotateZ(Math.PI / 2), rimMat));
     const hc = new THREE.Group(); hc.position.x = sx * (wdt / 2 + .02);
     if (style === 'mag' || style === 'spoke') {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * .5, r * .46, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.add(disc);
+      const disc = new THREE.Mesh(new Cyl(r * .5, r * .46, .04, 20).rotateZ(Math.PI / 2), chrome()); hc.add(disc);
       const sp = style === 'spoke' ? 10 : 5;
-      for (let k = 0; k < sp; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.03, r * .9, style === 'spoke' ? .03 : .08), toon(style === 'spoke' ? '#c8ccd0' : '#2a2a2a')); s.rotation.x = k / sp * Math.PI; s.position.x = sx * .025; hc.add(s); }
+      for (let k = 0; k < sp; k++) { const s = new THREE.Mesh(new Box(.03, r * .9, style === 'spoke' ? .03 : .08), toon(style === 'spoke' ? '#c8ccd0' : '#2a2a2a')); s.rotation.x = k / sp * Math.PI; s.position.x = sx * .025; hc.add(s); }
     } else {
-      hc.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .47, r * .43, .04, 20).rotateZ(Math.PI / 2), chrome()));
-      for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(sx * .02, Math.cos(a) * r * .26, Math.sin(a) * r * .26); hc.add(nut); }
+      hc.add(new THREE.Mesh(new Cyl(r * .47, r * .43, .04, 20).rotateZ(Math.PI / 2), chrome()));
+      for (let k = 0; k < 5; k++) { const nut = new THREE.Mesh(new Cyl(.025, .025, .04, 6).rotateZ(Math.PI / 2), toon('#555')); const a = k / 5 * Math.PI * 2; nut.position.set(sx * .02, Math.cos(a) * r * .26, Math.sin(a) * r * .26); hc.add(nut); }
     }
     const hub = new THREE.Group(); hub.add(hc); g.add(hub);
     bake(hc); bake(g, { keep: [hub] }); // treads, nuts and spokes become one mesh each
@@ -182,6 +183,6 @@ export function wheelSet(v, list, r = .47, wdt = .38, { rim = '#8d939a', style =
   }
 }
 // Roof-mounted thing on posts (the signature "hat" every truck wears)
-export function posts(group, pts, h, mat = chrome()) { for (const [x, z] of pts) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, h), mat); p.position.set(x, -h / 2, z); group.add(p); } }
+export function posts(group, pts, h, mat = chrome()) { for (const [x, z] of pts) { const p = new THREE.Mesh(new Cyl(.05, .05, h), mat); p.position.set(x, -h / 2, z); group.add(p); } }
 // An outlined mesh, quick
 export function om(geo, mat, x = 0, y = 0, z = 0, ow = .02) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; if (ow) addOutline(m, ow); return m; }
