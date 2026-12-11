@@ -30,7 +30,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
-import { wear, surfaceK } from './surface.js';
+import { wear, surfaceK, dirtK } from './surface.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -499,7 +499,7 @@ function newGame() {
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
-  sharpen(game.S);
+  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S);
   applySettings();
   rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight

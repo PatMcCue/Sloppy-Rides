@@ -464,6 +464,9 @@ export class Game {
   }
   dispose() {
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
-    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.dispose(); }); });
+    // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
+    // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory
+    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
+      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.emissiveMap?.dispose(); x.alphaMap?.dispose(); x.dispose(); }); });
   }
 }
