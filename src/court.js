@@ -31,7 +31,7 @@ export function buildCourt(envTex) {
   for (const [x, z] of [[-12, -2], [12, -2], [0, -9], [0, 6]]) { const L = new THREE.PointLight('#ffb468', 26, 22, 1.6); L.position.set(x, 5.4, z); S.add(L); }
 
   ground(S); backdrop(S); stringLights(S); tables(S); bins(S); planters(S);
-  const people = crowd(S);
+  const people = []; // the crowd (crowd(S)) is switched off for now
   let t = 0;
   return {
     scene: S,

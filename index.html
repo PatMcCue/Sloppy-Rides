@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .glyph{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;padding:0 .35em;border-radius:.85em;background:var(--cream);color:var(--ink);font:700 .8em Rubik,sans-serif;vertical-align:.1em}
 .glyph.k{border-radius:.3em}
 .hints{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:22px;font-size:14px;color:#f6ecd6cc;white-space:nowrap;text-shadow:0 1px 3px #000}
-.pad{position:fixed;right:18px;top:16px;font-size:13px;color:#f6ecd6aa;text-align:right;max-width:40vw}
+.pad{position:fixed;right:18px;bottom:16px;font-size:13px;color:#f6ecd6aa;text-align:right;max-width:40vw}
 .pad b{color:var(--green);font-weight:600}
 
 /* ---------- title: a marquee sign ---------- */
@@ -34,7 +34,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #title .press{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);font:400 clamp(18px,2.6vw,28px) Bungee,sans-serif;color:var(--cream);text-shadow:0 2px 0 var(--ketchup);animation:blink 1.1s steps(2) infinite;white-space:nowrap}
 @keyframes blink{50%{opacity:.25}}
 #title .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}#title .menu .chip{font-size:13px;padding:8px 12px}#title .menu #tControls{grid-column:1/3}
-#title .corner{position:absolute;right:3vw;bottom:4vh;width:min(330px,34vw);display:flex;flex-direction:column;align-items:stretch}#title .press{display:none}
+#title .corner{display:contents}#title .corner .marquee{position:absolute;right:3vw;top:4vh;width:min(330px,34vw);box-sizing:border-box}#title .corner .menu{position:absolute;left:3vw;bottom:4vh;width:min(330px,34vw);margin:0}#title .press{display:none}
 .chip{font:600 15px Rubik,sans-serif;padding:10px 16px;border-radius:999px;background:#0008;border:2px solid #f6ecd644;min-height:44px}
 .chip:hover{border-color:var(--mustard)}
 a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:center}
