@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:single": "vite build --config vite.single.config.mjs && python3 scripts/inline-single.py dist-single/parts \"dist-single/Sloppy Rides.html\""
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

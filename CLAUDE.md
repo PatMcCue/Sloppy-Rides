@@ -16,6 +16,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   private to the owner). Republish with publish_files, mode "replace": dist `index.html`, `testlot.html`,
   `arena.html` and every file in `dist/assets/` (hashed names change every build; includes the `.ogg` samples). Get the live version
   with get_artifact first and pass it as base_version.
+- Offline copy: `npm run build:single` → `dist-single/Sloppy Rides.html`, one file to open in Chrome. Needed for the
+  Switch 2 Pro Controller (the artifact frame blocks WebUSB). Rebuild it into `/mnt/project-files/game/` when you republish.
 - Settings live in localStorage `fryhard.settings` (old name kept so saves survive).
 
 ## Testing

@@ -60,11 +60,14 @@ export const input = {
     // menu edges: true only on the frame a button goes down, on any pad
     const p = pads[0] || null;
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
+    // Nintendo pads confirm with A (the right face button, index 1) and back out with B (the bottom one, index 0)
+    const nin = q => /nintendo|057e|pro controller|joy-con|switch/i.test(q.id);
+    const edgeFor = (i, j) => pads.some((q, n) => { const k = nin(q) ? j : i; return q.buttons[k]?.pressed && !prevAll[n]?.[k]; });
     const ax = pads.reduce((a, q) => Math.abs(q.axes[0] || 0) > Math.abs(a) ? q.axes[0] : a, 0), ay = pads.reduce((a, q) => Math.abs(q.axes[1] || 0) > Math.abs(a) ? q.axes[1] : a, 0);
     this._stickT = (this._stickT || 0) - 1;
     let sx = 0, sy = 0; if (this._stickT <= 0 && (Math.abs(ax) > .6 || Math.abs(ay) > .6)) { sx = Math.abs(ax) > .6 ? Math.sign(ax) : 0; sy = Math.abs(ay) > .6 ? Math.sign(ay) : 0; this._stickT = 14; }
     if (Math.abs(ax) < .3 && Math.abs(ay) < .3) this._stickT = 0;
-    out.nav = { left: edge(B.LEFT) || sx < 0, right: edge(B.RIGHT) || sx > 0, up: edge(B.UP) || sy < 0, down: edge(B.DOWN) || sy > 0, ok: edge(B.A), back: edge(B.B), start: edge(B.START), select: edge(B.BACK) };
+    out.nav = { left: edge(B.LEFT) || sx < 0, right: edge(B.RIGHT) || sx > 0, up: edge(B.UP) || sy < 0, down: edge(B.DOWN) || sy > 0, ok: edgeFor(B.A, B.B), back: edgeFor(B.B, B.A), start: edge(B.START), select: edge(B.BACK) };
     prevAll = pads.map(q => q.buttons.map(b => b.pressed)); prevBtn = p ? p.buttons.map(b => b.pressed) : [];
     return out;
   },

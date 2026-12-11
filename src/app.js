@@ -31,7 +31,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
-import { wear, surfaceK } from './surface.js';
+import { wear, surfaceK, dirtK } from './surface.js';
 import { initModels } from './models.js';
 
 const $ = id => document.getElementById(id);
@@ -116,7 +116,7 @@ addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.a
 // ---------- button labels that match the controller in your hands ----------
 function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
 const GLYPH = {
-  ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
+  ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
@@ -369,14 +369,17 @@ function applySettings() {
   }
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
+  // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
+  const pct = v => Math.round(v * 100) + '%', cap = v => v[0].toUpperCase() + v.slice(1);
+  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], cap]];
   document.querySelectorAll('.sets').forEach(row => {
-    row.innerHTML = '';
-    const pct = v => Math.round(v * 100) + '%';
-    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], v => v[0].toUpperCase() + v.slice(1)]]) {
-      const b = document.createElement('button'); b.dataset.nav = ''; b.textContent = `${label}: ${show(SET[key])}`;
-      b.onclick = () => { const at = [...row.children].indexOf(b), i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); setFocus(row.children[at]); };
+    if (!row.children.length) for (const [, key, opts] of SETS) {
+      const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.set = key;
+      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); };
       row.appendChild(b);
     }
+    for (const b of row.children) { const [label, key, , show] = SETS.find(x => x[1] === b.dataset.set); b.textContent = `${label}: ${show(SET[key])}`; }
   });
 }
 function go(id) {
@@ -502,7 +505,7 @@ function newGame() {
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
-  sharpen(game.S);
+  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S);
   applySettings();
   rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
