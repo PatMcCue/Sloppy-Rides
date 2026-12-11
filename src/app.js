@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
-import { ROSTER, BOSS } from './roster.js';
+import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { school } from './levels/school.js';
@@ -295,6 +295,9 @@ $('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('lev
 const TOUR = [0, 1, 2, 4, 5, 3, 6, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
+// win any Tournament and the Health Inspector joins the roster
+if (champs.size) ROSTER.push(INSPECTOR);
+const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
 function startTour() { st.two = false; st.p1 = null; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tTour').onclick = startTour;
 $('tControls').onclick = () => go('controls');
@@ -342,13 +345,21 @@ const paintPostcards = () => LEVELS.forEach(L => L.art(L.canvas.getContext('2d')
 
 // ---------- driver select ----------
 const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
-ROSTER.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.truck; b.style.setProperty('--c', c.color); b.dataset.nav = ''; b.onclick = () => pickDriver(i); $('rosterBar').append(b); });
+const rosterButton = (c, i) => { const b = document.createElement('button'); b.textContent = c.truck; b.style.setProperty('--c', c.color); b.dataset.nav = ''; b.onclick = () => pickDriver(i); return b; };
+ROSTER.forEach((c, i) => $('rosterBar').append(rosterButton(c, i)));
+// still locked: a sealed envelope where he'll be
+if (!inspectorUnlocked()) { const b = document.createElement('button'); b.className = 'locked'; b.id = 'rosterLocked'; b.dataset.nav = ''; b.innerHTML = '???<small>win a Tournament</small>'; b.onclick = () => { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); }; $('rosterBar').append(b); }
+function unlockInspector() {
+  if (inspectorUnlocked()) return false;
+  ROSTER.push(INSPECTOR); const m = INSPECTOR.build({ spots: false }); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
+  $('rosterLocked')?.remove(); $('rosterBar').append(rosterButton(INSPECTOR, ROSTER.length - 1)); return true;
+}
 $('dPrev').onclick = () => pickDriver(st.driver - 1); $('dNext').onclick = () => pickDriver(st.driver + 1);
 $('dGo').onclick = () => { st.picks = st.picksFor?.[ROSTER[st.driver].id] || []; go('loadout'); };
 function pickDriver(i, quiet) {
   st.driver = (i + ROSTER.length) % ROSTER.length; const c = ROSTER[st.driver];
   if (!quiet) sfx.click();
-  [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); b.classList.toggle('champ', champs.has(ROSTER[k].id)); });
+  [...$('rosterBar').children].forEach((b, k) => { b.classList.toggle('sel', k === st.driver); b.classList.toggle('champ', !!ROSTER[k] && champs.has(ROSTER[k].id)); });
   const permitNo = String(4170 + st.driver * 313).padStart(5, '0');
   $('permit').innerHTML = `<div class="hd"><span>COUNTY MOBILE FOOD VENDOR PERMIT</span><span>No. ${permitNo}</span></div>
     <img class="photo" alt="" src="${portraitURL(c.id)}"><span class="approved">Approved-ish</span>
@@ -403,7 +414,7 @@ function startMatch() {
   if (st.two && !st.p1) { st.p1 = { driver: st.driver, picks: [...st.picks] }; st.driver = (st.driver + 1) % ROSTER.length; go('drivers'); return; }
   unlockAudio(); sfx.horn();
   const p1 = st.two ? st.p1 : null, me = ROSTER[p1 ? p1.driver : st.driver], you = p1 ? ROSTER[st.driver] : null, bossRound = st.tour && st.tour.round === TOUR.length - 1;
-  const others = ROSTER.filter(c => c !== me && c !== you).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : you ? 2 : 3); // three rivals a match keeps it fast and readable
+  const others = ROSTER.filter(c => c !== me && c !== you && !(bossRound && c.id === 'inspector')).sort(() => Math.random() - .5).slice(0, bossRound ? 2 : you ? 2 : 3); // three rivals a match keeps it fast and readable
   if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const randomLoadout = () => { const roof = WEAPONS.filter(w => w.kind === 'ammo' && w.where === 'roof'), other = WEAPONS.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], player: { char: me, loadoutIds: [...(p1 ? p1.picks : st.picks)] }, player2: you ? { char: you, loadoutIds: [...st.picks] } : null, rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })), skillBoost: (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[SET.diff] || 0) }; // the tournament starts gentle and ends mean
@@ -577,7 +588,7 @@ function results() {
     $('rAgain').textContent = 'On to the next lot'; $('rMenu').textContent = 'Quit the tournament';
     rAction = { again: () => { T.round++; st.level = TOUR[T.round]; startMatch(); }, menu: () => quit('title') };
   } else {
-    saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = 'Eight lots. Nobody left to fight. Read all about it.';
+    saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = 'Eight lots. Nobody left to fight. Read all about it.' + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
   $('results').classList.toggle('won', !!end);

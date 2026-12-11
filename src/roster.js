@@ -28,6 +28,11 @@ export const BOSS = {
   taunts: ['Permit revoked.', 'That\'s going in the report.', 'C minus. Generous.', 'Have a nice day. Somewhere else.'],
 };
 
+// The same man, unlocked: win a Tournament and he signs up as a driver. Still tough, no longer impossible.
+export const INSPECTOR = { ...BOSS, boss: false, armor: .68, stats: { speed: 3, armor: 5, handling: 2 },
+  bio: 'Retired the morning after a food truck beat him at Fry Gulch. Kept the van, kept the stamp, kept the clipboard. Says he is "conducting a long-term field inspection." Has eaten one taco. Will not discuss it.',
+  menu: [['Hairnet', '$500'], ['Temp. Log', '$750'], ['Late Fee', '$1,200'], ['Rodent', 'CLOSED']] };
+
 export const ROSTER = [
   {
     id: 'jefe', truck: 'El Jefe', driver: 'Ramón "El Jefe" Ibarra', color: '#1f9d55', accent: '#ffc928',

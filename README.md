@@ -13,6 +13,8 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 **Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings. The final round brings a boss: **The Health Inspector** (`src/vehicles/inspector.js`), a county step van with armor plates, a giant CLOSED rubber stamp on the push bar and a grade-C clipboard on the roof. Half damage taken, hunts the player, and his Citation stamp locks your weapons for 4.5 seconds.
 
 
+**Unlockable driver:** win any Tournament and the Health Inspector (retired) joins the roster as an 11th driver, with a little less armor than the boss version and his own newspaper ending. Until then a locked "???" slot sits on the driver select.
+
 **Driver photos:** `src/portraits.js` draws every driver's permit ID photo in canvas 2D (flat colour, heavy ink line, the county's sad blue backdrop with a height chart). They show on the driver select permit and as a small photo in the health panel during a match.
 **2 players:** split screen, side by side. Each player picks a driver and two weapons, then the two of them share the lot with two rivals. Two controllers give each player one; with one controller, player 1 takes the keyboard; with none, player 1 uses WASD + Space/E/F/Tab and player 2 the arrows + , . / and \\. Each half has its own camera, glow pass, HUD, radar and damage report, and the sun's shadow box follows each player for their half.
 
