@@ -28,7 +28,7 @@ import { desert } from './levels/desert.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume } from './audio.js';
 import { ENDINGS } from './endings.js';
-import { toon, paint, addOutline, chrome } from './kit.js';
+import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -44,6 +44,17 @@ const LEVELS = [
 ];
 
 // ---------- renderer and post ----------
+// Shadow edges: three's PCF rotates its 5 taps by per-pixel noise, which only looks right with temporal AA behind it.
+// Without TAA that noise is a speckled, dotted rim on every shadow. A fixed 3x3 grid of hardware-filtered taps
+// (a 4x4-texel tent) gives a clean soft edge instead.
+{
+  const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
+  const a = src.indexOf('// Use IGN to rotate sampling pattern per pixel'), b = src.indexOf(') * 0.2;', a);
+  if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + `shadow = 0.0;
+				for ( int i = - 1; i <= 1; i ++ ) for ( int j = - 1; j <= 1; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vec2( float( i ), float( j ) ) * radius, shadowCoord.z ) );
+				shadow *= ( 1.0 / 9.0 );` + src.slice(b + ') * 0.2;'.length);
+  else console.warn('shadow filter patch did not apply: three changed its PCF code');
+}
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
@@ -65,20 +76,24 @@ function layout(two) {
   splitOn = two; const w = two ? Math.floor(innerWidth / 2) : innerWidth;
   comp.setSize(w, innerHeight); if (two) comp2.setSize(w, innerHeight);
   for (const c of [gameCam, gameCam2]) { c.aspect = w / innerHeight; c.updateProjectionMatrix(); }
-  R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false); $('hud').classList.toggle('split', two);
+  R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false); $('hud').classList.toggle('split', two); fitOutlines();
 }
 // Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
 // for a moment instead of stuttering; creep back up once things calm down.
-const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: .85, acc: 0, n: 0, calm: 0, cap: 2, capUntil: 0 };
+const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: devicePixelRatio >= 1.5 ? 1 : .85, acc: 0, n: 0, calm: 0, slow: 0, cap: 2, capUntil: 0 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp2.setPixelRatio(pr); layout(splitOn); }
+// one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
+function fitOutlines(fov = 60) { outlinePx.value = 2 * Math.tan(fov * Math.PI / 360) / Math.max(200, innerHeight * res.pr); }
+fitOutlines();
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .25) return; // tab switches and hitches from loading don't count
-  res.acc += rawDt; res.n++; if (res.acc < .4) return;
+  res.acc += rawDt; res.n++; if (res.acc < .5) return;
   const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
   const now = performance.now(), ceil = now < res.capUntil ? res.cap - .1 : res.max; // don't climb straight back to the level that was too slow
-  if (ms > 21 && res.pr > res.min) { res.cap = res.pr; res.capUntil = now + 15000; applyRes(Math.max(res.min, +(res.pr - (ms > 30 ? .3 : .15)).toFixed(2))); res.calm = 0; }
-  else if (ms < 18 && res.pr < ceil) { if (++res.calm >= 6) { applyRes(Math.min(ceil, +(res.pr + .1).toFixed(2))); res.calm = 0; } } // 18 ms: a 60 Hz screen at full speed counts as calm
-  else res.calm = 0;
+  // drop only after a full second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
+  if (ms > 22 && res.pr > res.min) { res.calm = 0; if (++res.slow >= 3) { res.slow = 0; res.cap = res.pr; res.capUntil = now + 20000; applyRes(Math.max(res.min, +(res.pr - (ms > 32 ? .3 : .15)).toFixed(2))); } }
+  else if (ms < 18 && res.pr < ceil) { res.slow = 0; if (++res.calm >= 8) { applyRes(Math.min(ceil, +(res.pr + .15).toFixed(2))); res.calm = 0; } } // 18 ms: a 60 Hz screen at full speed counts as calm
+  else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitOn); });
 
@@ -326,7 +341,7 @@ $('cBack').onclick = () => go('title');
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
 const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
-const GFX = { high: { pr: 2, bloom: true, shadow: 2048, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
+const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high;
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
@@ -455,7 +470,9 @@ const MAXANI = R.capabilities.getMaxAnisotropy();
 function sharpen(scene) {
   const seen = new Set();
   scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    for (const m of ms) for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(8, MAXANI); t.needsUpdate = true; } } } });
+    for (const m of ms) {
+      for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(16, MAXANI); t.needsUpdate = true; } } }
+    } });
 }
 function newGame() {
   if (game) game.dispose();
@@ -518,6 +535,16 @@ function introCam(dt) {
 }
 
 // the finishing blow: time drops to a crawl and the camera circles the wreck, letterboxed, until the results card
+function fitSun() {
+  const L = game?.sun; if (!L?.castShadow || splitOn) return;
+  const ud = L.userData; if (!ud.off) ud.off = L.position.clone().sub(L.target.position);
+  const c = L.shadow.camera, z = ud.off.clone().normalize(), x = V(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); const y = z.clone().cross(x);
+  const fw = V(); gameCam.getWorldDirection(fw); fw.y = 0; if (fw.lengthSq() > 1e-6) fw.normalize();
+  const f = game.player.truck.m.root.position.clone().addScaledVector(fw, (c.right - c.left) * .22); f.y = 0; // a little ahead: that's where you're looking
+  const tx = (c.right - c.left) / L.shadow.mapSize.x, ty = (c.top - c.bottom) / L.shadow.mapSize.y, sx = Math.round(f.dot(x) / tx) * tx, sy = Math.round(f.dot(y) / ty) * ty;
+  L.target.position.copy(x.multiplyScalar(sx)).addScaledVector(y, sy).addScaledVector(z, f.dot(z)); L.position.copy(L.target.position).add(ud.off);
+  L.target.updateMatrixWorld();
+}
 function finaleCam(dt) {
   const O = game.over; if (!O.cam) { const c = gameCam.position.clone().sub(O.pos); O.cam = { a: Math.atan2(c.x, c.z), t: 0 }; sfx.horn?.(); input.rumble(.9, 500); }
   O.cam.t += dt; O.cam.a += dt * .45;
@@ -529,7 +556,7 @@ function finaleCam(dt) {
 let camStates = [null, null];
 const camRay = new CANNON.RaycastResult();
 function chaseCam(dt, inp, k = 0) {
-  const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.center(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
+  const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k]; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -705,6 +732,7 @@ function frame(ts) {
     }
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
+  if (game && rp.scene === game.S) fitSun();
   R.info.reset(); const r0 = performance.now(); if (splitOn && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
 }

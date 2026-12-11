@@ -6,7 +6,7 @@ import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
-import { wear } from './lkit.js';
+import { wear, fenceMat } from './lkit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -488,7 +488,7 @@ export const railyard = {
     const B = g.bounds;
     for (const [w, x, z, ry] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]]) {
       const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, alphaTest: .3, color: '#bbb' })); f.position.set(x, 1.6, z); f.rotation.y = ry; S.add(f);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set(x, 1.6, z); f.rotation.y = ry; S.add(f);
       for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.6, 6), toon('#777')); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); S.add(p); }
     }
     // distant town: grain elevator, chimneys, warehouses with lit windows

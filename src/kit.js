@@ -18,11 +18,28 @@ export function paint(w, h, fn) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+// Draw a physics body where it is *between* fixed 60 Hz steps (cannon fills interpolatedPosition when the world
+// is stepped with a frame time). Copying body.position instead makes moving things stutter on any screen that
+// isn't locked to exactly 60 fps: 120/144 Hz monitors see a step only every other frame, and frame-time jitter
+// at 60 Hz gives 0-or-2-step frames. A body that was just teleported (respawn, tow, new debris) snaps instead.
+export function syncBody(obj, b) {
+  const ip = b.interpolatedPosition, p = b.position, dx = ip.x - p.x, dy = ip.y - p.y, dz = ip.z - p.z;
+  if (dx * dx + dy * dy + dz * dz > 9) { obj.position.set(p.x, p.y, p.z); obj.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); return false; }
+  obj.position.set(ip.x, ip.y, ip.z); const q = b.interpolatedQuaternion; obj.quaternion.set(q.x, q.y, q.z, q.w); return true;
+}
+
 // Ink outline: a slightly inflated back-face copy sharing the same geometry, so it dents along with the panel.
 // It inflates along "smoothed" normals (averaged where faces meet) so corners don't split open.
 const outlineMat = new THREE.MeshBasicMaterial({ color: '#0d0a08', side: THREE.BackSide });
+// Never thinner than about one screen pixel: a fixed 2.5 cm line is a quarter of a pixel on a truck 60 m away, and
+// sub-pixel lines break into dotted, crawling fragments that no anti-aliasing can join back up.
+// outlinePx is the size of one pixel per metre of distance, kept current by the app as the view or resolution changes.
+export const outlinePx = { value: .0016 };
 outlineMat.onBeforeCompile = sh => {
-  sh.vertexShader = 'attribute vec3 outlineNormal;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += outlineNormal * OUTLINE;');
+  sh.uniforms.outlinePx = outlinePx;
+  sh.vertexShader = 'attribute vec3 outlineNormal;\nuniform float outlinePx;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float olDist = max(0.0, -(modelViewMatrix * vec4(transformed, 1.0)).z), olScale = max(1e-4, length(modelViewMatrix[0].xyz));
+    transformed += outlineNormal * max(OUTLINE, olDist * outlinePx / olScale);`);
 };
 const outlineMats = {};
 function outlineMaterial(w) {

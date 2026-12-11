@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
 import * as CANNON from 'cannon-es';
-import { dentPanel, dentFalloff, scorchPanel, paint, dentWorld } from './kit.js';
+import { dentPanel, dentFalloff, scorchPanel, paint, dentWorld, syncBody } from './kit.js';
 import { sfx } from './fx.js';
+const _sq = new THREE.Quaternion(), _wq = new THREE.Quaternion(), _wp = new THREE.Vector3();
 
 const V3 = (v) => new THREE.Vector3(v.x, v.y, v.z);
 const C3 = (v) => new CANNON.Vec3(v.x, v.y, v.z);
@@ -377,13 +378,18 @@ export class Truck {
 
   // ---------- per frame ----------
   sync() {
-    const r = this.m.root; r.position.copy(this.body.position); r.quaternion.copy(this.body.quaternion);
+    // drawn at the interpolated pose (see syncBody); wheels are placed relative to the chassis so they ride along
+    const r = this.m.root, b = this.body; syncBody(r, b);
     // read ground contact before updateWheelTransform, which clears cannon's flag
     this.contacts = this.vehicle.wheelInfos.reduce((n, w, i) => n + (w.isInContact && !this.wheelLost[i] ? 1 : 0), 0);
+    const inv = _sq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).invert();
     this.m.wheels.forEach((w, i) => {
       if (this.wheelLost[i]) return;
       this.vehicle.updateWheelTransform(i); const t = this.vehicle.wheelInfos[i].worldTransform;
-      w.group.position.copy(t.position); w.group.quaternion.copy(t.quaternion);
+      // wheel pose in chassis space, then back out through the drawn (interpolated) chassis pose
+      _wp.set(t.position.x - b.position.x, t.position.y - b.position.y, t.position.z - b.position.z).applyQuaternion(inv).applyQuaternion(r.quaternion).add(r.position);
+      _wq.set(t.quaternion.x, t.quaternion.y, t.quaternion.z, t.quaternion.w).premultiply(inv).premultiply(r.quaternion);
+      w.group.position.copy(_wp); w.group.quaternion.copy(_wq);
     });
   }
   update(dt) {
