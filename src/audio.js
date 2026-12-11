@@ -1,4 +1,4 @@
-// FRY HARD sound. No audio files: every bang, engine and song is synthesised live with Web Audio.
+// SLOPPY RIDES sound. No audio files: every bang, engine and song is synthesised live with Web Audio.
 //  - a mix bus with a glue compressor and a generated "parking lot at night" reverb
 //  - positional sound: things to your left are on the left, far things are quieter, duller and arrive late
 //  - each truck has its own engine (V8, diesel, whiny van, flat-four) run through a fake gearbox

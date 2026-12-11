@@ -21,7 +21,7 @@ function rust(c, w, h, n) { for (let i = 0; i < n; i++) { c.fillStyle = `rgba(${
 function streaks(c, w, h, n = 40) { for (let i = 0; i < n; i++) { const x = Math.random() * w; const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(90,50,20,.35)'); g.addColorStop(1, 'rgba(90,50,20,0)'); c.fillStyle = g; c.fillRect(x, 0, 2 + Math.random() * 4, h * (.3 + Math.random() * .6)); } }
 
 // ---------- rolling stock ----------
-const TAGS = ['SLOPPY', 'FRY HARD', 'JEFE', 'GLAZE', 'BRISKET', 'HONK', 'SAUCE BOSS', 'NO PARKING', 'EAT ME', 'SPRINKLES'];
+const TAGS = ['SLOPPY', 'SLOPPY RIDES', 'JEFE', 'GLAZE', 'BRISKET', 'HONK', 'SAUCE BOSS', 'NO PARKING', 'EAT ME', 'SPRINKLES'];
 const TAG_COLORS = [['#ff4fa3', '#2a0a3a'], ['#57e08a', '#0b2a16'], ['#ffc928', '#5a1a0a'], ['#7fd6ff', '#0a1a3a'], ['#ff6a1a', '#2a0a0a'], ['#ffffff', '#c4161c']];
 function boxcarSide(base, i) {
   return paint(1024, 256, (c, w, h) => {
@@ -298,7 +298,7 @@ function depot(g, x, z) {
     }
     c.fillStyle = '#e8dcc0'; c.fillRect(0, h * .8, w, 10);
     // posters between windows
-    [['FRY HARD', 'TONITE · 9PM', '#c4161c'], ['EL JEFE', 'TACOS 2 FOR $5', '#1f9d55'], ['TRAIN DELAYED', 'AGAIN', '#2f6fb0']].forEach(([a, b2, col], i) => {
+    [['SLOPPY RIDES', 'TONITE · 9PM', '#c4161c'], ['EL JEFE', 'TACOS 2 FOR $5', '#1f9d55'], ['TRAIN DELAYED', 'AGAIN', '#2f6fb0']].forEach(([a, b2, col], i) => {
       const px = w * (.135 + i * .31); c.fillStyle = '#f4ecd8'; c.fillRect(px, h * .5, 90, 120); c.fillStyle = col; c.fillRect(px + 6, h * .5 + 6, 78, 60);
       words(c, a, px + 45, h * .5 + 36, a.length > 8 ? 12 : 17, '#fff'); c.font = '700 11px Rubik'; c.fillStyle = '#222'; c.textAlign = 'center'; c.fillText(b2, px + 45, h * .5 + 90);
     });

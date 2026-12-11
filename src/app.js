@@ -1,6 +1,7 @@
-// Fry Hard: menus (title → lot → driver → weapons), the showroom turntable, the match, the HUD.
+// Sloppy Rides: menus (title → lot → driver → weapons), the showroom turntable, the match, the HUD.
 // Everything is drivable with a controller; mouse and keyboard work too.
 import { portraitURL } from './portraits.js';
+import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -103,7 +104,15 @@ function renderControls() {
 
 // ---------- showroom: the garage the menus sit in ----------
 const show = new THREE.Scene(); show.background = new THREE.Color('#120b16'); show.fog = new THREE.Fog('#120b16', 22, 60); show.environment = envTex; show.environmentIntensity = .35;
-let showTrucks = [], turntable, showLights = {};
+let showTrucks = [], turntable, showLights = {}, court = null, trucksIn = 'show';
+// the title screens play out in the food truck court; picking a driver and weapons happens in the garage. The trucks move between the two.
+function placeTrucks(where) {
+  if (trucksIn === where) return; trucksIn = where;
+  showTrucks.forEach((s, i) => {
+    if (where === 'court') { clearMounts(s); const sp = COURT_SPOTS[i % COURT_SPOTS.length]; court.scene.add(s.m.root); s.m.root.visible = true; s.m.root.position.set(sp.pos.x, s.m.lift, sp.pos.z); s.m.root.rotation.set(0, sp.yaw, 0); }
+    else { show.add(s.m.root); s.m.root.visible = s === showTrucks[st.driver]; }
+  });
+}
 function buildShowroom() {
   show.add(new THREE.HemisphereLight('#8a7ad8', '#2a1a10', .5));
   const key = new THREE.SpotLight('#fff2dc', 95, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; show.add(key, key.target);
@@ -128,7 +137,7 @@ function buildShowroom() {
   const tin = paint(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#2a2630'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2630'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,60,30,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 10 + Math.random() * 40); } });
   tin.wrapS = tin.wrapT = THREE.RepeatWrapping; tin.repeat.set(12, 2);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 16), new THREE.MeshStandardMaterial({ map: tin, roughness: .6, metalness: .4 })); wall.position.set(0, 8, -12); show.add(wall);
-  const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 150px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('FRY HARD', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
+  const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 118px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('SLOPPY RIDES', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(2.2, 2.2, 2.2), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(0, 7.2, -11.9); show.add(sign);
   showLights.neon = sign;
   const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new THREE.SphereGeometry(.07, 8, 6);
@@ -651,9 +660,9 @@ function frame(ts) {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
     if (screen === 'title' || screen === 'levels' || screen === 'controls') {
-      showTrucks.forEach((s, i) => { s.m.root.visible = true; const k = i - (showTrucks.length - 1) / 2; s.m.root.position.set(k * 3.9, s.m.lift, -1.5 - k * k * .36); s.m.root.rotation.set(0, .5 - k * .24 + Math.sin(menuT * .4 + i) * .04, 0); });
-      const a = Math.sin(menuT * .12) * .16; menuCam.position.set(Math.sin(a) * 20, 3.6, 22 + Math.cos(a) * 2); menuCam.lookAt(0, 4.6, -2);
+      placeTrucks('court'); rp.scene = court.scene; court.update(Math.min(dt, .05)); court.camera(menuCam, menuT);
     } else {
+      placeTrucks('show'); rp.scene = show;
       sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;
       menuCam.position.set(-6.2, 4, 11.5); menuCam.lookAt(-2.9, 1.3, 0);
     }
@@ -666,7 +675,7 @@ function frame(ts) {
 // ---------- boot ----------
 (async () => {
   try { await Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts are a nice-to-have */ }
-  buildShowroom(); paintPostcards();
+  buildShowroom(); court = buildCourt(envTex); paintPostcards();
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);

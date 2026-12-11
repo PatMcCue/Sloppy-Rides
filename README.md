@@ -1,4 +1,6 @@
-# Fry Hard
+# Sloppy Rides
+
+**Title screen:** a food truck court at dusk (`src/court.js`). Every truck parks round the edges with its serving window facing in; string lights sag between poles hung with flower baskets; picnic tables are bare wood or white with the paint peeling back to the wood, each with ketchup, mustard and a napkin dispenser. Eighteen people, no two alike, each run a six-stop loop (hang out, read a menu, order, wait for their tray, sit and eat, bin the trash, walk home) that ends where it began, walking the aisles rather than through the tables.
 
 A food truck demolition derby, in the spirit of '90s car-combat games but with its own cast: ten food trucks fighting in eight places that were never meant for it. Built with three.js (cartoon shading, bloom) and cannon-es (physics), bundled with Vite.
 

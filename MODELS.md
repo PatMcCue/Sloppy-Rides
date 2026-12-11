@@ -1,4 +1,4 @@
-# Making vehicle models for Fry Hard
+# Making vehicle models for Sloppy Rides
 
 The trucks in the game are built from code right now (`src/eljefe.js`). Any truck can be replaced by a real
 3D model, as long as the model is split into named pieces the damage system understands.
