@@ -74,16 +74,27 @@ const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 6
 const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
 let splitOn = false;
+// Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
+// ~600 MB per composer, and player 2's composer was kept full-size even in single player. Chrome kills a tab that runs
+// the GPU out of memory and the page reloads onto the title screen. So: MSAA samples step down as pixel counts climb
+// (hi-dpi pixels are small, 2x is plenty), and player 2's chain is only full size in split screen.
+function fitMSAA(c, w, h) {
+  const px = w * h * c._pixelRatio * c._pixelRatio, n = px > 9e6 ? 0 : px > 1.5e6 ? 2 : 4;
+  for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt.samples !== n) { rt.samples = n; rt.dispose(); }
+  c.setSize(w, h);
+}
 function layout(two) {
   splitOn = two; const w = two ? Math.floor(innerWidth / 2) : innerWidth;
-  comp.setSize(w, innerHeight); if (two) comp2.setSize(w, innerHeight);
+  fitMSAA(comp, w, innerHeight);
+  if (two) { comp2._pixelRatio = res.pr; fitMSAA(comp2, w, innerHeight); } else if (comp2._width > 2) { comp2._pixelRatio = 1; comp2.setSize(2, 2); }
   for (const c of [gameCam, gameCam2]) { c.aspect = w / innerHeight; c.updateProjectionMatrix(); }
   R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false); $('hud').classList.toggle('split', two); fitOutlines();
 }
 // Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
 // for a moment instead of stuttering; creep back up once things calm down.
 const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: devicePixelRatio >= 1.5 ? 1 : .85, acc: 0, n: 0, calm: 0, slow: 0, cap: 2, capUntil: 0 };
-function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp2.setPixelRatio(pr); layout(splitOn); }
+function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitOn); }
+layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
 function fitOutlines(fov = 60) { outlinePx.value = 2 * Math.tan(fov * Math.PI / 360) / Math.max(200, innerHeight * res.pr); }
 fitOutlines();
@@ -763,4 +774,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, comp, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
