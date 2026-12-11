@@ -52,11 +52,13 @@ $('stage').appendChild(R.domElement); R.info.autoReset = false;
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
-const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
+// render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
+const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+const comp = new EffectComposer(R, msaaRT()), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
 // split screen: player 2 gets their own camera and post chain, each drawn into half the canvas
 const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
-const comp2 = new EffectComposer(R), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
+const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
 let splitOn = false;
 function layout(two) {
@@ -67,7 +69,7 @@ function layout(two) {
 }
 // Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
 // for a moment instead of stuttering; creep back up once things calm down.
-const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: .6, acc: 0, n: 0, calm: 0, cap: 2, capUntil: 0 };
+const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: .85, acc: 0, n: 0, calm: 0, cap: 2, capUntil: 0 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp.setPixelRatio(pr); comp2.setPixelRatio(pr); layout(splitOn); }
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .25) return; // tab switches and hitches from loading don't count
@@ -448,6 +450,13 @@ function startMatch() {
   if (p1) { st.p1 = null; st.lastTwo = { driver: p1.driver }; }
   newGame();
 }
+// textures seen at a glancing angle (road lines, signs, ground) stay crisp instead of breaking into dots
+const MAXANI = R.capabilities.getMaxAnisotropy();
+function sharpen(scene) {
+  const seen = new Set();
+  scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(8, MAXANI); t.needsUpdate = true; } } } });
+}
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
@@ -455,6 +464,7 @@ function newGame() {
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
+  sharpen(game.S);
   applySettings();
   rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
@@ -708,4 +718,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };
+window.__fh = { gameCam2, comp, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music };

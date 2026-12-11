@@ -106,7 +106,23 @@ export class Truck {
     b.velocity.setZero(); b.angularVelocity.setZero(); this.trail = tr.slice(0, Math.max(0, tr.length - 4));
     this.ghostFor(1.5); this.upsideT = 0;
   }
+  selfRight() {
+    const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); let yaw = Math.atan2(f.x, f.z);
+    if (Math.abs(f.y) > .9) { const u = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0)); yaw = Math.atan2(-u.x, -u.z); } // nose-down: use the roof
+    const to = new CANNON.Quaternion(); to.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw);
+    this.righting = { t: 0, dur: .6, from: b.quaternion.clone(), to };
+    b.velocity.set(b.velocity.x * .3, 6.5, b.velocity.z * .3); b.angularVelocity.setZero(); this.ghostFor(1); this.upsideT = 0;
+    const c = this.center(); sfx.thud?.(.6, c);
+    for (let i = 0; i < 8; i++) this.fx.emit('dust', c.clone().setY(c.y - .8).add(new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 4)), { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1 });
+  }
+  stepRighting(dt) {
+    const r = this.righting, b = this.body; r.t += dt; const k = Math.min(1, r.t / r.dur), e = k * k * (3 - 2 * k);
+    const q = new THREE.Quaternion(r.from.x, r.from.y, r.from.z, r.from.w).slerp(new THREE.Quaternion(r.to.x, r.to.y, r.to.z, r.to.w), e);
+    b.quaternion.set(q.x, q.y, q.z, q.w); b.angularVelocity.setZero();
+    if (k >= 1 || this.dead) this.righting = null;
+  }
   flip() { // put it back on its wheels
+    this.righting = null;
     const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), yaw = Math.atan2(f.x, f.z);
     b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.position.y += 1.5; b.velocity.setZero(); b.angularVelocity.setZero();
     this.ghostFor(1.2); this.upsideT = 0;
@@ -389,7 +405,9 @@ export class Truck {
       if (u.y < .9) { const ax = u.cross(new CANNON.Vec3(0, 1, 0)); b.angularVelocity.vadd(ax.scale(dt * 30), b.angularVelocity); }
     }
     // stuck on its back or side and not moving: put it back on its wheels after a moment
-    if (!this.dead && this.up().y < .35 && b.velocity.length() < 2.5) { if ((this.upsideT += dt) > (this.isPlayer ? 2.2 : 1.4)) this.flip(); } else this.upsideT = 0;
+    // landed on its side or roof: after a beat it hops and rolls itself back onto its wheels (R still does it instantly)
+    if (this.righting) this.stepRighting(dt);
+    else if (!this.dead && this.up().y < .5 && b.velocity.length() < 6) { if ((this.upsideT += dt) > .6) this.selfRight(); } else this.upsideT = 0;
     if (this.burnT > 0 && !this.dead) {
       this.burnT -= dt; this.damage(dt * 5, 'Burned');
       const at = this.m.root.localToWorld(new THREE.Vector3((Math.random() - .5) * 1.8, 1, (Math.random() - .5) * 3));
