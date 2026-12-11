@@ -366,14 +366,17 @@ function applySettings() {
   }
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
+  // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
+  const pct = v => Math.round(v * 100) + '%', cap = v => v[0].toUpperCase() + v.slice(1);
+  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], cap]];
   document.querySelectorAll('.sets').forEach(row => {
-    row.innerHTML = '';
-    const pct = v => Math.round(v * 100) + '%';
-    for (const [label, key, opts, show] of [['Graphics', 'gfx', ['high', 'medium', 'low'], v => v[0].toUpperCase() + v.slice(1)], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rivals', 'diff', ['easy', 'normal', 'hard'], v => v[0].toUpperCase() + v.slice(1)]]) {
-      const b = document.createElement('button'); b.dataset.nav = ''; b.textContent = `${label}: ${show(SET[key])}`;
-      b.onclick = () => { const at = [...row.children].indexOf(b), i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); setFocus(row.children[at]); };
+    if (!row.children.length) for (const [, key, opts] of SETS) {
+      const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.set = key;
+      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); };
       row.appendChild(b);
     }
+    for (const b of row.children) { const [label, key, , show] = SETS.find(x => x[1] === b.dataset.set); b.textContent = `${label}: ${show(SET[key])}`; }
   });
 }
 function go(id) {
