@@ -180,6 +180,43 @@ export const sfx = {
     sprinkle(node, t, 1.2, 6 + Math.round(big * 8), 1500, 8000, .12, 6);                // pops and snaps
     if (Math.random() < .25) { const tt = t + Math.random() * .8; nz(node, tt, .03, .35, 2400, 1200, 'bandpass', 3); }  // a knot popping
   },
+  // ---------- quirks ----------
+  moo(at, upset = false) { // a sawtooth through a vowel filter that slides from "mm" to "ooo", with a wobble
+    if (!ok() || busy('moo', .4)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
+    const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(upset ? 1100 : 750, t + .35); f.frequency.linearRampToValueAtTime(380, t + (upset ? .8 : 1.2)); f.connect(node);
+    const p0 = upset ? 190 : 120 + Math.random() * 30, d = upset ? .8 : 1.25;
+    const vib = AC.createOscillator(), vg = AC.createGain(); vib.frequency.value = 5.5; vg.gain.value = upset ? 9 : 4; vib.connect(vg);
+    const s1 = AC.createOscillator(), g1 = AC.createGain(); s1.type = 'sawtooth'; s1.frequency.setValueAtTime(p0 * .85, t); s1.frequency.linearRampToValueAtTime(p0, t + .25); s1.frequency.linearRampToValueAtTime(p0 * (upset ? 1.2 : .8), t + d); vg.connect(s1.frequency);
+    g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(.28, t + .12); g1.gain.setValueAtTime(.28, t + d - .3); g1.gain.linearRampToValueAtTime(0, t + d); s1.connect(g1); g1.connect(f);
+    s1.start(t); vib.start(t); s1.stop(t + d + .05); vib.stop(t + d + .05); nz(node, t, d * .8, .03, 600, 400, 'bandpass', 1, { att: .2 });
+  },
+  boing(at, v = 1) { // big rubbery spring: a sine that bends up then wobbles down
+    if (!ok() || busy('boing', .15)) return; const o = out(at, { wet: .15, range: 1.3, dur: 1.2 }); if (!o) return; const { node, t } = o;
+    const s1 = AC.createOscillator(), g1 = AC.createGain(); s1.type = 'triangle'; s1.frequency.setValueAtTime(90, t); s1.frequency.exponentialRampToValueAtTime(420, t + .12); s1.frequency.exponentialRampToValueAtTime(140, t + .7);
+    const lf = AC.createOscillator(), lg = AC.createGain(); lf.frequency.value = 14; lg.gain.value = 40; lf.connect(lg); lg.connect(s1.frequency);
+    g1.gain.setValueAtTime(.45 * v, t); g1.gain.exponentialRampToValueAtTime(.001, t + .8); s1.connect(g1); g1.connect(node); s1.start(t); lf.start(t); s1.stop(t + .85); lf.stop(t + .85);
+    osc(node, t, 'sine', 70, 40, .25, .5 * v); nz(node, t, .15, .25 * v, 900, 300, 'lowpass', 1);
+  },
+  deflate(at) { // fan cuts, air rushes out, a sad little raspberry
+    if (!ok() || busy('deflate', .3)) return; const o = out(at, { wet: .15, range: 1.1, dur: 1.6 }); if (!o) return; const { node, t } = o;
+    nz(node, t, 1.1, .35, 2600, 500, 'bandpass', 1.2, { att: .02 }); osc(node, t + .1, 'sawtooth', 160, 70, .9, .1, { curve: 'lin' }); osc(node, t, 'square', 120, 40, .4, .05);
+  },
+  inflate(at) { if (!ok() || busy('inflate', .3)) return; const o = out(at, { wet: .1, range: .9, dur: 1.4 }); if (!o) return; nz(o.node, o.t, 1.2, .18, 400, 2400, 'bandpass', 1.4, { att: .5, shape: 'lin' }); },
+  ding(at) { // the strongman bell
+    if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);
+  },
+  thunk(at, v = 1) { // a ball, a puck, a pad: a dull hit with a woody knock
+    if (!ok() || busy('thunk', .06, 1)) return; const o = out(at, { wet: .12, range: 1, dur: .8 }); if (!o) return; const { node, t } = o;
+    osc(node, t, 'sine', 160, 70, .18, .5 * v); nz(node, t, .06, .35 * v, 1400, 600, 'bandpass', 2); osc(node, t, 'triangle', 420, 260, .05, .15 * v);
+  },
+  pitch(at) { // the pitching machine's wheels catching a ball: a whir and a pop
+    if (!ok() || busy('pitch', .2)) return; const o = out(at, { wet: .1, range: .9, dur: .8 }); if (!o) return; const { node, t } = o;
+    nz(node, t, .25, .12, 700, 1800, 'bandpass', 3, { att: .05 }); nz(node, t + .22, .05, .4, 2000, 900, 'bandpass', 2); osc(node, t + .22, 'sine', 300, 140, .08, .2);
+  },
+  gumballs(at) { // dozens of hard little balls hitting the ground
+    if (!ok()) return; const o = out(at, { wet: .1, range: 1, dur: 2.2 }); if (!o) return; const { node, t } = o;
+    for (let i = 0; i < 40; i++) { const tt = t + .15 + Math.random() * 1.6 * Math.random(), f = 1800 + Math.random() * 2400; osc(node, tt, 'sine', f, f * .8, .035, .05 + Math.random() * .05); }
+  },
   clank(at) {
     if (!ok() || busy('clank', .03, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
     metal(o.node, o.t, 380 + Math.random() * 520, .55, .16, 5); nz(o.node, o.t, .03, .3, 6000, 3000, 'highpass');

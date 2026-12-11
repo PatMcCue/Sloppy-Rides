@@ -1,5 +1,6 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import * as THREE from 'three';
+import { placeQuirks } from './quirks.js';
 import { bake } from './bake.js';
 import { Engine, tyres, music, audioReady } from './audio.js';
 import * as CANNON from 'cannon-es';
@@ -74,7 +75,7 @@ export class Game {
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
-    level.build(this);
+    level.build(this); placeQuirks(this);
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });

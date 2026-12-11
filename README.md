@@ -64,3 +64,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/audio.js`: all sound, synthesised live: positional effects, reverb, per-truck engines with a gearbox, tyre squeal, original music per level
 - `src/bake.js`: welds static meshes that share a look into one, to keep draw calls down
 - `MODELS.md`: how to replace the code-built trucks with real 3D models
+
+## Fire and quirks
+- Wood, hay, plastic and canvas props catch fire from blasts and flamethrowers, blacken as they burn, spread to anything flammable nearby, then cave in and smoulder. Big blasts leave burning patches on the ground. Props sound like what they're made of (`matFor` in `src/props.js`).
+- `src/quirks.js` scatters silly interactive things around each level, on open ground near the pickups: tube men that deflate, bouncy castles and mattress piles that launch you, a strongman bell that rates your ram, gumball machines that spill, wandering cows you can tip, and pitching machines that throw baseballs at the nearest truck. `PLAN` says which level gets what.
