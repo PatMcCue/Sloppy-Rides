@@ -257,7 +257,7 @@ export const desert = {
     for (let i = g.devils.length - 1; i >= 0; i--) {
       const d = g.devils[i]; d.t += dt; d.p.addScaledVector(d.v, dt); d.v.z += Math.sin(d.t * .7) * dt * 2;
       for (let k = 0; k < 5; k++) { const h = rnd(0, 14), a = d.t * 6 + rnd(0, 6.3), r = .6 + h * .22; g.fx.emit('dust', V(d.p.x + Math.cos(a) * r, h, d.p.z + Math.sin(a) * r), { vel: V(-Math.sin(a) * 6, 2.5, Math.cos(a) * 6), size: .9, grow: 2.5, life: 1.1, tint: '#d8b07a' }); }
-      for (const t of g.trucks) { if (t.dead) continue; const p = t.body.position, dx = p.x - d.p.x, dz = p.z - d.p.z, dd = Math.hypot(dx, dz); if (dd < 5.5) { const k = 1 - dd / 5.5, m = t.body.mass * dt; t.body.applyImpulse(new CANNON.Vec3((-dz / dd * 24 - dx / dd * 6) * k * m, 13 * k * m, (dx / dd * 24 - dz / dd * 6) * k * m), p); t.body.angularVelocity.y += 4 * k * dt; } }
+      for (const t of g.trucks) { if (t.dead) continue; const p = t.body.position, dx = p.x - d.p.x, dz = p.z - d.p.z, dd = Math.hypot(dx, dz); if (dd < 5.5) { const k = 1 - dd / 5.5, m = t.body.mass * dt; t.body.applyImpulse(new CANNON.Vec3((-dz / dd * 24 - dx / dd * 6) * k * m, 13 * k * m, (dx / dd * 24 - dz / dd * 6) * k * m)); t.body.angularVelocity.y += 4 * k * dt; } }
       if (d.p.x > 110) g.devils.splice(i, 1);
     }
     if (g.vacancy) g.vacancy.color.setScalar(Math.random() < .02 ? .5 : 1.3);

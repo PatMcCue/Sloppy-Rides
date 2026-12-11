@@ -14,6 +14,7 @@ const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying 
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
+import { sw2 } from './switch2.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
@@ -88,11 +89,11 @@ const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
-  sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
-const KB2 = { fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'" };
+const KB2 = { fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
 const glyphFor = (a, k) => { if (!game?.player2) return GLYPH[a][padKind()]; const d = input.devs?.[k]; return d === 'kb2' ? KB2[a] ?? GLYPH[a].kb : d === 'kb' ? GLYPH[a].kb : GLYPH[a][padKind(d)]; };
 const Gk = (a, k) => `<span class="glyph${/^kb/.test(game?.player2 ? input.devs?.[k] || 'kb' : padKind()) ? ' k' : ''}">${glyphFor(a, k)}</span>`;
 let lastKind = '';
@@ -102,7 +103,7 @@ function refreshGlyphs() {
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
-const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
   const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
@@ -323,6 +324,7 @@ function startTour() { st.two = false; st.p1 = null; st.tour = { round: 0 }; st.
 $('tTour').onclick = startTour;
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
+$('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
 const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
@@ -549,6 +551,7 @@ function chaseCam(dt, inp, k = 0) {
   cam.position.copy(camAt);
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
+  const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
 
 // ---------- HUD ----------
@@ -587,6 +590,14 @@ function hud() {
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · first to ${g.fragLimit}`;
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
 }
+// the boost tank under the health bar: drains while you hold it, refills after a breath; dry means wait for a quarter
+function nitroHud(t, x, k) {
+  const el = $('hNitro' + x), n = Math.round(t.nitro), java = t.boost > 0;
+  $('hNitroBar' + x).style.width = n + '%';
+  const st = t.dead ? '' : java ? 'java' : t.boosting ? 'on' : t.dry ? 'dry' : n >= 100 ? 'full' : '';
+  const lbl = st === 'java' ? 'BOOST · BOTTOMLESS' : st === 'on' ? 'BOOST!' : st === 'dry' ? 'REFILLING…' : `BOOST ${Gk('boost', k)}`;
+  if (el.dataset.s !== st + lbl) { el.dataset.s = st + lbl; el.className = 'nitro ' + st; $('hNitroLbl' + x).innerHTML = lbl; }
+}
 function hudFor(me, x, hs) {
   const $$ = id => $(id + x), g = game, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
   $$('hReport').hidden = !hs.held;
@@ -596,6 +607,7 @@ function hudFor(me, x, hs) {
   const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping);
   const k = x ? 1 : 0; $$('hHint').innerHTML = ping ? `${Gk('report', k)} ${top.s}` : `Hold ${Gk('report', k)} damage report`;
   $$('hBar').style.width = I + '%'; $$('hPct').textContent = I + '%';
+  nitroHud(t, x, k);
   $$('hMeter').className = 'meter' + (I < 25 ? ' low' : I < 55 ? ' mid' : '');
   const keys = [glyphFor('fire1', k), glyphFor('fire2', k)];
   $$('hWpn').innerHTML = L.slots.map((s, i) => {
@@ -674,10 +686,10 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
-  const inp = input.poll(); refreshGlyphs();
+  const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) [inp, input.p2].forEach((q, k) => { if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud' && (k === 0 || game.player2)) $('hReport' + (k ? '2' : '')).hidden = !HS[k].held; hudT = 0; } });
   const n = { ...inp.nav, select: inp.nav.select, y: false };
-  if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }

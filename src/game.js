@@ -54,6 +54,8 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
 const DEBRIS = 8; // collision group for anything that fell off something
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
+// what a rival yells after boosting into you
+const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order up, express lane!', 'Sorry! Not sorry!', 'Beep beep, comin\' in!', 'That\'s a rush order.', 'Fast food, baby!'];
 export class Game {
   constructor({ level, player, player2 = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
     this.skillBoost = skillBoost;
@@ -177,6 +179,11 @@ export class Game {
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
+    t.onBoostRam = (victim, sev) => { // a boosted nose into someone: points for players, a word from the bots
+      this.fx.shake = Math.max(this.fx.shake, .5); this.fx.light(victim.center().add(new THREE.Vector3(0, 1, 0)), 0xffa040, 4, .25, 18);
+      if (f.human) { this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); if (f.human === 1) this.rumble?.(1, 260); }
+      else if (victim.isPlayer && Math.random() < .5) this.shout(t, BOOST_LINES[Math.floor(Math.random() * BOOST_LINES.length)]);
+    };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
     f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
   }
@@ -278,9 +285,10 @@ export class Game {
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
     for (const f of this.fighters) {
       const t = f.truck, inp = this.hold ? input : f.human === 2 ? (input2 || HOLD) : f.human ? input : f.bot.think(dt);
-      t.drive(inp.throttle, inp.steer, inp.brake, dt);
+      t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
+      if (!t.dead && !this.hold && f.stuckT > .5 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.2) { f.nudgeT = this.time; t.nudge(Math.sign(inp.throttle), this.openSide(t, Math.sign(inp.throttle))); }
       if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }
       else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.'); }
       f.loadout.update(dt, inp);
@@ -307,7 +315,7 @@ export class Game {
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
-    for (const f of this.fighters) { this.boundary(f); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
+    for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) this.end([...this.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score)[0]);
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
@@ -322,18 +330,41 @@ export class Game {
       L.intensity = pt.cracked ? 7 : 20;
     });
   }
-  // drive past the edge and you get turned around
-  boundary(f) {
+  // the edge of the map: no wall to stall against and no spin-around. Drift past it and you get bumped back in and
+  // eased round to run along the edge (leaning a little inward), so you keep your speed and steer away on your own.
+  boundary(f, dt = 1 / 60) {
     const t = f.truck; if (t.dead) return;
-    const b = t.body, B = this.bounds, p = b.position;
-    if (Math.abs(p.x) < B.x && Math.abs(p.z) < B.z) return;
-    if (f.turnT && this.time - f.turnT < .6) return;
-    f.turnT = this.time;
-    p.x = Math.max(-B.x + 2, Math.min(B.x - 2, p.x)); p.z = Math.max(-B.z + 2, Math.min(B.z - 2, p.z));
-    const yaw = Math.atan2(-p.x, -p.z), sp = Math.min(12, b.velocity.length());
-    b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.angularVelocity.setZero();
-    b.velocity.set(Math.sin(yaw) * sp, Math.max(0, b.velocity.y), Math.cos(yaw) * sp);
-    if (f.isPlayer) { this.say('Wrong way, partner. Turned you around.'); sfx.horn(); this.flash = .5; }
+    const b = t.body, B = this.bounds, p = b.position, v = b.velocity;
+    const nx = p.x > B.x ? -1 : p.x < -B.x ? 1 : 0, nz = p.z > B.z ? -1 : p.z < -B.z ? 1 : 0; // inward normal
+    if (!nx && !nz) return;
+    const nl = Math.hypot(nx, nz), Nx = nx / nl, Nz = nz / nl;
+    // no further out than a couple of metres past the line
+    p.x = Math.max(-B.x - 2, Math.min(B.x + 2, p.x)); p.z = Math.max(-B.z - 2, Math.min(B.z + 2, p.z));
+    // the outward part of your speed turns into a small bounce back in; the rest you keep
+    // the edge-run direction: whichever way along the edge you were heading (head-on: toward the middle of the map)
+    const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), fx = fw.x, fz = fw.z;
+    let tx = -Nz, tz = Nx; const along = tx * fx + tz * fz; if (along < -.15 || (Math.abs(along) <= .15 && tx * -p.x + tz * -p.z < 0)) { tx = -tx; tz = -tz; }
+    const vn = v.x * Nx + v.z * Nz;
+    if (vn < 2) { // outward speed: half of it carries on along the edge, and you get a small bounce back in
+      const out = Math.max(0, -vn), k = Math.min(2 - vn, 30 * dt + out); v.x += Nx * k + tx * out * .5; v.z += Nz * k + tz * out * .5;
+    }
+    // turn the nose toward the edge-run direction, angled in
+    if (fx * Nx + fz * Nz < .35 && t.up().y > .7) {
+      const gx = tx + Nx * .6, gz = tz + Nz * .6, want = Math.atan2(gx, gz), have = Math.atan2(fx, fz);
+      let d = want - have; d = Math.atan2(Math.sin(d), Math.cos(d));
+      b.wakeUp(); b.angularVelocity.y = Math.max(-2.6, Math.min(2.6, d * 5));
+    }
+    if (f.isPlayer && (!f.edgeT || this.time - f.edgeT > 6)) { f.edgeT = this.time; this.say('Edge of town. Back in the fight.', 1.6); }
+  }
+  // which way is clearer, left (-1) or right (+1) of where the truck is trying to go
+  openSide(t, gear = 1) {
+    const b = t.body, r = this._or || (this._or = new CANNON.RaycastResult()), from = new CANNON.Vec3(b.position.x, b.position.y + .5, b.position.z);
+    const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, gear || 1)), free = s => {
+      const a = s * .75, c = Math.cos(a), sn = Math.sin(a), dx = fw.x * c + fw.z * sn, dz = -fw.x * sn + fw.z * c; r.reset();
+      this.W.raycastClosest(from, new CANNON.Vec3(from.x + dx * 9, from.y, from.z + dz * 9), { collisionFilterMask: 1 | 4 | 16, skipBackfaces: true }, r);
+      return r.hasHit && r.body !== b ? r.distance : 9;
+    };
+    const L = free(1), R = free(-1); return Math.abs(L - R) < .5 ? (Math.random() < .5 ? -1 : 1) : L > R ? 1 : -1;
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there
@@ -406,7 +437,7 @@ export class Game {
       for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
         const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
         const dx = b.position.x - g.pos.x, dz = b.position.z - g.pos.z;
-        if (dx * dx + dz * dz < 2.2 && b.position.y < 9) { b.wakeUp(); b.applyForce(new CANNON.Vec3(dx * b.mass * 3, b.mass * 26 * k, dz * b.mass * 3)); }
+        if (dx * dx + dz * dz < 2.2 && b.position.y < 9) { b.wakeUp(); const tr = b.userData?.truck; if (tr && b.velocity.y > 3) continue; b.applyForce(new CANNON.Vec3(dx * b.mass * 3, b.mass * (tr ? 23 : 26) * k, dz * b.mass * 3)); }
       }
       for (const t of this.trucks) if (t.burnT > 0 && t.center().distanceTo(g.pos) < 4) t.burnT = 0;
     }
