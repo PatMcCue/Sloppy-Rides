@@ -8,6 +8,7 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -148,7 +149,7 @@ export const lake = {
       // the lodge: log walls, a deer-antler sign, a porch
       const logT = paint(512, 256, (c, w, h) => { for (let y = 0; y < h; y += 20) { c.fillStyle = ['#7a4a2a', '#6a3e22', '#83542e'][(y / 20) % 3]; c.fillRect(0, y, w, 19); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, y + 18, w, 2); }
         for (let i = 0; i < 4; i++) { c.fillStyle = '#ffd88a'; c.fillRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); c.strokeStyle = '#3a2412'; c.lineWidth = 4; c.strokeRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); } grime(c, w, h, 400, .15); });
-      block(g, 24, 7, 12, [toon('#7a4a2a'), toon('#7a4a2a'), toon('#f0f4fa'), toon('#333'), toon('#fff', { map: logT }), toon('#7a4a2a')], 40, 0, -72, 0, { outline: .05 });
+      void logT; building(g, { x: 40, z: -72, w: 24, d: 12, floors: 1, gh: 4.4, fh: 2.6, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#f0f4fa', parapet: false, cornice: false, rooftop: false, lit: .7, sideWindows: true, shops: [{ name: 'BAIT & TACKLE', sub: 'LEECHES · MINNOWS · WAXIES', col: '#ffd84a', theme: 'bait', band: '#3a2412' }, { name: 'FISH FRY', sub: 'FRIDAYS · BROASTED CHICKEN', col: '#f4ecd2', theme: 'diner', band: '#3a2412' }] });
       const roofL = PO(new THREE.Mesh(new THREE.CylinderGeometry(.01, 9.5, 4, 4, 1).rotateY(Math.PI / 4).scale(1.8, 1, .95), toon('#f0f4fa')), 40, 9, -72); addOutline(roofL, .04); g.add(roofL);
       const ls = paint(1024, 200, (c, w, h) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, w, h); words(c, 'THE WALLEYE LODGE', w / 2, h * .42, 70, '#f4ecd2'); c.font = '700 26px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('BAIT · BEER · BROASTED CHICKEN · WEIGH-IN HERE', w / 2, h * .82); });
       g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(14, 2.7), toon('#fff', { map: ls })), 40, 8.2, -65.9));

@@ -137,7 +137,7 @@ function blob() {
 }
 export function contactShadows(g) {
   const items = [], TS = 8;
-  for (const b of g.breakables) { if (b.radius > 9) continue; items.push({ b, r: Math.min(3.2, b.radius * .9 + .2) }); }
+  for (const b of g.breakables) { if (b.radius > 9 || b.noBlob) continue; items.push({ b, r: Math.min(3.2, b.radius * .9 + .2) }); }
   if (g.quirks) for (const q of g.quirks) if (q.pos) items.push({ q, r: { castle: 4.6, mattress: 3, striker: 1.2, cow: 1.4, tubeMan: .9, gumball: .7, pitcher: 1 }[q.kind] || 1 });
   const mat = new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, color: '#000', opacity: 1 });
   mat.color.set('#fff'); // the texture carries the darkness

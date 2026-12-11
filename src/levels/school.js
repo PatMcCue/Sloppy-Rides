@@ -10,6 +10,7 @@ import { sfx } from '../fx.js';
 import { sprinklers } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
+import { building } from './buildings.js';
 
 const MAROON = '#7a1d2e', GOLD = '#f2b632', CREAM = '#f4ecd8';
 
@@ -303,13 +304,17 @@ export const school = {
     const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#5d5a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#6a6764', '#4e4b49', '#777'], 2); for (let i = 0; i < w; i += 32) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(i, 0, 2, h); } });
     roofT.wrapS = roofT.wrapT = THREE.RepeatWrapping; roofT.repeat.set(4, 4);
     const roofM = toon('#fff', { map: roofT });
-    block(g, 27, 4.5, 20, [toon('#fff', { map: cafE }), toon('#fff', { map: cafE }), roofM, toon('#333'), toon('#fff', { map: cafN }), toon('#fff', { map: cafS })], 28.5, 0, -32);
+    void cafN, cafS, cafE; building(g, { x: 28.5, z: -32, w: 27, d: 20, floors: 0, gh: 4.5, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, cornice: false, backWindows: true, backGround: true, shops: [{ name: 'CAFETERIA', sub: 'TODAY: MYSTERY TACOS · TATER TOTS', col: GOLD, theme: 'diner', band: MAROON }, { name: 'LUNCH LINE', sub: 'NO CUTTING · NO RAMMING', col: '#fff', theme: 'arcadeFood', band: MAROON }] });
     // main classroom block (two storeys, roof at 9)
     const mainN = facade(53, 9, { floors: 2, base: brick, lit: .4, trim: trimC, banner: ['GO FRYCOOKS', MAROON] });
     const mainS = facade(53, 9, { floors: 2, base: brick, lit: .35, trim: trimC, sign: "FIGHTIN' FRYCOOKS HIGH SCHOOL", signCol: GOLD, door: 26.5 });
     const mainE = facade(29, 9, { floors: 2, base: brick, lit: .3, trim: trimC });
     const roof2 = roofM.clone(); roof2.map = roofT.clone(); roof2.map.repeat.set(8, 5); roof2.map.needsUpdate = true;
-    block(g, 53, 9, 29, [toon('#fff', { map: mainE }), toon('#fff', { map: mainE }), roof2, toon('#333'), toon('#fff', { map: mainN }), toon('#fff', { map: mainS })], 68.5, 0, -49.5);
+    void mainN, mainS, mainE, roof2;
+    const rooms = [['ROOM 101', 'MR. PATEL · CHEMISTRY', 'classroom'], ['ROOM 102', 'MS. OKAFOR · HISTORY', 'classroom'], ['MAIN OFFICE', 'ALL VISITORS SIGN IN', 'office'], ['ROOM 103', 'COACH BURKE · HEALTH', 'classroom'], ['ROOM 104', 'MRS. LINDQVIST · ENGLISH', 'classroom'], ['LIBRARY', 'SHHH · LATE FEES APPLY', 'records']];
+    building(g, { x: 68.5, z: -49.5, yaw: Math.PI, w: 53, d: 29, floors: 1, gh: 5.2, fh: 3.8, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, backWindows: true, lit: .4, shops: rooms.map(([name, sub, theme]) => ({ name, sub, theme, col: GOLD, band: MAROON, awning: false })) });
+    { const st = paint(1024, 128, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.strokeStyle = GOLD; c.lineWidth = 6; c.strokeRect(6, 6, w - 12, h - 12); words(c, "FIGHTIN' FRYCOOKS HIGH SCHOOL", w / 2, h / 2, 54, GOLD, '#fff'); });
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.2), toon('#fff', { map: st })); sp.position.set(68.5, 7.2, -49.5 - 14.5 - .25); sp.rotation.y = Math.PI; g.add(sp); }
     // gym: tall, with a barrel-vault roof and a mural
     const gymN = paint(1024, 384, (c, w, h) => {
       c.fillStyle = '#c9b48a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 14) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, y, w, 1); }
@@ -381,7 +386,7 @@ export const school = {
       for (let k = 0; k < 3; k++) { const x = 70 + k * 300; c.fillStyle = '#d8d8d0'; c.fillRect(x, h * .3, 220, h * .7); for (let y = h * .3; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, y, 220, 2); } words(c, `BAY ${k + 1}`, x + 110, h * .24, 26, '#2a2a2a'); }
       c.fillStyle = MAROON; c.fillRect(0, 0, w, h * .16); words(c, 'AUTO SHOP · MR. DELGADO', w / 2, h * .08, 34, GOLD); grime(c, w, h, 1500, .2);
     });
-    block(g, 30, 6, 12, [toon('#9aa0a6'), toon('#9aa0a6'), toon('#5a5f66'), toon('#333'), toon('#9aa0a6'), toon('#fff', { map: shopF })], -60, 0, 68);
+    void shopF; building(g, { x: -60, z: 68, yaw: Math.PI, w: 30, d: 12, floors: 0, gh: 6, wall: 'block', color: '#9aa0a6', trim: MAROON, roof: '#5a5f66', shops: [1, 2, 3].map(k => ({ name: `BAY ${k}`, sub: k === 2 ? 'AUTO SHOP · MR. DELGADO' : pick(['OIL CHANGES $9 (STUDENT LABOR)', 'NO HORSEPLAY', 'DRIVERS ED: CONES AT OWN RISK']), col: GOLD, theme: 'garage', band: MAROON, awning: false })), antenna: false });
     for (const [x, z, y, c] of [[-70, 56, .2, '#3a3a3a'], [-56, 55, -.1, '#6a8a4a'], [-46, 57, 1.4, '#c9b05a']]) P.junkCar(g, x, z, y, c);
     for (const [x, z, n] of [[-80, 60, 4], [-79, 61.2, 3], [-40, 62, 5], [-38.8, 62, 2]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 6; i++) P.oilDrum(g, -84 + (i % 2) * .95, 66 + Math.floor(i / 2) * .95, { kind: pick(['oil', 'fuel']) });

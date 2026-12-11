@@ -9,10 +9,40 @@ const V3 = (v) => new THREE.Vector3(v.x, v.y, v.z);
 const C3 = (v) => new CANNON.Vec3(v.x, v.y, v.z);
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
+// The bit nobody sees until the truck is on its roof: frame rails, crossmembers, axles, a driveshaft,
+// a dented fuel tank, a muffler and a tailpipe, built from where the wheels and the body actually are.
+const UB = { frame: new THREE.MeshLambertMaterial({ color: 0x1d1d20 }), rust: new THREE.MeshLambertMaterial({ color: 0x5a3220 }),
+  steel: new THREE.MeshLambertMaterial({ color: 0x6a6a70 }), tank: new THREE.MeshLambertMaterial({ color: 0x2c2f2a }) };
+function underbody(m) {
+  const ws = m.wheels.map(w => w.pos); if (ws.length < 4) return;
+  const zs = ws.map(p => p.z), front = Math.max(...zs), rear = Math.min(...zs), trackX = Math.max(...ws.map(p => Math.abs(p.x)));
+  const bottom = Math.min(...m.physics.boxes.map(([, hy, , c]) => c.y - hy));
+  const axleY = ws[0].y - .32, railY = Math.max(axleY + .12, bottom - .08), r = m.physics.wheelRadius;
+  const g = new THREE.Group(); g.name = 'underbody';
+  const bx = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = false; g.add(o); return o; };
+  const cyl = (rad, len, mat, x, y, z, axis) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len, 8), mat); o.position.set(x, y, z);
+    if (axis === 'x') o.rotation.z = Math.PI / 2; else if (axis === 'z') o.rotation.x = Math.PI / 2; g.add(o); return o; };
+  const len = front - rear + 1.6, mid = (front + rear) / 2, rx = Math.min(.55, trackX * .5);
+  for (const sx of [-1, 1]) bx(.14, .2, len, UB.frame, sx * rx, railY, mid);
+  for (let z = rear - .5; z <= front + .6; z += len / 5) bx(rx * 2 + .1, .1, .12, Math.random() < .3 ? UB.rust : UB.frame, 0, railY, z);
+  for (const z of [front, rear]) { cyl(.07, trackX * 2 - .3, UB.steel, 0, axleY, z, 'x'); cyl(.16, .3, UB.frame, 0, axleY, z, 'x'); }
+  // leaf springs on the rear
+  for (const sx of [-1, 1]) { bx(.09, .06, 1.1, UB.steel, sx * (rx + .05), axleY + .1, rear); bx(.09, .05, .8, UB.steel, sx * (rx + .05), axleY + .05, rear); }
+  cyl(.05, front - rear - .6, UB.steel, 0, (axleY + railY) / 2, mid, 'z');
+  bx(.55, .5, .9, UB.frame, 0, railY + .05, front - .1);                  // the engine's oil pan and bellhousing
+  const tk = bx(.42, .34, .9, UB.tank, -rx - .32, railY - .05, mid + .2);   // fuel tank, slung on straps, dented
+  tk.rotation.z = .04; bx(.44, .03, .05, UB.steel, -rx - .32, railY + .1, mid); bx(.44, .03, .05, UB.steel, -rx - .32, railY + .1, mid + .4);
+  cyl(.13, .7, UB.rust, rx + .15, railY - .05, mid - .3, 'z');             // muffler
+  cyl(.035, Math.abs(rear - mid) + 1.1, UB.steel, rx + .15, railY - .05, (mid - .3 + rear - 1) / 2 - .2, 'z');
+  g.traverse(o => o.isMesh && (o.userData.noOutline = true));
+  m.root.add(g);
+}
+
 export class Truck {
   constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1 }) {
     Object.assign(this, { scene, world, fx, onDebris, mats, name, engine, grip });
     const m = (this.m = build({ spots }));
+    underbody(m);
     // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
     for (const pt of m.parts) bake(pt.root);
     bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });

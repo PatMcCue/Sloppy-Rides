@@ -71,3 +71,8 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 
 ## Detail pass
 `src/detail.js` runs on every level after it's built: a fine world-space grain on large ground surfaces (off on Low graphics), instanced ground clutter picked per level (weeds, grass, wildflowers, pebbles, rocks, litter, dropped fries, popcorn, shells, rail spikes, snow lumps, sagebrush; scaled down on Medium/Low), and soft contact shadows under every prop, quirk and truck.
+
+## Buildings (src/levels/buildings.js)
+`building(g, opts)` makes a storefront building: 3D windows with sills, AC units and flower boxes, cornices, parapets, rooftop vents, fire escapes and ghost signs. Each ground-floor shop has glass you can drive through, a themed interior (arcade, laundromat, diner, classroom, auto shop, motel room…) and loose furniture that goes flying. The glass never stops a truck; it shatters as you pass, and the shop is open-fronted so you can always back straight out. Used by the mall, high school, drive-in, lake lodge and desert truck stop.
+
+Every truck also gets a generated underbody (frame, axles, driveshaft, fuel tank, muffler) from `underbody()` in truck.js.

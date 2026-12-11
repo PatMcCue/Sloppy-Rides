@@ -9,6 +9,7 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { building } from './buildings.js';
 import { topple, picnicTable, dumpster } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -152,7 +153,7 @@ export const desert = {
         c.fillStyle = '#ffe8b0'; c.fillRect(w * .06, h * .32, w * .52, h * .4); c.fillStyle = '#3a2a20'; c.fillRect(w * .66, h * .32, w * .12, h * .68);
         for (const [t, x, y, col] of [['COLD BEER', .2, .45, '#3aa0ff'], ['JERKY', .44, .45, '#ff5a3a'], ['FIREWORKS', .3, .62, '#ffd84a']]) { c.shadowColor = col; c.shadowBlur = 10; words(c, t, w * x, h * y, 26, col); c.shadowBlur = 0; }
         c.font = '900 18px "Permanent Marker"'; c.fillStyle = '#3a2a20'; c.textAlign = 'center'; c.fillText('RATTLESNAKE EGGS INSIDE*', w * .88, h * .5); c.font = '700 12px Rubik'; c.fillText('*they are rocks', w * .88, h * .58); grime(c, w, h, 900, .15); });
-      block(g, 18, 5, 10, [toon('#e8d8b8'), toon('#e8d8b8'), toon('#c8b898'), toon('#333'), toon('#fff', { map: st }), toon('#e8d8b8')], cx, 0, cz - 16, 0, { outline: .04 });
+      void st; building(g, { x: cx, z: cz - 16, w: 18, d: 10, floors: 0, gh: 5, wall: 'stucco', color: '#e8d8b8', trim: '#c4161c', roof: '#8a7a60', shops: [{ name: 'TRADING POST', sub: 'COLD BEER · JERKY · FIREWORKS', col: '#c4161c', theme: 'trading', band: '#3a2a20' }, { name: '& MART', sub: 'RATTLESNAKE EGGS INSIDE*  (*rocks)', col: '#ff5a3a', theme: 'bait', band: '#3a2a20' }], antenna: true });
       P.vendingMachine(g, cx + 10, cz - 13, 0); for (let k = 0; k < 4; k++) P.propaneTank(g, cx - 10 + k * .8, cz - 11.6);
       for (let k = 0; k < 3; k++) P.oilDrum(g, cx + 12, cz - 18 + k * .9, { kind: 'oil' });
       dumpster(g, cx - 12, cz - 20, Math.PI / 2, 'FRY GULCH FUEL');
@@ -164,7 +165,7 @@ export const desert = {
         c.fillStyle = '#c4161c'; c.fillRect(0, h * .72, w, h * .1); c.fillStyle = '#5ac8c8'; c.fillRect(0, h * .84, w, h * .04);
         for (let i = 0; i < 9; i++) { c.fillStyle = '#ffe8b0'; c.fillRect(w * (.04 + i * .1), h * .22, w * .08, h * .4); c.fillStyle = 'rgba(60,40,40,.5)'; if (i % 2) c.fillRect(w * (.05 + i * .1), h * .42, w * .03, h * .2); }
         c.fillStyle = '#3a2a20'; c.fillRect(w * .92, h * .2, w * .06, h * .52); });
-      block(g, 22, 5, 9, [toon('#c8ccd4'), toon('#c8ccd4'), toon('#9aa0a8'), toon('#333'), toon('#fff', { map: dT }), toon('#c8ccd4')], dx, 0, dz, 0, { outline: .04 });
+      void dT; building(g, { x: dx, z: dz, w: 22, d: 9, floors: 0, gh: 5, wall: 'siding', color: '#c8ccd4', trim: '#c4161c', roof: '#6a6e74', shops: [{ name: "MOM'S SKILLET", sub: 'BREAKFAST ALL DAY · PIE ALL NIGHT', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'PIE COUNTER', sub: 'ASK ABOUT TODAY\'S PIE', col: '#5ac8c8', theme: 'diner', band: '#1c2f55' }], rooftop: false });
       const pan = new THREE.Group(); pan.position.set(dx, 5, dz);
       const disc = PO(new THREE.Mesh(new THREE.CylinderGeometry(4, 3.6, .7, 28), toon('#2a2a2e')), 0, .5, 0); addOutline(disc, .04); pan.add(disc);
       pan.add(PO(new THREE.Mesh(new THREE.BoxGeometry(5, .4, .7), toon('#2a2a2e')), 6, .7, 0));
@@ -180,8 +181,9 @@ export const desert = {
     {
       const mx = -70, mz = -40;
       const room = paint(1024, 192, (c, w, h) => { c.fillStyle = '#f0e0c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { const x = i * w / 8; c.fillStyle = ['#5ac8c8', '#ff7a5a', '#ffd84a', '#7aa0e0'][i % 4]; c.fillRect(x + 20, h * .3, 30, h * .7); c.fillStyle = '#1c2f55'; c.font = '900 20px Rubik'; c.fillText(String(i + 1), x + 26, h * .25); c.fillStyle = i === 3 ? '#ffe8b0' : '#4a5a68'; c.fillRect(x + 62, h * .36, 50, h * .32); } grime(c, w, h, 700, .15); });
-      block(g, 40, 4, 8, [toon('#f0e0c8'), toon('#f0e0c8'), toon('#c8a888'), toon('#333'), toon('#fff', { map: room }), toon('#f0e0c8')], mx, 0, mz, 0, { outline: .04 });
-      block(g, 8, 4, 22, [toon('#fff', { map: room }), toon('#f0e0c8'), toon('#c8a888'), toon('#333'), toon('#f0e0c8'), toon('#f0e0c8')], mx - 24, 0, mz + 7, 0, { outline: .04 });
+      void room; const rooms = (a, n) => Array.from({ length: n }, (_, i) => ({ name: 'ROOM ' + (a + i), sub: pick(['HBO!', 'COLOR TV', 'MAGIC FINGERS', 'NO PETS', 'ICE MACHINE BROKE', 'AIR COOLED']), col: ['#5ac8c8', '#ff7a5a', '#ffd84a', '#7aa0e0'][i % 4], theme: 'motel', band: '#1c2f55', awning: false }));
+      building(g, { x: mx, z: mz, w: 40, d: 8, floors: 0, gh: 4.2, wall: 'stucco', color: '#f0e0c8', trim: '#ff7a5a', roof: '#c8a888', shops: rooms(1, 6), rooftop: true, antenna: false });
+      building(g, { x: mx - 24, z: mz + 7, yaw: Math.PI / 2, w: 22, d: 8, floors: 0, gh: 4.2, wall: 'stucco', color: '#f0e0c8', trim: '#ff7a5a', roof: '#c8a888', shops: rooms(7, 3), antenna: false });
       // the pool: dry, cracked, a skate-bowl you can drop into
       const pool = paint(512, 256, (c, w, h) => { c.fillStyle = '#7ac8d8'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(30,60,80,.5)'; c.lineWidth = 2; for (let i = 0; i < 20; i++) { c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x += rnd(-30, 30), y += rnd(-30, 30)); c.stroke(); } c.fillStyle = '#ffd84a'; c.font = '900 30px Bungee'; c.textAlign = 'center'; c.fillText('NO LIFEGUARD', w / 2, h * .2); c.fillText('NO WATER', w / 2, h * .85); });
       decal(g, 16, 8, pool, mx + 2, mz + 12, 0, .02);

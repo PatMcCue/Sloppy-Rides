@@ -9,6 +9,7 @@ import { sfx } from '../fx.js';
 import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -132,7 +133,7 @@ export const drivein = {
         c.font = '700 22px Rubik, Arial'; menu.forEach(([n, p], i) => { const x = w * (.08 + (i % 3) * .3), y = h * (.58 + Math.floor(i / 3) * .15); c.fillStyle = '#1c2f55'; c.textAlign = 'left'; c.fillText(n, x, y); c.textAlign = 'right'; c.fillText(p, x + w * .24, y); });
         grime(c, w, h, 900, .15);
       });
-      block(g, 22, 4.2, 10, [toon('#e8dcc0'), toon('#e8dcc0'), toon('#5a4a44'), toon('#333'), toon('#fff', { map: shT }), toon('#e8dcc0')], 0, 0, -26, 0, { outline: .04 });
+      void shT; building(g, { x: 0, z: -26, w: 22, d: 10, floors: 0, gh: 4.2, wall: 'block', color: '#e8dcc0', trim: '#c4161c', roof: '#5a4a44', rooftop: false, cornice: false, shops: [{ name: 'SNACK SHACK', sub: 'HOT DOG $3.50 · CHILI FRIES $5 · SOMETHING GREY $1', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'POPCORN', sub: 'BUCKETS · BUTTER (ASK HOW MUCH)', col: '#ffd84a', theme: 'arcadeFood', band: '#c4161c' }] });
       // booth on the roof with two little windows, and a beam out of each toward its screen
       block(g, 7, 3, 5, toon('#c9b8a0'), 0, 4.2, -26, 0, { outline: .03, solid: false });
       const beamM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: .08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); beamM.userData.noBake = true;

@@ -12,6 +12,7 @@ import { cartStampede } from './setpieces.js';
 import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
+import { building } from './buildings.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const FRONT = -60;            // the mall's storefront line (z)
@@ -117,15 +118,12 @@ export const mall = {
     decal(g, 220, 12, road, 0, 80, 0, .018);
 
     // ---------- the mall ----------
-    const sf = storefronts();
+
     const wallM = toon('#c8bca6'), roofM = toon('#5a5458'), backM = toon('#8a8070');
-    for (const [x0, x1] of [[-62, -10], [10, 62]]) { // two wings either side of the atrium
-      const w = x1 - x0, t = sf.clone(); t.repeat.set(w / 104, 1); t.offset.x = x0 < 0 ? 0 : .5; t.needsUpdate = true;
-      block(g, w, 9, 26, [wallM, wallM, roofM, roofM, toon('#fff', { map: t }), backM], (x0 + x1) / 2, 0, FRONT - 13, 0, { outline: .05 });
-      // a canopy over the walkway, on posts
-      block(g, w, .35, 3.4, toon('#8a2a3a'), (x0 + x1) / 2, 4.6, FRONT + 1.7, 0, { outline: .03, solid: false });
-      for (let x = x0 + 2; x < x1; x += 6) block(g, .25, 4.6, .25, toon('#ddd'), x, 0, FRONT + 3.2, 0, { outline: .01 });
-    }
+    // two wings either side of the atrium: ten real shops, and you can drive into every one of them
+    const THEME = { 'SALT & BATTER': 'arcadeFood', 'SOLE PROPRIETOR': 'shoes', 'WIRED & TIRED': 'electronics', 'MALL-RAT RECORDS': 'records', 'PRETZEL LOGIC': 'arcadeFood', 'CANDLE BARN': 'candles', 'FLASH! PORTRAITS': 'portraits', 'SPACE MUTT ARCADE': 'arcade', 'SANTA (ON BREAK)': 'santa' };
+    const shops = STORES.map(([name, sub, col, state]) => ({ name, sub, col, state, theme: THEME[name] }));
+    for (const [x0, x1, k] of [[-62, -10, 0], [10, 62, 5]]) building(g, { x: (x0 + x1) / 2, z: FRONT - 13, w: x1 - x0, d: 26, floors: 1, wall: 'stucco', color: '#c8bca6', trim: '#ece2d0', roof: '#5a5458', shops: shops.slice(k, k + 5), lit: .5, sideWindows: false, cornice: true, antenna: false });
     // anchor stores at each end
     const anchor = (x, name, sub, col) => {
       const t = paint(1024, 512, (c, w, h) => { c.fillStyle = '#e8dcc8'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(0, h * .78, w, h * .22);
