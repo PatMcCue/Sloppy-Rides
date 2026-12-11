@@ -113,7 +113,7 @@ addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.a
 // ---------- button labels that match the controller in your hands ----------
 function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
 const GLYPH = {
-  ok: { xb: 'A', ps: '✕', nin: 'B', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'A', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
+  ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
