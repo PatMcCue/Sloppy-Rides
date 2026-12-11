@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { placeQuirks } from './quirks.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
+import { syncBody } from './kit.js';
 import { Engine, tyres, music, audioReady } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
@@ -301,11 +302,11 @@ export class Game {
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
     for (let i = this.dyn.length - 1; i >= 0; i--) {
       const d = this.dyn[i]; if (d.body.type === CANNON.Body.STATIC) continue;
-      d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion);
+      syncBody(d.obj, d.body);
       if (d.life != null && (d.life -= dt) <= 0) { this.S.remove(d.obj); this.W.removeBody(d.body); this.dyn.splice(i, 1); }
     }
     if (this.terrainBody) this.settleDebris();
-    for (const d of this.debris) { d.obj.position.copy(d.body.position); d.obj.quaternion.copy(d.body.quaternion); }
+    for (const d of this.debris) syncBody(d.obj, d.body);
     updateShots(this, dt); updateMines(this, dt);
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position;
