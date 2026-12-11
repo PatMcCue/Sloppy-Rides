@@ -55,6 +55,8 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
 const DEBRIS = 8; // collision group for anything that fell off something
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
+// what a rival yells after boosting into you
+const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order up, express lane!', 'Sorry! Not sorry!', 'Beep beep, comin\' in!', 'That\'s a rush order.', 'Fast food, baby!'];
 export class Game {
   constructor({ level, player, player2 = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
     this.skillBoost = skillBoost;
@@ -178,6 +180,11 @@ export class Game {
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
+    t.onBoostRam = (victim, sev) => { // a boosted nose into someone: points for players, a word from the bots
+      this.fx.shake = Math.max(this.fx.shake, .5); this.fx.light(victim.center().add(new THREE.Vector3(0, 1, 0)), 0xffa040, 4, .25, 18);
+      if (f.human) { this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); if (f.human === 1) this.rumble?.(1, 260); }
+      else if (victim.isPlayer && Math.random() < .5) this.shout(t, BOOST_LINES[Math.floor(Math.random() * BOOST_LINES.length)]);
+    };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
     f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
   }
@@ -279,7 +286,7 @@ export class Game {
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
     for (const f of this.fighters) {
       const t = f.truck, inp = this.hold ? input : f.human === 2 ? (input2 || HOLD) : f.human ? input : f.bot.think(dt);
-      t.drive(inp.throttle, inp.steer, inp.brake, dt);
+      t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
       if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }

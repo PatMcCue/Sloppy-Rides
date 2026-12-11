@@ -15,7 +15,7 @@ const AIM = {
 export class Bot {
   constructor(game, f) {
     this.g = game; this.f = f; this.target = null; this.goal = V(0, 0, 0); this.retarget = 0; this.stuck = 0; this.reverse = 0; this.toggle = false;
-    this.skill = .45 + Math.random() * .3; this.whiskT = Math.random() * .15; this.avoid = 0; this.stucks = 0; this.lastStuck = -99; this.camp = 6; this.campAt = null; this.escapeT = 0; this.wander = V(0, 0, 0); this.out = { throttle: 0, steer: 0, brake: false, fire1: false, fire2: false, special: false };
+    this.skill = .45 + Math.random() * .3; this.whiskT = Math.random() * .15; this.avoid = 0; this.stucks = 0; this.lastStuck = -99; this.camp = 6; this.campAt = null; this.escapeT = 0; this.wander = V(0, 0, 0); this.out = { throttle: 0, steer: 0, brake: false, fire1: false, fire2: false, special: false, boost: false }; this.boosting = false;
   }
   // the most open direction from here (8 rays), for getting out of corners
   openest(me, t) {
@@ -31,7 +31,7 @@ export class Bot {
   }
   think(dt) {
     const o = this.out, t = this.f.truck, L = this.f.loadout, g = this.g;
-    o.fire1 = o.fire2 = o.special = o.brake = false;
+    o.fire1 = o.fire2 = o.special = o.brake = o.boost = false;
     if (t.dead || g.over) { o.throttle = 0; o.steer = 0; o.brake = true; return o; }
     const me = t.center();
     // last resort: hardly moved in 6 s while trying to drive -> hop clear (a cartoon bounce beats sitting there all match)
@@ -117,6 +117,17 @@ export class Bot {
       if (Math.abs(hazard) > 1) { o.throttle = -1; o.steer = -Math.sign(hazard); o.brake = false; }
       else { o.steer = hazard; o.throttle = sp > 7 ? 0 : .6; o.brake = sp > 10; }
     }
+    // ---- boost: light it when lined up on a long straight run at someone (a ram), or to get to oil or out of trouble ----
+    if (!hazard && this.reverse <= 0 && o.throttle > .5 && !o.brake && mode !== 'route' && mode !== 'restock') {
+      const lined = Math.abs(ang) < .14 + (1 - this.skill) * .12;
+      if (this.boosting) { if (Math.abs(ang) > .4 || t.dry || (mode === 'hunt' && dist < 2.5)) this.boosting = false; }
+      else if (lined && t.nitro > 60 - this.skill * 25 && Math.random() < dt * (.8 + this.skill * 3)) {
+        if (mode === 'hunt') this.boosting = dist > 6 && dist < 34 && Math.abs(sp) > 4;
+        else if (mode === 'heal' || mode === 'escape') this.boosting = dist > 14;
+        else this.boosting = Math.random() < .25; // wandering: the odd burst for the fun of it
+      }
+      o.boost = this.boosting;
+    } else this.boosting = false;
     if (t.frozen > 0) return o;
     // ---- weapons ----
     if (tgt && mode !== 'restock') {
