@@ -14,6 +14,7 @@ const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying 
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
+import { sw2 } from './switch2.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
@@ -323,6 +324,7 @@ function startTour() { st.two = false; st.p1 = null; st.tour = { round: 0 }; st.
 $('tTour').onclick = startTour;
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
+$('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
 const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
@@ -684,10 +686,10 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
-  const inp = input.poll(); refreshGlyphs();
+  const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) [inp, input.p2].forEach((q, k) => { if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud' && (k === 0 || game.player2)) $('hReport' + (k ? '2' : '')).hidden = !HS[k].held; hudT = 0; } });
   const n = { ...inp.nav, select: inp.nav.select, y: false };
-  if (screen !== 'hud' || n.start || n.select) { const pads = navigator.getGamepads?.() || []; const p = [...pads].find(Boolean); if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }

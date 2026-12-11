@@ -1,6 +1,7 @@
 // Controller-first input. Xbox/PlayStation pads via the browser Gamepad API (standard mapping), keyboard as backup.
 //   RT gas · LT brake/reverse · left stick steer · right stick camera · RB weapon 1 · LB weapon 2
 //   Y signature · A handbrake · X flip over · B (or click the left stick) boost · Start pause · D-pad/stick + A/B in menus
+import { sw2 } from './switch2.js';
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
@@ -38,11 +39,12 @@ function drive(p, kb) {
 let prevAll = [];
 
 export const input = {
-  get padName() { return padName; },
+  get padName() { return padName || (sw2.live ? sw2.pad.id : ''); },
   get usingPad() { return !!lastPad; },
   split: false, // set by the game for two-player matches
   p2: null,     // player two's controls, read in the same poll
-  get pads() { return navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; },
+  // the Switch 2 Pro Controller over USB-C comes from switch2.js; while it's live, hide the browser's raw view of the same pad
+  get pads() { const n = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; return sw2.live ? [...n.filter(q => !/057e.*2069|2069.*057e/i.test(q.id)), sw2.pad] : n; },
   // read once per frame
   poll() {
     const pads = this.pads;
