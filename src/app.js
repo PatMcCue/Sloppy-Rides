@@ -3,10 +3,15 @@
 import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+// one bad pixel (NaN/Inf) fed into the bloom blur smears across the whole screen and blacks it out: scrub them first
+const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
@@ -47,11 +52,11 @@ $('stage').appendChild(R.domElement); R.info.autoReset = false;
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
-const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp);
+const comp = new EffectComposer(R), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
 // split screen: player 2 gets their own camera and post chain, each drawn into half the canvas
 const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
-const comp2 = new EffectComposer(R), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2);
+const comp2 = new EffectComposer(R), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
 let splitOn = false;
 function layout(two) {
@@ -512,6 +517,7 @@ function finaleCam(dt) {
 }
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
 let camStates = [null, null];
+const camRay = new CANNON.RaycastResult();
 function chaseCam(dt, inp, k = 0) {
   const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.center(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
@@ -521,8 +527,16 @@ function chaseCam(dt, inp, k = 0) {
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
   const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
-  s.pos.lerp(want, 1 - Math.exp(-dt * 6)); s.pos.y = Math.max(game.heightAt(s.pos.x, s.pos.z) + .9, s.pos.y);
-  cam.position.copy(s.pos);
+  s.pos.lerp(want, 1 - Math.exp(-dt * 6));
+  // keep the camera out of hills, walls and shop interiors: walk the line from the truck to the camera
+  for (let i = 1; i <= 6; i++) { const k2 = i / 6, x = p.x + (s.pos.x - p.x) * k2, z = p.z + (s.pos.z - p.z) * k2, y = p.y + 1.3 + (s.pos.y - p.y - 1.3) * k2, h = game.heightAt(x, z) + .9;
+    if (y < h) s.pos.y += (h - y) / k2; }
+  s.pos.y = Math.max(game.heightAt(s.pos.x, s.pos.z) + .9, s.pos.y);
+  const from = new CANNON.Vec3(p.x, p.y + 1.3, p.z), to = new CANNON.Vec3(s.pos.x, s.pos.y, s.pos.z); camRay.reset();
+  game.W.raycastClosest(from, to, { collisionFilterMask: 1 | 16, skipBackfaces: true }, camRay);
+  const camAt = s.pos.clone();
+  if (camRay.hasHit && camRay.body && camRay.body.type === CANNON.Body.STATIC && !(camRay.body.boundingRadius < 2.5)) { const hp = camRay.hitPointWorld, d = camAt.clone().sub(from), L = d.length(); camAt.set(hp.x, hp.y, hp.z).addScaledVector(d.divideScalar(L), -.5); }
+  cam.position.copy(camAt);
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
 }
@@ -544,7 +558,7 @@ function radar(who = game.player, x = '', cam = gameCam) {
   c.strokeStyle = '#f6ecd626'; c.lineWidth = 2; for (const r of [30, 60]) { c.beginPath(); c.arc(H, H, r * k, 0, 7); c.stroke(); }
   c.beginPath(); c.moveTo(H, 6); c.lineTo(H, W - 6); c.moveTo(6, H); c.lineTo(W - 6, H); c.stroke();
   for (const pool of g.radarRings || []) for (const q of pool) if (q.on) { const [x, y] = map(q.p.x, q.p.z); c.beginPath(); c.arc(x, y, Math.max(6, q.r * k), 0, 7); c.fillStyle = (g.time * 6 | 0) % 2 ? '#ff2a1477' : '#ff2a1433'; c.fill(); c.strokeStyle = '#ff4a2a'; c.lineWidth = 3; c.stroke(); }
-  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
+  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff', spare: '#7aff8a' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
   c.restore();
   const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
   for (const f of g.fighters) {

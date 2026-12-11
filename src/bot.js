@@ -45,7 +45,8 @@ export class Bot {
       let best = null, bs = Infinity;
       for (const ot of g.trucks) {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
-        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : .9; // the Inspector came for you specifically if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
+        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : .9; // the Inspector came for you specifically
+        if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }
       this.target = best;
@@ -53,6 +54,7 @@ export class Bot {
     // ---- where to drive ----
     let goal = null, mode = 'hunt';
     if (t.integrity < 38) { const p = g.pickups.nearest('oil', me); if (p && p.pos.distanceTo(me) < 70) { goal = p.pos; mode = 'heal'; } }
+    if (!goal && t.wheelLost?.some(Boolean)) { const p = g.pickups.nearest('spare', me); if (p && p.pos.distanceTo(me) < 90) { goal = p.pos; mode = 'heal'; } }
     if (!goal) for (const k of ['java', 'foil']) { const p = g.pickups.nearest(k, me); if (p && p.pos.distanceTo(me) < 28) { goal = p.pos; mode = 'restock'; break; } }
     if (!goal && L.slots.every(s => s.ammo < (s.w.cost || 1) * (s.w.kind === 'meter' ? 10 : 1))) { const p = g.pickups.nearest('ammo', me); if (p) { goal = p.pos; mode = 'restock'; } }
     const tgt = this.target, tc = tgt?.center();

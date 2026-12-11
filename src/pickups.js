@@ -32,7 +32,8 @@ function makeLooks() {
     g.font = '900 52px Bungee, Impact'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FOIL-TUFF', w / 2, h * .38);
     g.font = '700 22px Rubik, Arial'; g.fillStyle = '#1c4aa8'; g.fillText('HEAVY DUTY · 75 SQ FT · ARMOR GRADE', w / 2, h * .86);
   });
-  return { label, crate, cup, foilBox, beamOil: beam('#ffcf40'), beamAmmo: beam('#ff5a3a'), beamJava: beam('#e8883a'), beamFoil: beam('#bcd8ff') };
+  const tag = paint(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd2'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161c'; g.font = '900 44px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('SPARE', w / 2, 58); g.fillStyle = '#333'; g.font = '700 22px Rubik, Arial'; g.fillText('lug nuts incl.', w / 2, 100); });
+  return { label, crate, cup, foilBox, tag, beamSpare: beam('#7aff8a'), beamOil: beam('#ffcf40'), beamAmmo: beam('#ff5a3a'), beamJava: beam('#e8883a'), beamFoil: beam('#bcd8ff') };
 }
 
 function oilJug() {
@@ -45,6 +46,17 @@ function oilJug() {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .14, 14), toon('#c4161c')); cap.position.set(.22, .8, 0); addOutline(cap, .015); g.add(cap);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 8, 16, Math.PI), plastic); handle.position.set(-.18, .55, 0); g.add(handle);
   const oil = new THREE.Mesh(new THREE.BoxGeometry(.82, .7, .52), new THREE.MeshBasicMaterial({ color: '#ffb000', transparent: true, opacity: .4 })); oil.position.y = -.17; g.add(oil);
+  return g;
+}
+function spareTire() { // a fat tire on a steel rim with a paper tag zip-tied to it, and the lug wrench
+  const g = new THREE.Group(), rubber = toon('#1e1e20'), steel = new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: .8, roughness: .35 });
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(.48, .2, 12, 28), rubber); tire.castShadow = true; addOutline(tire, .02); g.add(tire);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, tr = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, .42), rubber); tr.position.set(Math.cos(a) * .66, Math.sin(a) * .66, 0); tr.rotation.z = a; g.add(tr); }
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .3, 20).rotateX(Math.PI / 2), steel); g.add(rim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .36, 12).rotateX(Math.PI / 2), toon('#555')); g.add(hub);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, n = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .4, 6).rotateX(Math.PI / 2), toon('#ddd')); n.position.set(Math.cos(a) * .2, Math.sin(a) * .2, 0); g.add(n); }
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(.5, .25), toon('#fff', { map: looks.tag, side: THREE.DoubleSide })); tag.position.set(.5, -.62, .12); tag.rotation.z = .3; g.add(tag);
+  const wr = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .06), steel); wr.position.set(0, .05, .2); wr.rotation.z = .5; g.add(wr);
   return g;
 }
 function coffeeCup() { // a quad espresso the size of a fire hydrant
@@ -89,13 +101,14 @@ export class Pickups {
     // two of the restock crates each match become power-ups: a quad espresso (speed) and a roll of foil (shield)
     spots = spots.map(s => ({ ...s })); const am = spots.filter(s => s.kind === 'ammo').sort(() => Math.random() - .5);
     if (am.length >= 3) { am[0].kind = 'java'; am[1].kind = 'foil'; }
+    if (am.length >= 4) am[2].kind = 'spare'; // just the one, and it takes a while to come back
     for (const { kind, pos } of spots) {
       const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
-      const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : restockCrate(); item.position.y = 1.2; root.add(item);
-      const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff' };
+      const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);
+      const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(RC[kind]).multiplyScalar(2.5), transparent: true, opacity: .8 }));
       ring.position.y = .04; root.add(ring);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil })[kind]); beam.position.y = 7; root.add(beam);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
       game.S.add(root);
       this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
     }
@@ -110,9 +123,10 @@ export class Pickups {
         const t = f.truck; if (!t || t.dead) continue;
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
         if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
-        p.active = false; p.root.visible = false; p.t = { oil: 22, ammo: 15, java: 26, foil: 30 }[p.kind];
+        p.active = false; p.root.visible = false; p.t = { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind];
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35'); }
         else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors.'); else g.shout?.(t, 'Caffeinated!'); }
+        else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20'); }
         else if (p.kind === 'foil') { t.wrapFoil(9, foilShell(t)); if (f.isPlayer) g.say('Wrapped in foil: three-quarters off all damage for 9 seconds.'); }
         else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.'); }
         for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' || p.kind === 'java' ? 'fire' : 'spark', p.pos.clone().add(V(0, 1.2, 0)), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });

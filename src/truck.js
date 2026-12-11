@@ -38,6 +38,8 @@ function underbody(m) {
   m.root.add(g);
 }
 
+const WHP = 160; // wheel toughness
+
 export class Truck {
   constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1 }) {
     Object.assign(this, { scene, world, fx, onDebris, mats, name, engine, grip });
@@ -67,7 +69,7 @@ export class Truck {
         customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
     });
     v.addToWorld(world);
-    this.wheelHp = m.wheels.map(() => 60); this.wheelLost = m.wheels.map(() => false); this.wheelBodies = [];
+    this.wheelHp = m.wheels.map(() => WHP); this.wheelLost = m.wheels.map(() => false); this.wheelBodies = [];
     this.wheelDefaults = v.wheelInfos.map(w => ({ radius: w.radius, rest: w.suspensionRestLength, travel: w.maxSuspensionTravel, slip: w.frictionSlip }));
     // hubcaps are parts too: they pop off first
     m.wheels.forEach((w, i) => this.parts.push({ name: 'hub' + i, label: `Hubcap ${['FL', 'FR', 'RL', 'RR'][i]}`, root: w.hubcap, hp: 10, max: 10, mass: 2,
@@ -85,8 +87,9 @@ export class Truck {
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
     const v = this.vehicle, sp = this.speed();
     const force = 3800 * this.engine * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
-    for (const i of [2, 3]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force, i);
-    for (const i of [0, 1]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force * .35, i);
+    const nLost = this.wheelLost.filter(Boolean).length, limp = nLost ? 1.15 : 1; // enough to keep moving, not enough to make up the drag
+    for (const i of [2, 3]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force * limp, i);
+    for (const i of [0, 1]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force * .35 * limp, i);
     const maxSteer = .55 - Math.min(.3, Math.abs(sp) * .012);
     this.steer = (this.steer || 0) + (steer * maxSteer - (this.steer || 0)) * Math.min(1, dt * 8);
     v.setSteeringValue(this.steer, 0); v.setSteeringValue(this.steer, 1);
@@ -215,8 +218,7 @@ export class Truck {
     this.m.wheels.forEach((w, i) => {
       if (this.wheelLost[i]) return;
       const d = w.pos.clone().setY(-.6).distanceTo(p); if (d >= radius) return;
-      this.wheelHp[i] -= dmg * (1 - d / radius);
-      if (this.wheelHp[i] <= 0) this.loseWheel(i);
+      this.wheelHit(i, dmg * (1 - d / radius));
     });
   }
   crack(pt, p) {
@@ -261,12 +263,23 @@ export class Truck {
     sfx.clank(_p); this.note(`${pt.label} ripped off`);
     if (pt.explosive) this.pending.push({ t: .35 + Math.random() * .3, fn: () => this.onPropane?.(V3(b.position)) });
   }
+  // a wheel only comes off a truck that's already badly beaten up, and one at a time until it's nearly done;
+  // before that, a wheel at zero just wobbles. Losing one isn't the end: the truck limps, and a spare goes on.
+  canLoseWheel() {
+    if (this.dead) return true;
+    const lost = this.wheelLost.filter(Boolean).length;
+    return this.integrity < 40 && (lost === 0 || this.integrity < 15);
+  }
+  wheelHit(i, dmg) {
+    this.wheelHp[i] -= dmg;
+    if (this.wheelHp[i] <= 0) { if (this.canLoseWheel()) this.loseWheel(i); else this.wheelHp[i] = 1; }
+  }
   loseWheel(i) {
     if (this.wheelLost[i]) return; this.wheelLost[i] = true;
     const w = this.m.wheels[i], hub = this.parts.find(p => p.name === 'hub' + i);
     if (hub && hub.state !== 'gone') hub.state = 'gone';
     const wi = this.vehicle.wheelInfos[i];
-    wi.radius = .06; wi.suspensionRestLength = .02; wi.maxSuspensionTravel = .02; wi.frictionSlip = .6; // the corner drops onto the axle
+    wi.radius = .14; wi.suspensionRestLength = .06; wi.maxSuspensionTravel = .06; wi.frictionSlip = .7; // the corner drops onto the bare axle
     const g = w.group, b = new CANNON.Body({ mass: 35, material: this.mats.debris, angularDamping: .1 });
     const q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), -Math.PI / 2);
     const wr = w.r || .47; b.addShape(new CANNON.Cylinder(wr, wr, .38, 14), new CANNON.Vec3(), q);
@@ -302,14 +315,19 @@ export class Truck {
       if (pt.swing && !pt.loose) pt.root.rotation[pt.swing.axis] *= .2;
       if (pt.base) { pt.root.position.lerp(pt.base, k); pt.anchor.lerp(pt.base, k); }
     }
-    this.wheelHp = this.wheelHp.map(h => Math.min(60, h + 60 * k));
-    const lost = this.wheelLost.findIndex(Boolean); if (lost >= 0) this.restoreWheel(lost);
+    this.wheelHp = this.wheelHp.map(h => Math.min(WHP, h + WHP * k));
   }
-  restoreWheel(i) {
+  // the spare-tire pickup: every missing wheel goes back on, the rest are tightened, and a bit of health
+  fitSpare() {
+    if (this.dead) return 0; let n = 0;
+    this.wheelLost.forEach((l, i) => { if (l) { this.restoreWheel(i, 'Spare wheel bolted on'); n++; } });
+    this.wheelHp = this.wheelHp.map(() => WHP); this.integrity = Math.min(100, this.integrity + 20); return n;
+  }
+  restoreWheel(i, msg = 'Wheel bolted back on') {
     const w = this.m.wheels[i], d = this.wheelDefaults[i], wi = this.vehicle.wheelInfos[i];
     const b = this.wheelBodies[i]; if (b) this.onDebrisGone?.(b, w.group);
     this.scene.add(w.group); wi.radius = d.radius; wi.suspensionRestLength = d.rest; wi.maxSuspensionTravel = d.travel; wi.frictionSlip = d.slip;
-    this.wheelLost[i] = false; this.wheelHp[i] = 60; this.note('Wheel bolted back on');
+    this.wheelLost[i] = false; this.wheelHp[i] = WHP; this.note(msg);
   }
   totaled() {
     this.dead = true; this.note('TOTALED');
@@ -384,7 +402,7 @@ export class Truck {
       const sev = (-this.prevV.y - 6) / 5;
       this.dent((this.m.roofAt || new THREE.Vector3(0, 1.45, -.75)).clone(), new THREE.Vector3(0, -1, 0), 2.4, Math.min(.18, .05 * sev), .2);
       this.hitParts(new THREE.Vector3(0, .5, 0), 99, sev * 6, new THREE.Vector3(0, 1, 0));
-      this.wheelHp.forEach((_, i) => { this.wheelHp[i] -= sev * 12 * Math.random(); if (this.wheelHp[i] <= 0) this.loseWheel(i); });
+      this.wheelHp.forEach((_, i) => this.wheelHit(i, sev * 8 * Math.random()));
       this.damage(sev * 5, 'Hard landing'); sfx.thud(sev, this.center()); this.fx.shake = Math.max(this.fx.shake, .3 * sev);
       const gp = V3(b.position).setY(.05);
       for (let i = 0; i < 10; i++) this.fx.emit('dust', gp.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6)), { vel: new THREE.Vector3((Math.random() - .5) * 6, .5, (Math.random() - .5) * 6), size: 1.2, grow: 4, life: 1.4 });
@@ -415,9 +433,17 @@ export class Truck {
     if (ex && !this.dead && ex.state !== 'gone' && Math.random() < dt * (ex.heavySmoke ? 14 : 4 + sp)) this.fx.emit('smoke', ex.root.localToWorld((ex.smokeAt || new THREE.Vector3(0, 1.8, 0)).clone()), { vel: new THREE.Vector3(0, ex.heavySmoke ? 2.2 : 1.5, 0), size: ex.heavySmoke ? .45 : .25, grow: ex.heavySmoke ? 2.6 : 1.4, life: ex.heavySmoke ? 2.4 : 1.2, shade: ex.heavySmoke ? .18 : .3, opacity: .45 });
     // axles dragging on the ground throw sparks
     this.m.wheels.forEach((w, i) => {
-      if (!this.wheelLost[i] || sp < 2) return;
+      if (!this.wheelLost[i] || this.dead) return;
       const at = r.localToWorld(w.pos.clone().setY(-.55));
-      if (at.y < .45 && Math.random() < dt * 40) { this.fx.sparks(at.setY(.1), 2, vel.clone().normalize().negate()); if (Math.random() < .3) sfx.scrape(at); }
+      if (this.contacts < 2 || this.up().y < .5) return; // airborne or on its side: nothing to drag on
+      // the bare axle digs in: drag at that corner (slower, and it pulls the truck toward that side)
+      const lv = this.body.getVelocityAtWorldPoint(new CANNON.Vec3(at.x, at.y, at.z), new CANNON.Vec3());
+      const k = this.m.physics.mass * 1.3, c = this.body.position; // most of it slows the truck, some of it tugs at the corner (steerable)
+      this.body.applyForce(new CANNON.Vec3(-lv.x * k * .25, 0, -lv.z * k * .25), new CANNON.Vec3(at.x, at.y, at.z)); this.body.applyForce(new CANNON.Vec3(-lv.x * k * .75, 0, -lv.z * k * .75), c);
+      if (sp > 1.5) {
+        if (Math.random() < dt * (20 + sp * 6)) this.fx.sparks(at.clone().setY(at.y - .1), 3 + (sp > 8 ? 3 : 0), vel.clone().normalize().negate().add(new THREE.Vector3(0, .6, 0)));
+        if ((this.scrapeT = (this.scrapeT || 0) - dt) <= 0) { this.scrapeT = .22 + Math.random() * .15; sfx.scrape(at); }
+      }
     });
     for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; if ((e.t -= dt) <= 0) { this.pending.splice(i, 1); e.fn(); } }
   }

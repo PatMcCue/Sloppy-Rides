@@ -316,7 +316,8 @@ export class Game {
     const t = this.truck, m = t.m.root;
     ['headL', 'headR'].forEach((n, i) => {
       const L = this.heads[i], pt = t.parts.find(p => p.name === n);
-      if (!pt || pt.state === 'gone' || t.dead) { L.intensity = 0; return; }
+      // tipped over, the beams point at the sky and shade garbage into the bloom: switch them off
+      if (!pt || pt.state === 'gone' || t.dead || t.up().y < .35) { L.intensity = 0; return; }
       pt.root.getWorldPosition(L.position); L.target.position.copy(m.localToWorld(L.target.position.set(pt.root.position.x * 1.4, -1.6, 14)));
       L.intensity = pt.cracked ? 7 : 20;
     });

@@ -217,7 +217,7 @@ const stateWord = { ok: 'Intact', loose: 'Loose', cracked: 'Cracked', gone: 'Gon
 function ui() {
   const I = Math.round(truck.integrity); $('hp').style.width = I + '%'; $('hpn').textContent = truck.dead ? 'Totaled' : I + '%';
   $('hp').style.background = I > 60 ? 'var(--ok)' : I > 30 ? 'var(--mus)' : 'var(--red)';
-  const rows = truck.parts.map(p => [p.label, p.state]).concat(truck.wheelLost.map((l, i) => [`Wheel ${['FL', 'FR', 'RL', 'RR'][i]}`, l ? 'gone' : truck.wheelHp[i] < 40 ? 'loose' : 'ok']));
+  const rows = truck.parts.map(p => [p.label, p.state]).concat(truck.wheelLost.map((l, i) => [`Wheel ${['FL', 'FR', 'RL', 'RR'][i]}`, l ? 'gone' : truck.wheelHp[i] < 80 ? 'loose' : 'ok']));
   const gone = rows.filter(r => r[1] === 'gone').length;
   $('pc').textContent = `${gone} of ${rows.length} parts gone`;
   $('parts').innerHTML = rows.map(([l, s]) => `<li class="${s}"><span>${l}</span><b>${stateWord[s]}</b></li>`).join('');
