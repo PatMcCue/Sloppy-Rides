@@ -4,6 +4,9 @@ Drop `.ogg`, `.mp3`, `.wav` or `.m4a` files into a folder here named for the gro
 them up (Vite bundles them; no list to edit). Each hit picks a random file from its group and nudges its pitch,
 and the synthesised layers in `audio.js` still play underneath, so three to six files per group is plenty.
 
+In the repo now: 25 metal hits from Kenney's Impact Sounds pack (CC0, see `KENNEY-LICENSE.txt`; credit is
+optional but nice: "Impact sounds by Kenney, kenney.nl").
+
 Groups the game uses now:
 - `metal-heavy/`: truck-on-truck rams and big hits on metal props (dumpsters, rail cars)
 - `metal-light/`: lighter knocks on metal (signs, bins, railings)

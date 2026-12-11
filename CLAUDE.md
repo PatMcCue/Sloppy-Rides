@@ -14,7 +14,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `npm install`, `npm run dev`, `npx vite build` → `dist/`.
 - Playable artifact: https://claude.ai/artifact/SqD5m2KquG3RCdHSitqNfr (slug d12f9d00-7ec5-46be-8cc3-9ad116087b51,
   private to the owner). Republish with publish_files, mode "replace": dist `index.html`, `testlot.html`,
-  `arena.html` and the three hashed files in `dist/assets/` (names change every build). Get the live version
+  `arena.html` and every file in `dist/assets/` (hashed names change every build; includes the `.ogg` samples). Get the live version
   with get_artifact first and pass it as base_version.
 - Settings live in localStorage `fryhard.settings` (old name kept so saves survive).
 
@@ -42,7 +42,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;
   `__fh.audio.health` counts reboots/resumes, `__fh.audio.poison()` tests it. Avoid feedback loops in the graph.
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
-  in `src/sfx/<group>/` (see its README).
+  in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
+  files in `dist/assets/` must go up too.
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
