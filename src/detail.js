@@ -11,7 +11,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------------- ground grain ----------------
 let grainTex = null;
-function grain() {
+export function grain() {
   if (grainTex) return grainTex;
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
   g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
