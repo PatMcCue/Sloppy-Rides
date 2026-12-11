@@ -136,9 +136,13 @@ function loadSamples() {
   for (const k of Object.keys(samples)) delete samples[k];
   for (const [path, url] of Object.entries(SAMPLE_URLS)) {
     const group = path.split('/').slice(-2)[0];
-    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
+    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
   }
 }
+const layer = (dst, t, group, v, rate = 1) => sample(dst, t, group, v, rate);
+const has = g => !!samples[g]?.length;
+// the synthesised part of an effect goes through here: turned down to a sweetener when recordings are loaded
+function mix(o, group, k) { const g = AC.createGain(); g.gain.value = has(group) ? k : 1; g.connect(o.node); return g; }
 export const sampleGroups = () => Object.fromEntries(Object.entries(samples).map(([k, v]) => [k, v.length]));
 function sample(dst, t, group, v, rate = 1) {
   const list = samples[group]; if (!list?.length) return false;
@@ -192,23 +196,27 @@ export const sfx = {
   boom(p = 1, at) {
     if (!ok() || busy('boom', .03)) return;
     const big = Math.min(2.2, p), o = out(at, { wet: .32, range: 2.2 + big, dur: 3.5, room: .3, minGain: .005 }); if (!o) return; const { node, t } = o;
+    const sy = mix(o, 'explosion', 0.4);
+    if (has('explosion')) { layer(o.node, t, 'explosion', .9 * Math.min(1, .5 + big * .4), 1.06 - big * .12); if (big > 1.05) layer(o.node, t, 'explosion-big', .6 * Math.min(1, big - .5)); layer(o.node, t, 'sub', .55 * Math.min(1, big)); layer(o.node, t + .25 + Math.random() * .25, 'debris', .3 * Math.min(1, big), .9); }
     duck(.5 * Math.min(1, big) * o.g);
-    const sh = shaper(2.5 + big); const pre = AC.createGain(); pre.gain.value = 1; pre.connect(sh).connect(node);
+    const sh = shaper(2.5 + big); const pre = AC.createGain(); pre.gain.value = 1; pre.connect(sh).connect(sy);
     osc(pre, t, 'sine', 120, 28, 1.1 + big * .4, .9 * Math.min(1, .6 + big * .3), { att: .004 });        // the thump in your chest
     osc(pre, t, 'triangle', 70, 30, .6, .35);
     nz(pre, t, .14, .9, 9000, 1500, 'lowpass', .7, { att: .001 });                                         // the crack
     nz(pre, t + .01, 1.8 + big * .9, .75, 2600, 90, 'lowpass', .9, { att: .01 });                         // the roar
-    nz(node, t + .05, 2.5 + big, .18, 900, 200, 'bandpass', .7, { att: .2, shape: 'lin' });                  // fireball rumble
-    sprinkle(node, t + .05, 1.6 + big * .5, 22 + Math.round(big * 14), 1200, 7000, .22, 5);                // crackle
-    sprinkle(node, t + .35, 1.4, 10, 300, 1200, .2, 3);                                                     // stuff landing
+    nz(sy, t + .05, 2.5 + big, .18, 900, 200, 'bandpass', .7, { att: .2, shape: 'lin' });                  // fireball rumble
+    sprinkle(sy, t + .05, 1.6 + big * .5, 22 + Math.round(big * 14), 1200, 7000, .22, 5);                // crackle
+    sprinkle(sy, t + .35, 1.4, 10, 300, 1200, .2, 3);                                                     // stuff landing
   },
   crunch(s = 1, at) {
     if (!ok() || busy('crunch', .045)) return; const v = Math.min(1.2, s), o = out(at, { wet: .15, range: 1.2, dur: 1.2, room: .25 }); if (!o) return; const { node, t } = o;
-    nz(node, t, .09, .7 * v, 5000, 1500, 'bandpass', 1.3);
-    nz(node, t, .35 + v * .2, .5 * v, 1800, 260, 'bandpass', 2.5);
-    osc(node, t, 'square', 95 + Math.random() * 40, 42, .22, .14 * v);
-    metal(node, t + .01, 180 + Math.random() * 160, .5 + v * .4, .14 * v, 4);
-    sprinkle(node, t + .05, .5, 8 + Math.round(v * 8), 1500, 6000, .16 * v, 6);
+    const sy = mix(o, 'hit', 0.45);
+    if (has('hit')) { layer(o.node, t, 'hit', .35 * v + .08, .9); layer(o.node, t + .005, 'metal-heavy', .32 * v, .95); if (v > .9) layer(o.node, t + .02, 'debris', .25 * v); }
+    nz(sy, t, .09, .7 * v, 5000, 1500, 'bandpass', 1.3);
+    nz(sy, t, .35 + v * .2, .5 * v, 1800, 260, 'bandpass', 2.5);
+    osc(sy, t, 'square', 95 + Math.random() * 40, 42, .22, .14 * v);
+    metal(sy, t + .01, 180 + Math.random() * 160, .5 + v * .4, .14 * v, 4);
+    sprinkle(sy, t + .05, .5, 8 + Math.round(v * 8), 1500, 6000, .16 * v, 6);
   },
   // ---------- metal on metal ----------
   // s: how hard (0..2). against: 'truck' (two food trucks: two bodies ringing), 'metal' (a dumpster, a sign, a rail car),
@@ -217,7 +225,7 @@ export const sfx = {
   metalHit(s = 1, at, { against = 'metal', glance = 0, heavy = 1, key = 'mh' } = {}) {
     if (!ok() || busy(key, .06)) return; const v = Math.min(2, Math.max(.15, s));
     const o = out(at, { wet: .2 + v * .06, range: 1.2 + v * .4, dur: 2.2, room: .3 }); if (!o) return; const t = o.t, r = () => .85 + Math.random() * .3;
-    const node = AC.createGain(); node.gain.value = .6; node.connect(o.node); // sit it level with the other crashes
+    const node = AC.createGain(); node.gain.value = .78; node.connect(o.node); // sit it level with the other crashes
     const hard = Math.min(1, v), big = Math.max(0, v - 1), gl = Math.min(1, glance), head = 1 - gl * .7;
     // the hit: a hard broadband crack and the thump of a few tonnes meeting
     nz(node, t, .03 + hard * .02, .55 * hard * head + .1, 7000 * r(), 2500, 'highpass', .8, { att: .0005 });
@@ -241,10 +249,14 @@ export const sfx = {
     }
     // the bits that come loose: a bolt, a hubcap, a napkin dispenser
     if (v > .7) { sprinkle(node, t + .12, .5 + big * .4, 5 + Math.round(v * 6), 2500, 8000, .1, 10); for (let i = 0; i < 1 + Math.round(big * 2); i++) metal(node, t + .2 + Math.random() * .5, 1500 + Math.random() * 1500, .12, .03, 3); }
-    // recorded layers, if any have been dropped into src/sfx/
-    if (v > .9 || against === 'truck') sample(node, t, 'metal-heavy', .55 * Math.min(1.3, v), 1.1 - big * .15) || sample(node, t, 'metal-light', .5 * v, .9);
-    else sample(node, t, 'metal-light', .55 * v + .1);
-    if (gl > .35) sample(node, t, 'metal-scrape', .4 * gl);
+    // recorded layers (src/sfx/): the real crash on top, the synth underneath for weight and variety
+    if (has('metal-heavy')) {
+      node.gain.value *= .55; const o2 = o.node;
+      if (v > .9 || against === 'truck') layer(o2, t, 'metal-heavy', .68 * Math.min(1.3, v), 1.05 - big * .15); else layer(o2, t, 'metal-light', .45 * v + .12);
+      if (v > .8) layer(o2, t + .01, 'metal-crash', .58 * Math.min(1.4, v - .3), 1 - big * .12);
+      if (v > 1.2) { layer(o2, t, 'sub', .35 * big); layer(o2, t + .15 + Math.random() * .2, 'debris', .3 * Math.min(1, v - .8)); }
+      if (gl > .35) layer(o2, t, 'metal-scrape', .4 * gl);
+    }
   },
   // ---------- what things are made of: every prop crash and bullet hit sounds like its material ----------
   // mat: wood | metal | plastic | glass | stone | soft | hay | rubber | ice
@@ -252,6 +264,8 @@ export const sfx = {
     if (!ok() || busy('imp-' + mat, .04)) return; const v = Math.min(1.3, Math.max(.2, s));
     if (mat === 'metal') return sfx.metalHit(v * .8, at, { against: 'metal', key: 'mh-prop' }); if (mat === 'glass') return sfx.glass(at);
     const o = out(at, { wet: .16, range: 1.1, dur: 1.4, room: .2 }); if (!o) return; const { node, t } = o, r = () => .85 + Math.random() * .3;
+    if (mat === 'wood' && has('wood') && v > .45) layer(node, t, 'wood', .6 * v, .9 + Math.random() * .2);
+    if (mat === 'stone' && has('stone') && v > .45) layer(node, t, 'stone', .6 * v);
     if (mat === 'wood') { // a hollow knock, the crack of a board going, splinters
       osc(node, t, 'triangle', 180 * r(), 90, .16, .35 * v); nz(node, t, .05, .5 * v, 2400 * r(), 900, 'bandpass', 3);
       if (v > .5) { nz(node, t + .02, .22, .45 * v, 3500, 1200, 'bandpass', 1.2); sprinkle(node, t + .04, .45, 10 + Math.round(v * 10), 1800, 6500, .18 * v, 7); } // splintering
@@ -270,6 +284,7 @@ export const sfx = {
   // a bullet / fry pellet / shrapnel striking something
   hitMat(mat = 'metal', at) {
     if (!ok() || busy('hit-' + mat, .035, 1)) return; const o = out(at, { wet: .12, range: .9, dur: .8, minGain: .03 }); if (!o) return; const { node, t } = o;
+    if (mat === 'metal' && has('metal-light') && Math.random() < .3) layer(node, t, 'metal-light', .18, 1.3 + Math.random() * .3);
     if (mat === 'metal') { const f = 1800 + Math.random() * 1600; osc(node, t, 'sine', f, f * (Math.random() < .35 ? .45 : .92), Math.random() < .35 ? .35 : .12, .08); nz(node, t, .03, .3, 7000, 4000, 'highpass', 1); } // a ping, sometimes a ricochet whine
     else if (mat === 'wood') { nz(node, t, .04, .4, 1800, 900, 'bandpass', 4); osc(node, t, 'triangle', 240, 140, .06, .15); }
     else if (mat === 'glass') { nz(node, t, .05, .3, 8000, 5000, 'highpass', 1); for (let i = 0; i < 4; i++) { const f = 3000 + Math.random() * 4000; osc(node, t + Math.random() * .1, 'sine', f, f, .08, .04); } }
@@ -280,8 +295,10 @@ export const sfx = {
   // something big made of wood or canvas giving way after burning: a groan, a crack, the crash and a flurry of sparks
   collapse(mat = 'wood', at) {
     if (!ok() || busy('collapse', .3)) return; const o = out(at, { wet: .3, range: 1.6, dur: 3, room: .3 }); if (!o) return; const { node, t } = o;
-    osc(node, t, 'sawtooth', 85, 55, .8, .05, { att: .2, curve: 'lin' }); nz(node, t + .55, .12, .6, 3000, 1200, 'bandpass', 2);
-    osc(node, t + .6, 'sine', 80, 34, .6, .55); nz(node, t + .6, .9, .5, 1600, 200, 'lowpass', .8); sprinkle(node, t + .7, 1.4, 30, 1200, 7000, .18, 6);
+    const sy = mix(o, 'wood', 0.5);
+    if (has('wood')) { layer(o.node, t + .55, 'wood', .7, .8); layer(o.node, t + .65, 'debris', .5, .85); }
+    osc(sy, t, 'sawtooth', 85, 55, .8, .05, { att: .2, curve: 'lin' }); nz(sy, t + .55, .12, .6, 3000, 1200, 'bandpass', 2);
+    osc(sy, t + .6, 'sine', 80, 34, .6, .55); nz(sy, t + .6, .9, .5, 1600, 200, 'lowpass', .8); sprinkle(sy, t + .7, 1.4, 30, 1200, 7000, .18, 6);
   },
   // a fire that keeps going: called every so often by anything burning near the camera
   crackle(at, big = 1) {
@@ -333,9 +350,11 @@ export const sfx = {
   },
   glass(at) {
     if (!ok() || busy('glass', .05)) return; const o = out(at, { wet: .22, dur: 1.5 }); if (!o) return; const { node, t } = o;
-    nz(node, t, .08, .45, 9000, 4000, 'highpass', 1);
-    for (let i = 0; i < 16; i++) { const tt = t + Math.pow(Math.random(), 1.5) * .7, f = 2800 + Math.random() * 5200; osc(node, tt, 'sine', f, f * .99, .08 + Math.random() * .2, .05 * (1 - (tt - t))); }
-    sprinkle(node, t + .1, .8, 14, 3000, 9000, .1, 10);
+    const sy = mix(o, 'glass', 0.35);
+    if (has('glass')) { layer(o.node, t, 'glass', .6); }
+    nz(sy, t, .08, .45, 9000, 4000, 'highpass', 1);
+    for (let i = 0; i < 16; i++) { const tt = t + Math.pow(Math.random(), 1.5) * .7, f = 2800 + Math.random() * 5200; osc(sy, tt, 'sine', f, f * .99, .08 + Math.random() * .2, .05 * (1 - (tt - t))); }
+    sprinkle(sy, t + .1, .8, 14, 3000, 9000, .1, 10);
   },
   whoosh(at) {
     if (!ok() || busy('whoosh', .04, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
@@ -343,7 +362,9 @@ export const sfx = {
   },
   thud(s = 1, at) {
     if (!ok() || busy('thud', .04, 1)) return; const v = Math.min(1, s), o = out(at, { wet: .1, dur: .8, room: .2 }); if (!o) return;
-    osc(o.node, o.t, 'sine', 90, 38, .25, .55 * v); nz(o.node, o.t, .18, .4 * v, 600, 90); sprinkle(o.node, o.t + .02, .25, 5, 300, 1500, .12 * v, 3);
+    const sy = mix(o, 'hit', 0.5);
+    if (has('hit')) { layer(o.node, o.t, 'hit', .5 * v, .8); }
+    osc(sy, o.t, 'sine', 90, 38, .25, .55 * v); nz(sy, o.t, .18, .4 * v, 600, 90); sprinkle(sy, o.t + .02, .25, 5, 300, 1500, .12 * v, 3);
   },
   scrape(at) {
     if (!ok() || busy('scrape', .07, 2)) return; const o = out(at, { wet: .08, dur: .6 }); if (!o) return;
@@ -368,12 +389,16 @@ export const sfx = {
   },
   mortar(at) { // a firework tube going off: a hollow thump and a rising fizz
     if (!ok() || busy('mortar', .08, 2)) return; const o = out(at, { wet: .4, range: 3.5, dur: 1.4, minGain: .006 }); if (!o) return;
-    osc(o.node, o.t, 'sine', 160, 55, .3, .5); nz(o.node, o.t, .12, .4, 1800, 400); nz(o.node, o.t + .05, .9, .12, 1500, 6000, 'bandpass', 3, { att: .05 });
+    const sy = mix(o, 'launch', 0.5);
+    if (has('launch')) { layer(o.node, o.t, 'launch', .6, 1.1); }
+    osc(sy, o.t, 'sine', 160, 55, .3, .5); nz(sy, o.t, .12, .4, 1800, 400); nz(sy, o.t + .05, .9, .12, 1500, 6000, 'bandpass', 3, { att: .05 });
   },
   firework(at) { // the burst overhead, then the crackle raining down
     if (!ok() || busy('fw', .12, 2)) return; const o = out(at, { wet: .55, range: 5, dur: 3, minGain: .006 }); if (!o) return;
-    osc(o.node, o.t, 'sine', 90, 30, .7, .6); nz(o.node, o.t, .2, .7, 7000, 900, 'lowpass', .7, { att: .001 }); nz(o.node, o.t + .02, 1.2, .3, 1600, 150);
-    sprinkle(o.node, o.t + .4, 1.8, 40, 2000, 9000, .14, 6);
+    const sy = mix(o, 'firework', 0.4);
+    if (has('firework')) { layer(o.node, o.t, 'firework', .8); }
+    osc(sy, o.t, 'sine', 90, 30, .7, .6); nz(sy, o.t, .2, .7, 7000, 900, 'lowpass', .7, { att: .001 }); nz(sy, o.t + .02, 1.2, .3, 1600, 150);
+    sprinkle(sy, o.t + .4, 1.8, 40, 2000, 9000, .14, 6);
   },
   whistle(at) { // a dud on the way down
     if (!ok() || busy('whistle', .4, 2)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
@@ -381,7 +406,9 @@ export const sfx = {
   },
   splash(at) {
     if (!ok() || busy('splash', .1, 1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
-    nz(o.node, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(o.node, o.t, 1.2, 26, 900, 5000, .12, 4);
+    const sy = mix(o, 'splash', 0.5);
+    if (has('splash')) { layer(o.node, o.t, 'splash', .7); }
+    nz(sy, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(sy, o.t, 1.2, 26, 900, 5000, .12, 4);
   },
   hiss(at) { if (!ok() || busy('hiss', .12, 2)) return; const o = out(at, { wet: .1, dur: .8 }); if (!o) return; nz(o.node, o.t, .6, .07, 7000, 5000, 'highpass', 1, { att: .08 }); },
   click() { if (!ok() || busy('click', .02, 2)) return; const o = out(null, { wet: .05, dur: .2 }); osc(o.node, o.t, 'square', 1400, 900, .03, .04); osc(o.node, o.t, 'sine', 300, 200, .05, .08); },
@@ -392,7 +419,9 @@ export const sfx = {
   },
   launch(at) { // rocket off the rail: ignition crack then a tearing hiss that trails away
     if (!ok() || busy('launch', .05)) return; const o = out(at, { wet: .2, range: 1.5, dur: 1.5, room: .3 }); if (!o) return;
-    nz(o.node, o.t, .05, .7, 8000, 2000, 'highpass'); nz(o.node, o.t, 1.1, .4, 1800, 500, 'bandpass', 1.2, { att: .02 }); osc(o.node, o.t, 'sawtooth', 90, 50, .4, .1);
+    const sy = mix(o, 'launch', 0.6);
+    if (has('launch')) { layer(o.node, o.t, 'launch', .5, 1.25); }
+    nz(sy, o.t, .05, .7, 8000, 2000, 'highpass'); nz(sy, o.t, 1.1, .4, 1800, 500, 'bandpass', 1.2, { att: .02 }); osc(sy, o.t, 'sawtooth', 90, 50, .4, .1);
   },
   zap(at) { // freeze ball / anything icy: a glassy descending shimmer
     if (!ok() || busy('zap', .05)) return; const o = out(at, { wet: .35, dur: 1.2 }); if (!o) return;
@@ -411,7 +440,7 @@ export const sfx = {
   },
   denied() { if (!ok()) return; const o = out(null, { dur: .4 }); osc(o.node, o.t, 'square', 150, 140, .14, .06); osc(o.node, o.t + .16, 'square', 120, 110, .2, .06); },
   wreck(at) { // a truck dies: big crunch, a fuel-tank whump, a hubcap rolling away
-    if (!ok()) return; this.crunch(1.4, at); this.boom(1.3, at);
+    if (!ok()) return; this.metalHit(2, at, { against: 'truck', key: 'wreck' }); this.boom(1.6, at);
     const o = out(at, { wet: .25, dur: 3.5 }); if (!o) return;
     for (let i = 0; i < 7; i++) metal(o.node, o.t + .6 + i * (.18 + i * .05), 600 + Math.random() * 150, .25, .05 * (1 - i / 8), 3);
   },
