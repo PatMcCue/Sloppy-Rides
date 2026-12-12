@@ -401,6 +401,12 @@ export const sfx = {
     if (!ok() || busy('horn', .25)) return; const o = out(at, { wet: .25, range: 3, dur: 1 }); if (!o) return; const sh = shaper(3); sh.connect(o.node);
     for (const [f, d] of [[233, 0], [294, 7], [349, -5]]) { osc(sh, o.t, 'sawtooth', f, f, .5, .07, { att: .02, detune: d }); }
   },
+  honk(at, kind = Math.floor(Math.random() * 3)) { // the player's own horn (D-pad right): three personalities, picked at random
+    if (!ok() || busy('honk', .18, 2)) return; const o = out(at, { wet: .22, range: 3, dur: 1.2 }); if (!o) return; const sh = shaper(2.4); sh.connect(o.node);
+    if (kind === 0) { for (const [f, d] of [[185, 0], [220, 6], [277, -4]]) osc(sh, o.t, 'sawtooth', f, f * .985, .7, .07, { att: .03, detune: d }); } // big rig: a low sour chord
+    else if (kind === 1) { for (const t of [0, .16]) for (const f of [415, 523]) osc(sh, o.t + t, 'square', f, f, .12, .05, { att: .005 }); } // compact: beep-beep
+    else { osc(sh, o.t, 'sawtooth', 260, 300, .16, .07, { att: .01 }); osc(sh, o.t + .15, 'sawtooth', 300, 540, .22, .08); osc(sh, o.t + .38, 'sawtooth', 540, 380, .34, .07); } // old klaxon: ah-oo-gah
+  },
   trainHorn(at) { // a five-chime air horn: a big sour chord that hangs in the air
     if (!ok() || busy('thorn', .9, 3)) return; const o = out(at, { wet: .45, range: 6, dur: 3, minGain: .004 }); if (!o) return; const sh = shaper(1.6); sh.connect(o.node);
     for (const [f, d] of [[262, 0], [311, 5], [370, -4], [440, 3], [523, -6]]) osc(sh, o.t, 'sawtooth', f, f * .99, 1.9, .045, { att: .06, detune: d });
