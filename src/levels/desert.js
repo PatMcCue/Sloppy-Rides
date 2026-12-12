@@ -9,6 +9,8 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
+import { tumbleweeds } from '../tumbleweed.js';
+import { maybeScavenger } from '../critters.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable, dumpster } from './school.js';
@@ -99,6 +101,7 @@ function setupRig(g) {
 }
 
 export const desert = {
+  onWreck(g, truck) { maybeScavenger(g, truck, .2, ['vulture']); }, // one wreck in five, the buzzards come down
   id: 'desert', name: 'Fry Gulch', place: 'Desert truck stop', surface: 'dirt', song: 'desert',
   puddles: null,
   blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.',
@@ -237,7 +240,7 @@ export const desert = {
     const mesa = toon('#b86a40');
     for (let i = 0; i < 9; i++) { const a = -.6 + i * .15 + rnd(-.04, .04), d = rnd(250, 300), w = rnd(30, 70), h = rnd(25, 55); const m = PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d * 1.1, h / 2 - 2, Math.cos(a) * d); g.add(m); }
     for (let i = 0; i < 7; i++) { const a = Math.PI - .5 + i * .16, d = rnd(250, 300), w = rnd(30, 60), h = rnd(20, 40); g.add(PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d, h / 2 - 2, Math.cos(a) * d)); }
-    for (let i = 0; i < 14; i++) tumbleweed(g, rnd(-90, 90), rnd(-80, 80));
+    tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
     boundsFence(g, g.bounds, '#9a8a7a');
 
     g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(10, 0, -54), yaw: 0 },
@@ -251,7 +254,7 @@ export const desert = {
   update(g, dt) {
     followLight(g);
     // a steady westerly: tumbleweeds roll along with it and wrap round when they reach the fence
-    for (const t of g.tumbleweeds) { const b = t.b; b.wakeUp(); b.applyForce(new CANNON.Vec3(18, 0, 4), b.position); if (b.position.y < t.s + .05 && Math.random() < .02) b.velocity.y += 3;
+    for (const t of g.tumbleweeds) { const b = t.b; b.wakeUp(); b.applyForce(new CANNON.Vec3(18, 0, 4)); if (b.position.y < t.s + .05 && Math.random() < .02) b.velocity.y += 3;
       if (b.position.x > 108) { b.position.set(-106, t.s + 1, rnd(-80, 80)); b.velocity.set(0, 0, 0); } }
     // dust devils: a spinning column of dust that wanders across the lot and shoves whatever it touches
     if ((g.nextDevil -= dt) <= 0 && g.devils.length < 2) { g.nextDevil = rnd(18, 35); const z = rnd(-60, 60); g.devils.push({ p: V(-100, 0, z), v: V(rnd(5, 8), 0, rnd(-2, 2)), t: 0 }); g.say('Dust devil!'); }

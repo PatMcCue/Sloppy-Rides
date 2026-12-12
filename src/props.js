@@ -58,7 +58,12 @@ export class Breakable {
       this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
       if (this.pressAcc > .3) { this.letGo(other); return; }
     }
-    const v = Math.abs(c.getImpactVelocityAlongNormal()); if (v < 2.5) return;
+    const v = Math.abs(c.getImpactVelocityAlongNormal());
+    // fragile things (barrels, coolers, carts, hydrants) burst the moment a truck hits them instead of stopping it
+    if (this.fragile && !this.broken && other.collisionFilterGroup === 4 && Math.max(v, Math.hypot(other.velocity.x, other.velocity.z)) > this.fragile) {
+      this.fragileBy = other; this.hp = 0; queueMicrotask(() => this.smash()); return;
+    }
+    if (v < 2.5) return;
     if (other.userData?.isFloor && v < 7) return;
     if ((this.cool.get(other.id) || 0) > now) return; this.cool.set(other.id, now + .15);
     const om = other.userData?.mass ?? other.mass;
@@ -221,17 +226,30 @@ export function hydrant(g, x, z) {
   const front = new THREE.Mesh(new Cyl(.1, .1, .14, 12).rotateX(Math.PI / 2), red); front.position.set(0, .42, .2); top.add(barrel, dome, nut, front);
   grp.add(base, top); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = g.solid(null, [[.22, .45, .22]], { pos: V(x, .45, z), quat: new THREE.Quaternion() });
-  return new Breakable(g, { obj: grp, body: b, keep: [top], hp: 14, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
+  b.collisionResponse = false; // a hydrant doesn't stop a truck: it snaps off at the flange
+  return new Breakable(g, { obj: grp, body: b, keep: [top], hp: 14, fragile: .8, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
     onBreak(br) {
-      // the top half flies off and the main lets go
-      grp.remove(top); top.position.set(x, .2, z); const tb = new CANNON.Body({ mass: 25, material: g.mats.debris });
-      tb.addShape(new CANNON.Box(new CANNON.Vec3(.25, .3, .25)), new CANNON.Vec3(0, .45, 0)); tb.position.set(x, .2, z);
-      tb.velocity.set(rnd(-3, 3), 12, rnd(-3, 3)); tb.angularVelocity.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); g.onDebris(top, tb);
-      g.geyser(V(x, .3, z), 28); g.say('Hydrant popped! Drive into the spray.');
+      g.W.removeBody(b);
+      // the top half flies off in the direction it was hit and the main lets go
+      const by = br.fragileBy?.velocity, gy = grp.position.y;
+      grp.remove(top); top.position.set(x, gy + .2, z); const tb = new CANNON.Body({ mass: 25, material: g.mats.debris });
+      tb.addShape(new CANNON.Box(new CANNON.Vec3(.25, .3, .25)), new CANNON.Vec3(0, .45, 0)); tb.position.set(x, gy + .2, z);
+      tb.velocity.set((by?.x || 0) * .5 + rnd(-2, 2), 9, (by?.z || 0) * .5 + rnd(-2, 2)); tb.angularVelocity.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); g.onDebris(top, tb);
+      // a jagged flange and a stub of pipe where it broke
+      const stub = new THREE.Mesh(new Cyl(.13, .15, .16, 12, 1, true), toon('#5a5a5a', { side: THREE.DoubleSide })); stub.position.y = .2; grp.add(stub);
+      const fl = new THREE.Mesh(new Cyl(.2, .2, .04, 10), toon('#8a2a24')); fl.position.y = .13; grp.add(fl);
+      g.fx.sparks(V(x, gy + .3, z), 10); sfx.clank(V(x, gy + .3, z));
+      g.geyser(V(x, gy + .25, z), 28); g.say('Hydrant popped! Drive into the spray.');
     } });
 }
 const plankGeo = new Box(.12, .05, 1);
-function splinter(g, at, n, mat, len = 1.1, sz = 1) {
+// a pane, a lamp lens or a globe letting go: glass shards spray out and tinkle down, with the shatter sound
+export function glassBurst(g, at, n = 14, big = 1, dir) {
+  for (let i = 0; i < n; i++) g.fx.chunk(at.clone().add(V(rnd(-.2, .2), rnd(-.1, .2), rnd(-.2, .2))), V(rnd(-3, 3) + (dir?.x || 0) * 3, rnd(.5, 4), rnd(-3, 3) + (dir?.z || 0) * 3), true);
+  for (let i = 0; i < 4; i++) g.fx.emit('spark', at.clone(), { vel: V(rnd(-2, 2), rnd(0, 3), rnd(-2, 2)), size: .12, life: .25 });
+  (sfx.shatter || sfx.glass)(at, big);
+}
+export function splinter(g, at, n, mat, len = 1.1, sz = 1) {
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(new Box(.14 * sz, .05 * sz, len * rnd(.5, 1)), mat); m.position.copy(at).add(V(rnd(-.4, .4), rnd(0, .6), rnd(-.4, .4))); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
     const b = new CANNON.Body({ mass: 3, material: g.mats.debris }); b.addShape(new CANNON.Box(new CANNON.Vec3(.07 * sz, .03 * sz, len * .3)));
@@ -327,7 +345,9 @@ export function luggageCart(g, x, z, yaw = 0) {
     g.dynamic(m, sb);
   }
 }
-export function vendingMachine(g, x, z, yaw = 0) {
+// kind: 'cola' (Fry-Cola), 'snack' (the Munch-O-Mat: chips and candy on spirals behind glass)
+export function vendingMachine(g, x, z, yaw = 0, kind = 'cola') {
+  if (kind === 'snack') return snackMachine(g, x, z, yaw);
   const front = tex('vend', 256, 512, (c, w, h) => {
     c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.save(); c.translate(w * .5, h * .25); c.rotate(-.12); stencil(c, 'FRY-COLA', 0, 0, 52, '#fff'); c.restore();
     c.font = 'italic 700 20px Rubik, Arial'; c.textAlign = 'center'; c.fillStyle = '#ffd84a'; c.fillText('ice cold · extra fizzy', w / 2, h * .34);
@@ -344,9 +364,40 @@ export function vendingMachine(g, x, z, yaw = 0) {
   const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'Vending machine', points: 120, size: 1.1,
     onBreak() {
-      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1, grp.position);
+      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1, grp.position); glassBurst(g, grp.localToWorld(V(0, .1, .5)), 10, .7);
       const cg = new Cyl(.06, .06, .2, 8);
       for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(cg, toon(['#c4161c', '#ffd84a', '#2f6fb0'][i % 3])); m.position.copy(grp.position).add(V(rnd(-.3, .3), rnd(-.5, .5), .5)); const cb = new CANNON.Body({ mass: .4, material: g.mats.debris }); cb.addShape(new CANNON.Cylinder(.06, .06, .2, 6)); cb.position.copy(m.position); cb.velocity.set(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)); cb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, cb); }
+    } });
+}
+function snackMachine(g, x, z, yaw) {
+  const bags = ['#e8b020', '#c4161c', '#2f8a4a', '#2f6fb0', '#8a3ac4', '#ff7a1a', '#f4ecd2'];
+  const front = tex('vendSnack', 256, 512, (c, w, h) => {
+    c.fillStyle = '#1f4a8a'; c.fillRect(0, 0, w, h); stencil(c, 'MUNCH-O-MAT', w / 2, h * .07, 30, '#ffd84a');
+    c.fillStyle = '#0e1622'; c.fillRect(w * .06, h * .13, w * .64, h * .72); // the window
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) { // a bag on a spiral in every slot
+      const bx = w * .09 + k * 39, by = h * .16 + r * 72, col = bags[(r * 4 + k * 3) % bags.length];
+      c.strokeStyle = '#8a929a'; c.lineWidth = 2; for (let s = 0; s < 4; s++) { c.beginPath(); c.ellipse(bx + 16, by + 58, 15, 4, 0, 0, Math.PI); c.stroke(); }
+      c.fillStyle = col; c.beginPath(); c.moveTo(bx + 4, by + 8); c.lineTo(bx + 30, by + 6); c.lineTo(bx + 32, by + 52); c.lineTo(bx + 2, by + 54); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(bx + 8, by + 22, 18, 10);
+      c.fillStyle = '#ffd84a'; c.font = '700 10px Rubik, Arial'; c.textAlign = 'center'; c.fillText(String.fromCharCode(65 + r) + (k + 1), bx + 16, by + 66);
+    }
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(w * .1, h * .13); c.lineTo(w * .3, h * .13); c.lineTo(w * .12, h * .85); c.lineTo(w * .06, h * .85); c.fill(); // glare
+    c.fillStyle = '#222'; c.fillRect(w * .74, h * .16, w * .2, h * .34); c.fillStyle = '#4af07a'; c.fillRect(w * .76, h * .18, w * .16, h * .05); c.fillStyle = '#111'; c.font = '700 13px "Courier New"'; c.textAlign = 'center'; c.fillText('$1.25', w * .84, h * .21);
+    c.fillStyle = '#bbb'; for (let i = 0; i < 12; i++) c.fillRect(w * .76 + (i % 3) * 15, h * .26 + Math.floor(i / 3) * 18, 11, 12);
+    c.fillStyle = '#ffd84a'; c.font = '900 12px Rubik'; c.fillText('EXACT', w * .84, h * .56); c.fillText('CHANGE', w * .84, h * .59); c.fillText('(LOL)', w * .84, h * .62);
+    c.fillStyle = '#111'; c.fillRect(w * .08, h * .88, w * .6, h * .08); grime(c, w, h, 250);
+  });
+  const glow = tex('vendSnackGlow', 256, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a8a9a'; c.fillRect(w * .06, h * .13, w * .64, h * .72); c.fillStyle = '#6a5a1a'; c.fillRect(0, 0, w, h * .12); });
+  const grp = new THREE.Group(); grp.position.set(x, 1.0, z); grp.rotation.y = yaw;
+  const blue = toon('#1f4a8a', { vc: true }), fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff', vc: true }); fm.userData.noBake = true;
+  const box = deformable(new THREE.Mesh(new Box(1.1, 2, .9, 4, 8, 4), [blue, blue, blue, blue, fm, blue])); grp.add(box);
+  const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'Snack machine', points: 120, size: 1.1,
+    onBreak() {
+      fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 16); sfx.crunch(1, grp.position); glassBurst(g, grp.localToWorld(V(-.1, .2, .5)), 16, .8);
+      const bg = new Box(.3, .4, .08);
+      for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(bg, toon(bags[i % bags.length])); m.position.copy(grp.localToWorld(V(rnd(-.4, .2), rnd(-.4, .6), .55))); const cb = new CANNON.Body({ mass: .3, material: g.mats.debris, linearDamping: .4 }); cb.addShape(new CANNON.Box(new CANNON.Vec3(.15, .2, .04))); cb.position.copy(m.position); cb.velocity.set(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)); cb.angularVelocity.set(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); cb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, cb); }
+      if (Math.random() < .5) g.say('B4 finally dropped.');
     } });
 }
 export function lampPost(g, x, z, yaw = 0, h = 7) {
@@ -363,9 +414,13 @@ export function lampPost(g, x, z, yaw = 0, h = 7) {
   g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Street light', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 140 },
     onRelease() {
-      g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.glass(grp.position);
+      g.fx.sparks(grp.position.clone().add(V(0, h, 0)), 25); sfx.clank(grp.position);
+      // the lamp head comes down with the pole and its lens bursts when it hits the ground
+      let shattered = false; const smashHead = () => { if (shattered) return; shattered = true; grp.updateMatrixWorld(); const at = grp.localToWorld(V(0, h - .2, 1.25)); at.y = Math.max(at.y, (g.heightAt?.(at.x, at.z) ?? 0) + .3); bulb.visible = false; pool.visible = false; glassBurst(g, at, 22, 1); };
+      const watch = () => { grp.updateMatrixWorld(); const at = grp.localToWorld(V(0, h - .2, 1.25)); if (at.y < (g.heightAt?.(at.x, at.z) ?? 0) + 1.2) smashHead(); else if (!shattered) g.after?.(.05, watch); };
+      g.after?.(.15, watch); g.after?.(2.5, smashHead);
       // it flickers a few times on the way down, then it's dark
-      let n = 0; const fl = () => { const on = n % 2 === 0 && n < 5; bulbMat.color.set(on ? '#ffd9a0' : '#222'); if (on) bulbMat.color.multiplyScalar(3); pool.visible = on; if (n === 2) g.fx.sparks(grp.position.clone().add(V(0, h * .8, 0)), 12); if (++n < 6) g.after?.(.07 + Math.random() * .12, fl); };
+      let n = 0; const fl = () => { const on = n % 2 === 0 && n < 5 && bulb.visible; bulbMat.color.set(on ? '#ffd9a0' : '#222'); if (on) bulbMat.color.multiplyScalar(3); pool.visible = on; if (n === 2) g.fx.sparks(grp.position.clone().add(V(0, h * .8, 0)), 12); if (++n < 6) g.after?.(.07 + Math.random() * .12, fl); };
       fl();
     } });
 }

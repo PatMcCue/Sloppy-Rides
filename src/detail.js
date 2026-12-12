@@ -92,6 +92,7 @@ const PLAN = {
   mall: [['litter', 280, 1], ['leaves', 200, 3], ['weeds', 120, 2], ['fries', 50, 1], ['pebbles', 120, 2]],
   lake: [['snow', 360, 4], ['pebbles', 120, 2], ['drygrass', 120, 3], ['litter', 40, 1]],
   camp: [['grass', 460, 5], ['flowers', 160, 4], ['pebbles', 200, 3], ['leaves', 90, 3], ['drygrass', 120, 3]],
+  stadium: [['pebbles', 420, 3], ['litter', 90, 1], ['popcorn', 90, 2], ['rocks', 50, 2]],
   desert: [['sage', 200, 2], ['rocks', 220, 3], ['pebbles', 380, 3], ['drygrass', 200, 3], ['litter', 70, 1]],
 };
 

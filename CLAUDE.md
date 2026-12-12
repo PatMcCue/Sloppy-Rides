@@ -25,7 +25,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
 - Test hooks on `window.__fh`: `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
-- Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert.
+- Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium.
+- Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
 

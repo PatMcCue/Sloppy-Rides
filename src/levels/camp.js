@@ -24,11 +24,11 @@ const shadow = grp => { grp.traverse(o => { if (o.isMesh && !o.userData.outline)
 // ---------- the lay of the land ----------
 export const WY = 2.2; // lake surface
 const COVE = { x: -74, w: 15 }; // the lily-pad cove bites into the shore west of camp
-const shoreZ = x => 30 + 4 * Math.sin(x * .035 + .7) + 2.5 * Math.sin(x * .09 + 2) - 24 * Math.exp(-(((x - COVE.x) / COVE.w) ** 2));
-const SWIM = { x0: 34, x1: 58, z1: 50 }, DOCK = { x: 0, z0: 30, z1: 62 };
+export const shoreZ = x => 30 + 4 * Math.sin(x * .035 + .7) + 2.5 * Math.sin(x * .09 + 2) - 24 * Math.exp(-(((x - COVE.x) / COVE.w) ** 2));
+export const SWIM = { x0: 34, x1: 58, z1: 50 }, DOCK = { x: 0, z0: 30, z1: 62 };
 const SUMMIT = { x: -20, z: -330 }; // far enough back that it sits in the frame from camp, not straight overhead
-const MESS = { x: 0, z: -14 }, COURT = { x: -40, z: -60 }, ARCHERY = { x: 68, z: -58 }, VESPERS = { x: 24, z: -50 }, COUNCIL = { x: -30, z: 18 };
-const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, colour of the trim
+export const MESS = { x: 0, z: -14 }, COURT = { x: -40, z: -60 }, ARCHERY = { x: 68, z: -58 }, VESPERS = { x: 24, z: -50 }, COUNCIL = { x: -30, z: 18 };
+export const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, colour of the trim
   ['BEAR', -40, -8, Math.PI / 2 - .2, 'LIGHTS OUT 9:30 · WE MEAN IT', '#c4161c'],
   ['WILDCAT', -64, -18, Math.PI / 2, 'NO FOOD IN CABINS (LOOKING AT YOU, TYLER)', '#e8a020'],
   ['COYOTE', -46, -36, Math.PI / 2 + .3, 'HOWL QUIETLY', '#2f6fb0'],
@@ -37,7 +37,7 @@ const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, colour of
   ['OSPREY', 72, -6, -Math.PI / 2, 'SHOES OFF · FISH OUTSIDE', '#1c6a7a'],
   ['WOLVERINE', 84, -32, -Math.PI / 2 - .3, 'CABIN OF THE WEEK (WEEK 2)', '#3a3a40'],
 ];
-const GOATS = { x: 63, z: 15, yaw: Math.PI + .25 }; // Goat's Nest: up on the knoll over the swim beach, porch facing the water
+export const GOATS = { x: 63, z: 15, yaw: Math.PI + .25 }; // Goat's Nest: up on the knoll over the swim beach, porch facing the water
 const FLATS = [[MESS.x, MESS.z, 22], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [VESPERS.x, VESPERS.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 8],
   ...CABINS.map(c => [c[1], c[2], 7.5])];
 
@@ -501,34 +501,6 @@ function summitCross(g) {
   for (const [px, pz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) lk.add(PO(new THREE.Mesh(new Box(.25, 7, .25), wd), px, 3.5, pz));
   lk.add(PO(new THREE.Mesh(new Box(4, 2.6, 4), toon('#e8e0cc')), 0, 8.3, 0), PO(new THREE.Mesh(new Cone(3.4, 1.6, 4), toon('#5a3a2a')).rotateY(Math.PI / 4), 0, 10.4, 0)); g.add(lk);
 }
-// a huckleberry bush: no collider; drive through and it flattens with a burst of leaves and purple berries
-const BUSH_G = (() => { let gm = null; return () => gm || (gm = mergeGeometries([[0, .5, 0, .7], [.45, .4, .2, .5], [-.4, .38, -.15, .55], [.1, .35, -.45, .45], [-.15, .42, .45, .5]].map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z)))); })();
-function bushes(g, spots) { // one instanced mesh for the leaves, one for the berries
-  const n = spots.length, leaves = new THREE.InstancedMesh(BUSH_G(), toon('#fff'), n), bg = new THREE.IcosahedronGeometry(.05, 0), berries = new THREE.InstancedMesh(bg, toon('#4a2a6a'), n * 6);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), cols = ['#3f6a2a', '#4a7a30', '#355a24'].map(c => new THREE.Color(c));
-  spots.forEach(([x, z, s], i) => {
-    const y = g.heightAt(x, z) - .05, yaw = rnd(0, 6); Q.setFromAxisAngle(V(0, 1, 0), yaw); M.compose(V(x, y, z), Q, V(s, s, s)); leaves.setMatrixAt(i, M); leaves.setColorAt(i, pick(cols));
-    const bs = []; for (let k = 0; k < 6; k++) { const o = V(rnd(-.5, .5), rnd(.55, .9), rnd(-.5, .5)).multiplyScalar(s); bs.push(o); M.makeTranslation(x + o.x, y + o.y, z + o.z); berries.setMatrixAt(i * 6 + k, M); }
-    g.bushes.push({ i, x, z, y, s, yaw, r: .9 * s, done: false, bs });
-  });
-  leaves.castShadow = true; leaves.receiveShadow = true; leaves.frustumCulled = berries.frustumCulled = false;
-  g.add(leaves); g.add(berries); g.noBake.push(leaves, berries); g.bushIM = { leaves, berries };
-}
-function updateBushes(g) {
-  for (const b of g.bushes) {
-    if (b.done) continue;
-    for (const t of g.trucks) {
-      const p = t.body.position; if (Math.abs(p.x - b.x) > b.r + 1.6 || Math.abs(p.z - b.z) > b.r + 1.6 || p.y - b.y > 2.5) continue;
-      b.done = true; const { leaves, berries } = g.bushIM, M = new THREE.Matrix4();
-      M.compose(V(b.x, b.y, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.3, .3), b.yaw, rnd(-.3, .3))), V(b.s * 1.2, b.s * .22, b.s * 1.2)); leaves.setMatrixAt(b.i, M); leaves.instanceMatrix.needsUpdate = true;
-      b.bs.forEach((o, k) => { M.makeTranslation(b.x + o.x * 1.3, b.y + .08, b.z + o.z * 1.3); berries.setMatrixAt(b.i * 6 + k, M); }); berries.instanceMatrix.needsUpdate = true;
-      const at = V(b.x, b.y + .6, b.z);
-      sfx.impact('soft', .6, at);
-      for (let i = 0; i < 14; i++) g.fx.emit('dust', at, { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .25, grow: .4, life: .9, tint: i % 3 ? '#4a7a30' : '#5a2a7a' });
-      break;
-    }
-  }
-}
 // loons: black-and-white divers out on the lake; get close and they go under, and pop up somewhere else
 function loons(g) {
   const blk = toon('#1c1c1c'), wht = toon('#f4f4f0'), list = [];
@@ -546,7 +518,7 @@ export const camp = {
   id: 'camp', name: 'Tall Tale Lodge', place: 'Summer camp', surface: 'dirt', song: 'rally', bloom: 1.1, grain: .5,
   blurb: 'A sleepaway camp on a Montana lake at the end of a summer day. Log cabins, the mess hall, two fire pits, canoes on the beach and the pontoon at the dock, lily pads in the cove, and the mountain with the cross on top. Wade the shallows if you like. Past the buoys, the lake wins.',
   build(g) {
-    const S = g.S; g.smokers = []; g.noBake = g.noBake || []; g.floats = []; g.bushes = [];
+    const S = g.S; g.smokers = []; g.noBake = g.noBake || []; g.floats = [];
     S.background = new THREE.Color('#bcd8ec'); S.fog = new THREE.Fog('#c8dcea', 170, 720);
     sky(g, { top: '#2f6ab8', top2: '#5a92d0', mid: '#a8cce8', bot: '#f2e2c4', ground: '#c8dcea', dir: V(-.75, .36, .35), body: 'sun', bodySize: 46, bodyColor: '#fff0c8', glowInner: 'rgba(255,236,190,.9)', glowOuter: 'rgba(255,190,120,.3)',
       clouds: { n: 26, lit: '#fff8ea', shade: '#b8a8b8', rim: 'rgba(255,240,210,1)', el: [.06, .45], opacity: .9, drift: .004 }, birds: 'geese' });
@@ -613,7 +585,6 @@ export const camp = {
         pine(g, x, z, rnd(.9, 1.5), Math.random() < .12); n++;
       }
     });
-    { const sp = []; for (let i = 0; i < 3000 && sp.length < 70; i++) { const x = rnd(-100, 100), z = rnd(-80, 26); if (z - shoreZ(x) > -4 || Math.hypot(x - MESS.x, z - MESS.z) < 20 || CABINS.some(c => Math.hypot(x - c[1], z - c[2]) < 7)) continue; sp.push([x, z, rnd(.8, 1.3)]); } bushes(g, sp); }
     // the forest proper: the mountainside, the belts round camp and the far shore, instanced
     const near = [], far = [];
     for (let i = 0; i < 12000 && (near.length < 260 || far.length < 1800); i++) {
@@ -651,7 +622,7 @@ export const camp = {
       g.fx.fireAt(f.pos, .8, dt, .08, .25); f.coals.material.color.setHSL(.05, 1, .45 + Math.sin(g.time * 7 + f.pos.x) * .08);
       for (const t of g.trucks) if (!t.dead && t.center().distanceTo(f.pos) < 2) { t.damage(dt * 4, 'Fire pit'); if (Math.random() < dt * .8) t.ignite(); }
     }
-    updateBushes(g); updateLily(g, dt);
+    updateLily(g, dt);
     for (const L of g.loons) {
       if (L.under > 0) { L.under -= dt; if (L.under <= 0) { L.x = rnd(-60, 80); L.z = rnd(58, 110); L.grp.visible = true; } continue; }
       L.a += dt * L.sp * .2; L.x += Math.sin(L.a) * dt * L.sp; L.z += Math.cos(L.a) * dt * L.sp;
