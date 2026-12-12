@@ -79,10 +79,15 @@ function watchdog() {
 function reboot(reason) {
   const now = performance.now(); if (now - lastReboot < 4000) return; lastReboot = now;
   audioHealth.reboots++; audioHealth.lastReason = reason; console.warn('[audio] rebooting sound:', reason);
+  try { // a small note in the corner, so a player can tell us it happened
+    const n = document.createElement('div'); n.textContent = 'Sound restarted (' + reason + ')';
+    Object.assign(n.style, { position: 'fixed', left: '12px', bottom: '12px', padding: '4px 10px', background: 'rgba(0,0,0,.6)', color: '#fff', font: '12px sans-serif', borderRadius: '4px', zIndex: 99999, pointerEvents: 'none', transition: 'opacity 1s' });
+    document.body.appendChild(n); setTimeout(() => (n.style.opacity = 0), 4000); setTimeout(() => n.remove(), 5200);
+  } catch (e) { /* no page */ }
   for (const e of engines) e.alive = false; engines.clear();
   if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
   if (amb) { clearInterval(amb.timer); amb = null; }
-  skid = null; legacy = null; voices = 0; lastPlay.clear(); clockStuck = 0; clockWas = -1;
+  skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1;
   const old = AC; AC = null; bus = null; meter = null; try { old.onstatechange = null; old.close(); } catch (e) { /* already gone */ }
   unlockAudio();
 }
@@ -91,7 +96,7 @@ export const audioReady = ok;
 // tests only: push one Infinity through a filter into the sfx bus, which is what poisons the graph
 export function _poisonForTest() { if (!ok()) return; const b = AC.createBuffer(1, 128, AC.sampleRate); b.getChannelData(0)[5] = 1e38; const s = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type = 'peaking'; f.gain.value = 40; f.Q.value = .0001; s.buffer = b; s.connect(f).connect(bus.sfx); s.start(); }
 // loudness right now (0..1 peak, rms), for the debug overlay and tests
-export function meterRead() { if (!meter) return null; const d = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(d); let pk = 0, s = 0; for (const x of d) { pk = Math.max(pk, Math.abs(x)); s += x * x; } return { peak: pk, rms: Math.sqrt(s / d.length), voices }; }
+export function meterRead() { if (!meter) return null; const d = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(d); let pk = 0, s = 0; for (const x of d) { pk = Math.max(pk, Math.abs(x)); s += x * x; } return { peak: pk, rms: Math.sqrt(s / d.length), voices, live, dropped, state: AC?.state, reboots: audioHealth.reboots }; }
 export function setVolume(k, v) { vol[k] = v; if (bus) (k === 'master' ? bus.master : bus[k]).gain.setTargetAtTime(v, AC.currentTime, .05); }
 export function getVolume(k) { return vol[k]; }
 export function listen(pos, right) { if (Number.isFinite(pos.x + pos.y + pos.z)) listener.pos.copy(pos); if (right && Number.isFinite(right.x + right.y + right.z)) listener.right.copy(right); }
@@ -119,9 +124,11 @@ function out(at, { wet = .18, range = 1, dur = 1, room = 0, busName = 'sfx', min
   setTimeout(() => { for (const n of [inp, lp, pan, g, send, rs]) n?.disconnect(); }, (dur + p.delay + 3) * 1000);
   return { node: inp, t: AC.currentTime + p.delay + .005, g: p.g };
 }
+let live = 0, dropped = 0;
+function track(src) { live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
 function busy(key, gap, prio = 0) {
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
-  if (voices > 70 - prio * 20) return true;
+  if (voices > 70 - prio * 20 || live > 300 - prio * 70) { dropped++; return true; }
   lastPlay.set(key, now); return false;
 }
 
@@ -147,7 +154,7 @@ export const sampleGroups = () => Object.fromEntries(Object.entries(samples).map
 function sample(dst, t, group, v, rate = 1) {
   const list = samples[group]; if (!list?.length) return false;
   const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = list[Math.random() * list.length | 0];
-  s.playbackRate.value = rate * (.9 + Math.random() * .2); g.gain.value = v; s.connect(g).connect(dst); s.start(t); return true;
+  s.playbackRate.value = rate * (.9 + Math.random() * .2); g.gain.value = v; s.connect(g).connect(dst); track(s); s.start(t); return true;
 }
 
 // ---------- building blocks ----------
@@ -156,7 +163,7 @@ function osc(dst, t, type, f0, f1, dur, v, { att = .002, curve = 'exp', detune =
   o.type = type; o.detune.value = detune; o.frequency.setValueAtTime(f0, t);
   if (f1 !== f0) curve === 'exp' ? o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur) : o.frequency.linearRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
-  o.connect(g).connect(dst); o.start(t); o.stop(t + dur + .05); return o;
+  o.connect(g).connect(dst); track(o); o.start(t); o.stop(t + dur + .05); return o;
 }
 function nz(dst, t, dur, v, f0, f1, type = 'lowpass', q = 1, { att = .002, rate = 1, shape = 'exp' } = {}) {
   const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
@@ -164,11 +171,31 @@ function nz(dst, t, dur, v, f0, f1, type = 'lowpass', q = 1, { att = .002, rate 
   f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att);
   shape === 'lin' ? g.gain.linearRampToValueAtTime(0, t + dur) : g.gain.exponentialRampToValueAtTime(.0005, t + dur);
-  s.connect(f).connect(g).connect(dst); s.start(t, Math.random() * 1.5); s.stop(t + dur + .05); return s;
+  s.connect(f).connect(g).connect(dst); track(s); s.start(t, Math.random() * 1.5); s.stop(t + dur + .05); return s;
 }
 // a cluster of tiny random ticks: crackle, gravel, glass tinkle, rattling debris
+// Rendered once into a buffer and replayed (a few variants per recipe): it used to be up to 60 live noise sources,
+// filters and envelopes per explosion, which is what pushed the audio thread past its budget in big fights.
+const grains = new Map();
+function grainBuf(dur, n, fLo, fHi, q) {
+  const key = [dur.toFixed(1), n, fLo, fHi, q].join(), list = grains.get(key) || [];
+  if (list.length >= 4) return list[Math.random() * 4 | 0];
+  const sr = AC.sampleRate, len = Math.ceil((dur + .08) * sr), b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) {
+    const t0 = Math.pow(Math.random(), 1.6) * dur, f = fLo * Math.pow(fHi / fLo, Math.random()), td = .015 + Math.random() * .05;
+    const a = (.4 + Math.random() * .6) * (1 - t0 / dur * .7), w = 2 * Math.PI * Math.min(f, sr * .45) / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    const b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0; // RBJ band-pass, same as the BiquadFilterNode
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const s0 = Math.floor(t0 * sr), m = Math.floor(td * sr), att = Math.max(1, Math.floor(.002 * sr)), k = Math.log(.0005) / m;
+    for (let j = 0; j < m && s0 + j < len; j++) {
+      const x = Math.random() * 2 - 1, y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+      d[s0 + j] += y * a * (j < att ? j / att : Math.exp(k * j));
+    }
+  }
+  list.push(b); grains.set(key, list); return b;
+}
 function sprinkle(dst, t, dur, n, fLo, fHi, v, q = 8) {
-  for (let i = 0; i < n; i++) { const tt = t + Math.pow(Math.random(), 1.6) * dur, f = fLo * Math.pow(fHi / fLo, Math.random()); nz(dst, tt, .015 + Math.random() * .05, v * (.4 + Math.random() * .6) * (1 - (tt - t) / dur * .7), f, f * .8, 'bandpass', q); }
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = grainBuf(dur, n, fLo, fHi, q); g.gain.value = v;
+  s.playbackRate.value = .94 + Math.random() * .12; s.connect(g).connect(dst); track(s); s.start(t);
 }
 // metal: inharmonic partials ringing out (a struck panel, a bell, a hubcap)
 function metal(dst, t, base, dur, v, n = 5) {
