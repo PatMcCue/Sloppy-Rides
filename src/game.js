@@ -62,8 +62,9 @@ const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, s
 // what a rival yells after boosting into you
 const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order up, express lane!', 'Sorry! Not sorry!', 'Beep beep, comin\' in!', 'That\'s a rush order.', 'Fast food, baby!'];
 export class Game {
-  constructor({ level, player, player2 = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0 }) {
-    this.skillBoost = skillBoost;
+  constructor({ level, player, player2 = null, players = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0, rules = {} }) {
+    this.skillBoost = skillBoost; this.rules = rules; this.cleanups = [];
+    if (rules.fragLimit) fragLimit = rules.fragLimit; if (rules.timeLimit) timeLimit = rules.timeLimit;
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
     const S = (this.S = new THREE.Scene());
     const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
@@ -103,9 +104,9 @@ export class Game {
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.mass > 0 && b.mass < 200 && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
     W.addEventListener('postStep', () => this.squeezeProps());
 
-    const humans = player2 ? 2 : 1;
-    this.fighters = [player, ...(player2 ? [player2] : []), ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
-    this.player = this.fighters[0]; this.player2 = player2 ? this.fighters[1] : null;
+    players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
+    this.fighters = [...players, ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
+    this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
@@ -168,7 +169,7 @@ export class Game {
   // ---------- fighters ----------
   spawnPoint(f, initial) {
     const list = this.spawns || [this.spawn];
-    if (initial) return list[(this.spawnOrder || [0, 1, 2, 3])[f.index % 4] % list.length];
+    if (initial && f.index < 4) return list[(this.spawnOrder || [0, 1, 2, 3])[f.index % 4] % list.length]; // the fifth truck on picks the emptiest spot, like a respawn
     let best = list[0], bs = -Infinity;
     for (const sp of list) { // far from other trucks, little junk lying around
       let near = Infinity; for (const t of this.trucks) if (t !== f.truck && !t.dead) near = Math.min(near, Math.hypot(t.body.position.x - sp.pos.x, t.body.position.z - sp.pos.z));
@@ -190,6 +191,8 @@ export class Game {
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     const sb = this.skillBoost || 0, toHuman = Math.max(.55, Math.min(1, .8 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
+    if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
+    if (this.rules.win === 'points') t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); }; // every dent you put in someone counts
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
@@ -201,7 +204,7 @@ export class Game {
       else if (victim.isPlayer && Math.random() < .5) this.shout(t, BOOST_LINES[Math.floor(Math.random() * BOOST_LINES.length)]);
     };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
-    f.truck = t; f.loadout = new Loadout(this, t, f.loadoutIds, c); f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
+    f.truck = t; f.loadout = new Loadout(this, t, this.rules.weapons === 'ram' ? [] : f.loadoutIds, c); f.loadout.noSig = this.rules.weapons === 'ram'; f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
@@ -213,9 +216,24 @@ export class Game {
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human === 1) this.rumble?.(1, 400); }
-      if (killer.kills >= this.fragLimit) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
+      if (killer.kills >= this.fragLimit && !this.rules.lives) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
     if (f.human === 1) this.rumble?.(1, 600);
+    // last truck standing: out of lives means out of the match
+    if (this.rules.lives && f.deaths >= this.rules.lives && !this.over) {
+      f.out = true; f.respawnAt = null; this.say(`${name} is OUT`, 4, f.char.color);
+      const left = this.fighters.filter(x => !x.out);
+      if (left.length <= 1 || !left.some(x => x.human)) { this.end(left.length === 1 ? left[0] : this.leader()); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } }
+    }
+  }
+  livesLeft(f) { return Math.max(0, (this.rules.lives || 0) - f.deaths); }
+  // who's ahead, by whatever this match is won on
+  leader() { return this.standings()[0]; }
+  standings() {
+    const by = this.rules.win === 'points' ? (a, b) => b.score - a.score || b.kills - a.kills
+      : this.rules.lives ? (a, b) => (a.out - b.out) || this.livesLeft(b) - this.livesLeft(a) || b.kills - a.kills || b.score - a.score
+      : (a, b) => b.kills - a.kills || b.score - a.score;
+    return [...this.fighters].sort(by);
   }
   end(winner) { if (this.over) return; this.over = { winner, at: this.time }; }
 
@@ -286,7 +304,7 @@ export class Game {
   nearestFighter(p) { let best = null, bd = Infinity; for (const f of this.fighters) if (f.truck && !f.truck.dead) { const d = f.truck.center().distanceTo(p); if (d < bd) { bd = d; best = f; } } return best; }
 
   addScore(pts, what, at, who) {
-    who = who || (at ? this.nearestFighter(at) : this.player); if (!who?.human) return; // only your own wreckage counts (in split screen, whoever's closest)
+    who = who || (at ? this.nearestFighter(at) : this.player); if (!who?.human) { if (who && this.rules.win === 'points') who.score += pts; return; } // only your own wreckage counts (in split screen, whoever's closest)
     this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
     const mult = Math.min(5, this.combo.n), total = pts * mult;
     who.score += total;
@@ -297,11 +315,11 @@ export class Game {
   shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
 
   // ---------- frame ----------
-  update(dt, input, input2) {
+  update(dt, input, inputs = []) { // inputs[k]: player k+1's controls in split screen (player 1 uses input)
     this.time += dt;
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
     for (const f of this.fighters) {
-      const t = f.truck, inp = this.hold ? input : f.human === 2 ? (input2 || HOLD) : f.human ? input : f.bot.think(dt);
+      const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
@@ -333,7 +351,7 @@ export class Game {
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
-    if (!this.over && this.time >= this.timeLimit) this.end([...this.fighters].sort((a, b) => b.kills - a.kills || b.score - a.score)[0]);
+    if (!this.over && this.time >= this.timeLimit) this.end(this.leader());
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
@@ -526,6 +544,7 @@ export class Game {
     music.heat(this.heat);
   }
   dispose() {
+    for (const fn of this.cleanups) try { fn(); } catch (e) { /* keep tearing down */ }
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
     // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory

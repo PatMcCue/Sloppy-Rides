@@ -226,6 +226,7 @@ export class Truck {
       if (ot.ghost > 0) return;
       this.lastHit = { by: ot, t: this.time };
       const myZ = this.world2local(pW).z, theirZ = ot.world2local(pW).z;
+      if (this.truckHitScale) sev = Math.min(2.4, sev * this.truckHitScale); // ramming-only matches: bumpers are the weapons
       if (ot.ram?.ammo > 0 && theirZ > ot.noseZ - 1) sev *= 1.8;                                   // their spike plow
       if (this.ram?.ammo > 0 && myZ > this.noseZ - 1) { sev *= .35; this.ram.ammo = Math.max(0, this.ram.ammo - 8); } // mine takes it
       // boost rams: their nose, lit up, into me hits much harder and shoves me along; my own boosted nose takes less of it
@@ -390,7 +391,8 @@ export class Truck {
   unwrapFoil() { if (this.foil) { this.foil.parent?.remove(this.foil); this.foil.traverse(o => o.geometry?.dispose()); this.foil.userData.mat?.dispose(); this.foil = null; } this.shieldT = 0; }
   damage(n, why) {
     if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25;
-    if (this.dmgScale && this.lastHit && this.time - this.lastHit.t < .1) n *= this.dmgScale(this.lastHit.by); this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
+    if (this.dmgScale && this.lastHit && this.time - this.lastHit.t < .1) n *= this.dmgScale(this.lastHit.by);
+    const was = this.integrity; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1)); if (this.onDamaged && was > this.integrity) this.onDamaged(was - this.integrity);
     this.hurtT = this.time;
     if (this.integrity <= 0) { this.totaled(why); this.onTotaled?.(this, this.lastHit && this.time - this.lastHit.t < 8 ? this.lastHit.by : null, why); }
   }
