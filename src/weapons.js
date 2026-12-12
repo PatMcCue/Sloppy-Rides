@@ -108,7 +108,7 @@ export class Loadout {
         s.ammo -= cost; s.cd = s.w.cd; this.use(s, i, dt);
       }
     });
-    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead) { this.character.sig.fn(this); this.sigCd = this.sigMax; }
+    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { this.character.sig.fn(this); this.sigCd = this.sigMax; }
     this.prev = { ...inp };
     // spinning saw blade animation
     this.slots.forEach((s, i) => { const m = this.mounts[i]?.getObjectByName('spin'); if (m) m.rotation.y += dt * (s.on ? 40 : 0); if (s.w.id === 'freeze' && this.mounts[i] && !t.dead) this.vapor(i, dt, s.on); });
