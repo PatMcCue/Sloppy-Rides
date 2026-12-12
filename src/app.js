@@ -729,6 +729,7 @@ const clock = new THREE.Timer(); clock.connect(document);
 const sim = { dtMax: 1 / 30, sub: 4 };
 const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs: 0 };
 let hudT = 0, menuT = 0;
+const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
 function frame(ts) {
   requestAnimationFrame(frame);
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
@@ -744,13 +745,14 @@ function frame(ts) {
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
-    if (!paused && screen !== 'results') {
+    if (!paused && screen !== 'results' && !photo.freeze) {
       inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.p2); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
     const fin = !!game.over?.pos && screen !== 'results'; $('hud').classList.toggle('finale', fin);
     if (fin) finaleCam(Math.min(rawDt, .1));
+    else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); if (game.player2) chaseCam(paused ? 0 : dt, input.p2 || {}, 1); }
     const two = !!game.player2 && intro?.phase !== 'fly' && !fin; if (two !== splitOn) layout(two);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
@@ -782,4 +784,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { photo, gameCam, gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
