@@ -337,6 +337,8 @@ const LINES = {
   wave: ['The crowd\'s doing the wave. Somebody WRECK something!', 'Wave\'s going around, folks. Don\'t make them do it twice.'],
   boom: ['KA-BOOM! That\'s coming out of somebody\'s deposit!', 'Fire marshal says that\'s FINE. Fire marshal is WRONG!'],
   dive: ['Crew member DOWN! He\'s okay! He\'s okay!', 'Watch the crew, ya maniacs!', 'Dive! DIVE! Great form, Doug!'],
+  toast: ['Somebody drove THROUGH the pyro! Medium rare!', 'That\'s not a car wash, buddy!', 'Flame-broiled! Just like the menu says!', 'The pyro guy did NOT plan for that!', 'Ooh, crispy edges!'],
+  gauntlet: ['FIRE IN THE HOLE!', 'Light \'em UP, Gary!', 'Pyro budget: GONE. Worth it!'],
   out: ['Fire\'s out! Give it up for the Dome Safety Crew!', 'Extinguished! The crew gets a raise! (They do not.)'],
 };
 function hypeSystem(g, fans) {
@@ -497,6 +499,8 @@ export const stadium = {
     for (const [x, z] of [[-30, -B], [0, -B], [30, -B], [-30, B], [0, B], [30, B], [-A, 0], [A, 0]]) { const n = V(Math.sign(x) * (Math.abs(x) === A ? 1 : 0), 0, Math.sign(z)); const px = x + n.x * .3, pz = z + n.z * .3;
       g.add(PO(new THREE.Mesh(new Cyl(.35, .45, .8, 12), pyroM), px, 1.9, pz)); g.add(PO(new THREE.Mesh(new Cyl(.22, .22, .1, 12), toon('#ff6a1a')), px, 2.32, pz)); g.pyros.push(V(px, 2.4, pz)); }
 
+    floorCannons(g);
+
     setupCrew(g);
     hypeSystem(g, fans);
 
@@ -535,7 +539,7 @@ export const stadium = {
       H.track.set(t, st);
     }
     // ----- the crowd: hype decays, and if it stays quiet long enough, here comes the wave -----
-    H.hype = Math.max(0, H.hype - dt * .12); H.show += (H.hype - H.show) * Math.min(1, dt * 4); CROWD.uHype.value = H.show;
+    H.hype = Math.max(0, H.hype - dt * .12); H.show += (H.hype - H.show) * Math.min(1, dt * 4); H.lift = Math.max(0, (H.lift || 0) - dt * .15); CROWD.uHype.value = Math.max(H.show, H.lift);
     H.calm = H.hype < .12 ? H.calm + dt : 0;
     if (H.calm > 14 && H.waveT <= 0) { H.waveT = 11; H.wave = Math.random() * 6.3; H.announce('wave', true); H.flashBoard('DO THE WAVE!', 'SECTION BY SECTION', '#7aff8a', 4); }
     if (H.waveT > 0) { H.waveT -= dt; H.wave += dt * 1.25; CROWD.uWave.value = Math.atan2(Math.sin(H.wave), Math.cos(H.wave)); CROWD.uWaveOn.value = Math.min(1, H.waveT, 11 - H.waveT); if (H.waveT <= 0) { CROWD.uWaveOn.value = 0; H.calm = 0; } }
@@ -548,6 +552,7 @@ export const stadium = {
     // ----- pyro -----
     for (let i = H.pyroQ.length - 1; i >= 0; i--) { const q = H.pyroQ[i]; if (g.time < q.t) continue; H.pyroQ.splice(i, 1); const p = g.pyros[q.i % g.pyros.length]; sfx.pyro(p); g.fx.light(p.clone().setY(5), 0xff8a30, 6, .6, 30); H.flames = H.flames || []; H.flames.push({ p, t: .7 }); }
     if (H.flames) for (let i = H.flames.length - 1; i >= 0; i--) { const f = H.flames[i]; f.t -= dt; if (f.t <= 0) { H.flames.splice(i, 1); continue; } for (let k = 0; k < 4; k++) g.fx.emit('fire', f.p.clone().add(V(rnd(-.2, .2), 0, rnd(-.2, .2))), { vel: V(rnd(-.8, .8), rnd(13, 18), rnd(-.8, .8)), size: 1.1, grow: 2, life: .6 }); }
+    updateCannons(g, dt, H);
     // ----- the crew and their doors -----
     updateCrew(g, dt);
     for (const d of g.doors) { d.beacon = Math.max(0, d.beacon - dt); d.open = Math.max(0, d.open - dt * .12); const busy = g.crew.men.some(m => m.state !== 'off' && m.job?.door === d); d.swing += ((busy ? 1.4 : 0) - d.swing) * Math.min(1, dt * 3);
@@ -567,6 +572,75 @@ export const stadium = {
     this.jumbo.draw(g, H, dt);
   },
 };
+
+// ---------- the Gauntlet: floor flame cannons down both long sides ----------
+// Four squat pyro boxes inside the wall on each straight. Every so often the pyro guy (Gary) runs a pattern: a chase
+// down one side and back up the other, the two sides answering each other, a pair at a time, or, rarely, all eight at
+// once. Each cannon blinks its lamp and hisses a pilot flame for a beat before it goes, so you can see it coming;
+// drive through the column anyway and you get scorched, popped up and shoved back onto the floor (and the crowd loves it).
+// Cheap: three instanced meshes, pooled particles, one pooled flash light per burst, no new lights.
+const CX = [-40, -14, 14, 40], CZ = B - 2.2, ARM = 1.1, BURN = 1.0;
+function floorCannons(g) {
+  const pts = []; for (const sz of [-1, 1]) for (const x of CX) pts.push(V(x, 0, sz * CZ));
+  const hazard = paint(128, 64, (c, w, h) => { c.fillStyle = '#e8b81a'; c.fillRect(0, 0, w, h); c.fillStyle = '#16141a'; for (let x = -h; x < w + h; x += 24) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 12, h); c.lineTo(x + 12 + h, 0); c.lineTo(x + h, 0); c.fill(); } grime(c, w, h, 160, .3); });
+  const base = new THREE.InstancedMesh(new Box(1.5, .55, 1.5), toon('#fff', { map: hazard }), 8), nozzle = new THREE.InstancedMesh(new Cyl(.26, .36, .7, 12), toon('#3a3a42'), 8);
+  const lampM = new THREE.MeshBasicMaterial({ color: '#fff' }); lampM.userData.noBake = true;
+  const lamp = new THREE.InstancedMesh(new Cyl(.3, .3, .08, 12), lampM, 8), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1), dim = new THREE.Color('#3a1206');
+  pts.forEach((p, i) => {
+    M.compose(V(p.x, .275, p.z), Q, S1); base.setMatrixAt(i, M); M.compose(V(p.x, .9, p.z), Q, S1); nozzle.setMatrixAt(i, M); M.compose(V(p.x, 1.27, p.z), Q, S1); lamp.setMatrixAt(i, M); lamp.setColorAt(i, dim);
+    g.solid(null, [[.75, .3, .75]], { pos: V(p.x, .3, p.z), quat: Q });
+  });
+  for (const m of [base, nozzle, lamp]) { m.castShadow = m === base; g.add(m); g.noBake.push(m); }
+  g.cannons = { lamp, guns: pts.map(p => ({ p, mouth: V(p.x, 1.3, p.z), st: 0, t: 0, hit: new WeakSet() })), next: 9 + Math.random() * 4, shows: 0 };
+}
+// a pattern: a list of [delay, gun index]. Indices 0-3 are the north side west to east, 4-7 the south side.
+const PATTERNS = [
+  () => [0, 1, 2, 3, 7, 6, 5, 4].map((i, k) => [k * .28, i]), // the chase: down one side, back up the other
+  () => [0, 4, 1, 5, 2, 6, 3, 7].map((i, k) => [Math.floor(k / 2) * .4, i]), // both sides marching together
+  () => [[0, 0], [0, 3], [.7, 5], [.7, 6], [1.4, 1], [1.4, 2], [2.1, 4], [2.1, 7]], // call and answer across the floor
+  () => [[0, 1], [0, 2], [.9, 5], [.9, 6]], // the middle four
+];
+function updateCannons(g, dt, H) {
+  const C = g.cannons; if (!C) return; const lamp = C.lamp;
+  if ((C.next -= dt) <= 0) {
+    C.shows++; const finale = C.shows % 5 === 0, seq = finale ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => [0, i]) : PATTERNS[Math.floor(Math.random() * PATTERNS.length)]();
+    for (const [d, i] of seq) { const gun = C.guns[i]; if (gun.st === 0) { gun.st = 1; gun.t = -d - ARM; } }
+    C.next = (finale ? 16 : 10) + Math.random() * 7;
+    C.cheerAt = g.time + ARM + .2; C.cheerK = finale ? 1 : .6;
+    if (finale) { H.flashBoard('FIRE IN THE HOLE!', 'ALL EIGHT CANNONS', '#ff6a1a', 3); H.announce('gauntlet', true); } else if (Math.random() < .3) H.announce('gauntlet');
+  }
+  if (C.cheerAt && g.time >= C.cheerAt) { C.cheerAt = 0; H.cheer(C.cheerK); H.lift = Math.max(H.lift || 0, C.cheerK * .8); H.hype = Math.max(H.hype, .1); }
+  const blink = (g.time * 9 | 0) % 2, col = new THREE.Color(); let lit = false;
+  C.guns.forEach((gun, i) => {
+    if (gun.st === 0) return;
+    const was = gun.t; gun.t += dt;
+    if (gun.t < -ARM) return; // still waiting its turn
+    if (gun.t < 0) { // armed: lamp blinks red, the pilot hisses
+      if (was < -ARM) sfx.pyroArm?.(gun.p);
+      col.set(blink ? '#ff2a10' : '#3a1206').multiplyScalar(blink ? 3 : 1); lamp.setColorAt(i, col); lit = true;
+      if (Math.random() < dt * 30) g.fx.emit('tongue', gun.mouth, { vel: V(rnd(-.3, .3), 2.2, rnd(-.3, .3)), size: .35, grow: .1, life: .3 });
+      return;
+    }
+    if (was < 0) { sfx.pyro(gun.mouth); g.fx.light(V(gun.p.x, 4, gun.p.z - Math.sign(gun.p.z) * 2), 0xff8a30, 7, .7, 26); gun.hit = new WeakSet(); }
+    if (gun.t < BURN) { // the column: fire roaring straight up, a little fat at the base
+      col.set('#ffb040').multiplyScalar(4); lamp.setColorAt(i, col); lit = true;
+      const up = 1 - gun.t * .25, n = dt * 110; for (let k = 0; k < n || Math.random() < n - k; k++) { const q = g.fx.emit('fire', gun.mouth, { vel: V(rnd(-.7, .7), rnd(15, 20) * up, rnd(-.7, .7)), size: .8, grow: 2.6, life: .6, opacity: .5, tint: '#ff7a1a' }); if (q) q.drag = .8; }
+      const m = dt * 60; for (let k = 0; k < m || Math.random() < m - k; k++) { const q = g.fx.emit('tongue', gun.mouth, { vel: V(rnd(-.5, .5), rnd(10, 16) * up, rnd(-.5, .5)), size: 1.1, grow: 1.6, life: .5, opacity: .7 }); if (q) q.drag = 1; }
+      if (Math.random() < dt * 8) g.fx.emit('ember', gun.mouth, { vel: V(rnd(-2, 2), rnd(6, 10), rnd(-2, 2)), size: .14, grow: .04, life: 1.4 });
+      for (const t of g.trucks) { // drove into it: scorched, popped up, shoved back toward the middle
+        if (t.dead) continue; const c = t.body.position, dx = c.x - gun.p.x, dz = c.z - gun.p.z;
+        if (dx * dx + dz * dz > 2.4 * 2.4 || c.y > 9) continue;
+        t.damage(dt * 14, 'Pyro');
+        if (!gun.hit.has(t)) { gun.hit.add(t); t.knock(V(dx * .3, 0, -Math.sign(gun.p.z)), 3.2, 1.2); t.body.velocity.y = Math.max(t.body.velocity.y, 3.5); if (Math.random() < .25) t.ignite();
+          H.bump(.55, t.center(), 'toast'); H.announce('toast', true); H.flashBoard('TOASTED!', t.name.toUpperCase(), '#ff6a1a', 2.2); }
+      }
+      return;
+    }
+    gun.st = 0; lamp.setColorAt(i, col.set('#3a1206')); lit = true; // cooled down
+    for (let k = 0; k < 3; k++) g.fx.emit('smoke', gun.mouth, { vel: V(rnd(-.4, .4), 2, rnd(-.4, .4)), size: .6, grow: 2.4, life: 1.6, shade: .2 });
+  });
+  if (lit) lamp.instanceColor.needsUpdate = true;
+}
 
 // The center-hung scoreboard: four screens and two LED rings, showing whatever the announcer is yelling about,
 // the noise meter, the wreck count, and Spuddy the potato dancing when nothing's happening.
