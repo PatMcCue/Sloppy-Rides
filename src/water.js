@@ -37,3 +37,20 @@ export function geyserMesh() {
   grp.userData = { noBake: true, col, crown, colMat, crownMat, tex, tex2 };
   return grp;
 }
+
+// The Soda Geyser's stream: a fat brown jet of cola, unit length along +z (scale.z = length), streaked and foamy,
+// swelling as it runs out of push. A pale foam core inside so it reads as fizz, not mud.
+export function colaJetMesh() {
+  const grp = new THREE.Group(); grp.userData.noBake = true;
+  const tex = streakTex(2, 2), tex2 = streakTex(3, 2.5);
+  const body = new THREE.MeshBasicMaterial({ color: '#5c2a0c', transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide }); // the cola itself
+  const mat = new THREE.MeshBasicMaterial({ color: '#e0a060', map: tex, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }); // light catching the streaks
+  const foam = new THREE.MeshBasicMaterial({ color: '#fff4dc', map: tex2, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+  const prof = []; for (let k = 0; k <= 12; k++) { const y = k / 12; prof.push(new THREE.Vector2(.26 + 1.1 * y * y + .06 * Math.sin(y * 11), y)); }
+  const lathe = (sc, seg) => new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p.x * sc, p.y)), seg).rotateX(Math.PI / 2);
+  const outer = new THREE.Mesh(lathe(1, 16), body), skin = new THREE.Mesh(lathe(1.02, 16), mat), core = new THREE.Mesh(lathe(.45, 10), foam);
+  for (const m of [outer, skin, core]) { m.renderOrder = 3; m.frustumCulled = false; grp.add(m); }
+  body.userData.noBake = mat.userData.noBake = foam.userData.noBake = true;
+  grp.userData = { noBake: true, body, mat, foam, tex, tex2 };
+  return grp;
+}

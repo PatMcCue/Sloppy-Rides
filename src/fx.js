@@ -87,6 +87,7 @@ const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fade
   fire: [1.6, 1.1, .45, .8, .15, .02, -3, 2.5, 1, 0, 1], flash: [3, 2.6, 1.8, 1.4, .5, .1, 0, 0, 1, 0, 1], spark: [3, 2.2, 1, 1.5, .4, .05, 14, .4, 1, 0, 1],
   dust: [.42, .38, .33, .3, .28, .25, -.3, 2, .55, 1, 0], water: [.8, .95, 1.25, .55, .75, .95, 16, .25, .75, 0, 0], mist: [.75, .85, .95, .6, .7, .8, 1, 1.5, .3, 1, 0],
   steam: [.9, .9, .92, .6, .6, .65, -2.5, 1, .35, 1, 0],
+  sauce: [.5, .07, .035, .32, .045, .025, 15, .35, .95, 0, 0], // marinara spatter: falls like water, no mist when it lands
   // tongue: a licking flame (white-yellow at the root, deep red as it climbs); ember: a glowing fleck that drifts up on the heat
   tongue: [2.2, 1.5, .55, 1.3, .32, .06, -4, 2, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
 };
@@ -123,7 +124,7 @@ export class FX {
     const n = this.parts.length, cap = this.budget || 5200; if (n > cap || (n > cap * .6 && kind === 'smoke' && Math.random() < (n / cap - .6) * 2.5)) return null; // thin the smoke before hitting the cap
     const k = KIND[kind] || KIND.smoke, v = o.vel;
     const p = { L, kind, x: pos.x, y: pos.y, z: pos.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, age: 0, life: o.life ?? 1, s0: o.size ?? 1, s1: o.grow ?? (o.size ?? 1),
-      rot: kind === 'tongue' ? (Math.random() - .5) * .5 : Math.random() * 6, spin: kind === 'tongue' ? (Math.random() - .5) * .8 : (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' };
+      rot: kind === 'tongue' ? (Math.random() - .5) * .5 : Math.random() * 6, spin: kind === 'tongue' ? (Math.random() - .5) * .8 : (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' || kind === 'sauce' };
     if (o.grav != null) p.grav = o.grav; // leaves, popcorn: things that fall rather than drift
     if (o.tint) { const c = TINTS[o.tint] || (TINTS[o.tint] = new THREE.Color(o.tint)); p.c = [c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r * .85, c.g * .85, c.b * .85]; }
     else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
@@ -205,7 +206,7 @@ export class FX {
       if (t >= 1) continue;
       p.vy -= p.grav * dt; const dr = Math.max(0, 1 - p.drag * dt); p.vx *= dr; p.vy *= dr; p.vz *= dr;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.splash && p.y < (HA ? HA(p.x, p.z) : fy) + .1) { p.age = p.life; if (Math.random() < .25) this.emit('mist', _p3.set(p.x, p.y + .2, p.z), { vel: _s3.set((Math.random() - .5) * 3, .5, (Math.random() - .5) * 3), size: .8, grow: 2.5, life: .8 }); continue; }
+      if (p.splash && p.y < (HA ? HA(p.x, p.z) : fy) + .1) { p.age = p.life; if (p.kind === 'water' && Math.random() < .25) this.emit('mist', _p3.set(p.x, p.y + .2, p.z), { vel: _s3.set((Math.random() - .5) * 3, .5, (Math.random() - .5) * 3), size: .8, grow: 2.5, life: .8 }); continue; }
       if (p.bounce && p.y < (HA ? HA(p.x, p.z) : fy) + .05) { p.y = (HA ? HA(p.x, p.z) : fy) + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
       parts[w++] = p;
       const L = p.L; if (L.n >= L.cap) continue; const j = L.n++;
