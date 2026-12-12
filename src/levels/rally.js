@@ -12,6 +12,7 @@ import { cropDuster } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
+import { maybeScavenger } from '../critters.js';
 
 // ---------- the course ----------
 const LOOP = [[-92, -48], [-40, -70], [20, -66], [70, -56], [100, -22], [96, 26], [66, 58], [16, 66], [-22, 44], [-56, 62], [-96, 46], [-108, 0]];
@@ -22,7 +23,7 @@ function trackDist(x, z) { let best = 1e9, bi = 0; for (let i = 0; i < SAMPLES.l
 const at = t => curve.getPointAt(((t % 1) + 1) % 1);
 const tangent = t => curve.getTangentAt(((t % 1) + 1) % 1);
 const CRESTS = [.12, .36, .55, .8].map(t => ({ p: at(t), h: 2.4 }));
-const PICNIC = V(-58, 0, 22), START = at(.02), FARM = V(40, 0, 20), CREEK_T = .29;
+const PICNIC = V(-58, 0, 22), START = at(.02), FARM = V(40, 0, 20), CREEK_T = .29, CAMP = V(15, 0, -30); // CAMP: Pine Knot Campground (dressed in dress.js)
 const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-south through the east side
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function heightFn(x, z) {
@@ -30,7 +31,7 @@ function heightFn(x, z) {
   const [d] = trackDist(x, z);
   h = THREE.MathUtils.lerp(1.6 + (h - 1.6) * .45, h, smooth(TRACK_W * .5, TRACK_W * 1.6, d)); // the track is gentler than the fields
   for (const c of CRESTS) { const dd = Math.hypot(x - c.p.x, z - c.p.z); h += c.h * Math.exp(-((dd / 6.5) ** 2)); }
-  for (const [c, r] of [[PICNIC, 24], [START, 16], [FARM, 26]]) { const dd = Math.hypot(x - c.x, z - c.z); h = THREE.MathUtils.lerp(1.6, h, smooth(r * .7, r * 1.3, dd)); }
+  for (const [c, r] of [[PICNIC, 24], [START, 16], [FARM, 26], [CAMP, 22]]) { const dd = Math.hypot(x - c.x, z - c.z); h = THREE.MathUtils.lerp(1.6, h, smooth(r * .7, r * 1.3, dd)); }
   const cx = Math.abs(x - creekX(z)); h -= 1.7 * Math.exp(-((cx / 4.5) ** 2)); // the creek bed
   const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += edge * edge * .02 + edge * .5; // hills close in past the fence
   return h;
@@ -59,6 +60,12 @@ function groundTex() {
     // picnic ground: mown lawn and a gravel lot
     c.fillStyle = 'rgba(120,160,70,.55)'; c.beginPath(); c.arc(X(PICNIC.x), Z(PICNIC.z), 20 * ppm, 0, 7); c.fill();
     c.fillStyle = '#9a9488'; c.fillRect(X(PICNIC.x - 6), Z(PICNIC.z + 10), 26 * ppm, 10 * ppm); speckle(c, W, H, 0, []);
+    // the campground: a needle-strewn clearing, a gravel loop past the sites, a lane in from the stage road
+    c.fillStyle = 'rgba(120,96,60,.45)'; c.beginPath(); c.arc(X(CAMP.x), Z(CAMP.z), 19 * ppm, 0, 7); c.fill();
+    for (let i = 0; i < 2500; i++) { const a = rnd(0, 6.3), r = Math.sqrt(Math.random()) * 19; c.fillStyle = pick(['#8a5a30', '#6a4a28', '#a07040', '#5a6a30']); c.fillRect(X(CAMP.x + Math.cos(a) * r), Z(CAMP.z + Math.sin(a) * r), 3, 1.5); } // pine needles
+    c.strokeStyle = 'rgba(150,135,110,.85)'; c.lineWidth = 3.6 * ppm; c.beginPath(); c.arc(X(CAMP.x), Z(CAMP.z), 6.2 * ppm, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(X(CAMP.x - 4), Z(CAMP.z - 6)); c.lineTo(X(CAMP.x - 4), Z(CAMP.z - 21)); c.quadraticCurveTo(X(CAMP.x - 4), Z(CAMP.z - 32), X(CAMP.x - 8), Z(-62)); c.stroke();
+    for (const a of [-2.2, -1.2, -.2, .8, 1.8, 2.8]) { c.fillStyle = 'rgba(140,110,75,.8)'; c.beginPath(); c.ellipse(X(CAMP.x + Math.cos(a) * 11.5), Z(CAMP.z + Math.sin(a) * 11.5), 3.6 * ppm, 3.6 * ppm, 0, 0, 7); c.fill(); } // tent pads
     // farmyard dirt
     c.fillStyle = 'rgba(140,110,70,.8)'; c.beginPath(); c.ellipse(X(FARM.x), Z(FARM.z), 22 * ppm, 16 * ppm, 0, 0, 7); c.fill();
   });
@@ -143,6 +150,7 @@ function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own b
 
 export const rally = {
   id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', surface: 'dirt',
+  onWreck(g, truck) { maybeScavenger(g, truck, .1); }, // one wreck in ten, a grizzly, a wolf or a fox comes out of the pines for a look
   blurb: 'A dirt rally stage through farm country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over. Watch for the crop duster: when red rings show up, it’s about to drop fertilizer on them.',
   build(g) {
     const S = g.S;
@@ -241,7 +249,7 @@ export const rally = {
       let placed = 0;
       for (let i = 0; i < 1400 && placed < 330; i++) {
         const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
-        if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.abs(x - creekX(z)) < 7 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+        if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 7 || Math.hypot(x - START.x, z - START.z) < 22) continue;
         const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
         if (!forest && Math.random() > .12) continue;
         pine(g, x, z, rnd(.8, 1.4), d < TRACK_W * 2.2 && placed % 2 === 0); placed++;

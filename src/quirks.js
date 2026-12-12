@@ -22,26 +22,37 @@ const out = (m, w = .03) => { m.castShadow = true; addOutline(m, w); return m; }
 const fighterOf = (g, t) => g.fighters.find(f => f.truck === t);
 const score = (g, t, pts, what, at) => { const f = fighterOf(g, t); if (f?.human) g.addScore(pts, what, at, f); };
 
-// Which quirks each level gets. Spots are found automatically: open, flat ground away from props, pickups and spawns.
+// Which quirks each level gets, and where. Each one belongs somewhere for a reason; nothing is dropped at random.
+// [kind, how many, x, z, search radius]: a spot is found near (x, z) on open, flat ground away from props, pickups
+// and spawns. If there isn't room, it's left out rather than put somewhere it doesn't belong.
 const PLAN = {
-  railyard: [['mattress', 2], ['tubeMan', 1], ['gumball', 1]],
-  school: [['pitcher', 2], ['striker', 1], ['castle', 1]],
-  rally: [['cow', 5], ['castle', 1], ['striker', 1]],
-  pier: [['striker', 1], ['gumball', 2], ['tubeMan', 1]],
-  mall: [['tubeMan', 3], ['gumball', 2], ['castle', 1]],
-  drivein: [['castle', 1], ['gumball', 1], ['tubeMan', 1], ['cow', 2]],
-  lake: [['tubeMan', 2], ['striker', 1], ['mattress', 1]],
-  desert: [['tubeMan', 3], ['cow', 3], ['mattress', 1]],
+  // the junkyard is where old mattresses go to die; the depot platform has a gumball machine by the benches
+  railyard: [['mattress', 1, 70, 42, 14], ['gumball', 1, -46, -3, 5]],
+  // a JUGS-style pitching machine on each end of the practice field; the cancelled homecoming fair in the student lot
+  school: [['pitcher', 1, -86, -10, 6], ['pitcher', 1, -14, -10, 6], ['castle', 1, 70, 52, 12], ['striker', 1, 52, 30, 10]],
+  // cows in the pasture inside the split-rail fence by the farm; a bounce house at the family-reunion picnic ground
+  rally: [['cow', 4, 20, 37, 9], ['castle', 1, -66, 8, 8]],
+  // boardwalk midway: the strongman bell by the bumper cars, gumball machines outside the shops
+  pier: [['striker', 1, 30, 22, 8], ['gumball', 1, -36, 23, 6], ['gumball', 1, 48, 23, 6]],
+  // the dying mall: a tube man out front of each store with a closing-down sale, gumball machines by the entrance doors
+  mall: [['tubeMan', 1, -46, -51, 6], ['tubeMan', 1, 26, -51, 6], ['gumball', 1, -7, -55, 4], ['gumball', 1, 7, -55, 4]], // Sole Proprietor and Candle Barn are closing
+  // the drive-in: gumball machines by the snack shack door. No cows, no bounce house, no tube men.
+  drivein: [['gumball', 2, 0, -19, 5]],
+  // the ice-fishing derby: a gumball machine on the Walleye Lodge porch, nothing silly out on the ice
+  lake: [['gumball', 1, 33, -63, 5]],
+  // the truck stop: tube men selling the gas station's GRAND RE-OPENING to the highway, open-range cattle out past
+  // the road, a pile of motel mattresses dumped behind the Sleep-Eezy
+  desert: [['tubeMan', 2, -28, -9, 9], ['cow', 3, 50, 72, 14], ['mattress', 1, -62, -54, 8]],
 };
 
 export function placeQuirks(g) {
   const plan = PLAN[g.level.id]; if (!plan) return;
   g.quirks = []; const taken = [], before = new Set(g.S.children);
-  for (const [kind, n] of plan) for (let i = 0; i < n; i++) {
-    const r = { castle: 4.5, mattress: 3.5, striker: 3, pitcher: 3, cow: 3, tubeMan: 1.8, gumball: 1.5 }[kind];
-    const s = findSpot(g, r, taken, kind === 'cow' ? taken.find(t => t.kind === 'cow') : null); if (!s) continue;
+  for (const [kind, n, ax, az, ar] of plan) for (let i = 0; i < n; i++) {
+    const r = { castle: 4.5, mattress: 3.5, striker: 3, pitcher: 3, cow: 3, tubeMan: 1.8, gumball: 1.2 }[kind];
+    const s = findSpot(g, r, taken, ax, az, ar); if (!s) continue;
     taken.push({ ...s, r, kind });
-    const q = BUILD[kind](g, s.x, s.y, s.z); if (q) { q.kind = kind; q.pos = V(s.x, s.y, s.z); g.quirks.push(q); }
+    const q = BUILD[kind](g, s.x, s.y, s.z, s.yaw); if (q) { q.kind = kind; q.pos = V(s.x, s.y, s.z); g.quirks.push(q); }
   }
   // animated bits must not be merged into the static scene
   (g.noBake || (g.noBake = [])).push(...g.S.children.filter(c => !before.has(c)));
@@ -49,24 +60,20 @@ export function placeQuirks(g) {
   (g.tickers || (g.tickers = [])).push(dt => { for (const q of g.quirks) q.update?.(dt); });
 }
 
-function findSpot(g, r, taken, near) {
-  const B = g.bounds, static_ = g.W.bodies.filter(b => b.type === CANNON.Body.STATIC && !b.userData?.isFloor && b !== g.terrainBody);
-  const avoid = [...(g.spawns || [g.spawn]).map(s => [s.pos.x, s.pos.z, 7]), ...g.pickupSpots.map(p => [p.x, p.z, 4])];
-  for (let tries = 0; tries < 400; tries++) {
-    let x, z;
-    const ps = g.pickupSpots.length ? g.pickupSpots[Math.floor(Math.random() * g.pickupSpots.length)] : null;
-    if (near && tries < 200) { x = near.x + rnd(-18, 18); z = near.z + rnd(-18, 18); }
-    else if (ps && tries < 300) { const a = rnd(0, 6.28), d = rnd(6, 22); x = ps.x + Math.cos(a) * d; z = ps.z + Math.sin(a) * d; } // near pickups = out where people drive
-    else { x = rnd(-B.x * .85, B.x * .85); z = rnd(-B.z * .85, B.z * .85); }
+// nearest free spot to (ax, az) within ar metres; spirals out so things sit where they were meant to
+export function findSpot(g, r, taken, ax, az, ar) {
+  const static_ = g.W.bodies.filter(b => b.type === CANNON.Body.STATIC && !b.userData?.isFloor && b !== g.terrainBody && b.collisionResponse !== false);
+  const avoid = [...(g.spawns || [g.spawn]).map(s => [s.pos.x, s.pos.z, 6]), ...g.pickupSpots.map(p => [p.pos ? p.pos.x : p.x, p.pos ? p.pos.z : p.z, 3])];
+  for (let tries = 0; tries < 260; tries++) {
+    const d = tries ? Math.sqrt(tries / 260) * ar : 0, a = tries * 2.4 + Math.random() * .5, x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
     const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 2.5);
     if (y == null || Math.abs(y - h) > .4) continue;
-    // flat enough?
     if (Math.abs(g.heightAt(x + r, z) - h) > .6 || Math.abs(g.heightAt(x - r, z) - h) > .6 || Math.abs(g.heightAt(x, z + r) - h) > .6 || Math.abs(g.heightAt(x, z - r) - h) > .6) continue;
-    if (taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + r + 3)) continue;
-    if (avoid.some(([ax, az, ar]) => Math.hypot(ax - x, az - z) < ar + r)) continue;
-    if (g.breakables.some(b => { const c = b.center(); return Math.hypot(c.x - x, c.z - z) < r + Math.min(b.radius, 4) + .5; })) continue;
+    if (taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + r + (t.kind === 'cow' ? 1 : 2.5))) continue;
+    if (avoid.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + r)) continue;
+    if (g.breakables.some(b => { const c = b.center(); return Math.hypot(c.x - x, c.z - z) < r + Math.min(b.radius, 4) * .7 + .3; })) continue;
     if (static_.some(b => b.aabb.lowerBound.x < x + r + .5 && b.aabb.upperBound.x > x - r - .5 && b.aabb.lowerBound.z < z + r + .5 && b.aabb.upperBound.z > z - r - .5 && b.aabb.upperBound.y > y + .15 && b.aabb.lowerBound.y < y + 4)) continue;
-    return { x, y, z };
+    return { x, y, z, yaw: Math.atan2(ax - x, az - z) || Math.random() * 6.28 };
   }
   return null;
 }
@@ -81,7 +88,8 @@ function tubeMan(g, x, y, z) {
   const col = pick([['#ff3b2f', '#ffd23a'], ['#28c76f', '#fff04a'], ['#2f7bff', '#ff4fb4'], ['#ff8a1c', '#3be0ff'], ['#c54bff', '#a8ff3b']]);
   const root = new THREE.Group(); root.position.set(x, y, z); root.rotation.y = rnd(0, 6.28); g.S.add(root);
   // the blower: a squat box fan with a grille and a sign
-  const sign = tex('tubesign' + col[0], 128, 64, (c, w, h) => { c.fillStyle = col[1]; c.fillRect(0, 0, w, h); label(c, pick(['SALE!', 'OPEN', 'WOW!', 'FRIES', 'HI!!']), w / 2, h / 2 + 2, 30, '#111'); });
+  const word = { mall: 'SALE!', desert: 'GAS!' }[g.level.id] || 'WOW!';
+  const sign = tex('tubesign' + col[0] + word, 128, 64, (c, w, h) => { c.fillStyle = col[1]; c.fillRect(0, 0, w, h); label(c, word, w / 2, h / 2 + 2, 30, '#111'); });
   const fan = out(new THREE.Mesh(new Cyl(.55, .62, .55, 18), toon('#3a3a40'))); fan.position.y = .28; root.add(fan);
   const grille = new THREE.Mesh(new Cyl(.5, .5, .02, 18), toon('#888')); grille.position.y = .56; root.add(grille);
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.6, .3), toon('#fff', { map: sign })); plate.position.set(0, .28, .63); root.add(plate);

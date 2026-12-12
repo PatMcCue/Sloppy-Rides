@@ -238,7 +238,7 @@ export const mall = {
       bs.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.1), new THREE.MeshBasicMaterial({ map: ad, color: new THREE.Color('#fff').multiplyScalar(1.4) })), 2.45, 1.5, 0)); bs.children.at(-1).rotation.y = -Math.PI / 2;
       bs.add(PO(new THREE.Mesh(new Box(3, .1, .5), toon('#5a4030')), 0, .5, -.4));
       bs.traverse(o => o.isMesh && (o.castShadow = true));
-      topple(g, bs, 2.5, 1.4, .9, { name: 'Bus shelter', points: 200, release: { mass: 160 }, onRelease() { sfx.glass(bs.position); g.fx.sparks(bs.position.clone().setY(1.5), 10); } });
+      topple(g, bs, 2.5, 1.4, .9, { name: 'Bus shelter', points: 200, release: { mass: 160 }, onRelease() { P.glassBurst(g, bs.position.clone().setY(1.5), 24, 1); g.fx.sparks(bs.position.clone().setY(1.5), 10); } });
       // pylon: every store on one sign, half the slots blank
       const py = paint(256, 1024, (c, w, h) => { c.fillStyle = '#3a3238'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff4fa3'; c.fillRect(0, 0, w, h * .16); words(c, 'CRINKLE', w / 2, h * .05, 40, '#fff'); words(c, 'CUT', w / 2, h * .1, 40, '#fff');
         ["FRYER'S", 'SPUDPLEX 8', 'SALT & BATTER', '', 'MALL-RAT REC.', 'PRETZEL LOGIC', '', 'SPACE MUTT', 'NOW LEASING!'].forEach((n, i) => { const y = h * (.2 + i * .085); c.fillStyle = n ? '#f4ecd2' : '#5a5258'; c.fillRect(14, y, w - 28, h * .07); if (n) { c.font = '900 26px Bungee, Impact'; c.fillStyle = '#1c2f55'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, w / 2, y + h * .035); } }); });

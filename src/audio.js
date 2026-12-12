@@ -383,6 +383,31 @@ export const sfx = {
     for (let i = 0; i < 16; i++) { const tt = t + Math.pow(Math.random(), 1.5) * .7, f = 2800 + Math.random() * 5200; osc(sy, tt, 'sine', f, f * .99, .08 + Math.random() * .2, .05 * (1 - (tt - t))); }
     sprinkle(sy, t + .1, .8, 14, 3000, 9000, .1, 10);
   },
+  shatter(at, big = 1) { // a lamp head or a window letting go: a sharp crack, then a cascade of glass hitting the ground
+    if (!ok() || busy('shatter', .08)) return; const o = out(at, { wet: .25, range: 1.3, dur: 2 }); if (!o) return; const { t } = o;
+    const sy = mix(o, 'glass', .3);
+    if (has('glass')) { layer(o.node, t, 'glass', .75 * big, .95 + Math.random() * .1); layer(o.node, t + .012, 'glass', .5 * big, .8 + Math.random() * .1); if (big > .8) { layer(o.node, t + .03, 'glass', .4, 1.15); layer(o.node, t + .02, 'debris', .3, 1.1); } }
+    nz(sy, t, .05, .55 * big, 10000, 5000, 'highpass', 1);
+    sprinkle(sy, t + .04, .5, 18, 3500, 11000, .14 * big, 12); sprinkle(sy, t + .35, .9, 12, 2500, 8000, .08 * big, 10); // the shards landing, then the last few skittering
+  },
+  woodBurst(at, s = 1) { // a barrel or crate bursting: a hollow knock and the staves clattering away
+    if (!ok() || busy('woodBurst', .06, 3)) return; const o = out(at, { wet: .15, dur: 1.4 }); if (!o) return; const { t } = o;
+    const sy = mix(o, 'wood', .35);
+    if (has('wood')) { layer(o.node, t, 'wood', .7 * s, .9 + Math.random() * .25); layer(o.node, t + .03, 'debris', .3 * s, 1); }
+    osc(sy, t, 'sine', 190, 70, .18, .35 * s); nz(sy, t, .08, .4 * s, 2600, 900, 'bandpass', 1.5);
+    sprinkle(sy, t + .06, .6, 10, 600, 3200, .12 * s, 5);
+  },
+  growl(at, kind = 'wolf', big = false) { // a grizzly's huff and roar, a wolf's snarl, a fox's yip
+    if (!ok() || busy('growl', .8, 2)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
+    if (kind === 'fox') { for (let i = 0; i < 3; i++) osc(node, t + i * .16, 'sawtooth', 1300, 700, .09, .07); return; }
+    const f = kind === 'bear' ? 70 : 150, d = big ? 1.4 : .6;
+    osc(node, t, 'sawtooth', f, f * .8, d, big ? .22 : .12, { att: .08 }); osc(node, t, 'square', f * 1.5, f * 1.1, d * .9, .05, { att: .1 });
+    nz(node, t, d, big ? .28 : .14, kind === 'bear' ? 700 : 1400, kind === 'bear' ? 300 : 700, 'bandpass', 2, { att: .06 });
+  },
+  rustle(at, s = 1) { // driving through a bush: leaves and snapping twigs
+    if (!ok() || busy('rustle', .15, 3)) return; const o = out(at, { wet: .08, dur: 1 }); if (!o) return; const { node, t } = o;
+    nz(node, t, .45, .22 * s, 5200, 2200, 'bandpass', .7, { att: .04 }); sprinkle(node, t + .02, .35, 7, 1500, 5000, .08 * s, 6);
+  },
   whoosh(at) {
     if (!ok() || busy('whoosh', .04, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .55, .32, 600, 3600, 'bandpass', 2.5, { att: .03 }); osc(o.node, o.t, 'sawtooth', 140, 520, .3, .03);

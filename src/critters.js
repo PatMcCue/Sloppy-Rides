@@ -1,0 +1,114 @@
+// Scavengers: in the woods, now and then, a wreck draws a visitor. A grizzly, a wolf or a fox comes out of the trees,
+// noses up to the burnt-out truck and starts pulling at it, and bolts the moment a live truck comes near.
+// They are never hurt: anything that gets close, they get out of the way of.
+import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from './shape.js';
+import { toon, addOutline } from './kit.js';
+import { sfx } from './fx.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+const out = (m, w = .02) => { m.castShadow = true; addOutline(m, w); return m; };
+
+// Each animal: a body group with legs that swing, a head that can dip, a tail that wags. Units are metres; +z is forward.
+const KINDS = {
+  bear: { name: 'A grizzly', len: 2.1, speed: 2.6, run: 8, col: '#5a3a22', dark: '#3a2414', light: '#8a6038', line: ['A grizzly wandered over to the wreck.', 'Bear. Bear! Big bear.', 'A grizzly is checking the wreck for snacks.'] },
+  wolf: { name: 'A wolf', len: 1.4, speed: 3.2, run: 10, col: '#7a7a7e', dark: '#3a3a3e', light: '#c8c4bc', line: ['A wolf slunk out of the pines.', 'Something with yellow eyes is circling the wreck.', 'A wolf is sniffing the wreck.'] },
+  fox: { name: 'A fox', len: .9, speed: 3.4, run: 11, col: '#c8561a', dark: '#2a1a14', light: '#f4ece0', line: ['A fox came to see what smells like fries.', 'A fox is stealing a hot dog off the wreck.', 'Fox. Tiny. Brave. Hungry.'] },
+};
+
+function build(kind) {
+  const K = KINDS[kind], s = K.len, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const fur = toon(K.col), dark = toon(K.dark), light = toon(K.light);
+  const legs = [], parts = {};
+  if (kind === 'bear') {
+    body.position.y = .62 * s;
+    const torso = out(new THREE.Mesh(new Ball(.5 * s, 18, 12), fur)); torso.scale.set(.78, .72, 1.15); body.add(torso);
+    const hump = out(PO(new THREE.Mesh(new Ball(.3 * s, 14, 10), fur), 0, .22 * s, .2 * s)); hump.scale.set(1, .7, 1.1); body.add(hump);
+    const head = new THREE.Group(); head.position.set(0, .12 * s, .58 * s); body.add(head); parts.head = head;
+    head.add(out(PO(new THREE.Mesh(new Ball(.2 * s, 14, 10), fur), 0, 0, 0)));
+    const snout = out(PO(new THREE.Mesh(new Ball(.11 * s, 12, 8), toon(K.light)), 0, -.04 * s, .18 * s)); snout.scale.set(1, .85, 1.4); head.add(snout);
+    head.add(PO(new THREE.Mesh(new Ball(.04 * s, 8, 6), dark), 0, -.01 * s, .32 * s));
+    for (const sd of [-1, 1]) { head.add(out(PO(new THREE.Mesh(new Ball(.065 * s, 10, 8), fur), sd * .13 * s, .15 * s, -.02 * s))); head.add(PO(new THREE.Mesh(new Ball(.025 * s, 8, 6), dark), sd * .08 * s, .05 * s, .15 * s)); }
+    for (const [lx, lz] of [[-.2, .3], [.2, .3], [-.22, -.3], [.22, -.3]]) { const l = new THREE.Group(); l.position.set(lx * s, -.1 * s, lz * s); body.add(l); const m = out(PO(new THREE.Mesh(new Cyl(.1 * s, .085 * s, .52 * s, 10), fur), 0, -.24 * s, 0)); l.add(m); l.add(PO(new THREE.Mesh(new Box(.2 * s, .06 * s, .24 * s), dark), 0, -.5 * s, .03 * s)); legs.push(l); }
+    const tail = new THREE.Group(); tail.position.set(0, .05 * s, -.56 * s); body.add(tail); tail.add(PO(new THREE.Mesh(new Ball(.06 * s, 8, 6), fur), 0, 0, 0)); parts.tail = tail;
+  } else { // canids: wolf and fox share a build, the fox is redder, smaller and fluffier at the tail
+    const fox = kind === 'fox'; body.position.y = fox ? .32 : .62;
+    const torso = out(new THREE.Mesh(new THREE.CapsuleGeometry(.16 * s, .45 * s, 6, 14).rotateX(Math.PI / 2), fur)); torso.scale.set(1, fox ? .95 : 1.05, 1); body.add(torso);
+    const chest = out(PO(new THREE.Mesh(new Ball(.15 * s, 12, 8), light), 0, -.04 * s, .26 * s)); chest.scale.set(.9, 1, .8); body.add(chest);
+    const head = new THREE.Group(); head.position.set(0, .14 * s, .42 * s); body.add(head); parts.head = head;
+    head.add(out(PO(new THREE.Mesh(new Ball(.12 * s, 12, 10), fur), 0, 0, 0)));
+    const snout = out(PO(new THREE.Mesh(new Cone(.07 * s, .24 * s, 10).rotateX(Math.PI / 2), fox ? light : fur), 0, -.03 * s, .17 * s)); head.add(snout);
+    head.add(PO(new THREE.Mesh(new Ball(.025 * s, 8, 6), dark), 0, -.02 * s, .29 * s));
+    for (const sd of [-1, 1]) { const ear = out(PO(new THREE.Mesh(new Cone(.05 * s, (fox ? .16 : .13) * s, 6), fur), sd * .07 * s, .13 * s, -.02 * s)); ear.rotation.z = -sd * .25; head.add(ear); head.add(PO(new THREE.Mesh(new Ball(.018 * s, 8, 6), toon('#e8c020')), sd * .055 * s, .04 * s, .09 * s)); }
+    for (const [lx, lz] of [[-.08, .24], [.08, .24], [-.08, -.24], [.08, -.24]]) { const l = new THREE.Group(); l.position.set(lx * s, -.06 * s, lz * s); body.add(l); l.add(out(PO(new THREE.Mesh(new Cyl(.04 * s, .03 * s, .4 * s, 8), fur), 0, -.18 * s, 0), .012)); l.add(PO(new THREE.Mesh(new Cyl(.033 * s, .03 * s, .12 * s, 8), fox ? dark : fur), 0, -.36 * s, 0)); legs.push(l); }
+    const tail = new THREE.Group(); tail.position.set(0, .06 * s, -.42 * s); tail.rotation.x = fox ? -2.2 : -2.5; body.add(tail); parts.tail = tail;
+    const tm = out(PO(new THREE.Mesh(new Ball(.1 * s, 12, 8), fur), 0, .22 * s, 0)); tm.scale.set(fox ? 1.1 : .8, fox ? 2.6 : 2.4, fox ? 1.1 : .8); tail.add(tm);
+    tail.add(PO(new THREE.Mesh(new Ball(.07 * s, 10, 8), fox ? light : dark), 0, .46 * s, 0));
+  }
+  root.traverse(m => { if (m.isMesh && !m.userData.outline) m.castShadow = true; m.userData.noBake = true; });
+  return { root, body, legs, ...parts };
+}
+
+// a level's onWreck hook calls this; chance of a visitor, one at a time
+export function maybeScavenger(g, truck, chance = .1) {
+  if (!truck || Math.random() > (g.scavengerChance ?? chance) || (g.critters || []).some(c => !c.gone)) return null;
+  return scavenger(g, truck, ['bear', 'wolf', 'fox'][Math.floor(Math.random() * 3)]);
+}
+
+export function scavenger(g, truck, kind) {
+  const K = KINDS[kind], A = build(kind), at = truck.body.position, h = g.heightAt;
+  // come in from the edge of the nearest woods: a point ~30 m away, on the side away from other trucks
+  let best = null, bestD = -1;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, p = V(at.x + Math.cos(a) * 30, 0, at.z + Math.sin(a) * 30); if (Math.abs(p.x) > (g.bounds?.x || 120) || Math.abs(p.z) > (g.bounds?.z || 90)) continue; const d = Math.min(99, ...g.trucks.filter(t => t !== truck && !t.dead).map(t => t.body.position.distanceTo(V(p.x, t.body.position.y, p.z)))); if (d > bestD) { bestD = d; best = p; } }
+  if (!best) return null;
+  A.root.position.set(best.x, h(best.x, best.z), best.z); g.add(A.root);
+  const c = { kind, A, truck, state: 'approach', t: 0, step: rnd(0, 6), yaw: 0, gone: false, speed: K.speed, eatT: 0, fleeFrom: null, said: false };
+  (g.critters || (g.critters = [])).push(c);
+  if (!g.critterTick) { g.critterTick = true; (g.tickers || (g.tickers = [])).push(dt => { for (const k of g.critters) if (!k.gone) tick(g, k, dt); }); }
+  return c;
+}
+
+function tick(g, c, dt) {
+  const K = KINDS[c.kind], A = c.A, p = A.root.position, h = g.heightAt; c.t += dt;
+  const wreckAlive = !!c.truck.body?.world; // until the wreck is towed away (disposed)
+  const target = c.truck.body.position;
+  // anything alive and moving nearby scares it off
+  if (c.state !== 'flee') {
+    for (const t of g.trucks) { if (t.dead || t === c.truck) continue; const tp = t.body.position, d = Math.hypot(tp.x - p.x, tp.z - p.z); if (d < (c.kind === 'bear' ? 8 : 12) && Math.hypot(t.body.velocity.x, t.body.velocity.z) > 2.5 || d < 4) { c.state = 'flee'; c.fleeFrom = t; c.speed = K.run; growl(c, p); break; } }
+    if (!wreckAlive) { c.state = 'flee'; c.speed = K.run * .6; }
+  }
+  let move = 0, want = c.yaw;
+  if (c.state === 'approach') {
+    const dx = target.x - p.x, dz = target.z - p.z, d = Math.hypot(dx, dz);
+    want = Math.atan2(dx, dz);
+    if (d > K.len * 1.6 + 1.3) move = K.speed; else { c.state = 'eat'; c.eatT = 0; }
+    if (!c.said && d < 20) { c.said = true; if (g.player?.truck && g.player.truck.center().distanceTo(p) < 70) g.say(K.line[Math.floor(Math.random() * K.line.length)], 3); }
+  } else if (c.state === 'eat') {
+    const dx = target.x - p.x, dz = target.z - p.z; want = Math.atan2(dx, dz); c.eatT += dt;
+    // nose down, tug, chew; the bear rears up once and has a look round
+    const tug = Math.max(0, Math.sin(c.eatT * (c.kind === 'fox' ? 6 : 3.5)));
+    A.head.rotation.x = .55 + tug * .25; A.body.position.z = -tug * .06 * K.len;
+    if (c.kind === 'bear' && c.eatT > 4 && c.eatT < 6.2) { const k = Math.sin((c.eatT - 4) / 2.2 * Math.PI); A.body.rotation.x = -k * 1.0; A.head.rotation.x = -.3 * k; if (!c.roared && k > .8) { c.roared = true; growl(c, p, true); } }
+    else A.body.rotation.x = 0;
+    if (Math.random() < dt * .8) g.fx.emit('dust', V(target.x + rnd(-.5, .5), h(target.x, target.z) + .4, target.z + rnd(-.5, .5)), { vel: V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), size: .2, grow: .6, life: .6, tint: '#5a4a3a' });
+    if (Math.random() < dt * .25) growl(c, p);
+  } else { // flee: away from what scared it, then gone
+    const f = c.fleeFrom?.body.position || target; want = Math.atan2(p.x - f.x, p.z - f.z); move = c.speed;
+    A.head.rotation.x *= .9; A.body.rotation.x *= .9; A.body.position.z *= .9;
+    if (c.t > (c.fleeT || (c.fleeT = c.t + 7))) { g.S.remove(A.root); c.gone = true; return; }
+  }
+  // turn and walk
+  let dy = want - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += Math.sign(dy) * Math.min(Math.abs(dy), dt * (c.state === 'flee' ? 6 : 2.5));
+  if (move) { p.x += Math.sin(c.yaw) * move * dt; p.z += Math.cos(c.yaw) * move * dt; }
+  p.y = h(p.x, p.z); A.root.rotation.y = c.yaw;
+  // legs: a walk, or a bounding run when it's fleeing
+  c.step += dt * (move ? move * (c.kind === 'bear' ? 2.6 : 3.8) / K.len : 0);
+  const gait = c.state === 'flee' ? .8 : .45;
+  A.legs.forEach((l, i) => { l.rotation.x = move ? Math.sin(c.step + (i === 0 || i === 3 ? 0 : Math.PI) + (c.state === 'flee' && i > 1 ? .9 : 0)) * gait : l.rotation.x * .85; });
+  if (move) { A.body.position.y += (((c.kind === 'bear' ? .62 * K.len : c.kind === 'fox' ? .32 : .62) + Math.abs(Math.sin(c.step)) * .04 * K.len * (c.state === 'flee' ? 2.5 : 1)) - A.body.position.y) * .5; if (c.state === 'approach') A.head.rotation.x = .15 + Math.sin(c.step * 2) * .05; }
+  if (A.tail) A.tail.rotation.z = Math.sin(c.t * (c.state === 'eat' ? 9 : 4)) * (c.kind === 'bear' ? .2 : .35);
+}
+
+function growl(c, p, big) { (sfx.growl || (() => {}))(p.clone().setY(p.y + 1), c.kind, big); }
