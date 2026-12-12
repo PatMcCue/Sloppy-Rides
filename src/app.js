@@ -31,8 +31,9 @@ import { camp } from './levels/camp.js';
 import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { sfx, unlockAudio } from './fx.js';
-import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
+import { weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
+import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
@@ -749,10 +750,11 @@ function newGame() {
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => input.rumble(s, ms, k);
-  game.S.environment = envTex; game.S.environmentIntensity = .3;
+  game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
+  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S);
   applySettings();
-  rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = c.level.bloom || 1.05; }); layout(false); // snow and sand sit near white: they get a higher bar
+  rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
@@ -772,11 +774,18 @@ const FLY = 8.5, FADE = .55, BEAT = .85;
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
-  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || ''); $('iName').textContent = L.name; $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
+  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || '') + forecast(); $('iName').textContent = L.name; $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
   intro = { t: 0, phase: 'fly', a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
+}
+// the intro card's weather report, in a line
+function forecast() {
+  const A = game.atmo || {}, W = game.storm;
+  const when = { day: 'midday', sunset: 'sundown', night: 'after dark' }[A.tod];
+  const sky = !W ? '' : W.kind === 'snow' ? 'blizzard warning' : W.kind === 'dust' ? 'dust storm, visibility: no' : W.kind === 'indoor' ? 'storm on the roof' : 'thunderstorms, scattered lightning';
+  return [when && game.atmo.tod !== 'indoor' ? when : '', sky].filter(Boolean).map(x => ' · ' + x).join('');
 }
 function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
 function introCam(dt) {
@@ -912,6 +921,7 @@ function hudFor(me, x, hs) {
     const cited = (t.jammed || 0) > g.time;
     return `<div class="wslot${s.ammo < (s.w.cost || 1) || cited ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${cited ? 'CLOSED' : amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
   }).join('') + `<div class="wslot sig"><span class="glyph">${glyphFor('sig', k)}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
+  if (g.rules.weapons === 'ram') $$('hWpn').innerHTML = `<div class="wslot sig"><span class="glyph">${glyphFor('boost', k)}</span><span class="nm">Ramming only</span><span class="amt">${t.truckHitScale}×</span><span class="bar"><i style="width:100%;background:#ff7a6a"></i></span></div>`;
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
   if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
@@ -920,6 +930,7 @@ function hudFor(me, x, hs) {
   else if (t.ghost > 0 && g.time > 2) big = '<small>Back in it. Debris can\'t touch you for a moment.</small>';
   else if (t.frozen > 0) big = 'FROZEN<small>Wiggle the stick!</small>';
   else if ((me.stuckT || 0) > 1.3) big = `<small>Stuck? Tap ${Gk('flip', k)} to get towed free</small>`;
+  if (!big && g.player2 && input.devs?.[k] === 'none') big = `<small>Player ${k + 1}: plug in a controller</small>`;
   $$('hBig').innerHTML = big;
   if (!$$('hReport').hidden) {
     const hurt = t.parts.filter(p => p.state !== 'ok').sort((a, b) => (a.state === 'gone') - (b.state === 'gone'));
@@ -986,6 +997,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
+  if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
