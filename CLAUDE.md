@@ -38,6 +38,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
+- `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's
+  cola jet mesh is `colaJetMesh()` in `water.js`; the shake → pop → jet sequence runs in `Loadout.tickJets`.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.

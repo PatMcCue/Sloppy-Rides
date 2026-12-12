@@ -15,6 +15,7 @@ import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles, puddle } from './props.js';
 import { geyserMesh } from './water.js';
+import { Sauce } from './sauce.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -90,6 +91,7 @@ export class Game {
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
     this.pickups = new Pickups(this, this.pickupSpots);
+    this.sauce = new Sauce(this); // meatball noodles and sauce trails (made after the bake so it stays live)
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
@@ -315,7 +317,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position;
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); if (this.puddles) this.updatePuddles(dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;

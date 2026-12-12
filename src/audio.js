@@ -477,6 +477,18 @@ export const sfx = {
     if (has('splash')) { layer(o.node, o.t, 'splash', .7); }
     nz(sy, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(sy, o.t, 1.2, 26, 900, 5000, .12, 4);
   },
+  fizz(at) { // a giant soda bottle being shaken: sloshing, rattling, a pressure hiss climbing toward the pop
+    if (!ok() || busy('fizz', .3, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
+    nz(o.node, o.t, .4, .16, 400, 1400, 'bandpass', 2, { att: .05 }); sprinkle(o.node, o.t, .38, 14, 2500, 8000, .07, 6); nz(o.node, o.t + .1, .32, .1, 3000, 9000, 'highpass', 1, { att: .2 });
+  },
+  pop(at) { // the cap going: a fat cork pop and a gush
+    if (!ok() || busy('pop', .2, 1)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 900, 180, .08, .4); nz(o.node, o.t, .05, .5, 4000, 1200, 'bandpass', 1.5); osc(o.node, o.t + .01, 'square', 320, 90, .06, .08);
+  },
+  sodaJet(at) { // the jet itself: a roaring carbonated blast with crackling bubbles
+    if (!ok() || busy('sodajet', .4, 1)) return; const o = out(at, { wet: .2, range: 1.5, dur: 1.4 }); if (!o) return;
+    nz(o.node, o.t, .8, .38, 2400, 900, 'bandpass', .7, { att: .03 }); sprinkle(o.node, o.t, .8, 36, 1500, 7000, .1, 5); nz(o.node, o.t, .8, .14, 6000, 4000, 'highpass', 1, { att: .05 });
+  },
   hiss(at) { if (!ok() || busy('hiss', .12, 2)) return; const o = out(at, { wet: .1, dur: .8 }); if (!o) return; nz(o.node, o.t, .6, .07, 7000, 5000, 'highpass', 1, { att: .08 }); },
   click() { if (!ok() || busy('click', .02, 2)) return; const o = out(null, { wet: .05, dur: .2 }); osc(o.node, o.t, 'square', 1400, 900, .03, .04); osc(o.node, o.t, 'sine', 300, 200, .05, .08); },
   // ---- weapon voices ----
