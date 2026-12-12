@@ -567,6 +567,10 @@ export const sfx = {
     if (!ok() || busy('pyro', .15, 1)) return; const o = out(at, { wet: .3, range: 3, dur: 1.4 }); if (!o) return;
     osc(o.node, o.t, 'sine', 90, 40, .35, .35); nz(o.node, o.t, 1.1, .3, 500, 1300, 'bandpass', .5, { att: .05 }); sprinkle(o.node, o.t + .1, .9, 14, 1200, 5000, .07, 5);
   },
+  pyroArm(at) { // a floor cannon arming: a solenoid clack and the pilot's gas hiss
+    if (!ok() || busy('parm', .2, 1)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1.3 }); if (!o) return;
+    nz(o.node, o.t, .04, .2, 2400, 1800, 'bandpass', 2); nz(o.node, o.t + .05, 1.05, .06, 3800, 5200, 'highpass', .7, { att: .3, shape: 'lin' });
+  },
   spray(at, dur = .8) { // a fire extinguisher: a hard, papery hiss with a cough at the start
     if (!ok() || busy('spray' + Math.round((at?.x || 0) / 4), .5, 2)) return; const o = out(at, { wet: .12, range: 1.3, dur: dur + .3 }); if (!o) return;
     nz(o.node, o.t, .06, .25, 1500, 900, 'bandpass', 1.5); nz(o.node, o.t + .02, dur, .16, 5200, 4200, 'highpass', .7, { att: .03, shape: 'lin' }); nz(o.node, o.t + .02, dur, .07, 1800, 1500, 'bandpass', .8, { att: .05, shape: 'lin' });
