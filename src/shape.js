@@ -26,7 +26,7 @@ export class Box extends THREE.BoxGeometry {
   constructor(w = 1, h = 1, d = 1, sx = 1, sy = 1, sz = 1, o = {}) {
     const r = Math.min(o.r ?? autoRadius(w, h, d), Math.abs(w) / 2, Math.abs(h) / 2, Math.abs(d) / 2);
     // rounds too small to see get one chamfer; bigger ones get the preset's full count
-    const m = Math.min(o.segs ?? shapeQ.segs, r < .025 ? 1 : r < .08 ? 2 : 9);
+    const m = Math.min(o.segs ?? shapeQ.segs, r < .045 ? 1 : r < .1 ? 2 : 9); // a 4 cm round is a few pixels: one chamfer catches the light just as well
     if (!m || !(r > .002)) { super(w, h, d, sx, sy, sz); return; }
     sx = Math.max(1, Math.floor(sx)); sy = Math.max(1, Math.floor(sy)); sz = Math.max(1, Math.floor(sz));
     super(w, h, d, sx + 2 * m, sy + 2 * m, sz + 2 * m);

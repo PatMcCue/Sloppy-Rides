@@ -1,6 +1,7 @@
 // A drivable, breakable truck: physics body + raycast wheels + dents + parts that loosen and fly off.
 import * as THREE from 'three';
 import { Box, Cyl } from './shape.js';
+import { lighten } from './lod.js';
 import { bake } from './bake.js';
 import * as CANNON from 'cannon-es';
 import { dentPanel, dentFalloff, scorchPanel, paint, dentWorld, syncBody } from './kit.js';
@@ -54,6 +55,7 @@ export class Truck {
     // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
     for (const pt of m.parts) bake(pt.root);
     bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
+    lighten(m.root, { skipOutline: new Set(m.panels) }); // lighter shadow/outline stand-ins; dentable panels keep true hulls
     this.boost = 0; this.nitro = 100; this.boosting = false; this.boostedAt = -9; this.nitroWait = 0; this.dry = false; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
     this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.noHit) { o.userData.truck = this; this.rayMeshes.push(o); } });
     scene.add(m.root);
