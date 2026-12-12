@@ -158,7 +158,7 @@ export const lake = {
       const want = V(h.x + Math.cos(UW.yaw + UW.a) * R, Math.min(-1.3, p.y + 1.8), h.z + Math.sin(UW.yaw + UW.a) * R);
       cam.position.lerp(want, 1 - Math.exp(-dt * 2.5)); cam.lookAt(p.x, p.y + .4, p.z); return true;
     };
-    g.underwater = () => UW.on;
+    g.underwater = () => UW.on; g.uwCenter = () => murk.position;
     // bubbles: one instanced mesh for every bubble in the lake
     const BUB = 220, bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: .6, depthWrite: false }), BUB);
     bubbles.frustumCulled = false; bubbles.count = 0; g.add(bubbles); g.bubbles = { mesh: bubbles, list: [] };
@@ -296,7 +296,7 @@ export const lake = {
       if (t.dead) { t.sunk = { d: 0, t: 0, hole: h }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, 12); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
     }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
-    updateBubbles(g, dt); rippleTex().offset.set(g.time * .03, g.time * .021);
+    updateBubbles(g, dt); updateFish(g, dt); rippleTex().offset.set(g.time * .03, g.time * .021);
     // ice-shack stovepipes smoke; trucks on the ice throw up a little snow spray when they slide
     if (Math.random() < .25) { const s = pick(g.smokers); if (s) g.fx.emit('smoke', s.grp.localToWorld(s.off.clone()), { vel: V(rnd(.3, .8), 1.4, rnd(-.2, .2)), size: .6, grow: 2.5, life: 3, shade: .7 }); }
     for (const t of g.trucks) if (t.onIce && !t.dead) { const v = t.body.velocity, sp = Math.hypot(v.x, v.z), side = Math.abs(t.speed()) < sp * .85; if (sp > 6 && side && Math.random() < .6) g.fx.emit('dust', V(t.body.position.x, .3, t.body.position.z), { vel: V(-v.x * .2 + rnd(-1, 1), 1.2, -v.z * .2 + rnd(-1, 1)), size: .6, grow: 2.4, life: .9, tint: '#ffffff' }); }
@@ -333,4 +333,59 @@ function updateBubbles(g, dt) {
     B.mesh.setMatrixAt(n++, _bm.compose(_bp, _bq, _bs));
   }
   B.mesh.count = n; B.mesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- fish: what swims past when you're down there ----------
+// Five Minnesota regulars, built from a few shapes each. Only around while the camera is underwater: a handful at a
+// time drift across the view at different depths and speeds, tails flicking, and wander off into the murk.
+const FISH = [
+  { name: 'walleye', len: .7, body: '#9a8a4a', belly: '#e8e0c0', fin: '#6a5a2a', eye: '#f0f0d0', glow: true, h: .17, stripes: '#5a4a20' }, // big glassy eyes
+  { name: 'yellow perch', len: .35, body: '#d8b83a', belly: '#f4ecc0', fin: '#e86a2a', h: .14, bars: '#3a4a20' }, // dark bars, orange fins
+  { name: 'northern pike', len: 1.0, body: '#4a6a3a', belly: '#e0e4c8', fin: '#8a5a2a', h: .12, spots: '#d8e0a0', snout: true }, // long, spotted, duck-bill jaw
+  { name: 'bluegill', len: .25, body: '#4a6a8a', belly: '#e8a040', fin: '#3a4a5a', h: .2, deep: true, ear: '#101820' }, // round, orange chest, black ear flap
+  { name: 'catfish', len: .8, body: '#4a4440', belly: '#c8c0b0', fin: '#3a3430', h: .15, whiskers: true, flat: true }, // whiskers, hugs the bottom
+];
+function fishModel(k) {
+  const F = FISH[k], g = new THREE.Group(), L = F.len, H = F.h * (F.deep ? 1.9 : 1), W = H * (F.flat ? .9 : .55);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), toon(F.body)); body.scale.set(L, H, W); g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 8, 0, Math.PI * 2, Math.PI * .55, Math.PI * .45), toon(F.belly)); belly.scale.set(L * .96, H * 1.02, W * 1.04); g.add(belly);
+  const mark = F.stripes || F.bars; if (mark) for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(L * .05, H * .8, W * 1.02), toon(mark)); b.position.set(-L * .25 + i * L * .12, H * .08, 0); g.add(b); }
+  if (F.spots) for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.02, 5, 4), toon(F.spots)); s.position.set(-L * .35 + (i % 5) * L * .15, H * (i < 5 ? .12 : -.05), W * .5 * (i % 2 ? 1 : -1)); g.add(s); }
+  if (F.ear) for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 4), toon(F.ear)); e.position.set(L * .22, H * .05, s * W * .5); g.add(e); }
+  const finM = toon(F.fin, { side: THREE.DoubleSide });
+  const tail = new THREE.Group(); tail.position.x = -L * .48; g.add(tail);
+  { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-L * .28, H * .55); sh.quadraticCurveTo(-L * .2, 0, -L * .28, -H * .55); sh.lineTo(0, 0); tail.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), finM)); }
+  { const sh = new THREE.Shape(); sh.moveTo(L * .2, 0); sh.lineTo(L * .05, H * .5); sh.lineTo(-L * .2, H * .35); sh.lineTo(-L * .25, 0); const d = new THREE.Mesh(new THREE.ShapeGeometry(sh), finM); d.position.y = H * .4; g.add(d); } // dorsal
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(F.glow ? .045 : .03, 8, 6), new THREE.MeshBasicMaterial({ color: F.glow ? '#f4f0c0' : '#111' })); e.position.set(L * .36, H * .12, s * W * .42); g.add(e);
+    if (F.glow) { const p = new THREE.Mesh(new THREE.SphereGeometry(.022, 6, 4), new THREE.MeshBasicMaterial({ color: '#111' })); p.position.set(L * .38, H * .12, s * W * .46); g.add(p); } }
+  if (F.snout) { const sn = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 6), toon(F.body)); sn.scale.set(L * .3, H * .35, W * .6); sn.position.x = L * .5; g.add(sn); }
+  if (F.whiskers) for (const s of [-1, 1]) for (const y of [0, -1]) { const wsk = new THREE.Mesh(new THREE.CylinderGeometry(.006, .004, .28, 4), toon('#2a2420')); wsk.rotation.z = Math.PI / 2 + .5 + y * .4; wsk.rotation.y = s * .5; wsk.position.set(L * .5, -H * .1 + y * .04, s * W * .25); g.add(wsk); }
+  g.userData = { tail, F };
+  return g;
+}
+function updateFish(g, dt) {
+  const on = g.underwater?.(); let S = g._fish;
+  if (!on) { if (S) { for (const f of S.list) f.m.visible = false; S.t = 0; S.fresh = true; } return; }
+  if (!S) S = g._fish = { list: [], t: 0, fresh: true };
+  const c = g.cam.position, fw = new THREE.Vector3(); g.cam.getWorldDirection(fw); const pitch = fw.y / Math.max(.2, Math.hypot(fw.x, fw.z)); fw.y = 0; fw.normalize(); const rt = new THREE.Vector3(-fw.z, 0, fw.x);
+  S.t -= dt;
+  if (S.t <= 0 && S.list.filter(f => f.m.visible).length < 6) { // the occasional fish (or a little school of perch), crossing in front of you
+    S.t = .8 + Math.random() * 1.8;
+    const k = S.force ?? Math.floor(Math.random() * FISH.length), n = k === 1 ? 3 + Math.floor(Math.random() * 3) : 1, dir = Math.random() < .5 ? 1 : -1;
+    const dist = Math.random() < .7 ? 1.6 + Math.random() * 2 : 6 + Math.random() * 4, y = c.y + pitch * dist + (Math.random() - .5) * 1.4 - (FISH[k].flat ? .6 : 0), sp = (FISH[k].len > .6 ? .9 : 1.5) * (.8 + Math.random() * .5);
+    const edge = dist * Math.tan(THREE.MathUtils.degToRad(g.cam.fov / 2)) * g.cam.aspect + FISH[k].len, start = S.fresh ? edge * (Math.random() * 1.2 - .6) : edge; S.fresh = false; // just off the side of the screen (the first of a dive is already in view)
+    for (let i = 0; i < n; i++) {
+      let f = S.list.find(q => !q.m.visible && q.k === k); if (!f) { f = { m: fishModel(k), k }; g.add(f.m); S.list.push(f); }
+      // mostly between you and the truck, some out in the murk beyond; never above the ice or through the lake bed
+      f.p = c.clone().addScaledVector(fw, dist + (Math.random() - .5) * .8).addScaledVector(rt, -dir * (start + i * .5 + Math.random() * .4)); f.p.y = Math.max(-12.6, Math.min(-.6, y + (Math.random() - .5) * .5));
+      f.v = rt.clone().multiplyScalar(dir * sp).addScaledVector(fw, (Math.random() - .5) * .3); f.life = (start + edge + 2) / sp; f.ph = Math.random() * 6; f.m.visible = true;
+    }
+  }
+  for (const f of S.list) {
+    if (!f.m.visible) continue;
+    f.life -= dt; if (f.life <= 0) { f.m.visible = false; continue; }
+    f.ph += dt * (6 + f.v.length() * 4); f.p.addScaledVector(f.v, dt);
+    f.m.position.set(f.p.x, f.p.y + Math.sin(f.ph * .3) * .12, f.p.z); f.m.rotation.set(0, Math.atan2(-f.v.z, f.v.x), Math.sin(f.ph * .5) * .05); // nose along the direction of travel
+    f.m.userData.tail.rotation.y = Math.sin(f.ph) * .45;
+  }
 }
