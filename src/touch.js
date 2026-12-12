@@ -74,6 +74,7 @@ html.short .postcard{padding:7px 7px 9px}
 html.short .postcard h3{font-size:14px;margin-top:5px}
 html.short .postcard p{display:none}
 html.short #pause .board{width:min(720px,calc(92*var(--vw)));padding:16px 22px}html.short #pause .ctl{grid-template-columns:auto 1fr auto 1fr}html.short #pause h2{margin-bottom:4px}
+html.short .chalk{max-height:calc(92*var(--vh));padding:12px 22px 14px}html.short .chalk h2{margin-bottom:4px}html.short .chalk .rule{min-height:36px;padding:3px 12px}html.short .chalk .note{min-height:0;margin:6px 4px 8px}
 html.short .tickets{width:min(760px,calc(100*var(--vw) - 380px));grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 html.touch .plank.tback{pointer-events:auto;cursor:pointer}
 html.touch .plank.tback::before{content:'‹ ';opacity:.8}
@@ -145,7 +146,7 @@ touch.show = on => {
 };
 // Android: going full screen hides the address bar and pins landscape. Needs a tap, so it rides on the title buttons.
 addEventListener('click', e => {
-  if (!touch.on || document.fullscreenElement || !e.target.closest?.('#tStart,#tTour,#tTwo')) return;
+  if (!touch.on || document.fullscreenElement || !e.target.closest?.('#tSingle,#tMulti,#mQuick,#mTour')) return;
   const el = document.documentElement; if (!el.requestFullscreen || !document.fullscreenEnabled) return;
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* iPhone Safari and framed pages can't */ });
 }, true);

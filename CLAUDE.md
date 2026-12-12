@@ -23,7 +23,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
   with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
-- Test hooks on `window.__fh`: `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
+- Menus: title (Single player / Multiplayer) → `mode` (Quick match / Tournament) → `battle` (Battle Settings chalkboard,
+  `src/battle.js`, saved in localStorage `fryhard.battle`) → levels → drivers → loadout. `matchRules()` turns the
+  settings into `game.rules` (timeLimit, fragLimit, lives, win, weapons, tod, storm). Split screen is 1-4 players:
+  `st.players`, `game.players`, `input.ps[k]`, `cams/comps[k]`, HUD boxes `hud2..hud4` (3-4 players = quarters).
+- Weather/time of day: `src/weather.js` `applyAtmosphere()` after the level builds. Storm = `game.storm` (rain fields per
+  camera, lightning strikes via `blastAt`, gusts push trucks); wet ground is the shared `wetK`/`wetSky` uniform in
+  detail.js (ground grain + surface wear shaders). Night gives rivals fake headlight beams. `NATIVE_TOD` lists each lot's own look.
+- Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
