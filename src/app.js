@@ -4,6 +4,7 @@ import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
+import { lighten, enableShadowLayer, lodStats, tickLod } from './lod.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -773,13 +774,19 @@ function newGame() {
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); // simplified stand-ins for the shadow and outline passes (lod.js)
   applySettings();
   rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
-  R.compile(game.S, gameCam); comp.render(); game.S.remove(warm);
+  // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
+  // synchronously froze the first seconds of the fly-over on Macs, where each program link is slow
+  const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
+  game.S.remove(warm);
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
+  intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
+  warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
@@ -811,7 +818,8 @@ function forecast() {
 }
 function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
 function introCam(dt) {
-  const I = intro; I.t += dt;
+  const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
+  I.t += dt;
   if (I.phase === 'fly') {
     const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
     const a = I.a0 + (I.a1 - I.a0) * e, r = I.R * (1.05 - .5 * e), h = 46 - 24 * e;
@@ -1064,9 +1072,40 @@ function frame(ts) {
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
-  R.info.reset(); const r0 = performance.now(); if (splitN > 1 && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (game && rp.scene === game.S) tickLod(game.S, game.cams || [gameCam]);
+  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
+  gpuEnd(); perfHud(rawDt);
 }
+
+// ---------- F3: performance readout ----------
+// Frame rate, where the time goes (game logic, draw submission, and the graphics card itself where Chrome exposes
+// EXT_disjoint_timer_query), draw calls, triangles and render scale. For "it feels choppy" reports from real machines.
+const GPUQ = (() => { const gl = R.getContext(), ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2'); return ext ? { gl, ext, live: [], cur: null, ms: 0 } : null; })();
+function gpuBegin() { if (!GPUQ || !perfHud.on || GPUQ.cur) return; const { gl, ext } = GPUQ; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); GPUQ.cur = q; }
+function gpuEnd() {
+  if (!GPUQ) return; const { gl, ext } = GPUQ;
+  if (GPUQ.cur) { gl.endQuery(ext.TIME_ELAPSED_EXT); GPUQ.live.push(GPUQ.cur); GPUQ.cur = null; }
+  const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+  while (GPUQ.live.length && gl.getQueryParameter(GPUQ.live[0], gl.QUERY_RESULT_AVAILABLE)) {
+    const q = GPUQ.live.shift(); if (!disjoint) GPUQ.ms = GPUQ.ms * .9 + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6 * .1; gl.deleteQuery(q);
+  }
+  if (GPUQ.live.length > 8) GPUQ.live.splice(0, GPUQ.live.length - 8).forEach(q => gl.deleteQuery(q));
+}
+function perfHud(rawDt) {
+  if (!perfHud.on) return; const P = perfHud; P.acc = (P.acc || 0) + rawDt; P.n = (P.n || 0) + 1; P.worst = Math.max(P.worst || 0, rawDt);
+  if (P.acc < .5) return;
+  const el = P.el || (P.el = Object.assign(document.createElement('pre'), { id: 'perfHud' }));
+  if (!el.isConnected) { Object.assign(el.style, { position: 'fixed', left: '8px', top: '8px', zIndex: 99, margin: 0, padding: '6px 9px', font: '12px/1.35 ui-monospace, Menlo, monospace', color: '#eaffd8', background: 'rgba(0,0,0,.62)', borderRadius: '6px', pointerEvents: 'none', whiteSpace: 'pre' }); document.body.appendChild(el); }
+  const ms = P.acc / P.n * 1000, px = R.domElement.width * R.domElement.height;
+  el.textContent = `${Math.round(1000 / ms)} fps  ${ms.toFixed(1)} ms  (worst ${Math.round(P.worst * 1000)} ms)\n` +
+    `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}\n` +
+    `${perf.calls} draws  ${(perf.tris / 1e6).toFixed(2)} M tris  ${perf.programs} shaders\n` +
+    `scale ${res.pr.toFixed(2)}  ${(px / 1e6).toFixed(1)} M px  ${SET.gfx}  lod ${lodStats.swaps ? 'on' : 'off'}`;
+  P.acc = 0; P.n = 0; P.worst = 0;
+}
+perfHud.on = /[?&]perf\b/.test(location.search);
+addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote') { perfHud.on = !perfHud.on; if (!perfHud.on) perfHud.el?.remove(); e.preventDefault(); } });
 
 // ---------- boot ----------
 (async () => {
@@ -1077,4 +1116,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
