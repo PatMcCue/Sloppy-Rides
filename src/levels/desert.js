@@ -246,7 +246,6 @@ export const desert = {
     g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(10, 0, -54), yaw: 0 },
       { pos: V(-90, 0, -10), yaw: Math.PI / 2 }, { pos: V(90, 0, -50), yaw: -Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI }, { pos: V(-40, 0, 72), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(-28, 0, -8) }, { kind: 'oil', pos: V(34, 0, -16) }, { kind: 'oil', pos: V(16, 1.7, 52) }, { kind: 'oil', pos: V(-70, 0, -24) },
       { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }];
     g.nextDevil = 8;

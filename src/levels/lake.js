@@ -245,7 +245,6 @@ export const lake = {
     g.spawns = [{ pos: V(0, 0, -40), yaw: 0 }, { pos: V(-60, 0, 10), yaw: Math.PI / 2 }, { pos: V(60, 0, -4), yaw: -Math.PI / 2 }, { pos: V(0, 0, 56), yaw: Math.PI },
       { pos: V(-80, 0, -44), yaw: Math.PI / 2 }, { pos: V(84, 0, -40), yaw: -Math.PI / 2 }, { pos: V(-30, 0, 4), yaw: 0 }, { pos: V(30, 0, 14), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(-30, 0, -56) }, { kind: 'oil', pos: V(6, 0, -6) }, { kind: 'oil', pos: V(-1, 0, 36) }, { kind: 'oil', pos: V(70, 0, 30) },
       { kind: 'ammo', pos: V(-50, 0, 2) }, { kind: 'ammo', pos: V(52, 0, 20) }, { kind: 'ammo', pos: V(40, 0, -56) }, { kind: 'ammo', pos: V(-70, 0, 30) }, { kind: 'ammo', pos: V(20, 0, 60) }];
   },

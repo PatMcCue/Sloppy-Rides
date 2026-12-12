@@ -144,15 +144,16 @@ export function lighten(root, { skipOutline = null, far = false, bounds = null }
   const t0 = performance.now(), jobs = [], list = root.userData.lodList || (root.userData.lodList = []);
   root.traverse(o => { if (o.isMesh && !o.userData.lodProxy && !o.isSkinnedMesh) jobs.push(o); });
   for (const o of jobs) {
-    const g = o.geometry; if (!g || triCount(g) < MIN_TRIS) continue;
+    const g = o.geometry; if (!g || !g.attributes.position) continue; const heavy = triCount(g) >= MIN_TRIS;
     if (o.userData.outline) {
+      if (!heavy) continue;
       const host = o.parent; if (host?.geometry?.userData.orig || (skipOutline && host && skipOutline.has(host))) continue; // a dentable hull must follow its dents
       if (o.userData.lodDone) continue; o.userData.lodDone = true;
       const c = forGeometry(g, worldScale(o)); if (!c.outline) continue;
       lodStats.outlineIn += triCount(g); lodStats.outlineOut += triCount(c.outline);
       o.geometry = withOutlineNormals(c.outline); continue;
     }
-    if (far && !o.userData.lodFarDone && !o.isSkinnedMesh && !g.userData.orig && triCount(g) >= 300) { // orig: dentable (kit.js deformable)
+    if (far && heavy && !o.userData.lodFarDone && !o.isSkinnedMesh && !g.userData.orig && triCount(g) >= 300) { // orig: dentable (kit.js deformable)
       o.userData.lodFarDone = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       if (!mats.some(m => !m || m.type === 'ShaderMaterial' || m.type === 'RawShaderMaterial' || m.isPointsMaterial)) {
@@ -168,7 +169,9 @@ export function lighten(root, { skipOutline = null, far = false, bounds = null }
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mat || mat.transparent || mat.alphaTest > 0 || mat.alphaMap || mat.type === 'ShaderMaterial' || mat.type === 'RawShaderMaterial') continue;
     o.userData.lodDone = true;
-    const c = forGeometry(g, worldScale(o)); if (!c.shadow) continue;
+    // heavy shapes cast with a simplified copy; small ones with themselves, so that they can join the shadow batch
+    const sg = heavy ? forGeometry(g, worldScale(o)).shadow : null; if (!sg && o.isInstancedMesh) continue;
+    const c = { shadow: sg || g };
     let p;
     if (o.isInstancedMesh) {
       p = new THREE.InstancedMesh(c.shadow, mat, o.instanceMatrix.count);
@@ -206,5 +209,89 @@ export function tickLod(root, cams) {
     for (const c of cams) d = Math.min(d, c.position.distanceTo(_w));
     const far = o.geometry === e.far, want = d - e.r > (far ? FAR : FAR + 3) ? e.far : e.near; // a little hysteresis: no flicker on the line
     if (o.geometry !== want) { o.geometry = want; lodStats.swaps++; }
+  }
+}
+
+// ---------- one draw call for the shadow map ----------
+// After lighten() every caster has a little depth-only stand-in, but each is still its own draw call in the shadow
+// pass (hundreds a frame, and each costs the CPU as much as a big one). ShadowBatch moves the stand-ins into a
+// BatchedMesh per material side: one multi-draw per side, culled per object against the shadow camera, with each
+// slot following its host's world matrix and visibility every frame. Trucks that arrive later (respawns) join when
+// they're added to the scene; anything that leaves the scene gives its slot back.
+// position + index only: the depth pass needs nothing else, and every geometry in a batch must share one layout
+const depthCache = new WeakMap();
+function depthGeo(g) {
+  let d = depthCache.get(g); if (d !== undefined) return d;
+  const P = g.attributes.position; d = null;
+  if (P && P.itemSize === 3 && !P.isInterleavedBufferAttribute && !g.morphAttributes?.position) {
+    d = new THREE.BufferGeometry(); d.setAttribute('position', P);
+    const dr = g.drawRange, n = g.index ? g.index.count : P.count, a = Math.max(0, dr.start), b = Math.min(n, dr.start + dr.count);
+    if (g.index) d.setIndex(a === 0 && b === n ? g.index : new THREE.BufferAttribute(g.index.array.slice(a, b), 1));
+    else { const ix = new Uint32Array(b - a); for (let i = 0; i < ix.length; i++) ix[i] = a + i; d.setIndex(new THREE.BufferAttribute(ix, 1)); }
+  }
+  depthCache.set(g, d); return d;
+}
+export class ShadowBatch {
+  constructor(scene) {
+    this.scene = scene; this.byProxy = new Map(); this.batches = new Map(); this.stats = { adopted: 0, slots: 0 };
+    this._add = e => this.adopt(e.child); this._rem = e => this.release(e.child);
+    scene.addEventListener('childadded', this._add); scene.addEventListener('childremoved', this._rem);
+    this.adopt(scene);
+  }
+  batchFor(side) {
+    let B = this.batches.get(side); if (B) return B;
+    const mesh = new THREE.BatchedMesh(256, 65536, 131072, new THREE.MeshBasicMaterial({ side }));
+    mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(SHADOW_LAYER); mesh.frustumCulled = false; mesh.sortObjects = false;
+    mesh.userData.lodProxy = true; mesh.userData.noBake = true; mesh.raycast = () => {};
+    B = { mesh, geos: new Map(), verts: 0, idx: 0 }; this.batches.set(side, B);
+    // follow the hosts once per frame, inside the shadow pass: world matrices are fresh by then, and when shadows are
+    // off (Low graphics) none of this runs
+    const own = mesh.onBeforeShadow.bind(mesh);
+    mesh.onBeforeShadow = (r, ...a) => { const f = r.info.render.frame; if (this._frame !== f) { this._frame = f; this.tick(); } own(r, ...a); };
+    this.scene.removeEventListener('childadded', this._add); this.scene.add(mesh); this.scene.addEventListener('childadded', this._add);
+    return B;
+  }
+  adopt(root) {
+    if (!root || root.isBatchedMesh) return;
+    root.traverse(p => {
+      if (!p.userData.lodProxy || !p.isMesh || p.isInstancedMesh || p.isBatchedMesh || !p.castShadow || p.customDepthMaterial || this.byProxy.has(p)) return;
+      const g = depthGeo(p.geometry), B = this.batchFor(p.material.side ?? THREE.FrontSide); if (!g) return;
+      let gid = B.geos.get(g);
+      if (gid === undefined) {
+        const nv = g.attributes.position.count, ni = g.index ? g.index.count : nv;
+        const mv = B.mesh._maxVertexCount ?? B.mesh.maxVertexCount, mi = B.mesh._maxIndexCount ?? B.mesh.maxIndexCount;
+        if (B.verts + nv > mv || B.idx + ni > mi) B.mesh.setGeometrySize(Math.max(mv * 2, B.verts + nv), Math.max(mi * 2, B.idx + ni));
+        try { gid = B.mesh.addGeometry(g); } catch (e) { return; }
+        B.geos.set(g, gid); B.verts += nv; B.idx += ni;
+      }
+      if (B.mesh.instanceCount + 1 > B.mesh.maxInstanceCount) B.mesh.setInstanceCount(B.mesh.maxInstanceCount * 2);
+      const id = B.mesh.addInstance(gid);
+      p.castShadow = false; // the batch casts for it now
+      this.byProxy.set(p, { p, B, id, m: new Float32Array(16).fill(NaN), vis: null }); this.stats.adopted++;
+    });
+    this.stats.slots = this.byProxy.size;
+  }
+  release(root) {
+    if (!root) return;
+    root.traverse(p => { const e = this.byProxy.get(p); if (!e) return; e.B.mesh.deleteInstance(e.id); this.byProxy.delete(p); p.castShadow = true; });
+    this.stats.slots = this.byProxy.size;
+  }
+  // after the scene's world matrices are up to date (just before rendering)
+  tick() {
+    const S = this.scene;
+    for (const e of this.byProxy.values()) {
+      let o = e.p, vis = true; while (o && o !== S) { if (!o.visible) vis = false; o = o.parent; }
+      if (o !== S) { this.release(e.p); continue; } // fell out of the scene some other way
+      if (vis !== e.vis) { e.B.mesh.setVisibleAt(e.id, vis); e.vis = vis; }
+      if (!vis) continue;
+      const w = e.p.matrixWorld.elements; let same = true;
+      for (let i = 0; i < 16; i++) if (w[i] !== e.m[i]) { same = false; break; }
+      if (!same) { e.m.set(w); e.B.mesh.setMatrixAt(e.id, e.p.matrixWorld); }
+    }
+  }
+  dispose() {
+    this.scene.removeEventListener('childadded', this._add); this.scene.removeEventListener('childremoved', this._rem);
+    for (const B of this.batches.values()) { this.scene.remove(B.mesh); B.mesh.dispose(); B.mesh.material.dispose(); }
+    this.batches.clear(); this.byProxy.clear();
   }
 }

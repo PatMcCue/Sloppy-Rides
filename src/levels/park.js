@@ -1014,7 +1014,6 @@ export const park = {
     g.spawns = [{ pos: V(-24, 0, -58), yaw: Math.PI / 2 }, { pos: V(24, 0, -60), yaw: -Math.PI / 2 }, { pos: V(36, 0, -16), yaw: -Math.PI / 2 }, { pos: V(-36, 0, -16), yaw: Math.PI / 2 },
       { pos: V(-36, 0, 46), yaw: Math.PI }, { pos: V(36, 0, 36), yaw: Math.PI }, { pos: V(74, 0, 40), yaw: Math.PI }, { pos: V(-62, 0, 66), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, 12) }, { kind: 'oil', pos: V(PG.x, 0, PG.z) }, { kind: 'oil', pos: V(74, 0, -62) }, { kind: 'oil', pos: V(-60, 0, 60) },
       { kind: 'ammo', pos: V(BB.x, 0, BB.z) }, { kind: 'ammo', pos: V(-66, 0, 24) }, { kind: 'ammo', pos: V(36, 0, 48) }, { kind: 'ammo', pos: V(-4, 0, -60) }, { kind: 'ammo', pos: V(88, 0, -24) }];
     for (const s of [...g.spawns, ...g.pickupSpots]) taken.push([s.pos.x, s.pos.z, 4]);

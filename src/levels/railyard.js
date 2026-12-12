@@ -415,7 +415,6 @@ export const railyard = {
     g.spawn = { pos: V(-5, 1.4, 30), yaw: Math.PI / 2 };
     g.spawns = [{ pos: V(-5, 0, 30), yaw: Math.PI / 2 }, { pos: V(42, 0, 30), yaw: -Math.PI / 2 }, { pos: V(10, 0, 8), yaw: Math.PI }, { pos: V(-30, 0, 62), yaw: Math.PI },
       { pos: V(30, 0, 62), yaw: Math.PI }, { pos: V(-80, 0, 2), yaw: Math.PI / 2 }, { pos: V(84, 0, -12), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -42), yaw: Math.PI / 2 }];
-    g.spawnOrder = [0, 6, 3, 7];
     g.pickupSpots = [{ kind: 'oil', pos: V(15, 0, 31) }, { kind: 'oil', pos: V(-75, 0, 8) }, { kind: 'oil', pos: V(60, 0, -14) }, { kind: 'oil', pos: V(0, 0, 64) },
       { kind: 'ammo', pos: V(-18, 0, 22) }, { kind: 'ammo', pos: V(34, 0, 57) }, { kind: 'ammo', pos: V(72, 0, 46) }, { kind: 'ammo', pos: V(-20, 0, -42) }, { kind: 'ammo', pos: V(0, 0, -14) }];
 

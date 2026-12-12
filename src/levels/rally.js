@@ -187,7 +187,6 @@ export const rally = {
     // spawns and pickups follow the course
     g.spawns = [.035, .14, .27, .4, .52, .64, .77, .9].map(t => { const p = at(t), d = tangent(t); return { pos: p, yaw: Math.atan2(d.x, d.z) }; });
     g.spawn = { pos: g.spawns[0].pos.clone().setY(2), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 4, 2, 6];
     const pk = (kind, x, z) => ({ kind, pos: V(x, g.heightAt(x, z), z) });
     g.pickupSpots = [pk('oil', PICNIC.x + 6, PICNIC.z), pk('oil', FARM.x - 12, FARM.z - 4), pk('oil', at(.47).x, at(.47).z), pk('oil', at(.95).x, at(.95).z),
       pk('ammo', at(.2).x, at(.2).z), pk('ammo', at(.62).x, at(.62).z), pk('ammo', -20, -20), pk('ammo', 50, -20), pk('ammo', -90, 70)];

@@ -310,7 +310,6 @@ export const pier = {
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },
       { pos: V(0, 0, -40), yaw: 0 }, { pos: V(85, 0, -40), yaw: Math.PI }, { pos: V(-90, 0, -40), yaw: 0 }, { pos: V(0, 0, 45), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, 78) }, { kind: 'oil', pos: V(-50, 0, -60) }, { kind: 'oil', pos: V(80, 0, -20) }, { kind: 'oil', pos: V(-80, 0, 15) },
       { kind: 'ammo', pos: V(42, .22, -58 + 4) }, { kind: 'ammo', pos: V(80, 0, 15) }, { kind: 'ammo', pos: V(4, 0, -56) }, { kind: 'ammo', pos: V(0, 0, 55) }, { kind: 'ammo', pos: V(-24, 0, -20) }];
     fireboat(g, { shore: SHORE, waterY: WATER_Y, onDeck: onPier });

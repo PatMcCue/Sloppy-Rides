@@ -15,7 +15,7 @@ import { topple } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 // the floor: a rounded rectangle, A x B half-size with corners of radius R. Everything else is laid out from it.
-const A = 60, B = 36, R = 15, ROOF = 50;
+const A = 72, B = 44, R = 16, ROOF = 50; // floor half-length/half-width, corner radius (widened 2026-12-12: Pat found the old 120x72 floor cramped)
 const GOLD = '#ffd84a';
 
 // One lap of the outline: [x, z, nx, nz, u] every `step` metres (u = metres along the lap). Offsetting a point by d
@@ -123,7 +123,7 @@ function crowd(g, pts) {
   const SHIRT = ['#d84a3a', '#2f6fb0', '#3a8a4a', '#e8b83a', '#7a4ab0', '#f2f0ea', '#222428', '#e87aa8', '#2bb3a8', '#ff8a2a', '#c8202a', '#1f3f7a', '#5a8a2a', '#f2f2f2', '#8a6a4a'];
   const SKIN = ['#f2d0b6', '#e2b08a', '#c88a5e', '#a4683e', '#7a4a2a', '#5a341e', '#f6dcc8', '#b87a52'], PANTS = ['#2a3a5a', '#1e1e22', '#6a5a44', '#3a4a3a', '#4a5a7a', '#2a2a2a'];
   const HAIR = ['#1a1210', '#3a2418', '#6a4424', '#a8743a', '#d8b46a', '#8a8a8a', '#e8e4dc', '#b8442a', '#c41a1a', '#1f4a8a', '#e8b83a'];
-  const fill = shapeQ.name === 'low' ? .28 : shapeQ.name === 'medium' ? .42 : .55, seats = [];
+  const fill = (shapeQ.name === 'low' ? .28 : shapeQ.name === 'medium' ? .42 : .55) * 358 / pts.total, seats = []; // same head count as the old, smaller bowl
   for (const r of ROWS) for (let i = 0; i < pts.length; i++) {
     if (i % AISLE === 0) continue; const p = pts[i], q = pts[(i + 1) % pts.length];
     const busy = fill * (r.deck ? .82 : 1) * (Math.abs(p[2]) > .9 || Math.abs(p[3]) > .9 ? 1 : .85); // corners and the upper deck sell last
@@ -359,11 +359,11 @@ function nearestPyro(g, at) { if (!at) return Math.floor(Math.random() * g.pyros
 
 export const stadium = {
   id: 'stadium', name: 'The Tater Dome', place: 'Indoor arena', surface: 'dirt', song: 'stadium', grain: .5,
-  puddles: { n: 7, rects: [[-48, -28, 48, 28]], size: [2, 3.5] },
+  puddles: { n: 8, rects: [[-58, -34, 58, 34]], size: [2, 3.5] },
   blurb: 'Monster Mash Sunday at the county arena. Jump the bus row, fly the tabletops, crush the car line, dodge the pyro and make eight thousand fans scream. Get totaled and the Dome Safety Crew runs out to hose you down. Try not to run them over.',
   mudPits(g) { // Monster Mash Sunday's mud bog between the bus jump and the east tabletop, and a smaller hole the water truck overdid on the west side
-    const a = findMudSpot(g, [[23, -11], [23, 11], [-23, -11]], 7, 4.6, 3); if (a) mudPit(g, a[0], a[1], 7, 4.6, 0);
-    const b = findMudSpot(g, [[-23, 11], [-23, -11], [23, 11]], 5, 3.6, 3); if (b) mudPit(g, b[0], b[1], 5, 3.6);
+    const a = findMudSpot(g, [[28, -14], [28, 14], [-28, -14]], 7, 4.6, 3); if (a) mudPit(g, a[0], a[1], 7, 4.6, 0);
+    const b = findMudSpot(g, [[-28, 14], [-28, -14], [28, 14]], 5, 3.6, 3); if (b) mudPit(g, b[0], b[1], 5, 3.6);
   },
   build(g) {
     const S = g.S; g.noBake = g.noBake || [];
@@ -375,7 +375,7 @@ export const stadium = {
 
     // ---------- the floor: hauled-in dirt, packed, rutted, with a few mud holes ----------
     const dirt = paint(256, 256, (c, w, h) => { c.fillStyle = '#6a4a30'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#7a5636', '#5a3e28', '#84603e', '#4e3622', '#8a6a4a'], 2.5); for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(40,26,16,.25)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(4, 14), rnd(2, 6), rnd(0, 3), 0, 7); c.fill(); } });
-    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(24, 16);
+    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(29, 20);
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * A + 6, 2 * B + 6), toon('#fff', { map: dirt })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; g.add(fl);
     wear(g, 2 * A, 2 * B, { dark: '#2a1a10', light: '#a8845a', patches: 90, tracks: 70, stains: 14, strength: 1.6 }); // donuts, ruts, the morning practice laps
 
@@ -440,13 +440,13 @@ export const stadium = {
     // light banks: rows of hot white cans either side, and a ring of them over the floor
     const can = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6e0').multiplyScalar(6), fog: false }); can.userData.noBake = true;
     const cans = new THREE.InstancedMesh(new Cyl(.35, .45, .5, 10), can, 120); let ci = 0;
-    for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; M.compose(V(Math.cos(a) * 44, ROOF - 5, Math.sin(a) * 26), new THREE.Quaternion(), V(1, 1, 1)); cans.setMatrixAt(ci++, M); }
-    for (const x of [-30, -10, 10, 30]) for (const z of [-30, 30]) for (let k = 0; k < 6; k++) { M.compose(V(x + (k % 3) * 1.1, ROOF - 4.5, z + Math.floor(k / 3) * 1.1), new THREE.Quaternion(), V(1, 1, 1)); cans.setMatrixAt(ci++, M); }
+    for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; M.compose(V(Math.cos(a) * 53, ROOF - 5, Math.sin(a) * 32), new THREE.Quaternion(), V(1, 1, 1)); cans.setMatrixAt(ci++, M); }
+    for (const x of [-36, -12, 12, 36]) for (const z of [-37, 37]) for (let k = 0; k < 6; k++) { M.compose(V(x + (k % 3) * 1.1, ROOF - 4.5, z + Math.floor(k / 3) * 1.1), new THREE.Quaternion(), V(1, 1, 1)); cans.setMatrixAt(ci++, M); }
     cans.count = ci; g.add(cans); g.noBake.push(cans);
     // banners: the Dome's hall of flame
     const BAN = [['1987', 'COUNTY DEMO DERBY CHAMPS', '#1f3f7a'], ['HALL OF FLAME', 'GRAVY TRAIN · 3X CHAMPION', '#8a5a24'], ['RETIRED', 'BIG DILL\'S FIRST BODY · RIP', '#2a6a2a'], ['1994', 'LONGEST FIRE · 41 MIN', '#c41a1a'], ['RECORD', 'MOST BUSES JUMPED: 11', '#5a2a7a'], ['NO SMOKING', '(EXCEPT THE TRUCKS)', '#222']];
     BAN.forEach(([a, b, col], i) => { const t = paint(256, 384, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.beginPath(); c.moveTo(0, h); c.lineTo(w / 2, h * .86); c.lineTo(w, h); c.fillStyle = '#07060a'; c.fill(); words(c, a, w / 2, h * .3, a.length > 6 ? 30 : 56, GOLD); c.font = '700 20px Rubik'; c.fillStyle = '#fff'; c.textAlign = 'center'; const wds = b.split(' · '); wds.forEach((s, j) => c.fillText(s, w / 2, h * .55 + j * 26)); c.strokeStyle = GOLD; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h * .8); });
-      const x = -A + 15 + i * 18, z = (i % 2 ? -1 : 1) * (B + 8), m = PO(new THREE.Mesh(new THREE.PlaneGeometry(4, 6), toon('#fff', { map: t, side: THREE.DoubleSide })), x, ROOF - 9, z); g.add(m); });
+      const x = -A + 15 + i * 21.5, z = (i % 2 ? -1 : 1) * (B + 8), m = PO(new THREE.Mesh(new THREE.PlaneGeometry(4, 6), toon('#fff', { map: t, side: THREE.DoubleSide })), x, ROOF - 9, z); g.add(m); });
     // the scoreboard
     const jb = this.jumbo = makeJumbo(g);
     void jb;
@@ -455,7 +455,7 @@ export const stadium = {
     const beamT = paint(16, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,.9)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
     const poolT = paint(128, 128, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.6, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
     g.beams = ['#ff4fa3', '#4ad8ff', '#ffd84a', '#7aff8a'].map((col, k) => {
-      const src = V(Math.cos(k * 1.57 + .7) * 40, ROOF - 5, Math.sin(k * 1.57 + .7) * 24);
+      const src = V(Math.cos(k * 1.57 + .7) * 48, ROOF - 5, Math.sin(k * 1.57 + .7) * 29);
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(3.2, .5, 1, 18, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({ map: beamT, color: col, transparent: true, opacity: .12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: poolT, color: col, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
       cone.position.copy(src); g.add(cone, pool); g.noBake.push(cone, pool); cone.renderOrder = 3;
@@ -472,31 +472,31 @@ export const stadium = {
     g.solid(null, [[7, .1, 5.2]], { pos: V(0, 2.42, 0), quat: new THREE.Quaternion() }); // a smooth top over the crushed roofs so landings aren't a cheese grater
     // two dirt tabletops at the ends, jumped the long way
     for (const sx of [-1, 1]) {
-      const x = sx * 38; block(g, 10, 2.2, 10, [dirtSide, dirtSide, dirtM, dirtSide, dirtSide, dirtSide], x, 0, 0, 0, { outline: .03 });
+      const x = sx * 46; block(g, 10, 2.2, 10, [dirtSide, dirtSide, dirtM, dirtSide, dirtSide, dirtSide], x, 0, 0, 0, { outline: .03 });
       rampAt(g, x, 0, -10, 0, 10, 10, 2.2, dirtM, { sides: dirtSide }); rampAt(g, x, 0, 10, Math.PI, 10, 10, 2.2, dirtM, { sides: dirtSide });
       for (const sz of [-1, 1]) { const fl2 = new THREE.Group(); fl2.position.set(x + 5, 2.2, sz * 5); fl2.add(PO(new THREE.Mesh(new Cyl(.04, .04, 2, 6), toon('#ddd')), 0, 1, 0)); const ft = paint(64, 48, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(i * 8, j * 8, 8, 8); } }); fl2.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(.8, .6), toon('#fff', { map: ft, side: THREE.DoubleSide })), .4, 1.7, 0)); g.add(fl2); }
     }
     // whoops: a set of dirt rollers down the south straight
-    for (let k = 0; k < 6; k++) { const x = -20 + k * 8; rampAt(g, x - 1.5, 0, 26, Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); rampAt(g, x + 1.5, 0, 26, -Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); }
+    for (let k = 0; k < 6; k++) { const x = -20 + k * 8; rampAt(g, x - 1.5, 0, 32, Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); rampAt(g, x + 1.5, 0, 32, -Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); }
     // the car crush: six junkers nose to tail across the north straight, a little dirt kicker each side
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8', '#7a4ab0'];
-    for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -26, rnd(-.04, .04), pick(cols));
-    rampAt(g, -9.5, 0, -26, Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide }); rampAt(g, 9.5, 0, -26, -Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide });
+    for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols));
+    rampAt(g, -9.5, 0, -32, Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide }); rampAt(g, 9.5, 0, -32, -Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide });
 
     // ---------- barrels: pyramids by the bus ramps, a slalom on each straight ----------
     const pyramid = (x, z) => { let k = 0; for (const [n, y] of [[3, 0], [2, 1.2], [1, 2.4]]) for (let i = 0; i < n; i++) { const d = P.oilDrum(g, x + (i - (n - 1) / 2) * .9, z, { kind: ['fuel', 'oil', 'water'][k++ % 3] }); d.body.position.y += y; d.obj.position.y += y; } };
-    pyramid(-20, -9); pyramid(20, 9); pyramid(-20, 9); pyramid(20, -9);
-    for (let k = 0; k < 5; k++) { P.oilDrum(g, 18 + k * 6, -31, { kind: k % 2 ? 'water' : 'fuel' }); P.oilDrum(g, -18 - k * 6, 31, { kind: k % 2 ? 'water' : 'oil' }); }
-    for (let k = 0; k < 4; k++) { P.tireStack(g, -52 + k * 1.3, -6, 3); P.tireStack(g, 52 - k * 1.3, 6, 3); }
+    pyramid(-24, -11); pyramid(24, 11); pyramid(-24, 11); pyramid(24, -11);
+    for (let k = 0; k < 5; k++) { P.oilDrum(g, 22 + k * 7, -38, { kind: k % 2 ? 'water' : 'fuel' }); P.oilDrum(g, -22 - k * 7, 38, { kind: k % 2 ? 'water' : 'oil' }); }
+    for (let k = 0; k < 4; k++) { P.tireStack(g, -63 + k * 1.3, -7, 3); P.tireStack(g, 63 - k * 1.3, 7, 3); }
 
     // ---------- the pits: two real monster trucks on display, their tents and tools ----------
-    monster(g, -51, 15, Math.PI * .62, 'dill'); pitTent(g, -52, 25, .3, '#3a8a2a', 'TEAM BIG DILL');
-    monster(g, 51, -15, -Math.PI * .38, 'gravy'); pitTent(g, 52, -25, .3, '#8a5a24', 'GRAVY TRAIN RACING');
-    for (const [x, z] of [[-46, 9], [-45, 13], [-45, 17], [46, -9], [45, -13], [45, -17]]) P.cone(g, x, z);
+    monster(g, -61, 18, Math.PI * .62, 'dill'); pitTent(g, -62, 31, .3, '#3a8a2a', 'TEAM BIG DILL');
+    monster(g, 61, -18, -Math.PI * .38, 'gravy'); pitTent(g, 62, -31, .3, '#8a5a24', 'GRAVY TRAIN RACING');
+    for (const [x, z] of [[-55, 11], [-54, 16], [-54, 21], [55, -11], [54, -16], [54, -21]]) P.cone(g, x, z);
 
     // ---------- pyro: eight flame cannons on the wall cap ----------
     g.pyros = []; const pyroM = toon('#2a2a30');
-    for (const [x, z] of [[-30, -B], [0, -B], [30, -B], [-30, B], [0, B], [30, B], [-A, 0], [A, 0]]) { const n = V(Math.sign(x) * (Math.abs(x) === A ? 1 : 0), 0, Math.sign(z)); const px = x + n.x * .3, pz = z + n.z * .3;
+    for (const [x, z] of [[-36, -B], [0, -B], [36, -B], [-36, B], [0, B], [36, B], [-A, 0], [A, 0]]) { const n = V(Math.sign(x) * (Math.abs(x) === A ? 1 : 0), 0, Math.sign(z)); const px = x + n.x * .3, pz = z + n.z * .3;
       g.add(PO(new THREE.Mesh(new Cyl(.35, .45, .8, 12), pyroM), px, 1.9, pz)); g.add(PO(new THREE.Mesh(new Cyl(.22, .22, .1, 12), toon('#ff6a1a')), px, 2.32, pz)); g.pyros.push(V(px, 2.4, pz)); }
 
     floorCannons(g);
@@ -504,13 +504,12 @@ export const stadium = {
     setupCrew(g);
     hypeSystem(g, fans);
 
-    g.spawns = [{ pos: V(0, 0, -15), yaw: Math.PI }, { pos: V(0, 0, 15), yaw: 0 }, { pos: V(-26, 0, -18), yaw: 2.2 }, { pos: V(26, 0, 18), yaw: -1 },
-      { pos: V(-26, 0, 20), yaw: .9 }, { pos: V(26, 0, -20), yaw: -2.2 }, { pos: V(-50, 0, 0), yaw: Math.PI / 2 }, { pos: V(50, 0, 0), yaw: -Math.PI / 2 }];
+    g.spawns = [{ pos: V(0, 0, -19) }, { pos: V(0, 0, 19) }, { pos: V(-31, 0, -22) }, { pos: V(31, 0, 22) }, { pos: V(-31, 0, 24) }, { pos: V(31, 0, -24) }, { pos: V(-62, 0, 0) }, { pos: V(62, 0, 0) },
+      { pos: V(-38, 0, -36) }, { pos: V(38, 0, 36) }];
     for (const s of g.spawns) s.yaw = Math.atan2(-s.pos.x, -s.pos.z);
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
-    g.pickupSpots = [{ kind: 'oil', pos: V(0, 2.6, 0) }, { kind: 'oil', pos: V(-38, 2.2, 0) }, { kind: 'oil', pos: V(38, 2.2, 0) }, { kind: 'oil', pos: V(0, 0, 31) },
-      { kind: 'ammo', pos: V(-30, 0, 0) }, { kind: 'ammo', pos: V(30, 0, 0) }, { kind: 'ammo', pos: V(0, 0, -19) }, { kind: 'ammo', pos: V(-46, 0, -24) }, { kind: 'ammo', pos: V(46, 0, 24) }, { kind: 'ammo', pos: V(0, 0, 19) }];
+    g.pickupSpots = [{ kind: 'oil', pos: V(0, 2.6, 0) }, { kind: 'oil', pos: V(-46, 2.2, 0) }, { kind: 'oil', pos: V(46, 2.2, 0) }, { kind: 'oil', pos: V(0, 0, 39) },
+      { kind: 'ammo', pos: V(-36, 0, 0) }, { kind: 'ammo', pos: V(36, 0, 0) }, { kind: 'ammo', pos: V(0, 0, -23) }, { kind: 'ammo', pos: V(-55, 0, -29) }, { kind: 'ammo', pos: V(55, 0, 29) }, { kind: 'ammo', pos: V(0, 0, 23) }];
   },
 
   onWreck(g, truck, f, killer) {
@@ -560,7 +559,7 @@ export const stadium = {
     // ----- beams sweep the floor, then snap to whatever just happened -----
     if (H.focus) { H.focus.t -= dt; if (H.focus.t <= 0) H.focus = null; }
     for (const b of g.beams) {
-      const tgt = H.focus ? H.focus.p.clone().add(V(Math.sin(g.time * 3 + b.ph) * 2, 0, Math.cos(g.time * 3 + b.ph) * 2)) : V(Math.sin(g.time * .23 + b.ph) * 42, 0, Math.sin(g.time * .31 + b.ph * 2) * 24);
+      const tgt = H.focus ? H.focus.p.clone().add(V(Math.sin(g.time * 3 + b.ph) * 2, 0, Math.cos(g.time * 3 + b.ph) * 2)) : V(Math.sin(g.time * .23 + b.ph) * 50, 0, Math.sin(g.time * .31 + b.ph * 2) * 29);
       b.aim.lerp(tgt.setY(0), Math.min(1, dt * (H.focus ? 4 : 1)));
       const d = b.aim.clone().sub(b.src), L = d.length(); b.cone.quaternion.setFromUnitVectors(V(0, -1, 0), d.clone().normalize()); b.cone.scale.set(1, L, 1); b.pool.position.set(b.aim.x, .06, b.aim.z);
       b.cone.material.opacity = .08 + H.show * .08;
@@ -579,7 +578,7 @@ export const stadium = {
 // once. Each cannon blinks its lamp and hisses a pilot flame for a beat before it goes, so you can see it coming;
 // drive through the column anyway and you get scorched, popped up and shoved back onto the floor (and the crowd loves it).
 // Cheap: three instanced meshes, pooled particles, one pooled flash light per burst, no new lights.
-const CX = [-40, -14, 14, 40], CZ = B - 2.2, ARM = 1.1, BURN = 1.0;
+const CX = [-48, -17, 17, 48], CZ = B - 2.2, ARM = 1.1, BURN = 1.0;
 function floorCannons(g) {
   const pts = []; for (const sz of [-1, 1]) for (const x of CX) pts.push(V(x, 0, sz * CZ));
   const hazard = paint(128, 64, (c, w, h) => { c.fillStyle = '#e8b81a'; c.fillRect(0, 0, w, h); c.fillStyle = '#16141a'; for (let x = -h; x < w + h; x += 24) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 12, h); c.lineTo(x + 12 + h, 0); c.lineTo(x + h, 0); c.fill(); } grime(c, w, h, 160, .3); });

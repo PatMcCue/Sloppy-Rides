@@ -98,21 +98,21 @@ function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.w
 // swimsuits and towels drying on clotheslines between cabins, lantern posts down the main path from the dock,
 // camp chairs round the council ring and coolers on the beach. All of it gives way to a truck.
 function summerCamp(g) {
-  const { CABINS, MESS, GOATS, shoreZ } = CAMP_L;
+  const { CABINS, MESS, GOATS, COUNCIL, shoreZ } = CAMP_L;
   for (const [, x, z, yaw] of CABINS) {
     const s = Math.sin(yaw), c = Math.cos(yaw); // the cabin's front faces (s, c)
     D.woodBarrel(g, x + c * 5.4 - s * 2.6, z - s * 5.4 - c * 2.6, 'water');
     clumps(g, x - s * 5, z - c * 5, 1, 4, 3, 'green'); // out back, where nobody mows
   }
-  D.bearBox(g, -52, -2, .3); D.bearBox(g, 50, -22, -.4); D.bearBox(g, -70, -30, 1.2);
-  D.clothesline(g, -48, -22, -56, -28); D.clothesline(g, 54, -16, 64, -18); D.clothesline(g, GOATS.x - 9, GOATS.z + 2, GOATS.x - 9, GOATS.z - 7);
-  for (const [x, z] of [[-3.5, 22], [3.5, 22], [-3.5, 10], [3.5, 10], [-14, 4], [14, 4]]) D.lanternPost(g, x, z);
-  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .9; D.campChair(g, -30 + Math.cos(a) * 6.6, 18 + Math.sin(a) * 6.6, Math.atan2(Math.cos(a), Math.sin(a)) + Math.PI); }
+  D.bearBox(g, -62.4, -2.7, .3); D.bearBox(g, 60, -30.8, -.4); D.bearBox(g, -84, -40.6, 1.2);
+  D.clothesline(g, -57.6, -30.8, -67.2, -38.2); D.clothesline(g, 64.8, -23.5, 76.8, -26); D.clothesline(g, GOATS.x - 9, GOATS.z + 2, GOATS.x - 9, GOATS.z - 7);
+  for (const [x, z] of [[-4.2, 22], [4.2, 22], [-4.2, 10], [4.2, 10], [-16.8, 4], [16.8, 4]]) D.lanternPost(g, x, z);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .9; D.campChair(g, COUNCIL.x + Math.cos(a) * 6.6, COUNCIL.z + Math.sin(a) * 6.6, Math.atan2(Math.cos(a), Math.sin(a)) + Math.PI); }
   for (const x of [44, 52]) D.cooler(g, x, shoreZ(x) - 4.5, rnd(0, 3));
   // huckleberry bushes along the lanes and round the edges of camp
-  hedge(g, -86, -50, -86, 0, 4, 'green', 1.1, [[-88, -12]], 5); hedge(g, 92, -48, 92, 4, 4, 'green', 1.1);
+  hedge(g, -103.2, -65, -103.2, 0, 4, 'green', 1.1, [[-105.6, -18.6]], 5); hedge(g, 110.4, -62.6, 110.4, 4, 4, 'green', 1.1);
   clumps(g, MESS.x - 18, MESS.z - 12, 2, 6, 5, 'green'); clumps(g, MESS.x + 18, MESS.z - 12, 2, 6, 5, 'green');
-  clumps(g, -10, -60, 3, 9, 6, 'autumn'); clumps(g, 50, -70, 3, 9, 6, 'green'); clumps(g, -66, 4, 2, 6, 4, 'green');
+  clumps(g, -12, -77.2, 3, 9, 6, 'autumn'); clumps(g, 60, -89.4, 3, 9, 6, 'green'); clumps(g, -79.2, 4, 2, 6, 4, 'green');
 }
 
 const DRESS = {

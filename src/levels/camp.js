@@ -1,7 +1,7 @@
 // TALL TALE LODGE: a kids' sleepaway camp on Salmon Lake, Montana, on a summer evening.
 // Log cabins (Bear, Wildcat, Coyote... and Goat's Nest down by the swim beach), the mess hall, two fire pits,
 // a swim area roped off with buoys, aluminium canoes and kayaks on the shore, the dock with the camp pontoon
-// tied up, a lily-pad cove, and the mountain behind camp with the white cross on top that every camper hikes to.
+// tied up, a lily-pad cove, and the mountain behind camp with the Big One (a giant white trout) on top that every camper hikes to.
 // Drives easier than a real camp: wide lanes, gentle ground. The lake: wade the shallows (spray, drag, lily
 // pads shoved aside), but get out past your depth and the water drags you down and the lifeguard blows the whistle.
 import * as THREE from 'three';
@@ -28,18 +28,20 @@ const COVE = { x: -74, w: 15 }; // the lily-pad cove bites into the shore west o
 export const shoreZ = x => 30 + 4 * Math.sin(x * .035 + .7) + 2.5 * Math.sin(x * .09 + 2) - 24 * Math.exp(-(((x - COVE.x) / COVE.w) ** 2));
 export const SWIM = { x0: 34, x1: 58, z1: 50 }, DOCK = { x: 0, z0: 30, z1: 62 };
 const SUMMIT = { x: -20, z: -330 }; // far enough back that it sits in the frame from camp, not straight overhead
-export const MESS = { x: 0, z: -14 }, COURT = { x: -40, z: -60 }, ARCHERY = { x: 68, z: -58 }, VESPERS = { x: 24, z: -50 }, COUNCIL = { x: -30, z: 18 };
+// Laid out with room to drive (Pat, 2026-12-12: the camp felt cramped): the mess hall sits back off a wide lawn, cabins
+// and the court spread out toward the woods, and the trees thin out.
+export const MESS = { x: 0, z: -21 }, COURT = { x: -48, z: -77.2 }, ARCHERY = { x: 81.6, z: -74.8 }, SUNDOWN = { x: 28.8, z: -65 }, COUNCIL = { x: -36, z: 18 };
 export const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, colour of the trim
-  ['BEAR', -40, -8, Math.PI / 2 - .2, 'LIGHTS OUT 9:30 · WE MEAN IT', '#c4161c'],
-  ['WILDCAT', -64, -18, Math.PI / 2, 'NO FOOD IN CABINS (LOOKING AT YOU, TYLER)', '#e8a020'],
-  ['COYOTE', -46, -36, Math.PI / 2 + .3, 'HOWL QUIETLY', '#2f6fb0'],
-  ['MARMOT', -80, -42, Math.PI / 3, 'WHISTLE IF YOU NEED US', '#5a8a3a'],
-  ['ELK', 40, -10, -Math.PI / 2 + .2, 'BUGLE PRACTICE CANCELLED', '#7a3a8a'],
-  ['OSPREY', 72, -6, -Math.PI / 2, 'SHOES OFF · FISH OUTSIDE', '#1c6a7a'],
-  ['WOLVERINE', 84, -32, -Math.PI / 2 - .3, 'CABIN OF THE WEEK (WEEK 2)', '#3a3a40'],
+  ['BEAR', -48, -12.7, Math.PI / 2 - .2, 'LIGHTS OUT 9:30 · WE MEAN IT', '#c4161c'],
+  ['WILDCAT', -76.8, -26, Math.PI / 2, 'NO FOOD IN CABINS (LOOKING AT YOU, TYLER)', '#e8a020'],
+  ['COYOTE', -55.2, -47.9, Math.PI / 2 + .3, 'HOWL QUIETLY', '#2f6fb0'],
+  ['MARMOT', -96, -55.2, Math.PI / 3, 'WHISTLE IF YOU NEED US', '#5a8a3a'],
+  ['ELK', 48, -15.9, -Math.PI / 2 + .2, 'BUGLE PRACTICE CANCELLED', '#7a3a8a'],
+  ['OSPREY', 86.4, -9.3, -Math.PI / 2, 'SHOES OFF · FISH OUTSIDE', '#1c6a7a'],
+  ['WOLVERINE', 100.8, -43, -Math.PI / 2 - .3, 'CABIN OF THE WEEK (WEEK 2)', '#3a3a40'],
 ];
 export const GOATS = { x: 63, z: 15, yaw: Math.PI + .25 }; // Goat's Nest: up on the knoll over the swim beach, porch facing the water
-const FLATS = [[MESS.x, MESS.z, 22], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [VESPERS.x, VESPERS.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 8],
+const FLATS = [[MESS.x, MESS.z, 22], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [SUNDOWN.x, SUNDOWN.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 8],
   ...CABINS.map(c => [c[1], c[2], 7.5])];
 
 function bedH(x, z, d) { // the lake floor, d metres out from the shore
@@ -54,8 +56,8 @@ function baseH(x, z) {
   const d = z - shoreZ(x); let h;
   if (d > 0) h = bedH(x, z, d);
   else { const L = -d; h = WY + .3 + Math.min(L, 4) * .06 + Math.min(Math.max(L - 4, 0), 30) * .035 + .45 * Math.sin(x * .045 + 1) * Math.sin(z * .05 + .3) * smooth(4, 14, L);
-    h += Math.min(28, Math.max(0, Math.abs(x) - 98) ** 2 * .012) * smooth(2, 30, L); } // wooded hills either side, easing down to the shore
-  h += Math.min(6, Math.max(0, -62 - z) ** 2 * .012); // a low bench behind camp, a meadow, then...
+    h += Math.min(28, Math.max(0, Math.abs(x) - 118) ** 2 * .012) * smooth(2, 30, L); } // wooded hills either side, easing down to the shore
+  h += Math.min(6, Math.max(0, -82 - z) ** 2 * .012); // a low bench behind camp, a meadow, then...
   const r = Math.hypot((x - SUMMIT.x) * .85, z - SUMMIT.z), k = Math.max(0, 1 - r / 225); // ...and then the mountain
   h += 30 * k ** 1.3 + 56 * k ** 4 + k * (7 * Math.sin(x * .05 + z * .02) + 5 * Math.sin(z * .08 - x * .04)); // low enough to sit in the chase camera's frame
   return h;
@@ -83,7 +85,7 @@ function groundTex() {
       else {
         const n = Math.sin(x * .13) * Math.sin(z * .11) + Math.sin(x * .031 + z * .027) * .8;
         col = mix(MEADOW, DRY, smooth(-.4, 1.2, n) * .45);
-        const edge = Math.max(Math.abs(x) - 86, -z - 66, 0); col = mix(col, NEEDLES, smooth(0, 14, edge) * .8); // forest floor round the edge
+        const edge = Math.max(Math.abs(x) - 104, -z - 86, 0); col = mix(col, NEEDLES, smooth(0, 14, edge) * .8); // forest floor round the edge
         if (h > WY + 8) col = mix(col, MTN, smooth(WY + 8, WY + 30, h)); if (h > WY + 42) col = mix(col, ROCK, smooth(WY + 42, WY + 62, h) * .85); // bare rock up top
         const beach = Math.exp(-(((x - 50) / 22) ** 4)) * smooth(-9, -3, d); col = mix(col, SAND, Math.max(beach, smooth(-2.2, -.4, d) * .85));
       }
@@ -100,18 +102,18 @@ function groundTex() {
         c.strokeStyle = col; c.lineWidth = lw2 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
       }
     };
-    path([[0, 33], [0, 20], [0, -5]], 5); // dock, arch, lawn, mess hall steps
-    path([[0, 8], [-18, 6], [-34, 0], [-40, -8], [-52, -14], [-64, -18], [-58, -30], [-46, -36], [-60, -44], [-80, -42]]);
-    path([[0, 8], [20, 6], [34, -4], [40, -10], [56, -8], [72, -6], [80, -20], [84, -32]]);
-    path([[20, 6], [36, 18], [50, 22], [63, 15]]); // down to the beach and Goat's Nest
-    path([[-18, 6], [-30, 18]]); path([[0, -24], [10, -40], [VESPERS.x, VESPERS.z], [8, -66], [0, -76], [-6, -100], [8, -130], [-14, -165], [6, -200], [-22, -240], [2, -275], [-26, -305], [SUMMIT.x, SUMMIT.z]], 2.6); // vespers, then the summit trail switchbacks
-    path([[-20, -26], [COURT.x, COURT.z + 6]]); path([[40, -10], [56, -40], [ARCHERY.x, ARCHERY.z + 6]]);
-    // basketball court (painted asphalt) and the vespers clearing
+    path([[0, 33], [0, 20], [0, -13]], 5); // dock, arch, lawn, mess hall steps
+    path([[0, 8], [-21.6, 6], [-40.8, 0], [-48, -12.7], [-62.4, -21.1], [-76.8, -26], [-69.6, -40.6], [-55.2, -47.9], [-72, -57.7], [-96, -55.2]]);
+    path([[0, 8], [24, 6], [40.8, -5.9], [48, -15.9], [67.2, -12.7], [86.4, -9.3], [96, -28.4], [100.8, -43]]);
+    path([[24, 6], [40, 18], [52, 22], [GOATS.x, GOATS.z]]); // down to the beach and Goat's Nest
+    path([[-21.6, 6], [-36, 18]]); path([[0, -31], [12, -52.8], [SUNDOWN.x, SUNDOWN.z], [9.6, -84.5], [0, -96.7], [-6, -100], [8, -130], [-14, -165], [6, -200], [-22, -240], [2, -275], [-26, -305], [SUMMIT.x, SUMMIT.z]], 2.6); // sundown, then the summit trail switchbacks
+    path([[-24, -35.7], [COURT.x, COURT.z + 6]]); path([[48, -15.9], [67.2, -52.8], [ARCHERY.x, ARCHERY.z + 6]]);
+    // basketball court (painted asphalt) and the sundown clearing
     c.save(); c.translate(X(COURT.x), Z(COURT.z)); c.fillStyle = '#4a4a4c'; c.fillRect(-15 * ppm, -8.5 * ppm, 30 * ppm, 17 * ppm); speckle(c, 0, 0, 0, []);
     c.strokeStyle = 'rgba(240,236,220,.85)'; c.lineWidth = .14 * ppm; c.strokeRect(-14 * ppm, -7.5 * ppm, 28 * ppm, 15 * ppm); c.beginPath(); c.moveTo(0, -7.5 * ppm); c.lineTo(0, 7.5 * ppm); c.stroke();
     c.beginPath(); c.arc(0, 0, 1.8 * ppm, 0, 7); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 14 * ppm, 0, 6.7 * ppm, Math.PI / 2, -Math.PI / 2, s > 0); c.stroke(); c.strokeRect(s > 0 ? 8.2 * ppm : -14 * ppm, -2.4 * ppm, 5.8 * ppm, 4.8 * ppm); }
     c.restore();
-    c.fillStyle = 'rgba(150,120,80,.6)'; c.beginPath(); c.arc(X(VESPERS.x), Z(VESPERS.z), 9 * ppm, 0, 7); c.fill();
+    c.fillStyle = 'rgba(150,120,80,.6)'; c.beginPath(); c.arc(X(SUNDOWN.x), Z(SUNDOWN.z), 9 * ppm, 0, 7); c.fill();
     c.fillStyle = 'rgba(140,116,80,.55)'; c.beginPath(); c.arc(X(COUNCIL.x), Z(COUNCIL.z), 8 * ppm, 0, 7); c.fill();
     // the swim beach gets raked lines; the shore elsewhere gets pebbles
     c.strokeStyle = 'rgba(190,168,118,.6)'; c.lineWidth = 1.5; for (let k = 0; k < 40; k++) { const z = 22 + k * .35; c.beginPath(); c.moveTo(X(32), Z(z)); c.lineTo(X(70), Z(z + rnd(-.3, .3))); c.stroke(); }
@@ -410,7 +412,7 @@ function firePit(g, x, z, { benches = 6, r = 4.2, faceYaw = null, name } = {}) {
   const coals = new THREE.Mesh(new THREE.CircleGeometry(.85, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff6a1a' })); coals.position.y = .06; ring.add(coals);
   g.add(shadow(ring));
   g.fires_ = g.fires_ || []; g.fires_.push({ pos: V(x, y + .5, z), coals });
-  // log benches round it (or in rows facing one way, for vespers); they're loose logs, so they roll and burn
+  // log benches round it (or in rows facing one way, at the sundown circle); they're loose logs, so they roll and burn
   onGround(g, () => {
     if (faceYaw == null) for (let k = 0; k < benches; k++) { const a = k / benches * Math.PI * 2 + .3; logBench(g, x + Math.cos(a) * r, z + Math.sin(a) * r, -a); }
     else for (let row = 0; row < 3; row++) for (const s of [-1, 1]) { const off = r + row * 2.2, dx = Math.sin(faceYaw), dz = Math.cos(faceYaw); logBench(g, x - dx * off + dz * s * 2.2, z - dz * off - dx * s * 2.2, faceYaw + Math.PI / 2); }
@@ -492,11 +494,19 @@ function arch(g) {
   for (const s of [-1, 1]) g.add(PO(new THREE.Mesh(new Cyl(.03, .03, 1.2, 4), toon('#2a2a2a')), s * 3.6, y + 5.6, z));
   const antler = toon('#e8dcc0'); for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * .5, y + 6.5, z); a.rotation.z = -s * .5; a.add(PO(new THREE.Mesh(new Cyl(.06, .08, 1.6, 6), antler), 0, .8, 0)); for (let k = 0; k < 3; k++) { const t = PO(new THREE.Mesh(new Cyl(.03, .05, .6, 5), antler), 0, .5 + k * .4, 0); t.rotation.z = s * .9; t.position.x = s * .2; a.add(t); } g.add(a); }
 }
-// the cross on the summit: big enough to read from camp, white so it catches the evening sun
-function summitCross(g) {
+// the Big One on the summit: a giant white-painted trout on a post, the fish every camp story ends with, big enough
+// to read from the beach and white so it catches the evening sun
+function summitFish(g) {
   const { x, z } = SUMMIT, y = g.heightAt(x, z), white = toon('#fffaf0', { emissive: '#6a6458' }), grp = new THREE.Group(); grp.position.set(x, y - 1, z); grp.rotation.y = .3;
-  grp.add(PO(new THREE.Mesh(new Box(1.8, 24, 1.8), white), 0, 12, 0), PO(new THREE.Mesh(new Box(12, 1.8, 1.8), white), 0, 16.5, 0), PO(new THREE.Mesh(new Box(4, 1.2, 4), toon('#8a867c')), 0, .6, 0));
-  [...grp.children].forEach(m => addOutline(m, .06)); g.add(grp);
+  const body = PO(new THREE.Mesh(new Ball(1, 20, 14), white), 0, 19, 0); body.scale.set(7.5, 3, 1.3);
+  const tail = PO(new THREE.Mesh(new Cone(3.2, 4.2, 4).rotateZ(-Math.PI / 2), white), 8.6, 19.4, 0); tail.scale.z = .35; tail.rotation.z = .12;
+  const fin = PO(new THREE.Mesh(new Cone(1.6, 2.6, 4), white), -.8, 22.4, 0); fin.scale.z = .3; fin.rotation.z = .35;
+  const eye = PO(new THREE.Mesh(new Ball(.42, 10, 8), toon('#1c1c1c')), -5.3, 19.7, 0); eye.scale.z = 3.4;
+  const mouth = PO(new THREE.Mesh(new Box(1.6, .22, 2), toon('#3a2a22')), -6.9, 18.5, 0); mouth.rotation.z = -.2;
+  grp.add(PO(new THREE.Mesh(new Box(1.6, 18, 1.6), toon('#8a6a48')), 0, 9, 0), body, tail, fin, eye, mouth);
+  // a cairn at its foot: every camper who makes it up adds a stone
+  for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 2.2 - k * .12; grp.add(PO(new THREE.Mesh(new THREE.DodecahedronGeometry(.7 - k * .03, 0), toon('#9a948a')), Math.cos(a) * r, .4 + k * .22, Math.sin(a) * r)); }
+  [...grp.children].forEach(m => { if (m !== eye && m !== mouth) addOutline(m, .06); }); g.add(grp);
   // the old fire lookout just below the summit
   const lk = new THREE.Group(); lk.position.set(x + 14, g.heightAt(x + 14, z + 8) - .5, z + 8); const wd = toon('#8a6a48');
   for (const [px, pz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) lk.add(PO(new THREE.Mesh(new Box(.25, 7, .25), wd), px, 3.5, pz));
@@ -517,10 +527,10 @@ function loons(g) {
 
 export const camp = {
   id: 'camp', name: 'Tall Tale Lodge', place: 'Summer camp', surface: 'dirt', song: 'rally', bloom: 1.1, grain: .5,
-  blurb: 'A sleepaway camp on a Montana lake at the end of a summer day. Log cabins, the mess hall, two fire pits, canoes on the beach and the pontoon at the dock, lily pads in the cove, and the mountain with the cross on top. Wade the shallows if you like. Past the buoys, the lake wins.',
+  blurb: 'A sleepaway camp on a Montana lake at the end of a summer day. Log cabins, the mess hall, two fire pits, canoes on the beach and the pontoon at the dock, lily pads in the cove, and the mountain with the Big One, a giant white trout, on top. Wade the shallows if you like. Past the buoys, the lake wins.',
   mudPits(g) { // the boggy ground by the cove, and the Mud Run field the counselors dig out every summer by the archery range
-    const a = findMudSpot(g, [[-66, -8], [-80, -14], [-58, -18]], 5.5, 3.8, 6); if (a) mudPit(g, a[0], a[1], 5.5, 3.8);
-    const b = findMudSpot(g, [[ARCHERY.x - 18, ARCHERY.z + 16], [ARCHERY.x - 6, ARCHERY.z + 26], [46, -30]], 6, 4.2, 6); if (b) mudPit(g, b[0], b[1], 6, 4.2);
+    const a = findMudSpot(g, [[-79.2, -12.7], [-96, -21.1], [-69.6, -26]], 5.5, 3.8, 6); if (a) mudPit(g, a[0], a[1], 5.5, 3.8);
+    const b = findMudSpot(g, [[ARCHERY.x - 18, ARCHERY.z + 16], [ARCHERY.x - 6, ARCHERY.z + 26], [55.2, -40.6]], 6, 4.2, 6); if (b) mudPit(g, b[0], b[1], 6, 4.2);
   },
   build(g) {
     const S = g.S; g.smokers = []; g.noBake = g.noBake || []; g.floats = [];
@@ -529,7 +539,7 @@ export const camp = {
       clouds: { n: 26, lit: '#fff8ea', shade: '#b8a8b8', rim: 'rgba(255,240,210,1)', el: [.06, .45], opacity: .9, drift: .004 }, birds: 'geese' });
     g.add(new THREE.HemisphereLight('#d8e8ff', '#6a7a48', 1.45));
     keyLight(g, '#ffe4b8', 2.6, V(-.75, .5, .35), 50);
-    g.bounds = { x: 105, z: 85 };
+    g.bounds = { x: 124, z: 104 };
 
     terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex() });
     g.isWater = (x, z) => isLake(x, z);
@@ -548,22 +558,22 @@ export const camp = {
 
     // ---------- waterfront ----------
     dock(g); pontoon(g); swimArea(g); lilyPads(g); loons(g);
-    arch(g); summitCross(g);
+    arch(g); summitFish(g);
     // ---------- buildings ----------
     messHall(g);
     for (const [name, x, z, yaw, line, trim] of CABINS) cabin(g, x, z, yaw, name, line, trim);
     goatsNest(g);
     firePit(g, COUNCIL.x, COUNCIL.z, { benches: 7, r: 4.4, name: ['COUNCIL RING', 'SONGS NIGHTLY', 'NO MARSHMALLOW FIGHTS'] });
-    firePit(g, VESPERS.x, VESPERS.z, { faceYaw: Math.PI + .05, r: 4, name: ['VESPERS', 'SUNDOWN · FACE THE CROSS', 'BUG SPRAY RECOMMENDED'] });
+    firePit(g, SUNDOWN.x, SUNDOWN.z, { faceYaw: Math.PI + .05, r: 4, name: ['SUNDOWN CIRCLE', 'FACE THE BIG ONE', 'BUG SPRAY RECOMMENDED'] });
 
     onGround(g, () => {
       // the lawn between the dock and the mess hall: the flag, tetherball, picnic tables, the bell
-      flagpole(g, -9, 15); tetherball(g, -22, -1); tetherball(g, 22, 6);
-      for (const [x, z, yaw] of [[-11, -3, .1], [-5, -1, -.05], [5, -1, .05], [11, -3, -.1], [-15, 3, 1.4], [15, 3, 1.5]]) picnicTable(g, x, z, yaw);
-      campBell(g, 17, -5);
-      signpost(g, -7, -4.5, .3, ["TODAY'S GRUB", 'SLOPPY JOES · BUG JUICE', 'MYSTERY CASSEROLE (IT IS TUESDAY)', "S'MORES IF CABINS PASS INSPECTION"], { bw: 2.6, bh: 1.7, title: 40, sub: 16, name: 'Menu board' });
-      for (const [x, z] of [[16, -24], [-16, -24], [8, -25]]) P.trashCan(g, x, z);
-      woodpile(g, 10, -26, 0); woodpile(g, -34, 26, .6); woodpile(g, 31, -60, .2);
+      flagpole(g, -10.8, 15); tetherball(g, -26.4, -1.3); tetherball(g, 26.4, 6);
+      for (const [x, z, yaw] of [[-13.2, -4.3, .1], [-6, -1.3, -.05], [6, -1.3, .05], [13.2, -4.3, -.1], [-18, 3, 1.4], [18, 3, 1.5]]) picnicTable(g, x, z, yaw);
+      campBell(g, 20.4, -7.6);
+      signpost(g, -8.4, -6.8, .3, ["TODAY'S GRUB", 'SLOPPY JOES · BUG JUICE', 'MYSTERY CASSEROLE (IT IS TUESDAY)', "S'MORES IF CABINS PASS INSPECTION"], { bw: 2.6, bh: 1.7, title: 40, sub: 16, name: 'Menu board' });
+      for (const [x, z] of [[16, -31], [-16, -31], [8, -32]]) P.trashCan(g, x, z);
+      woodpile(g, 10, -33, 0); woodpile(g, -40.8, 26, .6); woodpile(g, 37.2, -77.2, .2);
       // the swim beach: lifeguard, the buddy board, a canoe rack, canoes and kayaks on the sand by Goat's Nest
       lifeguardChair(g, 40, shoreZ(40) - 5, Math.PI);
       signpost(g, 33, shoreZ(33) - 7, Math.PI + .4, ['BUDDY BOARD', 'FLIP YOUR TAG IN · FLIP IT OUT', 'BLUE = SHALLOW · RED = DEEP', 'NO BUDDY, NO SWIM'], { bw: 2.6, bh: 1.6, bg: '#e8e0cc', fg: '#1c4a8a', border: '#c4161c', title: 40, sub: 15, name: 'Buddy board' });
@@ -575,17 +585,17 @@ export const camp = {
       hoop(g, COURT.x - 14.6, COURT.z, Math.PI / 2); hoop(g, COURT.x + 14.6, COURT.z, -Math.PI / 2);
       for (let k = 0; k < 5; k++) archeryTarget(g, ARCHERY.x - 8 + k * 4, ARCHERY.z - 6);
       signpost(g, ARCHERY.x - 12, ARCHERY.z + 6, .4, ['ARCHERY RANGE', 'ARROWS POINT AT TARGETS', 'NOT AT COUNSELORS', 'OR FOOD TRUCKS'], { bw: 2.4, bh: 1.4, title: 38, sub: 16 });
-      signpost(g, 6, -72, 0, ['SUMMIT TRAIL ↑', 'THE CROSS · 2.1 MI', 'BRING WATER · BEARS LIVE HERE', 'BACK BY VESPERS'], { bw: 2.4, bh: 1.5, title: 40, sub: 16, name: 'Trail sign' });
-      latrine(g, -88, -14, Math.PI / 2); latrine(g, -88, -11.8, Math.PI / 2);
-      P.junkCar(g, -18, -42, .4, '#e8e0cc'); P.junkCar(g, 22, -30, -.3, '#2f5a3a'); // the camp nurse's wagon and the maintenance pickup
-      for (const [x, z] of [[-6, -28], [6, -30], [-24, -18], [28, -20]]) P.oilDrum(g, x, z, { kind: 'water' });
-      for (let k = 0; k < 4; k++) P.propaneTank(g, -13 + k * .8, -23.5); // out back of the kitchen
+      signpost(g, 7.2, -91.8, 0, ['SUMMIT TRAIL ↑', 'THE BIG ONE · 2.1 MI', 'BRING WATER · BEARS LIVE HERE', 'BACK BY SUNDOWN'], { bw: 2.4, bh: 1.5, title: 40, sub: 16, name: 'Trail sign' });
+      latrine(g, -105.6, -21.1, Math.PI / 2); latrine(g, -105.6, -18.4, Math.PI / 2);
+      P.junkCar(g, -21.6, -55.2, .4, '#e8e0cc'); P.junkCar(g, 26.4, -40.6, -.3, '#2f5a3a'); // the camp nurse's wagon and the maintenance pickup
+      for (const [x, z] of [[-6, -35], [6, -37], [-28.8, -26], [33.6, -28.4]]) P.oilDrum(g, x, z, { kind: 'water' });
+      for (let k = 0; k < 4; k++) P.propaneTank(g, -13 + k * .8, MESS.z - 9.5); // out back of the kitchen
       // trees round camp you can knock over: kept clear of the lanes, the buildings and the water
-      const clear = [[MESS.x, MESS.z, 22], [0, 10, 14], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [VESPERS.x, VESPERS.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 10], [-55, -28, 16], [55, -20, 16], ...CABINS.map(c => [c[1], c[2], 9])];
+      const clear = [[MESS.x, MESS.z, 22], [0, 10, 14], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [SUNDOWN.x, SUNDOWN.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 10], [-66, -38.2, 16], [66, -28.4, 16], ...CABINS.map(c => [c[1], c[2], 9])];
       let n = 0;
       for (let i = 0; i < 3000 && n < 70; i++) {
-        const x = rnd(-100, 100), z = rnd(-82, 30), d = z - shoreZ(x); if (d > -5 || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
-        const edge = Math.abs(x) > 80 || (z < -64 && Math.abs(x) > 40) || (Math.abs(x - 30) < 6 && z > -40 && z < -20);
+        const x = rnd(-120, 120), z = rnd(-106, 30), d = z - shoreZ(x); if (d > -5 || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
+        const edge = Math.abs(x) > 98 || (z < -84 && Math.abs(x) > 48) || (Math.abs(x - 36) < 6 && z > -53 && z < -28);
         if (!edge && Math.random() > .25) continue;
         pine(g, x, z, rnd(.9, 1.5), Math.random() < .12); n++;
       }
@@ -594,24 +604,24 @@ export const camp = {
     const near = [], far = [];
     for (let i = 0; i < 12000 && (near.length < 260 || far.length < 1800); i++) {
       const x = rnd(GX0 + 5, GX1 - 5), z = rnd(GZ0 + 5, GZ1 - 5), h = heightFn(x, z); if (h < WY + .4) continue;
-      const inPlay = Math.abs(x) < 112 && z > -95 && z < 40;
-      if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 22) continue; // the summit's bald so the cross shows
-      const corridor = z < -60 && z > -240 && Math.abs(x - SUMMIT.x * (-z / 330)) < 55; // keep the view from camp to the cross open
+      const inPlay = Math.abs(x) < 132 && z > -118 && z < 40;
+      if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 22) continue; // the summit's bald so the Big One shows
+      const corridor = z < -60 && z > -240 && Math.abs(x - SUMMIT.x * (-z / 330)) < 55; // keep the view from camp to the Big One open
       if (corridor && Math.random() < .85) continue;
-      if (inPlay) { if (Math.abs(x) < 104 && z > -88) continue; if (near.length < 260) near.push([x, z, rnd(1, 1.6)]); }
+      if (inPlay) { if (Math.abs(x) < 124 && z > -112) continue; if (near.length < 260) near.push([x, z, rnd(1, 1.6)]); }
       else if (far.length < 1800 && Math.random() < (h > WY + 58 ? .03 : h > WY + 45 ? .3 : 1)) far.push([x, z, rnd(1.2, 2.2)]);
     }
     forest(g, near, false); forest(g, far, true);
 
     // spawns and pickups
-    g.spawns = [{ pos: V(0, 0, 8), yaw: Math.PI }, { pos: V(-56, 0, 0), yaw: Math.PI / 2 }, { pos: V(56, 0, 2), yaw: -Math.PI / 2 }, { pos: V(0, 0, -40), yaw: 0 },
-      { pos: V(-62, 0, -56), yaw: Math.PI / 2 }, { pos: V(62, 0, -40), yaw: -Math.PI / 2 }, { pos: V(-20, 0, 14), yaw: Math.PI / 2 }, { pos: V(28, 0, 10), yaw: -Math.PI / 2 }];
+    // spread round the whole camp; the game turns each one toward open ground (no more spawning nose-first into the mess hall)
+    g.spawns = [[0, 8, Math.PI / 2], [-64, 2, Math.PI / 2], [68, -2, -Math.PI / 2], [0, -50, Math.PI / 2], [-76, -68, Math.PI / 2], [66, -56, -Math.PI / 2],
+      [-28, -34, 0], [40, -48, 0], [-90, -6, 0], [100, -24, -Math.PI / 2]].map(([x, z, yaw]) => ({ pos: V(x, 0, z), yaw }));
     for (const s of g.spawns) s.pos.y = g.heightAt(s.pos.x, s.pos.z);
     g.spawn = { pos: g.spawns[0].pos.clone().setY(g.spawns[0].pos.y + 1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 3, 1, 2];
     const pk = (kind, x, z) => ({ kind, pos: V(x, Math.max(WY, g.heightAt(x, z)), z) });
-    g.pickupSpots = [pk('oil', -30, 10), pk('oil', 0, -34), pk('oil', 46, 24), pk('oil', COVE.x, 20), pk('ammo', 30, -20), pk('ammo', -22, -26), pk('ammo', 62, -72),
-      pk('ammo', -88, -26), { kind: 'ammo', pos: V(DOCK.x, WY + .55, DOCK.z1 + 3) }, pk('ammo', COURT.x, COURT.z)];
+    g.pickupSpots = [pk('oil', -36, 10), pk('oil', 0, -45.5), pk('oil', 55.2, 24), pk('oil', COVE.x, 20), pk('ammo', 36, -28.4), pk('ammo', -26.4, -35.7), pk('ammo', 74.4, -91.8),
+      pk('ammo', -105.6, -35.7), { kind: 'ammo', pos: V(DOCK.x, WY + .55, DOCK.z1 + 3) }, pk('ammo', COURT.x, COURT.z)];
   },
   update(g, dt) {
     followLight(g);

@@ -107,6 +107,7 @@ export class Game {
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.mass > 0 && b.mass < 200 && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
     W.addEventListener('postStep', () => this.squeezeProps());
 
+    this.vetSpawns(); // every spawn faces open ground, not a wall a truck length away
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
     this.fighters = [...players, ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
@@ -170,16 +171,90 @@ export class Game {
   onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };
 
   // ---------- fighters ----------
+  // How far a truck could drive from (x, z) heading `yaw` before it meets something: a wall or heavy prop (static
+  // scenery, group 1), a slope too steep to climb, a drop with no ground under it, deep water or the map edge.
+  // Steps along the ground so rolling terrain isn't mistaken for a wall. Capped at `max` metres.
+  clearance(x, z, yaw, max = 40) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw), r = this._ray || (this._ray = new CANNON.RaycastResult()), B = this.bounds, step = 4;
+    const from = new CANNON.Vec3(), to = new CANNON.Vec3(), opt = { collisionFilterMask: 1, skipBackfaces: true }, down = { collisionFilterMask: 1 | 2 | 16, skipBackfaces: true };
+    const wet = this.danger || this.isWater;
+    let px = x, pz = z, ph = this.heightAt(x, z);
+    for (let d = step; d <= max; d += step) {
+      const qx = x + dx * d, qz = z + dz * d, qh = this.heightAt(qx, qz);
+      if (Math.abs(qx) > B.x - 2 || Math.abs(qz) > B.z - 2) return d - step;
+      if (qh - ph > step * .55) return d - step; // a bank too steep to drive up
+      if (wet && wet(qx, qz)) return d - step;
+      from.set(px, ph + 1.1, pz); to.set(qx, qh + 1.1, qz); r.reset();
+      this.W.raycastClosest(from, to, opt, r); if (r.hasHit) return d - step + r.distance;
+      from.set(qx, qh + 3, qz); to.set(qx, qh - 3, qz); r.reset();
+      this.W.raycastClosest(from, to, down, r); if (!r.hasHit) return d - step; // nothing to land on: the pier edge, a pit
+      px = qx; pz = qz; ph = qh;
+    }
+    return max;
+  }
+  // Room right around a spot: the shortest clearance in eight directions, out to 6 m.
+  elbowRoom(x, z) { let m = 6; for (let k = 0; k < 8; k++) m = Math.min(m, this.clearance(x, z, k / 8 * Math.PI * 2, 6)); return m; }
+  // Run once after the level is built: each spawn keeps roughly the heading the level gave it, but turns toward open
+  // ground when that heading meets a building or wall within ~28 m, and slides a few metres if it's boxed in.
+  vetSpawns() {
+    const list = this.spawns; if (!list?.length) return;
+    const want = 28, wet = this.danger || this.isWater;
+    const best = (x, z, yaw0) => {
+      let by = yaw0, bs = -Infinity, bc = 0;
+      for (let k = 0; k < 24; k++) {
+        const yaw = yaw0 + k / 24 * Math.PI * 2, dev = Math.abs(Math.atan2(Math.sin(yaw - yaw0), Math.cos(yaw - yaw0)));
+        const c = this.clearance(x, z, yaw, 44), side = Math.min(this.clearance(x, z, yaw - .35, 30), this.clearance(x, z, yaw + .35, 30));
+        const s = Math.min(c, want + 8) + Math.min(side, 22) * .4 - dev * 4; // open ahead, a bit of width, and close to what the level meant
+        if (s > bs) { bs = s; by = yaw; bc = c; }
+      }
+      return { yaw: by, clear: bc, score: bs };
+    };
+    for (const sp of list) {
+      const y0 = sp.yaw; let pick = { ...best(sp.pos.x, sp.pos.z, y0), x: sp.pos.x, z: sp.pos.z };
+      if (pick.clear < want || this.elbowRoom(sp.pos.x, sp.pos.z) < 3.5) { // try stepping back and to the sides
+        for (const [ox, oz] of [[0, -5], [4, -4], [-4, -4], [5, 0], [-5, 0], [0, -9], [7, -7], [-7, -7], [0, 5]]) {
+          const c = Math.cos(y0), s = Math.sin(y0), x = sp.pos.x + ox * c + oz * s, z = sp.pos.z - ox * s + oz * c;
+          if (Math.abs(x) > this.bounds.x - 4 || Math.abs(z) > this.bounds.z - 4 || (wet && wet(x, z)) || this.elbowRoom(x, z) < 3.5) continue;
+          const b = best(x, z, y0); if (b.score > pick.score + 3) pick = { ...b, x, z };
+        }
+      }
+      sp.from = { x: sp.pos.x, z: sp.pos.z, yaw: y0, clear: this.clearance(sp.pos.x, sp.pos.z, y0, 44) }; // kept for tests
+      sp.pos.x = pick.x; sp.pos.z = pick.z; sp.yaw = pick.yaw; sp.clear = pick.clear;
+    }
+  }
+  // Spawns are random. At the start every truck gets a different spot, spread out; a respawn picks at random among the
+  // spots with nobody close by (never right next to the truck that just wrecked you), skipping ones littered with junk.
   spawnPoint(f, initial) {
     const list = this.spawns || [this.spawn];
-    if (initial && f.index < 4) return list[(this.spawnOrder || [0, 1, 2, 3])[f.index % 4] % list.length]; // the fifth truck on picks the emptiest spot, like a respawn
-    let best = list[0], bs = -Infinity;
-    for (const sp of list) { // far from other trucks, little junk lying around
-      let near = Infinity; for (const t of this.trucks) if (t !== f.truck && !t.dead) near = Math.min(near, Math.hypot(t.body.position.x - sp.pos.x, t.body.position.z - sp.pos.z));
-      let junk = 0; for (const d of this.debris) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 7) junk++;
-      const s = Math.min(near, 60) - junk * 4 + Math.random() * 6; if (s > bs) { bs = s; best = sp; }
+    if (list.length === 1) return list[0];
+    const live = this.trucks.filter(t => t !== f.truck && !t.dead), taken = this._taken || (this._taken = []);
+    const near = sp => {
+      let n = Infinity; for (const t of live) n = Math.min(n, Math.hypot(t.body.position.x - sp.pos.x, t.body.position.z - sp.pos.z));
+      if (initial) for (const q of taken) n = Math.min(n, q.pos.distanceTo(sp.pos));
+      return n;
+    };
+    const junk = sp => { let j = 0; for (const d of this.debris) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 7) j++; return j; };
+    const scored = list.filter(sp => !(initial && taken.includes(sp)) && sp !== f.lastSpawn).map(sp => ({ sp, n: near(sp), j: junk(sp) }));
+    if (!scored.length || Math.max(...scored.map(o => o.n)) < 10) return this.besideSpawn(list, live, taken); // more trucks than spots
+    const far = initial ? 26 : 32, ok = scored.filter(o => o.n >= far && o.j < 3);
+    // nothing roomy enough: take one of the three emptiest, still at random
+    const pool = ok.length ? ok : scored.sort((a, b) => (b.n - b.j * 4) - (a.n - a.j * 4)).slice(0, 3);
+    const sp = pool[Math.floor(Math.random() * pool.length)].sp;
+    if (initial) taken.push(sp);
+    f.lastSpawn = sp; // never the same spot twice running
+    return sp;
+  }
+  // a crowded match (eleven trucks, ten spots): park alongside the emptiest spot, a couple of lane widths over
+  besideSpawn(list, live, taken) {
+    let best = null, bn = -1;
+    for (const sp of list) for (const off of [9, -9, 18, -18]) {
+      const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw), x = sp.pos.x + off * c, z = sp.pos.z - off * s;
+      if (Math.abs(x) > this.bounds.x - 4 || Math.abs(z) > this.bounds.z - 4 || this.elbowRoom(x, z) < 3) continue;
+      let n = Infinity; for (const t of live) n = Math.min(n, Math.hypot(t.body.position.x - x, t.body.position.z - z));
+      for (const q of taken) n = Math.min(n, Math.hypot(q.pos.x - x, q.pos.z - z));
+      if (n > bn) { bn = n; best = { pos: new THREE.Vector3(x, sp.pos.y, z), yaw: sp.yaw }; }
     }
-    return best;
+    best = best || list[Math.floor(Math.random() * list.length)]; taken.push(best); return best;
   }
   spawnFighter(f, initial = false) {
     if (f.truck) { this.wrecks.push({ truck: f.truck, t: 18 }); f.truck.isPlayer = false; } // the old wreck stays where it died for a while, smoking
