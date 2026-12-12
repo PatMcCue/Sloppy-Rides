@@ -92,9 +92,6 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
   return null;
 }
 
-// which truck owns a material's mud. Kept out of material.userData: three clones userData through JSON, and a truck
-// in there is a circular reference that made every later material.clone() throw
-const mudOwner = new WeakMap();
 // give a truck its own mud uniform on every surface it owns (surface.js draws the mud)
 // which truck a shared material's mud belongs to. Not in userData: three copies userData through JSON when a
 // material is cloned (a windshield cracking), and a truck in there is a circular structure that throws.
