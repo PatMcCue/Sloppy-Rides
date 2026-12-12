@@ -33,7 +33,7 @@ import { camp } from './levels/camp.js';
 import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { sfx, unlockAudio } from './fx.js';
-import { weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
+import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
@@ -530,6 +530,7 @@ function nav(n) {
 }
 function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => go('battle'), drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
+  if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();

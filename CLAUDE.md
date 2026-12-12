@@ -58,7 +58,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.
 - Audio (`audio.js`): all synthesised. A watchdog resumes a suspended context and, if any NaN/Infinity reaches the
   output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;
-  `__fh.audio.health` counts reboots/resumes, `__fh.audio.poison()` tests it. Avoid feedback loops in the graph.
+  `__fh.audio.health` counts reboots/resumes/stalls and keeps a log, `__fh.audio.poison()` tests it. F8 (or `?audio`
+  in the URL) shows a live sound panel. Music is queued 2 s ahead so slow frames can't punch holes in it. Avoid feedback loops in the graph.
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
