@@ -27,7 +27,8 @@ function parseStick(b, o) {
   const n0 = b[o] | (b[o + 1] & 0x0f) << 8, n1 = b[o + 1] >> 4 | b[o + 2] << 4;
   const x0 = b[o + 3] | (b[o + 4] & 0x0f) << 8, x1 = b[o + 4] >> 4 | b[o + 5] << 4;
   const m0 = b[o + 6] | (b[o + 7] & 0x0f) << 8, m1 = b[o + 7] >> 4 | b[o + 8] << 4;
-  if (!n0 || !n1 || !x0 || !x1 || !m0 || !m1) return null;
+  const okN = n => n > 1200 && n < 2900, okR = r => r > 600 && r < 2000; // anything else isn't a real calibration
+  if (!okN(n0) || !okN(n1) || !okR(x0) || !okR(x1) || !okR(m0) || !okR(m1)) return null;
   return { x: { n: n0, max: x0, min: m0 }, y: { n: n1, max: x1, min: m1 } };
 }
 
@@ -143,8 +144,8 @@ export const sw2 = {
       return flip ? -v : v;
     };
     const { l, r } = this._cal;
-    pad.axes[0] = ax(b(6) | (b(7) & 0x0f) << 8, l?.x); pad.axes[1] = ax(b(7) >> 4 | b(8) << 4, l?.y); // raw already has up as smaller, like the Gamepad API (checked on Pat's pad)
-    pad.axes[2] = ax(b(9) | (b(10) & 0x0f) << 8, r?.x); pad.axes[3] = ax(b(10) >> 4 | b(11) << 4, r?.y);
+    pad.axes[0] = ax(b(6) | (b(7) & 0x0f) << 8, l?.x); pad.axes[1] = ax(b(7) >> 4 | b(8) << 4, l?.y, true); // the pad reports up as larger; the Gamepad API wants up negative (as SDL does)
+    pad.axes[2] = ax(b(9) | (b(10) & 0x0f) << 8, r?.x); pad.axes[3] = ax(b(10) >> 4 | b(11) << 4, r?.y, true);
   },
 
   _drop(kind) {
