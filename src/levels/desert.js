@@ -251,7 +251,7 @@ export const desert = {
   update(g, dt) {
     followLight(g);
     // a steady westerly: tumbleweeds roll along with it and wrap round when they reach the fence
-    for (const t of g.tumbleweeds) { const b = t.b; b.wakeUp(); b.applyForce(new CANNON.Vec3(18, 0, 4), b.position); if (b.position.y < t.s + .05 && Math.random() < .02) b.velocity.y += 3;
+    for (const t of g.tumbleweeds) { const b = t.b; b.wakeUp(); b.applyForce(new CANNON.Vec3(18, 0, 4)); if (b.position.y < t.s + .05 && Math.random() < .02) b.velocity.y += 3;
       if (b.position.x > 108) { b.position.set(-106, t.s + 1, rnd(-80, 80)); b.velocity.set(0, 0, 0); } }
     // dust devils: a spinning column of dust that wanders across the lot and shoves whatever it touches
     if ((g.nextDevil -= dt) <= 0 && g.devils.length < 2) { g.nextDevil = rnd(18, 35); const z = rnd(-60, 60); g.devils.push({ p: V(-100, 0, z), v: V(rnd(5, 8), 0, rnd(-2, 2)), t: 0 }); g.say('Dust devil!'); }
