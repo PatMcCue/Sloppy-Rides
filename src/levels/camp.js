@@ -12,6 +12,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { mudPit, findMudSpot } from '../mud.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { building } from './buildings.js';
@@ -517,6 +518,10 @@ function loons(g) {
 export const camp = {
   id: 'camp', name: 'Tall Tale Lodge', place: 'Summer camp', surface: 'dirt', song: 'rally', bloom: 1.1, grain: .5,
   blurb: 'A sleepaway camp on a Montana lake at the end of a summer day. Log cabins, the mess hall, two fire pits, canoes on the beach and the pontoon at the dock, lily pads in the cove, and the mountain with the cross on top. Wade the shallows if you like. Past the buoys, the lake wins.',
+  mudPits(g) { // the boggy ground by the cove, and the Mud Run field the counselors dig out every summer by the archery range
+    const a = findMudSpot(g, [[-66, -8], [-80, -14], [-58, -18]], 5.5, 3.8, 6); if (a) mudPit(g, a[0], a[1], 5.5, 3.8);
+    const b = findMudSpot(g, [[ARCHERY.x - 18, ARCHERY.z + 16], [ARCHERY.x - 6, ARCHERY.z + 26], [46, -30]], 6, 4.2, 6); if (b) mudPit(g, b[0], b[1], 6, 4.2);
+  },
   build(g) {
     const S = g.S; g.smokers = []; g.noBake = g.noBake || []; g.floats = [];
     S.background = new THREE.Color('#bcd8ec'); S.fog = new THREE.Fog('#c8dcea', 170, 720);

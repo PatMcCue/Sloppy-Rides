@@ -9,6 +9,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
+import { mudPit, findMudSpot } from '../mud.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
 
@@ -358,6 +359,10 @@ export const stadium = {
   id: 'stadium', name: 'The Tater Dome', place: 'Indoor arena', surface: 'dirt', song: 'stadium', grain: .5,
   puddles: { n: 7, rects: [[-48, -28, 48, 28]], size: [2, 3.5] },
   blurb: 'Monster Mash Sunday at the county arena. Jump the bus row, fly the tabletops, crush the car line, dodge the pyro and make eight thousand fans scream. Get totaled and the Dome Safety Crew runs out to hose you down. Try not to run them over.',
+  mudPits(g) { // Monster Mash Sunday's mud bog between the bus jump and the east tabletop, and a smaller hole the water truck overdid on the west side
+    const a = findMudSpot(g, [[23, -11], [23, 11], [-23, -11]], 7, 4.6, 3); if (a) mudPit(g, a[0], a[1], 7, 4.6, 0);
+    const b = findMudSpot(g, [[-23, 11], [-23, -11], [23, 11]], 5, 3.6, 3); if (b) mudPit(g, b[0], b[1], 5, 3.6);
+  },
   build(g) {
     const S = g.S; g.noBake = g.noBake || [];
     S.background = new THREE.Color('#07060a'); S.fog = new THREE.Fog('#16121c', 80, 200);

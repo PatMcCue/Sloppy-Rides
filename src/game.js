@@ -15,6 +15,7 @@ import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles, puddle } from './props.js';
 import { geyserMesh } from './water.js';
+import { updateMud } from './mud.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -82,7 +83,7 @@ export class Game {
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
-    level.build(this); dressLevel(this); placeQuirks(this);
+    level.build(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
@@ -315,7 +316,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position;
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;

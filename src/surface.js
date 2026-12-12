@@ -15,23 +15,34 @@ export const surfaceK = { value: .42 };
 // from world y = 0, so levels with hills turn it off (dirtK = 0).
 export const dirtK = { value: 1 };
 
+// Mud caked on a truck (mud.js): every worn material gets its own uniform (amount 0..1, ground y, wetness 0..1), made
+// here before the shader compiles (three never re-runs onBeforeCompile for a material it has already built).
+
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain();
+  mat.userData.wear = true; const t = grain(); const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK;
+    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.mudU = mudU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWearP = transformed; vWearN = objectNormal; vWearY = (modelMatrix * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(modelMatrix) * objectNormal).y);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK;
+      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform vec3 mudU;
       float wearTri(vec3 p, vec3 w) { return texture2D(wearMap, p.yz).r * w.x + texture2D(wearMap, p.xz).r * w.y + texture2D(wearMap, p.xy).r * w.z; }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
         float wA = wearTri(vWearP * 0.85, wW), wB = wearTri(vWearP * 0.19 + 0.37, wW), wC = wearTri(vWearP * 2.9 + 0.71, wW);
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));
+        if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
+          float mH = vWearY - mudU.y, mN = wearTri(vWearP * 1.7 + 0.13, wW) * 0.6 + wC * 0.4, reach = 0.7 + 1.4 * mudU.x;
+          float mBand = 1.0 - smoothstep(reach * 0.6, reach, mH + (mN - 0.5) * 0.9);
+          float mFleck = smoothstep(0.66 - 0.14 * mudU.x, 0.72 - 0.14 * mudU.x, wearTri(vWearP * 3.7 + 0.5, wW)) * (1.0 - smoothstep(reach * 0.8, reach * 2.2, mH));
+          float mAmt = clamp(max(mBand * (0.8 + 0.2 * smoothstep(0.1, 0.4, mN)), mFleck), 0.0, 1.0) * smoothstep(0.0, 0.2, mudU.x);
+          vec3 mCol = mix(vec3(0.3, 0.2, 0.1), vec3(0.11, 0.06, 0.028), mudU.z) * (0.8 + 0.4 * wA); // linear: pale dry crust to dark wet brown
+          diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);
+        }`);
   };
   mat.customProgramCacheKey = () => 'wear'; mat.needsUpdate = true; return true;
 }

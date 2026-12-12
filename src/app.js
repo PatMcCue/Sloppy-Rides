@@ -95,7 +95,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
   fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; varying vec2 vUv;
     float H(vec2 p){ return texture2D(wet, p).r; }
     void main(){
-      float h = H(vUv);
+      vec2 hm = texture2D(wet, vUv).rg; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.); // G/R: how much of it is mud
       vec4 base = texture2D(tDiffuse, vUv);
       if (h < .03) { gl_FragColor = base; return; }
       vec2 e = texel * 1.5;
@@ -115,6 +115,14 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       vec3 wc = refr * (1.05 - .38 * lip) + .02 + spec + catchL;
       vec3 col = mix(base.rgb, wc, water * .92);
       col = mix(col, texture2D(tDiffuse, vUv - g * .05).rgb * 1.03 + .01, film * .55);
+      if (mud > .02) { // mud: opaque and lumpy, dark and glossy where it's thick, drying to a pale crust where it's thin (it doesn't bead away)
+        float thick = smoothstep(.16, .6, h), mv = smoothstep(.07, .14, h);
+        float grit = fract(sin(dot(floor(vUv / texel * .5), vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 mc = mix(vec3(.3, .2, .1), vec3(.09, .048, .02), thick) * (.9 + .2 * grit); // linear colour: pale crust to dark wet brown
+        mc *= clamp(1. + dot(g * 9. + G * 3., vec2(-.45, .8)), .55, 1.45); // lit from above-left: lumps and ridges
+        mc += spec * thick * .5;
+        col = mix(col, mc, mud * mv * mix(.8, .97, thick));
+      }
       gl_FragColor = vec4(col, base.a);
     }` };
 const lensPass = [new ShaderPass(LENS), new ShaderPass(LENS)]; lensPass.forEach(p => p.enabled = false);
@@ -129,24 +137,24 @@ function wetGlass() {
   return W;
 }
 const lens = [wetGlass(), wetGlass()];
-function dab(x, cx, cy, r, a) { // one soft mound of water; overlapping mounds add up, and the shader cuts them at a level, so they merge
-  if (r < .4) return; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.55, `rgba(255,255,255,${a * .55})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+function dab(x, cx, cy, r, a, mud = 0) { // one soft mound of water; overlapping mounds add up, and the shader cuts them at a level, so they merge
+  if (r < .4) return; const c = mud ? '255,255,0' : '255,0,0', g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.55, `rgba(${c},${a * .55})`); g.addColorStop(1, `rgba(${c},0)`);
   x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill();
 }
-function splat(W, cx, cy, R, w) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist
-  const x = W.sx; x.globalCompositeOperation = 'lighter';
-  for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * .55; dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75); }
-  for (let i = 0, n = Math.round(6 + 16 * w * Math.random() + R * .6); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
-    const a = Math.random() * 6.28, d = R * (1 + Math.random() * 2.2), r = Math.max(.8, R * (.06 + Math.random() * .18) * (1.4 - d / R / 3.2)), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
-    dab(x, px, py, r, .9); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6);
+function splat(W, cx, cy, R, w, mud) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist. Mud: thicker, chunkier, fewer runs
+  const x = W.sx, M = mud ? 1 : 0; x.globalCompositeOperation = 'lighter';
+  for (let i = 0, n = 3 + Math.floor(Math.random() * 4) + M * 3; i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * (.55 + M * .3); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75, M); }
+  for (let i = 0, n = Math.round((6 + 16 * w * Math.random() + R * .6) * (mud ? .7 : 1)); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
+    const a = Math.random() * 6.28, d = R * (1 + Math.random() * 2.2), r = Math.max(.8, R * (.06 + Math.random() * .18) * (1.4 - d / R / 3.2)) * (1 + M * .4), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
+    dab(x, px, py, r, .9, M); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, M); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, M);
   }
-  for (let i = 0, n = Math.round(20 * w); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5); }
-  if (R > 7) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6, stall: 0, lx: cx, ly: cy }); // heavy enough to run
+  for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, M); }
+  if (R > 7 && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
   // a few more of the thicker spatter drops are heavy enough to crawl, too
-  for (let i = 0, n = Math.random() < w ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random(), stall: 0, lx: 0, ly: 0 }); }
+  for (let i = 0, n = Math.random() < w * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
   W.live = true; W.dry = 0;
 }
-function wetScreen(pos, strength = 1) {
+function wetScreen(pos, strength = 1, kind = 'water') {
   if (!game) return;
   [gameCam, gameCam2].forEach((cam, k) => {
     if (k === 1 && !splitOn) return;
@@ -156,7 +164,7 @@ function wetScreen(pos, strength = 1) {
     const W = lens[k], now = game.time; if (W.at === now) return; W.at = now; // at most one burst a frame
     W.size(cam.aspect); if (W.runners.length > 26) W.runners.splice(0, W.runners.length - 26);
     for (let i = Math.max(1, Math.round(w * 2.4 + Math.random() * w * 1.5)); i > 0; i--)
-      splat(W, Math.random() * W.w, W.H * (.05 + Math.random() * .8), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w);
+      splat(W, Math.random() * W.w, W.H * (.05 + Math.random() * .8), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud');
   });
 }
 function tickLens(dt) {
@@ -174,21 +182,21 @@ function tickLens(dt) {
     for (let i = R.length - 1; i >= 0; i--) {
       const q = R[i];
       if (q.wait > 0) { q.wait -= dt; continue; }
-      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * .9) q.stall = .08 + Math.random() * .5; // catches on the glass, then lets go
-      const sp = q.stall > 0 ? 0 : Math.max(0, q.m - 2.2) * H * .045 * (1 + Math.random() * .4); // heavier runs faster
+      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * (q.mud ? 1.6 : .9)) q.stall = .08 + Math.random() * (q.mud ? .9 : .5); // catches on the glass, then lets go
+      const sp = q.stall > 0 ? 0 : Math.max(0, q.m - 2.2) * H * .045 * (1 + Math.random() * .4) * (q.mud ? .35 : 1); // heavier runs faster
       q.vx += (Math.random() - .5) * dt * 90 - q.vx * dt * 3; // wanders side to side
       const dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0), dist = Math.hypot(dx, dy);
       for (let s = 0, n = Math.ceil(dist / Math.max(.6, q.m * .3)); s < n; s++) { // leave a wet streak behind (thinner than the drop)
-        const t = (s + 1) / n; dab(x, q.x + dx * t, q.y + dy * t, q.m * (.34 + Math.random() * .1), .6);
-        if (Math.random() < .04) dab(x, q.x + dx * t, q.y + dy * t, q.m * .6, .8); // the odd bead left behind
+        const t = (s + 1) / n; dab(x, q.x + dx * t, q.y + dy * t, q.m * (.34 + Math.random() * .1 + q.mud * .12), .6, q.mud);
+        if (Math.random() < .04) dab(x, q.x + dx * t, q.y + dy * t, q.m * .6, .8, q.mud); // the odd bead left behind
       }
-      q.x += dx; q.y += dy; q.m -= dist * .022; // loses water as it goes
-      for (let j = i - 1; j >= 0; j--) { const o = R[j]; if (Math.abs(o.x - q.x) < (o.m + q.m) * .6 && Math.abs(o.y - q.y) < (o.m + q.m) * .6) { q.m = Math.hypot(q.m, o.m) * 1.05; R.splice(j, 1); i--; } } // two meet: one bigger drop
+      q.x += dx; q.y += dy; q.m -= dist * (q.mud ? .045 : .022); // loses water as it goes
+      for (let j = i - 1; j >= 0; j--) { const o = R[j]; if (Math.abs(o.x - q.x) < (o.m + q.m) * .6 && Math.abs(o.y - q.y) < (o.m + q.m) * .6) { q.m = Math.hypot(q.m, o.m) * 1.05; q.mud = Math.max(q.mud || 0, o.mud || 0); R.splice(j, 1); i--; } } // two meet: one bigger drop
       if (q.y > H + q.m) { R.splice(i, 1); continue; }
-      if (q.m < 2.4) { dab(x, q.x, q.y, q.m * 1.1, .8); R.splice(i, 1); } // too little left to move: it stays as a bead
+      if (q.m < 2.4) { dab(x, q.x, q.y, q.m * 1.1, .8, q.mud); R.splice(i, 1); } // too little left to move: it stays as a bead
     }
     const v = W.vx; v.globalCompositeOperation = 'source-over'; v.drawImage(W.store, 0, 0); v.globalCompositeOperation = 'lighter';
-    for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45); } // the runner itself: round, heavy bottom, tapering tail
+    for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85, q.mud); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy bottom, tapering tail
     W.tex.needsUpdate = true; P.uniforms.wet.value = W.tex; P.uniforms.texel.value.set(1 / W.w, 1 / H);
     W.dry += dt; if (!R.length && W.dry > 5) W.reset(); // dry: switch off
     else if (R.length) W.dry = Math.min(W.dry, 1);

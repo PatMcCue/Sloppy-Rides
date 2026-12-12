@@ -8,6 +8,7 @@ import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
+import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
@@ -152,6 +153,11 @@ export const rally = {
   id: 'rally', name: 'Mudlick Hollow', place: 'Rally course', surface: 'dirt',
   onWreck(g, truck) { maybeScavenger(g, truck, .1); }, // one wreck in ten, a grizzly, a wolf or a fox comes out of the pines for a look
   blurb: 'A dirt rally stage through farm country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over. Watch for the crop duster: when red rings show up, it’s about to drop fertilizer on them.',
+  mudPits(g) { // three bogs on the course where the low ground never dries out, and the hog wallow behind the farm
+    let made = 0;
+    for (const t of [.44, .6, .84, .68, .95]) { if (made >= 3) break; const p = at(t), d = tangent(t), rx = rnd(5, 6.5), s = findMudSpot(g, [[p.x, p.z]], rx, rx * .62, 3); if (s) { mudPit(g, s[0], s[1], rx, rx * .62, Math.atan2(d.x, d.z) + Math.PI / 2); made++; } }
+    const s = findMudSpot(g, [[FARM.x + 12, FARM.z + 14], [FARM.x - 14, FARM.z + 16], [FARM.x + 16, FARM.z - 12]], 4.5, 3.4, 4); if (s) mudPit(g, s[0], s[1], 4.5, 3.4);
+  },
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#e8b878'); S.fog = new THREE.Fog('#e8c090', 90, 330);
