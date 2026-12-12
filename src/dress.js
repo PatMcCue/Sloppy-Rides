@@ -7,6 +7,7 @@ import { onGround } from './levels/lkit.js';
 import { picnicTable } from './levels/school.js';
 import { tumbleweeds } from './tumbleweed.js';
 import { seaside } from './seaside.js';
+import * as CAMP_L from './levels/camp.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -92,7 +93,30 @@ function gymGraffiti(g) {
 }
 function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
+// ---------- Tall Tale Lodge (the summer camp) ----------
+// Huckleberry bushes along the cabin paths, rain barrels at the cabin corners, a bear locker by each cabin row,
+// swimsuits and towels drying on clotheslines between cabins, lantern posts down the main path from the dock,
+// camp chairs round the council ring and coolers on the beach. All of it gives way to a truck.
+function summerCamp(g) {
+  const { CABINS, MESS, GOATS, shoreZ } = CAMP_L;
+  for (const [, x, z, yaw] of CABINS) {
+    const s = Math.sin(yaw), c = Math.cos(yaw); // the cabin's front faces (s, c)
+    D.woodBarrel(g, x + c * 5.4 - s * 2.6, z - s * 5.4 - c * 2.6, 'water');
+    clumps(g, x - s * 5, z - c * 5, 1, 4, 3, 'green'); // out back, where nobody mows
+  }
+  D.bearBox(g, -52, -2, .3); D.bearBox(g, 50, -22, -.4); D.bearBox(g, -70, -30, 1.2);
+  D.clothesline(g, -48, -22, -56, -28); D.clothesline(g, 54, -16, 64, -18); D.clothesline(g, GOATS.x - 9, GOATS.z + 2, GOATS.x - 9, GOATS.z - 7);
+  for (const [x, z] of [[-3.5, 22], [3.5, 22], [-3.5, 10], [3.5, 10], [-14, 4], [14, 4]]) D.lanternPost(g, x, z);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .9; D.campChair(g, -30 + Math.cos(a) * 6.6, 18 + Math.sin(a) * 6.6, Math.atan2(Math.cos(a), Math.sin(a)) + Math.PI); }
+  for (const x of [44, 52]) D.cooler(g, x, shoreZ(x) - 4.5, rnd(0, 3));
+  // huckleberry bushes along the lanes and round the edges of camp
+  hedge(g, -86, -50, -86, 0, 4, 'green', 1.1, [[-88, -12]], 5); hedge(g, 92, -48, 92, 4, 4, 'green', 1.1);
+  clumps(g, MESS.x - 18, MESS.z - 12, 2, 6, 5, 'green'); clumps(g, MESS.x + 18, MESS.z - 12, 2, 6, 5, 'green');
+  clumps(g, -10, -60, 3, 9, 6, 'autumn'); clumps(g, 50, -70, 3, 9, 6, 'green'); clumps(g, -66, 4, 2, 6, 4, 'green');
+}
+
 const DRESS = {
+  camp: summerCamp,
   rally(g) {
     campground(g, CAMP.x, CAMP.z);
     // the farm: cider barrels by the barn door, a hedge along the lane, bushes round the picnic ground

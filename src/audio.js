@@ -467,6 +467,10 @@ export const sfx = {
     if (!ok() || busy('whistle', .4, 2)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
     osc(o.node, o.t, 'sine', 2400, 700, 1.5, .09, { att: .05 }); nz(o.node, o.t, 1.5, .05, 3000, 1500, 'bandpass', 6, { att: .1 });
   },
+  lifeguard(at) { // a pea whistle: two hard blasts with the trill in them
+    if (!ok() || busy('lifeguard', 2)) return; const o = out(at, { wet: .2, range: 4, dur: 1.4 }); if (!o) return;
+    for (const dt of [0, .42]) for (let k = 0; k < 9; k++) osc(o.node, o.t + dt + k * .035, 'square', 2900, 2700, .034, .02, { att: .003 });
+  },
   splash(at) {
     if (!ok() || busy('splash', .1, 1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
     const sy = mix(o, 'splash', 0.5);
@@ -798,6 +802,8 @@ const AMB = (() => {
   const creak = (d, t) => { osc(d, t, 'triangle', 70 + Math.random() * 40, 45, 1.2, .03, { att: .2 }); nz(d, t, .9, .02, 300, 120, 'bandpass', 5, { att: .2 }); };
   const hawk = (d, t) => { osc(d, t, 'sine', 2900, 1900, 1.3, .016, { att: .05 }); osc(d, t, 'sawtooth', 2900, 1900, 1.3, .003, { att: .05 }); };
   const buoy = (d, t) => metal(d, t, 520, 3, .012, 4);
+  const loon = (d, t) => { const f = 620 + Math.random() * 120; osc(d, t, 'sine', f, f * 1.7, 1.1, .014, { att: .25 }); osc(d, t + 1.05, 'sine', f * 1.7, f * 1.45, 1.6, .012, { att: .1 }); osc(d, t, 'triangle', f * 2, f * 3.4, 1.1, .002, { att: .3 }); };
+  const lap = (d, t) => nz(d, t, .5 + Math.random() * .4, .02, 900, 300, 'bandpass', 1.4, { att: .12 });
   const crowdBit = (d, t) => { if (!sample(d, t, 'crowd', .06 + Math.random() * .06, .9 + Math.random() * .2)) nz(d, t, 1.6, .02, 900, 1100, 'bandpass', .8, { att: .3, shape: 'lin' }); }; // a section somewhere claps along
   const fanHorn = (d, t) => { for (let i = 0; i < 2 + (Math.random() * 2 | 0); i++) osc(d, t + i * .3, 'square', 466, 452, .22, .006, { att: .01 }); }; // somebody in row Z with an air horn
   const whistle = (d, t) => { const f = 2200 + Math.random() * 600; osc(d, t, 'sine', f, f * 1.3, .25, .008, { att: .02 }); osc(d, t + .32, 'sine', f * 1.3, f * .9, .45, .008, { att: .02 }); };
@@ -814,6 +820,7 @@ const AMB = (() => {
     drivein: { beds: [['bandpass', 380, 2, .012, 2.3, .7]], ev: [[1.4, crickets], [.02, dog]] },
     mall: { beds: [['highpass', 2600, .5, .05, .02, .15], ['lowpass', 380, .7, .035, .03, .2]], ev: [[.6, drip], [.018, thunder]] },
     lake: { beds: [['bandpass', 650, 5, .03, .06, .8]], ev: [[.07, iceSing], [.05, creak]] },
+    camp: { beds: [['lowpass', 420, .7, .04, .12, .7]], ev: [[.04, loon], [.5, lap], [.3, bird], [.35, crickets]] },
     stadium: { beds: [['bandpass', 520, .55, .06, .07, .35], ['bandpass', 1350, .9, .018, .13, .5], ['lowpass', 120, .7, .03, .05, .3]], ev: [[.18, crowdBit], [.05, fanHorn], [.08, whistle], [.03, cowbell]] },
     park: { beds: [['lowpass', 300, .7, .045, .04, .25], ['bandpass', 1400, .6, .01, .1, .5]], ev: [[.45, bird], [.03, farHorn], [.04, dog], [.02, siren], [.05, honk]] },
     desert: { beds: [['bandpass', 340, .8, .04, .08, .7], ['highpass', 6500, 3, .004, .5, .6]], ev: [[.025, hawk], [.05, bird]] },

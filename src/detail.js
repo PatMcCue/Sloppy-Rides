@@ -91,6 +91,7 @@ const PLAN = {
   drivein: [['weeds', 240, 4], ['popcorn', 160, 2], ['litter', 150, 1], ['pebbles', 260, 3], ['drygrass', 120, 3]],
   mall: [['litter', 280, 1], ['leaves', 200, 3], ['weeds', 120, 2], ['fries', 50, 1], ['pebbles', 120, 2]],
   lake: [['snow', 360, 4], ['pebbles', 120, 2], ['drygrass', 120, 3], ['litter', 40, 1]],
+  camp: [['grass', 460, 5], ['flowers', 160, 4], ['pebbles', 200, 3], ['leaves', 90, 3], ['drygrass', 120, 3]],
   stadium: [['pebbles', 420, 3], ['litter', 90, 1], ['popcorn', 90, 2], ['rocks', 50, 2]],
   park: [['grass', 420, 5], ['leaves', 360, 4], ['flowers', 110, 4], ['litter', 110, 1], ['pebbles', 90, 2]],
   desert: [['sage', 200, 2], ['rocks', 220, 3], ['pebbles', 380, 3], ['drygrass', 200, 3], ['litter', 70, 1]],
@@ -116,6 +117,7 @@ export function scatter(g, quality = 1) {
         const x = cx + (per > 1 ? rnd(-1, 1) * spread * .5 : 0), z = cz + (per > 1 ? rnd(-1, 1) * spread * .5 : 0);
         if (Math.abs(x) > B.x + 8 || Math.abs(z) > B.z + 8) continue;
         if (props.some(([px, pz, r]) => (px - x) ** 2 + (pz - z) ** 2 < r * r)) continue;
+        if (g.isWater?.(x, z)) continue; // nothing growing out of the lake
         const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 1.5);
         if (y == null || Math.abs(y - h) > .3) continue;
         const s = rnd(K.s[0], K.s[1]);
