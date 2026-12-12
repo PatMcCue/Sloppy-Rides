@@ -15,6 +15,7 @@ const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying 
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { input } from './input.js';
+import { touch, fitUI } from './touch.js';
 import { sw2 } from './switch2.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
@@ -235,7 +236,7 @@ function layout(n) {
 // for a moment instead of stuttering; creep back up once things calm down.
 const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: devicePixelRatio >= 1.5 ? 1 : .85, acc: 0, n: 0, calm: 0, slow: 0, cap: 2, capUntil: 0 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
-layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
+fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
 function fitOutlines(fov = 60) { outlinePx.value = 2 * Math.tan(fov * Math.PI / 360) / Math.max(200, innerHeight * res.pr); }
 fitOutlines();
@@ -252,13 +253,15 @@ function adaptRes(rawDt) {
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitN); });
 
 // ---------- button labels that match the controller in your hands ----------
-function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
+function padKind(name = input.padName) { const id = (name || '').toLowerCase(); if (!name) return touch.on ? 'touch' : 'kb'; if (/nintendo|057e|pro controller|joy-con|switch/.test(id)) return 'nin'; if (/playstation|054c|dualsense|dualshock|wireless controller/.test(id)) return 'ps'; return 'xb'; }
 const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'H' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
+// phones: what the on-screen kit calls each thing
+for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', boost: 'Boost', pause: 'II', report: '—' })) GLYPH[a].touch = t;
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
 const KB2 = { honk: 'Num 0', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
@@ -268,12 +271,12 @@ let lastKind = '';
 function refreshGlyphs() {
   const k = padKind(); if (k === lastKind) return; lastKind = k;
   for (const a of ['ok', 'back', 'y', 'start', 'lr']) document.querySelectorAll('.g-' + a).forEach(e => e.innerHTML = G(a));
-  const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
+  const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
 const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
-  const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
+  const rows = CONTROL_ROWS.filter(([a]) => GLYPH[a][padKind()] !== '—' || padKind() !== 'touch').map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
   $('ctlPad').textContent = input.padName ? `Connected: ${input.padName.replace(/\(.*?\)/g, '')}` : 'No controller detected yet. Plug in or pair one, then press any button on it.';
 }
@@ -527,7 +530,10 @@ addEventListener('keydown', e => {
   if (screen === 'loadout' && k === 'Enter' && st.picks.length === 2 && focused?.id === 'lGo') { startMatch(); return; }
   if (Object.values(n).some(Boolean)) { e.preventDefault(); nav(n); }
 });
-addEventListener('pointerdown', unlockAudio);
+addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unlockAudio); addEventListener('click', unlockAudio);
+// phones: a tap skips the fly-over; the sign at the top of a menu is the back button
+addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
+for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
@@ -591,7 +597,7 @@ $('cBack').onclick = () => go('title');
 $('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
-const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const SET = Object.assign({ gfx: touch.on ? 'low' : 'high', music: .3, sfx: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
@@ -754,7 +760,7 @@ function newGame() {
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   input.players = c.players.length;
-  game.rumble = (s, ms, k = -1) => input.rumble(s, ms, k);
+  game.rumble = (s, ms, k = -1) => { input.rumble(s, ms, k); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
@@ -928,6 +934,8 @@ function hudFor(me, x, hs) {
     const cited = (t.jammed || 0) > g.time;
     return `<div class="wslot${s.ammo < (s.w.cost || 1) || cited ? ' empty' : ''}${s.on ? ' fire' : ''}"><span class="glyph">${keys[i]}</span><span class="nm">${s.w.name}</span><span class="amt">${cited ? 'CLOSED' : amt}</span><span class="bar"><i style="width:${frac * 100}%"></i></span></div>`;
   }).join('') + `<div class="wslot sig"><span class="glyph">${glyphFor('sig', k)}</span><span class="nm">${me.char.sig.name}</span><span class="amt">${L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : 'READY'}</span><span class="bar"><i style="width:${(1 - Math.max(0, L.sigCd) / L.sigMax) * 100}%;background:#ff7a6a"></i></span></div>`;
+  if (me === game.players[0] && touch.shown) { L.slots.forEach((s, i) => touch.label(i ? 'fire2' : 'fire1', `${s.w.name} ${s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(s.ammo / s.w.max * 100) + '%'}`, s.ammo < (s.w.cost || 1))); touch.label('special', L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : me.char.sig.name, L.sigCd > 0); }
+  if (g.rules.weapons === 'ram' && me === game.players[0] && touch.shown) { touch.label('fire1', 'Ram only', true); touch.label('fire2', '', true); }
   if (g.rules.weapons === 'ram') $$('hWpn').innerHTML = `<div class="wslot sig"><span class="glyph">${glyphFor('boost', k)}</span><span class="nm">Ramming only</span><span class="amt">${t.truckHitScale}×</span><span class="bar"><i style="width:100%;background:#ff7a6a"></i></span></div>`;
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
@@ -1008,7 +1016,9 @@ function frame(ts) {
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
-  const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
+  touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
+  const inp = input.poll(); refreshGlyphs();
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center()); HS[k].honk = on; });
   const n = { ...inp.nav, select: inp.nav.select, y: false };

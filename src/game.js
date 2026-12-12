@@ -15,6 +15,7 @@ import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles, puddle } from './props.js';
 import { geyserMesh } from './water.js';
+import { Sauce } from './sauce.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -56,6 +57,7 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
   _slickTex = new THREE.CanvasTexture(c); _slickTex.colorSpace = THREE.SRGBColorSpace; return _slickTex;
 }
 const DEBRIS = 8; // collision group for anything that fell off something
+export const LIGHT = 32; // collision group for light props a truck shoves aside (see squeezeProps)
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 // what a rival yells after boosting into you
@@ -74,6 +76,7 @@ export class Game {
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.debris, { friction: .55, restitution: .3 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.prop, { friction: .5, restitution: .15 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.chassis, { friction: .2, restitution: .2 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.prop, { friction: .12, restitution: .1 })); // a truck's belly slides off loose junk rather than gripping it
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
@@ -91,10 +94,17 @@ export class Game {
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
     this.pickups = new Pickups(this, this.pickupSpots);
+    this.sauce = new Sauce(this); // meatball noodles and sauce trails (made after the bake so it stays live)
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
     for (const b of this.liteProps) b.collisionFilterMask = ~16;
+    // light props (drums, crates, benches, picnic tables, split-rail fence: under 200 kg) are things a truck shoves,
+    // smashes or rolls over, never something it perches on. They get their own group: the wheels' rays don't climb
+    // them, and one that ends up under the chassis is squeezed out the side (squeezeProps). Heavy stuff (junk cars,
+    // round bales, containers) stays a real obstacle.
+    for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.mass > 0 && b.mass < 200 && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
+    W.addEventListener('postStep', () => this.squeezeProps());
 
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
     this.fighters = [...players, ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
@@ -179,6 +189,10 @@ export class Game {
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
       spots: false, name: c.truck, engine: c.engine, grip: c.grip });
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
+    // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
+    // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
+    const sb = this.skillBoost || 0, toHuman = Math.max(.55, Math.min(1, .8 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
+    t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     if (this.rules.win === 'points') t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); }; // every dent you put in someone counts
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
@@ -333,7 +347,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position;
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); if (this.puddles) this.updatePuddles(dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); if (this.puddles) this.updatePuddles(dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
@@ -389,6 +403,26 @@ export class Game {
     };
     if (t.contacts >= 3 && free(0) > 4.5) return 0; // nothing in the way: just slow to get going, leave it be
     const L = free(1), R = free(-1); return Math.abs(L - R) < .5 ? (Math.random() < .5 ? -1 : 1) : L > R ? 1 : -1;
+  }
+  // a light prop pressing up on a truck from underneath (it tipped over in front and got driven onto, or rolled under):
+  // it spits out the side and lets the truck pass for a moment, taking a knock as it goes. No high-centring on a barrel.
+  squeezeProps() {
+    for (const c of this.W.contacts) {
+      const bi = c.bi, bj = c.bj, ti = bi.collisionFilterGroup === 4;
+      if (!(ti ? bj.collisionFilterGroup === LIGHT : bi.collisionFilterGroup === LIGHT && bj.collisionFilterGroup === 4)) continue;
+      const tb = ti ? bi : bj, pb = ti ? bj : bi, t = tb.userData?.truck; if (!t || t.dead) continue;
+      const upN = ti ? -c.ni.y : c.ni.y; // how much the contact pushes the truck upward
+      const r = ti ? c.ri : c.rj, q = tb.quaternion, u = t.up();
+      const ly = r.x * u.x + r.y * u.y + r.z * u.z; // contact height in the truck's own frame
+      if (!(upN > .5 || (ly < t.bottom + .3 && upN > .15))) continue;
+      if ((pb.squeezeT || 0) > this.time) continue; pb.squeezeT = this.time + .7;
+      pb.collisionFilterMask &= ~4; this.after(.7, () => { pb.collisionFilterMask |= 4; });
+      const rt = q.vmult(new CANNON.Vec3(1, 0, 0)), side = Math.sign((pb.position.x - tb.position.x) * rt.x + (pb.position.z - tb.position.z) * rt.z) || 1;
+      pb.velocity.set(tb.velocity.x * .5 + rt.x * side * 3.5, Math.max(pb.velocity.y, 1.2), tb.velocity.z * .5 + rt.z * side * 3.5);
+      pb.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 4, (Math.random() - .5) * 8); pb.wakeUp();
+      const br = pb.userData?.breakable, at = new THREE.Vector3(pb.position.x, pb.position.y, pb.position.z);
+      if (br && !br.broken) br.hit(at, new THREE.Vector3(0, -1, 0), 22 / (br.toughness || 1), .8, 'crash');
+    }
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there

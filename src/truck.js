@@ -55,7 +55,7 @@ export class Truck {
     for (const pt of m.parts) bake(pt.root);
     bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
     this.boost = 0; this.nitro = 100; this.boosting = false; this.boostedAt = -9; this.nitroWait = 0; this.dry = false; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
-    this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline) { o.userData.truck = this; this.rayMeshes.push(o); } });
+    this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.noHit) { o.userData.truck = this; this.rayMeshes.push(o); } });
     scene.add(m.root);
     this.parts = m.parts; this.panels = m.panels; this.integrity = 100; this.dead = false; this.time = 0;
     this.pending = []; this.cool = new Map(); this.prevV = new THREE.Vector3(); this.log = [];
@@ -75,6 +75,9 @@ export class Truck {
         customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
     });
     v.addToWorld(world);
+    // the wheels feel the ground, kerbs, ramps and heavy things, but not loose junk (debris 8, light props 32): a real
+    // wheel crushes or flicks a trash can, it doesn't climb it and perch the truck on top
+    v.world = Object.create(world, { rayTest: { value: (from, to, res) => world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~(8 | 32) }, res) } });
     this.wheelHp = m.wheels.map(() => WHP); this.wheelLost = m.wheels.map(() => false); this.wheelBodies = [];
     this.wheelDefaults = v.wheelInfos.map(w => ({ radius: w.radius, rest: w.suspensionRestLength, travel: w.maxSuspensionTravel, slip: w.frictionSlip }));
     // hubcaps are parts too: they pop off first
@@ -387,7 +390,9 @@ export class Truck {
   wrapFoil(sec, shell) { this.unwrapFoil(); this.shieldT = sec; this.foil = shell; this.m.root.add(shell); }
   unwrapFoil() { if (this.foil) { this.foil.parent?.remove(this.foil); this.foil.traverse(o => o.geometry?.dispose()); this.foil.userData.mat?.dispose(); this.foil = null; } this.shieldT = 0; }
   damage(n, why) {
-    if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25; const was = this.integrity; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1)); if (this.onDamaged && was > this.integrity) this.onDamaged(was - this.integrity);
+    if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25;
+    if (this.dmgScale && this.lastHit && this.time - this.lastHit.t < .1) n *= this.dmgScale(this.lastHit.by);
+    const was = this.integrity; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1)); if (this.onDamaged && was > this.integrity) this.onDamaged(was - this.integrity);
     this.hurtT = this.time;
     if (this.integrity <= 0) { this.totaled(why); this.onTotaled?.(this, this.lastHit && this.time - this.lastHit.t < 8 ? this.lastHit.by : null, why); }
   }
@@ -477,8 +482,8 @@ export class Truck {
     } }
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
     // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
-    if (!this.dead && this.contacts <= 1 && this.up().y > .7 && vel.length() < 1.2) {
-      if ((this.beachedT = (this.beachedT || 0) + dt) > 1.4) {
+    if (!this.dead && (this.contacts <= 1 || (this.contacts <= 2 && Math.abs(this.throttle || 0) > .3)) && this.up().y > .7 && vel.length() < 1.5) {
+      if ((this.beachedT = (this.beachedT || 0) + dt) > .8) {
         this.beachedT = 0; const f = new CANNON.Vec3(0, 0, 1); this.body.quaternion.vmult(f, f); const s = (this.throttle || 1) >= 0 ? 1 : -1;
         this.body.applyImpulse(new CANNON.Vec3(f.x * s * this.body.mass * 3, this.body.mass * 4.5, f.z * s * this.body.mass * 3));
         this.body.angularVelocity.y += (Math.random() - .5) * 2;
@@ -580,6 +585,7 @@ export class Truck {
     });
     for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; if ((e.t -= dt) <= 0) { this.pending.splice(i, 1); e.fn(); } }
   }
+  get bottom() { return this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy)); }
   get noseZ() { return this._noseZ ??= Math.max(...this.m.physics.boxes.map(([, , hz, c]) => c.z + hz)); }
   dispose() {
     this.vehicle.removeFromWorld(this.world);

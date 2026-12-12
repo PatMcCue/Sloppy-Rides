@@ -46,6 +46,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
+- `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's
+  cola jet mesh is `colaJetMesh()` in `water.js`; the shake → pop → jet sequence runs in `Loadout.tickJets`.
+- `touch.js`: phones/tablets. On-screen kit (floating drive stick, Fire/Fire 2/Special/Boost/Drift/Flip, pause) merged
+  into player one in `input.poll`; shown only in a live match, hidden when a pad is connected. `?touch` forces it on desktop.
+  `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
+  are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
+  `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.

@@ -501,7 +501,7 @@ export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
   const cab = deformable(new THREE.Mesh(new Box(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
   for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new Cyl(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
   const bump = new THREE.Mesh(new Box(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
-  const b = new CANNON.Body({ mass: 850, material: g.mats.prop, angularDamping: .3 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
+  const b = new CANNON.Body({ mass: 520, material: g.mats.prop, angularDamping: .3 }); // about half a food truck: a ram shoves it, it doesn't stop you dead b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4 });
 }

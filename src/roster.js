@@ -11,6 +11,8 @@ import { buildLobster } from './vehicles/lobster.js';
 import { buildCurry } from './vehicles/curry.js';
 import { buildBrunch } from './vehicles/brunch.js';
 import { buildInspector } from './vehicles/inspector.js';
+import { buildGreekish } from './vehicles/greekish.js';
+import { buildHabana } from './vehicles/habana.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -133,6 +135,26 @@ export const ROSTER = [
     sig: { name: 'Waffle Iron', blurb: 'Lobs a cast-iron waffle iron at whoever is ahead. It slams shut on landing and pins them in place.', cd: 12,
       fn(L) { L.waffleIron(); L.game.shout(L.truck, 'My condolences.'); } },
     taunts: ['A lovely service.', 'Rest in pieces.', 'Brunch is served.', 'I\'ll see you at the end.'],
+  },
+  {
+    id: 'greekish', truck: 'Greekish', driver: 'Dale "Zeus" Vandersloot', color: '#ffc81e', accent: '#55288a',
+    build: buildGreekish, voice: 'stepvan', engine: .94, grip: 1.02, armor: .8,
+    stats: { speed: 2, armor: 4, handling: 3 },
+    bio: 'Grew up on a wheat farm in North Dakota, where the spiciest thing in the county was ranch. Twenty years in Detroit introduced him to garlic sauce and he has not been the same man since. Moved to the mountains with a rotisserie, a beard you could lose a pita in, and a nickname he gave himself. Insists the "-ish" is doing a lot of work.',
+    menu: [['Greek Gyro', '$12'], ['Shawarma', '$12'], ['Zeus Fries', '$8']],
+    sig: { name: 'Zeus Fries', blurb: 'Calls down the thunder. Three lightning bolts walk onto the nearest rival: whatever gets struck is singed and its weapons fried for a second and a half.', cd: 12,
+      fn(L) { L.zeusBolt(); L.game.shout(L.truck, pick(['BY ZEUS!', 'Order up! Extra crispy!', 'Mythically delicious!', 'OPA!'])); } },
+    taunts: ['Opa!', 'You got sauced.', 'Garlic sauce is not optional.', 'That was Greek-ish to me.'],
+  },
+  {
+    id: 'habana', truck: 'Habana 406', driver: 'Rafa & Yoli Ferrer', color: '#c8202a', accent: '#3d8ad8',
+    build: buildHabana, voice: 'classic', engine: 1.04, grip: 1.04, armor: .95,
+    stats: { speed: 3, armor: 3, handling: 4 },
+    bio: 'Met on a dance floor in Miami and have been arguing happily about directions ever since: he drives, she navigates, and neither has conceded a turn since 1998. Brought her abuela\'s ropa vieja, his tío\'s 1952 sedan and, because every coast deserves one and Montana did not have one, a lighthouse. Feed everybody, take nobody\'s lane.',
+    menu: [['Ropa Vieja', '$14'], ['Cubano', '$13'], ['Mariquitas', '$5']],
+    sig: { name: 'Tostón Storm', blurb: 'Two fans of razor-crisp plantain chips, flung like throwing stars. One stings. Eighteen of them is a different conversation.', cd: 10,
+      fn(L) { L.plantainStorm(); L.game.shout(L.truck, pick(['¡Azúcar!', '¡Con cariño!', 'Mariquitas, mi amor!', '¡Wepa!'])); } },
+    taunts: ['¡Wepa!', 'Too slow, mi amor.', 'Now you\'re ropa vieja. Old clothes.', 'The lighthouse saw that.'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);

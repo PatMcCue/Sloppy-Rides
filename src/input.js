@@ -2,6 +2,7 @@
 //   RT gas · LT brake/reverse · left stick steer · right stick camera · RB weapon 1 · LB weapon 2
 //   Y signature · A handbrake · X flip over · B (or click the left stick) boost · Start pause · D-pad/stick + A/B in menus
 import { sw2 } from './switch2.js';
+import { touch } from './touch.js';
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
@@ -66,6 +67,8 @@ export const input = {
     this.devs = seat.map(s => s.pad ? s.pad.id : s.kb === KB_P2 ? 'kb2' : s.kb ? 'kb' : 'none'); // what each player is holding, for the button labels
     this.ps = seat.map(s => drive(s.pad, s.kb));
     const out = this.ps[0];
+    const T = touch.read(); out.tap = touch.tap; // the on-screen kit (phones) adds to player one
+    if (T) { out.steer = Math.max(-1, Math.min(1, out.steer + T.steer)); out.throttle = Math.max(-1, Math.min(1, out.throttle + T.throttle)); for (const k of ['fire1', 'fire2', 'special', 'boost', 'brake', 'flip']) out[k] = out[k] || T[k]; }
     // menu edges: true only on the frame a button goes down, on any pad
     const p = pads[0] || null;
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
