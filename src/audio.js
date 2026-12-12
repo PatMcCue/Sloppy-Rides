@@ -33,7 +33,19 @@ function shaper(amount) {
 // Everything that keeps running between sounds, so a reboot can stop it and the game can rebuild it.
 const engines = new Set();
 let watch = null, lastReboot = -1e9, clockWas = -1, clockStuck = 0;
-export const audioHealth = { reboots: 0, lastReason: '', resumes: 0 };
+export const audioHealth = { reboots: 0, lastReason: '', resumes: 0, stalls: 0, log: [] };
+function note(msg) { const l = audioHealth.log; l.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); if (l.length > 40) l.shift(); }
+function stall(msg) { audioHealth.stalls++; if (audioHealth.stalls < 200) note(msg); }
+let dbgPanel = null;
+export function toggleAudioPanel(on = !dbgPanel) {
+  if (!on) { dbgPanel?.remove(); dbgPanel = null; return; }
+  dbgPanel = document.createElement('pre'); Object.assign(dbgPanel.style, { position: 'fixed', right: '8px', top: '8px', margin: 0, padding: '6px 8px', background: 'rgba(0,0,0,.72)', color: '#9f9', font: '11px monospace', zIndex: 99999, pointerEvents: 'none', maxWidth: '46ch', whiteSpace: 'pre-wrap' });
+  document.body.appendChild(dbgPanel);
+  const tick = () => { if (!dbgPanel) return; const m = meterRead(), h = audioHealth;
+    dbgPanel.textContent = `AUDIO  ${AC ? AC.state : 'none'}  clock ${AC ? AC.currentTime.toFixed(1) : '-'}s\nout peak ${m ? m.peak.toFixed(3) : '-'}  voices ${voices}  live ${live}  dropped ${dropped}\nreboots ${h.reboots}  resumes ${h.resumes}  stalls ${h.stalls}\n` + h.log.slice(-8).join('\n');
+    setTimeout(tick, 250); }; tick();
+}
+if (typeof location !== 'undefined' && /[?&]audio/.test(location.search)) addEventListener('load', () => toggleAudioPanel(true));
 export function unlockAudio() {
   try {
     if (!AC) {
@@ -46,7 +58,7 @@ export function unlockAudio() {
       const limiter = AC.createDynamicsCompressor(); limiter.threshold.value = -2; limiter.ratio.value = 20; limiter.attack.value = .001; limiter.release.value = .1;
       master.connect(comp).connect(limiter).connect(AC.destination);
       meter = AC.createAnalyser(); meter.fftSize = 2048; limiter.connect(meter);
-      const verb = AC.createConvolver(); verb.buffer = makeImpulse(2.6, 3.2); const verbOut = AC.createGain(); verbOut.gain.value = .55; verb.connect(verbOut).connect(master);
+      const verb = AC.createConvolver(); verb.buffer = makeImpulse(1.9, 3.2); const verbOut = AC.createGain(); verbOut.gain.value = .55; verb.connect(verbOut).connect(master);
       const room = AC.createConvolver(); room.buffer = makeImpulse(.7, 2, 6000); const roomOut = AC.createGain(); roomOut.gain.value = .5; room.connect(roomOut).connect(master);
       const sfxB = AC.createGain(); sfxB.gain.value = vol.sfx; sfxB.connect(master);
       const musB = AC.createGain(); musB.gain.value = vol.music; musB.connect(master);
@@ -63,7 +75,7 @@ export function unlockAudio() {
 }
 // Browsers suspend or "interrupt" audio (tab hidden, headphones unplugged, another app grabbing the device, the laptop sleeping).
 // Nothing asked it to come back before, so the game went quiet for good. Now we ask whenever the page is in front.
-function tryResume() { if (!AC || AC.state === 'running' || AC.state === 'closed') return; audioHealth.resumes++; try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
+function tryResume() { if (!AC || AC.state === 'running' || AC.state === 'closed') return; audioHealth.resumes++; note('context ' + AC.state + ', resuming'); try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
 const finite = an => { const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); for (let i = 0; i < d.length; i++) if (!Number.isFinite(d[i])) return false; return true; };
 function watchdog() {
   if (!AC) return;
@@ -78,7 +90,7 @@ function watchdog() {
 // from the game's (they rebuild whenever theirs is not alive).
 function reboot(reason) {
   const now = performance.now(); if (now - lastReboot < 4000) return; lastReboot = now;
-  audioHealth.reboots++; audioHealth.lastReason = reason; console.warn('[audio] rebooting sound:', reason);
+  audioHealth.reboots++; audioHealth.lastReason = reason; note('REBOOT: ' + reason); console.warn('[audio] rebooting sound:', reason);
   try { // a small note in the corner, so a player can tell us it happened
     const n = document.createElement('div'); n.textContent = 'Sound restarted (' + reason + ')';
     Object.assign(n.style, { position: 'fixed', left: '12px', bottom: '12px', padding: '4px 10px', background: 'rgba(0,0,0,.6)', color: '#fff', font: '12px sans-serif', borderRadius: '4px', zIndex: 99999, pointerEvents: 'none', transition: 'opacity 1s' });
@@ -129,7 +141,7 @@ let live = 0, dropped = 0;
 function track(src) { live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
 function busy(key, gap, prio = 0) {
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
-  if (voices > 70 - prio * 20 || live > 300 - prio * 70) { dropped++; return true; }
+  if (voices > 70 - prio * 20 || live > 220 - prio * 50) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
   lastPlay.set(key, now); return false;
 }
 
@@ -778,7 +790,8 @@ class Music {
     if (this.stopped || AC.state !== 'running') return;
     this.heat += (this.heatTarget - this.heat) * .03; this.heatG.gain.setTargetAtTime(this.heat, AC.currentTime, .3);
     const S = this.song, sixteenth = 60 / S.bpm / 4;
-    while (this.next < AC.currentTime + .12) {
+    const now = AC.currentTime; if (this.next < now - .05) { const s16 = 60 / S.bpm / 4, miss = Math.ceil((now + .05 - this.next) / s16); this.next += miss * s16; this.step += miss; this.bar = Math.floor(this.step / 16); stall('music fell ' + (miss * s16).toFixed(2) + 's behind'); } // skip, don't cram
+    while (this.next < AC.currentTime + 2) { // two seconds of notes queued on the audio thread, so a hitching frame can't leave a hole in the music
       const i = this.step % 16, t = this.next + (i % 2 ? S.swing * sixteenth : 0);
       this.play(S.calm, this.calmG, i, t, sixteenth, false);
       if (S.heat && this.heat > .02) this.play(S.heat, this.heatG, i, t, sixteenth, true);

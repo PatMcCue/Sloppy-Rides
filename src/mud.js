@@ -93,13 +93,16 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
 }
 
 // give a truck its own mud uniform on every surface it owns (surface.js draws the mud)
+// which truck a shared material's mud belongs to. Not in userData: three copies userData through JSON when a
+// material is cloned (a windshield cracking), and a truck in there is a circular structure that throws.
+const mudOwner = new WeakMap();
 function mudUp(t) {
   if (t.mudRoot === t.m.root) return; t.mudRoot = t.m.root;
   t.mud = 0; t.mudWet = 0; t.mudUs = [];
   t.m.root.traverse(o => { if (!o.isMesh || o.userData.outline) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-    if (!m || (m.userData.mudOwner && m.userData.mudOwner !== t)) continue; // shared with another truck: leave it clean rather than muddy both
-    if (!m.userData.wear) wear(m); if (!m.userData.mudU || m.userData.mudOwner === t) continue;
-    m.userData.mudOwner = t; t.mudUs.push(m.userData.mudU.value);
+    if (!m || (mudOwner.get(m) && mudOwner.get(m) !== t)) continue; // shared with another truck: leave it clean rather than muddy both
+    if (!m.userData.wear) wear(m); if (!m.userData.mudU || mudOwner.get(m) === t) continue;
+    mudOwner.set(m, t); t.mudUs.push(m.userData.mudU.value);
   } });
 }
 
