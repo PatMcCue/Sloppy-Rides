@@ -389,7 +389,8 @@ export class Truck {
   wrapFoil(sec, shell) { this.unwrapFoil(); this.shieldT = sec; this.foil = shell; this.m.root.add(shell); }
   unwrapFoil() { if (this.foil) { this.foil.parent?.remove(this.foil); this.foil.traverse(o => o.geometry?.dispose()); this.foil.userData.mat?.dispose(); this.foil = null; } this.shieldT = 0; }
   damage(n, why) {
-    if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25; this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
+    if (this.dead || this.ghost > 0) return; if (this.shieldT > 0) n *= .25;
+    if (this.dmgScale && this.lastHit && this.time - this.lastHit.t < .1) n *= this.dmgScale(this.lastHit.by); this.integrity = Math.max(0, this.integrity - n * (this.armor || 1));
     this.hurtT = this.time;
     if (this.integrity <= 0) { this.totaled(why); this.onTotaled?.(this, this.lastHit && this.time - this.lastHit.t < 8 ? this.lastHit.by : null, why); }
   }

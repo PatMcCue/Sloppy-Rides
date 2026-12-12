@@ -46,6 +46,8 @@ export class Bot {
       for (const ot of g.trucks) {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
         let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : .9; // the Inspector came for you specifically
+        // no dog-piling: once two rivals are already on a player, the rest would rather fight someone else
+        if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= 2) d *= 2.5;
         if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }
