@@ -18,3 +18,5 @@ https://github.com/Robj1925/free-sfx-library (which keeps each source's licence)
   cuts of paper flutter and plastic shuffle (classic leaf foley)
 - "Micro Pack - Organic Wooshes" (bb, CC0, same source): `swish/branch-*`, branches whipping through the air
   Used by sfx.rustle (bushes), sfx.treeHit (trunk hits) and sfx.treeFall (a tree coming down).
+- "40 CC0 water/splash/slime SFX" and "100 CC0 SFX" (OpenGameArt CC0 packs, via lavenderdotpet/CC0-Public-Domain-Sounds):
+  `splat/slime_*` (wet food splats), `paper/paper_*` (napkins and paper cones). Used by sfx.cartBurst (park vendor carts).

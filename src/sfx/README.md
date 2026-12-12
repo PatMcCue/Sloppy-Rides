@@ -18,6 +18,7 @@ Groups the game uses now:
 - `crowd/`: the Tater Dome crowd: cheers on big crashes, claps in the ambience
 - `foliage/`, `swish/`, `wood-heavy/`: bushes run over, trees rammed and felled (leaves, branches, the trunk thunk)
 - `glass/`, `wood/`, `stone/`, `hit/`, `splash/`, `launch/`, `firework/`: what their names say
+- `splat/`, `paper/`: a vendor cart bursting (the food hitting the ground, napkins and paper cones)
 
 Only add files you are allowed to ship: CC0 (Kenney, CC0-filtered Freesound) is simplest. Keep each file
 short (under ~1.5 s) and mono; OGG at ~96 kbps keeps a group to a few hundred KB.
