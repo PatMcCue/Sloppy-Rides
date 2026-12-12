@@ -7,10 +7,15 @@ and the synthesised layers in `audio.js` still play underneath, so three to six 
 In the repo now: 25 metal hits from Kenney's Impact Sounds pack (CC0, see `KENNEY-LICENSE.txt`; credit is
 optional but nice: "Impact sounds by Kenney, kenney.nl").
 
+Every group and where its files came from: `CREDITS.md`.
+
 Groups the game uses now:
 - `metal-heavy/`: truck-on-truck rams and big hits on metal props (dumpsters, rail cars)
 - `metal-light/`: lighter knocks on metal (signs, bins, railings)
-- `metal-scrape/`: sideswipes, steel dragging on steel
+- `metal-scrape/`: sideswipes, steel dragging on steel (empty for now)
+- `metal-crash/`, `debris/`, `sub/`: big truck hits, stuff landing after, low-end boom
+- `explosion/`, `explosion-big/`: every blast; the big ones (wrecks, big weapons) add a cinematic hit
+- `glass/`, `wood/`, `stone/`, `hit/`, `splash/`, `launch/`, `firework/`: what their names say
 
 Only add files you are allowed to ship: CC0 (Kenney, CC0-filtered Freesound) is simplest. Keep each file
 short (under ~1.5 s) and mono; OGG at ~96 kbps keeps a group to a few hundred KB.
