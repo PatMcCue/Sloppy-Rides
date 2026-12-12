@@ -46,6 +46,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
+  preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
+  webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
+  visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end.
+  `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
