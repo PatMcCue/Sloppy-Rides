@@ -8,7 +8,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky, precip } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank as hump, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
 
@@ -191,10 +191,13 @@ export const lake = {
     // the pressure ridge: a buckled seam of ice slabs across the lake, with two clean launch ramps
     {
       const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .38, metalness: .05, transparent: true, opacity: .9 });
-      for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (i === 4 || i === 12) continue;
+      for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (![0, 1, 2, 6, 7, 15, 16, 17].includes(i)) continue; // three clumps, with truck-wide leads of open ice between them and a clear lane each side of the ramps (a slab hard against a ramp made a corner trucks jammed in)
         const m = PO(new THREE.Mesh(new Box(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
         g.solid(m, [[1.1, .5, .4]]); }
-      for (const x of [-10.4, 8.8]) { rampAt(g, x, 0, 22, 0, 4, 3.6, 1.3, slab); rampAt(g, x, 0, 30.5, Math.PI, 4, 3.6, 1.3, slab); }
+      // each launch is a tabletop: up, a flat top over the ridge, down. Two bare ramps left a 4.5 m slot between their
+      // high ends, walled by slabs, that swallowed any truck which came up short
+      const rampIce = new THREE.MeshStandardMaterial({ color: '#9ccbe6', roughness: .3, metalness: .05 }), rampSide = new THREE.MeshStandardMaterial({ color: '#7fb2d4', roughness: .35 }); // packed, opaque: see-through ice made the ramps vanish
+      for (const x of [-10.4, 8.8]) hump(g, x, 26.25, 0, { w: 3.6, d: 4.5, h: 1.3, front: 4, back: 4, ends: 2.4, mat: rampIce, sideMat: rampSide }); // sloped sides too: no wall to scrape along
     }
     // a skating oval of cones, a "THIN ICE" warning nobody heeds, kids' sled jump
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; P.cone(g, -30 + Math.cos(a) * 9, 34 + Math.sin(a) * 5); }

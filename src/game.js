@@ -139,7 +139,29 @@ export class Game {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; this.S.add(g);
     m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); g.add(m);
     g.updateMatrixWorld(); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
-    this.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } }); return g;
+    this.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } }); this.wedge(g, len, wid, h); return g;
+  }
+  // The solid underneath a ramp plank. Without it a ramp is a tilted board over a hollow: drop off the high end, or
+  // come at it from behind or the side, and the truck slides into the wedge-shaped cave under it and jams there.
+  // Its top sits a hair under the plank so the plank stays the surface wheels drive on; its back and sides are walls
+  // (normal.y 0), so bots still read them as solid and only the slope as open.
+  wedge(grp, len, wid, h) {
+    grp.updateMatrixWorld(true);
+    const hw = wid / 2, hl = len / 2, top = Math.max(.05, h - .08);
+    const v = [[-hw, 0, -hl], [hw, 0, -hl], [hw, 0, hl], [-hw, 0, hl], [hw, top, hl], [-hw, top, hl]];
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(); grp.getWorldPosition(p); grp.getWorldQuaternion(q);
+    return this.convex(v, [[0, 1, 2, 3], [3, 2, 4, 5], [0, 5, 4, 1], [0, 3, 5], [1, 4, 2]], p, q);
+  }
+  // A static convex solid from [x, y, z] vertices and faces (index lists). Each face's winding is fixed in place so its
+  // normal points out of the solid (cannon needs that), so callers can build a matching mesh from the same faces.
+  convex(verts, faces, pos, quat, userData = { ramp: true }) {
+    const v = verts.map(([x, y, z]) => new CANNON.Vec3(x, y, z)), c = new CANNON.Vec3();
+    for (const p of v) c.vadd(p, c); c.scale(1 / v.length, c);
+    for (const f of faces) { const a = v[f[0]], n = v[f[1]].vsub(a).cross(v[f[2]].vsub(a)); if (n.dot(a.vsub(c)) < 0) f.reverse(); }
+    const b = new CANNON.Body({ mass: 0, material: this.mats.ground });
+    b.addShape(new CANNON.ConvexPolyhedron({ vertices: v, faces }));
+    b.position.set(pos.x, pos.y, pos.z); b.quaternion.set(quat.x, quat.y, quat.z, quat.w); b.userData = { ...userData };
+    this.W.addBody(b); return b;
   }
   dynamic(obj, body, extra = {}) {
     if (!obj.parent) this.S.add(obj); this.W.addBody(body);

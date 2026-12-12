@@ -11,7 +11,7 @@ import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { tumbleweeds } from '../tumbleweed.js';
 import { maybeScavenger } from '../critters.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable, dumpster } from './school.js';
 
@@ -126,12 +126,18 @@ export const desert = {
     decal(g, 110, 46, lotT, -10, -24, 0, .015);
     // the dry wash: a sunken sandy channel north of the road, with banks you launch off
     const washZ = 52, washM = toon('#c89a64');
-    for (let x = -100; x <= 100; x += 28) { if (Math.abs(x - 16) < 10) continue; rampAt(g, x, 0, washZ - 7, 0, 5, 26, 1.6, washM); rampAt(g, x, 0, washZ + 7, Math.PI, 5, 26, 1.6, washM); }
+    // The banks come in short lengths with lanes between them, lined up so a lane runs straight through both rows.
+    // Each length is one solid hump: a 5 m launch face outside, a 3 m flat top, a 4 m slope down into the wash and
+    // sloped ends. A truck that lands in the channel, comes at a bank slowly or from the side, can always drive out.
+    // (They used to be 26 m wide wedges 2 m apart, hollow underneath, with a 1.6 m wall facing the wash.)
+    const washSide = toon('#b88a58');
+    for (const x of [-96, -74, -52, -30, -8, 40, 62, 84]) for (const s of [-1, 1]) bank(g, x, washZ + s * 7.5, s < 0 ? 0 : Math.PI, { w: 10, d: 3, h: 1.6, front: 5, back: 4, ends: 3.5, mat: washM, sideMat: washSide });
     const washT = paint(1024, 128, (c, w, h) => { c.fillStyle = '#b88a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#a87a48', '#c89a68', '#987040'], 3); for (let i = 0; i < 30; i++) { c.fillStyle = '#8a7a6a'; c.beginPath(); c.arc(rnd(0, w), rnd(0, h), rnd(2, 6), 0, 7); c.fill(); } });
-    decal(g, 220, 10, washT, 0, washZ, 0, .016);
-    // a little bridge where the old road crosses the wash
-    block(g, 12, .5, 16, toon('#8a8480'), 16, 1.2, washZ, 0, { outline: .03 }); for (const s of [-1, 1]) block(g, .3, .8, 16, toon('#c8c0b8'), 16 + s * 5.9, 1.7, washZ, 0, { outline: .02 });
-    rampAt(g, 16, 0, washZ - 14, 0, 6, 12, 1.7, toon('#8a8480')); rampAt(g, 16, 0, washZ + 14, Math.PI, 6, 12, 1.7, toon('#8a8480'));
+    decal(g, 220, 4, washT, 0, washZ, 0, .016); // just the channel floor between the banks
+    // where the old road crosses the wash: a concrete causeway with sloped edges all round, so a truck that comes at
+    // it from the channel climbs on instead of jamming against a slab (it was a slab on stilts with a slot under it)
+    bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: toon('#8a8480'), sideMat: toon('#6a6460') });
+    for (const s of [-1, 1]) for (const z of [-6, 6]) { const p = PO(new THREE.Mesh(new Cyl(.08, .08, 1.1, 6), toon('#e8e0cc')), 16 + s * 5.2, 2.25, washZ + z); p.castShadow = true; g.add(p); g.add(PO(new THREE.Mesh(new Box(.18, .12, .04), toon('#ff6a2a')), 16 + s * 5.2, 2.7, washZ + z)); } // reflector posts at the corners
 
     // ---------- the gas station: canopy, four pumps (explosive), the store ----------
     {

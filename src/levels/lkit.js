@@ -39,13 +39,27 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails
     for (const s of [-1, 1]) { const sm = new THREE.Mesh(geo, sm2); sm.rotation.y = -Math.PI / 2; sm.position.x = s * (wid / 2 - .02); grp.add(sm); }
   }
   grp.updateMatrixWorld(true); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
-  g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } });
+  g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } }); g.wedge(grp, len, wid, h);
   if (rails) for (const s of [-1, 1]) { // kerbs along both edges so nobody drives off the side
     const r = new THREE.Mesh(new Box(.35, .7, L), rails); r.castShadow = true; addOutline(r, .03);
     r.rotation.x = -ang; r.position.set(s * (wid / 2 - .18), h / 2 + .3, 0); grp.add(r);
     grp.updateMatrixWorld(true); g.solid(null, [[.18, .35, L / 2]], { pos: r.getWorldPosition(new THREE.Vector3()), quat: r.getWorldQuaternion(new THREE.Quaternion()), userData: { ramp: true } });
   }
   return grp;
+}
+// A bank you can drive over from any side: a flat top (w x d, height h) with a launch slope `front` m long on local -z,
+// a slope `back` m long on +z, and sloped ends `ends` m long, so there is no wall anywhere to pin a truck against.
+// One convex solid, mesh and collider built from the same corners.
+export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat }) {
+  const X = w / 2 + ends, v = [[-X, 0, -d / 2 - front], [X, 0, -d / 2 - front], [X, 0, d / 2 + back], [-X, 0, d / 2 + back],
+    [-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]];
+  const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
+  g.convex(v, faces, V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  const pos = [], geo = new THREE.BufferGeometry();
+  faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, [mat, sideMat]); m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
+  addOutline(m, .03); g.add(m); return m;
 }
 // Paint a building face: brick or block, rows of windows (some lit), optional sign band.
 export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40,20,15,.35)', block = false, win = true, lit = .35, trim = '#e8e0cc', sign = null, signCol = '#c4161c', banner = null, door = null, ppm = 24 } = {}) {
