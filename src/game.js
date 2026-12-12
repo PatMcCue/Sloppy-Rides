@@ -192,6 +192,7 @@ export class Game {
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
     if (f.truck) sfx.wreck(f.truck.center());
+    if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels can react: the Dome's crowd, its fire crew
     const name = f.char.truck;
     if (killer && killer !== f) {
       killer.kills++; killer.score += 1000;

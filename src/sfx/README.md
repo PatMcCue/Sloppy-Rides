@@ -15,6 +15,7 @@ Groups the game uses now:
 - `metal-scrape/`: sideswipes, steel dragging on steel (empty for now)
 - `metal-crash/`, `debris/`, `sub/`: big truck hits, stuff landing after, low-end boom
 - `explosion/`, `explosion-big/`: every blast; the big ones (wrecks, big weapons) add a cinematic hit
+- `crowd/`: the Tater Dome crowd: cheers on big crashes, claps in the ambience
 - `glass/`, `wood/`, `stone/`, `hit/`, `splash/`, `launch/`, `firework/`: what their names say
 
 Only add files you are allowed to ship: CC0 (Kenney, CC0-filtered Freesound) is simplest. Keep each file
