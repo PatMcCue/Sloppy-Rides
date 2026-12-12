@@ -33,6 +33,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork).
+- Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
+  look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
@@ -40,6 +42,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 
 ## Map of the code
 - `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
+- `camguard.js`: keeps chase/death/finale cameras out of scenery. `camGuard()` = terrain line walk + fat physics ray
+  (static colliders) + the solid map: `buildSolidMap()` draws the level from above and below at match start into
+  `game.solidMap` (lowest/highest solid surface per 0.4 m cell, eroded so poles don't count); a camera inside it hops
+  over or slides toward the target. Meshes flagged `userData.ground` / `camThrough` are left out. Test hook `__fh.camInside`.
 - `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
 - `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
   (`knock()`), stabiliser and self-righting, generated underbody.

@@ -89,7 +89,7 @@ export function boundsFence(g, B, col = '#bbb', skip = []) {
 }
 export function groundPlane(g, size, tex, repeat, color = '#fff') {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(repeat, repeat);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), toon(color, { map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m); return m;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), toon(color, { map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.userData.ground = true; g.add(m); return m;
 }
 // A flat painted decal on the ground (lot lines, track lanes, logos)
 export function decal(g, w, d, tex, x, z, yaw = 0, y = .02, opts = {}) {
@@ -118,7 +118,7 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const p = geo.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, at(p.getX(k), p.getZ(k)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; g.add(mesh);
+  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; mesh.userData.ground = true; g.add(mesh);
   // physics: Heightfield data[i][j] at local (i*es, j*es); the body is turned so local +z is up and local +y is world -z
   const data = []; for (let i = 0; i <= nx; i++) { const col = []; for (let j = 0; j <= nz; j++) col.push(grid[i * (nz + 1) + (nz - j)]); data.push(col); }
   const hf = new CANNON.Heightfield(data, { elementSize: es });

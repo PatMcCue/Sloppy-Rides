@@ -466,7 +466,7 @@ export class Truck {
     this.time += dt; this.sync();
     const b = this.body, vel = V3(b.velocity), sp = Math.abs(this.speed());
     // breadcrumbs: where the truck was moving freely, for unstick()
-    if ((this.trailT = (this.trailT || 0) - dt) <= 0 && !this.dead && sp > 4 && this.up().y > .85) { this.trailT = .5; (this.trail ||= []).push({ p: V3(b.position), q: b.quaternion.clone() }); if (this.trail.length > 14) this.trail.shift(); }
+    if ((this.trailT = (this.trailT || 0) - dt) <= 0 && !this.dead && sp > 4 && this.up().y > .85 && !(this.heightAt && b.position.y < this.heightAt(b.position.x, b.position.z) + .3)) { this.trailT = .5; (this.trail ||= []).push({ p: V3(b.position), q: b.quaternion.clone() }); if (this.trail.length > 14) this.trail.shift(); }
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.foil) { this.shieldT -= dt; const m = this.foil.userData.mat; m.opacity = this.shieldT < 2 ? (Math.sin(this.shieldT * 20) > 0 ? .4 : .12) : .4; if (this.shieldT <= 0 || this.dead) this.unwrapFoil(); }
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
@@ -493,11 +493,27 @@ export class Truck {
     } else this.beachedT = 0;
     // On rolling terrain the wheels (raycasts) do the work; testing the chassis against the terrain mesh is costly,
     // so it only collides with it when it's about to touch down or is rolled over.
+    // The ground check looks at the whole footprint and where the truck will be by the next frame: testing only the
+    // centre let a truck that hit a hillside nose-first (or flipped into one) get its body inside the slope before the
+    // check switched on, and the heightfield then pushed it out the underside.
     if (this.heightAt) {
-      const p = b.position, gy = this.heightAt(p.x, p.z), base = this.ghost > 0 ? (1 | 2 | 4 | 16) : -1;
+      const p = b.position, H = this.heightAt, base = this.ghost > 0 ? (1 | 2 | 4 | 16) : -1, la = Math.max(.12, dt * 3);
       this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy));
-      const need = this.dead || this.up().y < .8 || p.y + this._bottom - gy < .5;
+      const f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), r = b.quaternion.vmult(new CANNON.Vec3(1, 0, 0)), ax = p.x + b.velocity.x * la, az = p.z + b.velocity.z * la;
+      let gy = H(p.x, p.z);
+      for (const [fx, rx] of [[2.6, 1.2], [2.6, -1.2], [-2.6, 1.2], [-2.6, -1.2]]) gy = Math.max(gy, H(p.x + f.x * fx + r.x * rx, p.z + f.z * fx + r.z * rx), H(ax + f.x * fx + r.x * rx, az + f.z * fx + r.z * rx));
+      const need = this.dead || this.up().y < .8 || p.y + this._bottom - gy < .9 || p.y + b.velocity.y * la + this._bottom - gy < .9;
       b.collisionFilterMask = need ? base : (base & ~16);
+      // safety net: the body's centre is under the ground, so it went through. Put it back where it was last driving
+      // freely (or straight up out of the hill), the right way up, moving a little
+      const g0 = H(p.x, p.z);
+      if (p.y < g0 - .35) {
+        const last = this.trail?.findLast(c => c.p.y > H(c.p.x, c.p.z) + .3), ok = last && Math.hypot(last.p.x - p.x, last.p.z - p.z) < 30;
+        if (ok) { b.position.set(last.p.x, Math.max(last.p.y, H(last.p.x, last.p.z) + 1.2), last.p.z); b.quaternion.copy(last.q); }
+        else { b.position.y = g0 + 1.6; const y = Math.atan2(f.x, f.z); b.quaternion.setFromEuler(0, y, 0); }
+        b.previousPosition?.copy(b.position); b.interpolatedPosition?.copy(b.position); b.previousQuaternion?.copy(b.quaternion); b.interpolatedQuaternion?.copy(b.quaternion); b.velocity.set(b.velocity.x * .2, 0, b.velocity.z * .2); b.angularVelocity.set(0, 0, 0);
+        b.collisionFilterMask = base; this.rescued = (this.rescued || 0) + 1; this.sync();
+      }
     }
     if (this.ghost > 0) { // keep it the right way up while it drops in
       const u = this.up(); b.angularVelocity.x *= .9; b.angularVelocity.z *= .9;

@@ -41,6 +41,7 @@ import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { initModels } from './models.js';
 import './foliage.js';
+import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
 import { track, setBase, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, _metrics } from './metrics.js';
 
@@ -775,6 +776,7 @@ function newGame() {
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); // simplified stand-ins for the shadow and outline passes (lod.js)
+  try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   applySettings();
   rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
@@ -856,33 +858,37 @@ function fitSun() {
 function finaleCam(dt) {
   const O = game.over; if (!O.cam) { const c = gameCam.position.clone().sub(O.pos); O.cam = { a: Math.atan2(c.x, c.z), t: 0 }; sfx.horn?.(); input.rumble(.9, 500); }
   O.cam.t += dt; O.cam.a += dt * .45;
-  const r = 21 - Math.min(6, O.cam.t * 1.5), h = 8 - Math.min(3, O.cam.t), p = O.pos;
-  gameCam.position.set(p.x + Math.sin(O.cam.a) * r, Math.max(p.y + h, game.heightAt(p.x + Math.sin(O.cam.a) * r, p.z + Math.cos(O.cam.a) * r) + 1.2), p.z + Math.cos(O.cam.a) * r);
-  gameCam.lookAt(p.x, p.y + .8, p.z);
+  const r = 21 - Math.min(6, O.cam.t * 1.5), h = 8 - Math.min(3, O.cam.t), p = O.pos, at = V(p.x, p.y + .8, p.z);
+  const want = V(p.x + Math.sin(O.cam.a) * r, p.y + h, p.z + Math.cos(O.cam.a) * r);
+  gameCam.position.copy(pullIn(O.cam, at, camGuard(game, at, want), dt)); // circles round walls and hills instead of through them
+  gameCam.lookAt(at);
+}
+// a guarded camera snaps in at once when something comes between it and the target, and eases back out after
+function pullIn(s, from, safe, dt) {
+  const d = safe.clone().sub(from), L = d.length(); if (L < 1e-3) return safe;
+  s.pull = s.pull == null || dt <= 0 ? L : Math.min(L, s.pull + (L - s.pull) * Math.min(1, dt * 2.5));
+  return from.clone().addScaledVector(d, s.pull / L);
 }
 // chase camera: sits behind and above, swings with the right stick, eases back when you let go
 let camStates = [];
-const camRay = new CANNON.RaycastResult();
 function chaseCam(dt, inp, k = 0) {
   const t = game.players[k].truck, cam = cams[k], p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
   if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
-  const s = camStates[k]; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  const s = camStates[k];
+  if (s.lastP && s.lastP.distanceToSquared(p) > 15 * 15) { s.pos.copy(p).add(V(-f.x * 10, 5, -f.z * 10)); s.yaw = yaw; s.pull = null; } // respawned across the map: cut, don't sweep through town
+  (s.lastP ||= p.clone()).copy(p);
+  let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
   const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6));
-  // keep the camera out of hills, walls and shop interiors: walk the line from the truck to the camera
-  for (let i = 1; i <= 6; i++) { const k2 = i / 6, x = p.x + (s.pos.x - p.x) * k2, z = p.z + (s.pos.z - p.z) * k2, y = p.y + 1.3 + (s.pos.y - p.y - 1.3) * k2, h = game.heightAt(x, z) + .9;
-    if (y < h) s.pos.y += (h - y) / k2; }
-  s.pos.y = Math.max(game.heightAt(s.pos.x, s.pos.z) + .9, s.pos.y);
-  const from = new CANNON.Vec3(p.x, p.y + 1.3, p.z), to = new CANNON.Vec3(s.pos.x, s.pos.y, s.pos.z); camRay.reset();
-  game.W.raycastClosest(from, to, { collisionFilterMask: 1 | 16, skipBackfaces: true }, camRay);
-  const camAt = s.pos.clone();
-  if (camRay.hasHit && camRay.body && camRay.body.type === CANNON.Body.STATIC && !(camRay.body.boundingRadius < 2.5)) { const hp = camRay.hitPointWorld, d = camAt.clone().sub(from), L = d.length(); camAt.set(hp.x, hp.y, hp.z).addScaledVector(d.divideScalar(L), -.5); }
-  cam.position.copy(camAt);
+  // keep the camera out of hills, walls, shop interiors and scenery: walk the line from the truck to the camera (camguard.js)
+  const from = V(p.x, p.y + 1.3, p.z), safe = camGuard(game, from, s.pos);
+  if (safe.y > s.pos.y) s.pos.y += (safe.y - s.pos.y) * Math.min(1, dt * 8); // lifted over a hill: the chase point rises too, so it doesn't drag along under it
+  cam.position.copy(pullIn(s, from, safe, dt));
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
@@ -1116,4 +1122,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
