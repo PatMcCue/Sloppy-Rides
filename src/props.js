@@ -63,6 +63,16 @@ export class Breakable {
     if (this.fragile && !this.broken && other.collisionFilterGroup === 4 && Math.max(v, Math.hypot(other.velocity.x, other.velocity.z)) > this.fragile) {
       this.fragileBy = other; this.hp = 0; queueMicrotask(() => this.smash()); return;
     }
+    // a truck ramming a parked car: the car takes the hit and gets shoved aside, the truck keeps most of its speed
+    // (Game.settleRams fixes the velocities up after the solver has run)
+    if (this.ram && !this.broken && other.collisionFilterGroup === 4 && other.userData?.truck && v > 2) {
+      const hs = Math.hypot(other.velocity.x, other.velocity.z), k = 'r' + other.id;
+      // pinned: the car is jammed against a wall or the next car and the truck is just leaning on it. After half a
+      // second it gives way: tips up and rolls off over the side, and the truck drives on
+      this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
+      if (this.pressAcc > .5 && hs < 6) { this.pressAcc = 0; this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs, pinned: true }); }
+      else if (hs > 4 && (this.cool.get(k) || 0) <= now) { this.cool.set(k, now + .1); this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs }); }
+    }
     if (v < 2.5) return;
     if (other.userData?.isFloor && v < 7) return;
     if ((this.cool.get(other.id) || 0) > now) return; this.cool.set(other.id, now + .15);
@@ -77,6 +87,7 @@ export class Breakable {
   hit(at, dir, dmg, sev, cause) {
     const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
     if (sev > .05) for (const m of this.deform) dentWorld(m, at, dir, r, d, cause === 'blast' ? 1 : .6);
+    if (cause !== 'fire' && cause !== 'gun') this.onHit?.(sev, at, dir, cause);
     if (cause === 'gun') { if (Math.random() < .5) sfx.hitMat(this.mat, at); }
     else if (cause !== 'fire' && cause !== 'blast' && sev > .2) {
       if (this.mat === 'metal' && this.deform.length) { if (sev > .3) sfx.metalHit(Math.min(1.3, sev * .6), at, { against: 'metal', heavy: Math.min(2, (this.mass || 200) / 300), key: 'mh-prop' }); }
@@ -501,9 +512,24 @@ export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
   const cab = deformable(new THREE.Mesh(new Box(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
   for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new Cyl(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
   const bump = new THREE.Mesh(new Box(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
-  const b = new CANNON.Body({ mass: 520, material: g.mats.prop, angularDamping: .3 }); // about half a food truck: a ram shoves it, it doesn't stop you dead b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
+  // about half a food truck: a ram shoves it and crumples it, it doesn't stop you dead (see Breakable.ram)
+  // (keep addShape on its own line: a comment once swallowed it and every parked car became a ghost)
+  const b = new CANNON.Body({ mass: 520, material: g.mats.prop, angularDamping: .3 });
+  b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1)));
+  b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
-  return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4 });
+  b.userData = { car: true };
+  // the windows go on the first real hit: shards, the crunch, and the glass turns to frosted crazing
+  const panes = [cab.material[4], cab.material[5]]; let glass = 2;
+  const onHit = (sev, at, dir) => {
+    if (!glass || sev < .45) return;
+    const side = sev > 1.2 ? 2 : 1; glass = Math.max(0, glass - side);
+    for (const pm of panes.splice(0, side)) { pm.color.set('#9aa8b0'); pm.map = null; pm.needsUpdate = true; }
+    grp.updateMatrixWorld(); glassBurst(g, grp.localToWorld(V(0, .75, -.2)), 10 + side * 6, .7 + side * .2, dir);
+    for (let i = 0; i < 2 + side; i++) g.fx.chunk(at.clone().add(V(0, .2, 0)), V(dir.x * 3 + rnd(-2, 2), rnd(1.5, 4), dir.z * 3 + rnd(-2, 2)), false);
+  };
+  return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4,
+    dentScale: 1.25, ram: { keep: .84, shove: .8 }, onHit });
 }
 export function container(g, x, y, z, yaw, color, label, heavy) {
   const t = tex('cont' + color + label, 512, 256, (c, w, h) => {
