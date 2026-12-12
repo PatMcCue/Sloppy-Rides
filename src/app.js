@@ -4,7 +4,7 @@ import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
-import { lighten, enableShadowLayer, lodStats, tickLod } from './lod.js';
+import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch } from './lod.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -411,10 +411,10 @@ function paintLake(g, w, h) {
 }
 function paintCamp(g, w, h) {
   sky(g, w, h, [[0, '#3a78c8'], [.42, '#a8cce8'], [.6, '#f2e2c4'], [.6, '#3a6a7a'], [1, '#2a5060']]);
-  // the mountain behind camp, the white cross on its summit
+  // the mountain behind camp, the Big One (a giant white trout) on its summit
   g.fillStyle = '#3e6a44'; g.beginPath(); g.moveTo(0, h * .6); g.lineTo(w * .2, h * .44); g.lineTo(w * .42, h * .2); g.lineTo(w * .62, h * .38); g.lineTo(w * .82, h * .32); g.lineTo(w, h * .5); g.lineTo(w, h * .6); g.fill();
   g.fillStyle = '#2a4a2e'; for (let i = 0; i < 70; i++) { const x = (i * 37) % w, y = h * (.42 + (i * 13 % 18) / 100), s = 7 + (i % 4) * 2; if (y < h * .2 + Math.abs(x - w * .42) * .6) continue; g.beginPath(); g.moveTo(x, y - s * 2); g.lineTo(x - s * .5, y); g.lineTo(x + s * .5, y); g.fill(); }
-  g.fillStyle = '#f8f4ea'; g.fillRect(w * .42 - 2, h * .2 - 26, 4, 26); g.fillRect(w * .42 - 9, h * .2 - 19, 18, 4);
+  g.fillStyle = '#8a6a48'; g.fillRect(w * .42 - 2, h * .2 - 18, 4, 18); g.fillStyle = '#f8f4ea'; g.beginPath(); g.ellipse(w * .42, h * .2 - 21, 13, 5, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(w * .42 + 11, h * .2 - 21); g.lineTo(w * .42 + 19, h * .2 - 27); g.lineTo(w * .42 + 19, h * .2 - 15); g.fill();
   // the lake: lily pads in the cove, the dock and the pontoon, a canoe
   g.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 0; i < 40; i++) g.fillRect((i * 71) % w, h * (.64 + (i * 7 % 30) / 100), 18, 2);
   g.fillStyle = '#4a8a30'; for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100), 9, 4, 0, .3, Math.PI * 2 - .3); g.lineTo(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100)); g.fill(); }
@@ -774,7 +774,7 @@ function newGame() {
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); // simplified stand-ins for the shadow and outline passes (lod.js)
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); game.shadowBatch = new ShadowBatch(game.S); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   applySettings();
   rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
