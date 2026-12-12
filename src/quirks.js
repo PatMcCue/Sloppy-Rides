@@ -31,6 +31,7 @@ const PLAN = {
   mall: [['tubeMan', 3], ['gumball', 2], ['castle', 1]],
   drivein: [['castle', 1], ['gumball', 1], ['tubeMan', 1], ['cow', 2]],
   lake: [['tubeMan', 2], ['striker', 1], ['mattress', 1]],
+  camp: [['pitcher', 1], ['castle', 1]], // batting practice on the lawn; the bouncy castle from parents' day
   desert: [['tubeMan', 3], ['cow', 3], ['mattress', 1]],
 };
 
@@ -58,6 +59,7 @@ function findSpot(g, r, taken, near) {
     if (near && tries < 200) { x = near.x + rnd(-18, 18); z = near.z + rnd(-18, 18); }
     else if (ps && tries < 300) { const a = rnd(0, 6.28), d = rnd(6, 22); x = ps.x + Math.cos(a) * d; z = ps.z + Math.sin(a) * d; } // near pickups = out where people drive
     else { x = rnd(-B.x * .85, B.x * .85); z = rnd(-B.z * .85, B.z * .85); }
+    if (g.isWater?.(x, z) || g.isWater?.(x + r, z) || g.isWater?.(x - r, z) || g.isWater?.(x, z + r) || g.isWater?.(x, z - r)) continue;
     const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 2.5);
     if (y == null || Math.abs(y - h) > .4) continue;
     // flat enough?

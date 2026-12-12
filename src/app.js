@@ -27,6 +27,7 @@ import { drivein } from './levels/drivein.js';
 import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
+import { camp } from './levels/camp.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
@@ -45,6 +46,7 @@ const LEVELS = [
   { ...mall, art: paintMall, ready: true },
   { ...lake, art: paintLake, ready: true },
   { ...desert, art: paintDesert, ready: true },
+  { ...camp, art: paintCamp, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -315,6 +317,24 @@ function paintLake(g, w, h) {
   [['#c4161c', .18], ['#2f6fb0', .42], ['#e8a020', .66], ['#2a8a4a', .86]].forEach(([c, x], i) => { const y = h * (.7 + (i % 2) * .08); g.fillStyle = c; g.fillRect(w * x - 22, y - 30, 44, 30); g.fillStyle = '#3a3a40'; g.beginPath(); g.moveTo(w * x - 26, y - 30); g.lineTo(w * x, y - 48); g.lineTo(w * x + 26, y - 30); g.fill(); g.fillStyle = '#9aa0a8'; g.fillRect(w * x + 10, y - 56, 4, 14); });
   g.fillStyle = '#fff'; for (let i = 0; i < 160; i++) g.fillRect((i * 83) % w, (i * 47) % h, 2.5, 2.5);
   postcardTitle(g, w, h, 'LAKE SCHMALTZ', 'Bundle up at', '#fff6e6', '#1c2f55');
+}
+function paintCamp(g, w, h) {
+  sky(g, w, h, [[0, '#3a78c8'], [.42, '#a8cce8'], [.6, '#f2e2c4'], [.6, '#3a6a7a'], [1, '#2a5060']]);
+  // the mountain behind camp, the white cross on its summit
+  g.fillStyle = '#3e6a44'; g.beginPath(); g.moveTo(0, h * .6); g.lineTo(w * .2, h * .44); g.lineTo(w * .42, h * .2); g.lineTo(w * .62, h * .38); g.lineTo(w * .82, h * .32); g.lineTo(w, h * .5); g.lineTo(w, h * .6); g.fill();
+  g.fillStyle = '#2a4a2e'; for (let i = 0; i < 70; i++) { const x = (i * 37) % w, y = h * (.42 + (i * 13 % 18) / 100), s = 7 + (i % 4) * 2; if (y < h * .2 + Math.abs(x - w * .42) * .6) continue; g.beginPath(); g.moveTo(x, y - s * 2); g.lineTo(x - s * .5, y); g.lineTo(x + s * .5, y); g.fill(); }
+  g.fillStyle = '#f8f4ea'; g.fillRect(w * .42 - 2, h * .2 - 26, 4, 26); g.fillRect(w * .42 - 9, h * .2 - 19, 18, 4);
+  // the lake: lily pads in the cove, the dock and the pontoon, a canoe
+  g.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 0; i < 40; i++) g.fillRect((i * 71) % w, h * (.64 + (i * 7 % 30) / 100), 18, 2);
+  g.fillStyle = '#4a8a30'; for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100), 9, 4, 0, .3, Math.PI * 2 - .3); g.lineTo(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100)); g.fill(); }
+  g.fillStyle = '#f4a8c8'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(w * .07 + i * 19, h * (.72 + (i % 3) * .05), 3, 0, 7); g.fill(); }
+  g.fillStyle = '#a88a62'; g.fillRect(w * .52, h * .66, 16, h * .34); g.fillRect(w * .46, h * .66, 90, 10);
+  g.fillStyle = '#d8d0b8'; g.fillRect(w * .58, h * .76, 80, 12); g.fillStyle = '#2a6ab0'; g.fillRect(w * .585, h * .7, 72, 5); g.fillStyle = '#c8ccd0'; g.fillRect(w * .58, h * .78, 80, 6);
+  g.fillStyle = '#c8ccd0'; g.beginPath(); g.ellipse(w * .82, h * .88, 46, 6, 0, 0, Math.PI); g.fill();
+  // a log cabin on the shore
+  g.fillStyle = '#7a4a2a'; g.fillRect(w * .78, h * .5, 80, 34); g.fillStyle = '#3e5a3a'; g.beginPath(); g.moveTo(w * .78 - 8, h * .5); g.lineTo(w * .78 + 40, h * .5 - 24); g.lineTo(w * .78 + 88, h * .5); g.fill();
+  g.fillStyle = '#ffe2a0'; g.fillRect(w * .78 + 10, h * .5 + 10, 14, 10); g.fillRect(w * .78 + 56, h * .5 + 10, 14, 10);
+  postcardTitle(g, w, h, 'TALL TALE LODGE', 'Greetings from camp at', '#fff6e6', '#1e4a32');
 }
 function paintDesert(g, w, h) {
   sky(g, w, h, [[0, '#2a6ad0'], [.5, '#9ac8f0'], [.62, '#f0dcb8'], [.62, '#d8b07a'], [1, '#c89a64']]);
