@@ -38,7 +38,7 @@ export class Breakable {
     Object.assign(this, { game, hp: 100, points: 0, deform: [], explosive: 0, burn: false, size: 1, dentScale: 1, name: 'Thing', toughness: 1 }, o);
     bake(this.obj, { keep: o.keep || [] }); // fewer draw calls; parts that come off are kept whole
     this.max = this.hp; this.broken = false; this.burning = false; this.cool = new Map(); this.mass = o.body?.mass || o.release?.mass || 0;
-    this.mat = o.mat || matFor(this.name); this.flammable = !this.explosive && (o.flammable ?? (FLAM[this.mat] != null)); this.heat = 0; this.char = 0;
+    this.mat = o.mat || matFor(this.name); this.tree = o.tree ?? /\btree\b|pine/i.test(this.name); this.flammable = !this.explosive && (o.flammable ?? (FLAM[this.mat] != null)); this.heat = 0; this.char = 0;
     if (this.flammable) this.burn = true;
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
@@ -91,6 +91,7 @@ export class Breakable {
     if (cause === 'gun') { if (Math.random() < .5) sfx.hitMat(this.mat, at); }
     else if (cause !== 'fire' && cause !== 'blast' && sev > .2) {
       if (this.mat === 'metal' && this.deform.length) { if (sev > .3) sfx.metalHit(Math.min(1.3, sev * .6), at, { against: 'metal', heavy: Math.min(2, (this.mass || 200) / 300), key: 'mh-prop' }); }
+      else if (this.tree) sfx.treeHit(at, Math.min(1.2, sev * .7), Math.max(.5, Math.min(1.3, (this.mass || 300) / 300)));
       else sfx.impact(this.mat, Math.min(1.2, sev * .7), at);
     }
     // heat: flamethrowers and blasts set flammable things alight, and they stay lit

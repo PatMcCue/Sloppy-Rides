@@ -150,11 +150,11 @@ export const ROSTER = [
     id: 'habana', truck: 'Habana 406', driver: 'Rafa & Yoli Ferrer', color: '#c8202a', accent: '#3d8ad8',
     build: buildHabana, voice: 'classic', engine: 1.04, grip: 1.04, armor: .95,
     stats: { speed: 3, armor: 3, handling: 4 },
-    bio: 'Met on a dance floor in Miami and have been arguing happily about directions ever since: he drives, she navigates, and neither has conceded a turn since 1998. Brought her abuela\'s ropa vieja, his tío\'s 1952 sedan and, because every coast deserves one and Montana did not have one, a lighthouse. Feed everybody, take nobody\'s lane.',
+    bio: 'Met on a dance floor in Miami and have been arguing happily about directions ever since: he drives, she navigates, and neither has conceded a turn since 1998. Brought her abuela\'s ropa vieja, and his tío\'s 1952 sedan, then welded a kitchen to the back of it. Feed everybody, take nobody\'s lane.',
     menu: [['Ropa Vieja', '$14'], ['Cubano', '$13'], ['Mariquitas', '$5']],
     sig: { name: 'Tostón Storm', blurb: 'Two fans of razor-crisp plantain chips, flung like throwing stars. One stings. Eighteen of them is a different conversation.', cd: 10,
       fn(L) { L.plantainStorm(); L.game.shout(L.truck, pick(['¡Azúcar!', '¡Con cariño!', 'Mariquitas, mi amor!', '¡Wepa!'])); } },
-    taunts: ['¡Wepa!', 'Too slow, mi amor.', 'Now you\'re ropa vieja. Old clothes.', 'The lighthouse saw that.'],
+    taunts: ['¡Wepa!', 'Too slow, mi amor.', 'Now you\'re ropa vieja. Old clothes.', 'The \'52 says hi.'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);
