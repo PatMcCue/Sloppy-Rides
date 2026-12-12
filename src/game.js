@@ -296,7 +296,10 @@ export class Game {
     const sb = this.skillBoost || 0, toHuman = Math.max(.55, Math.min(1, .8 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
-    if (this.rules.win === 'points') t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); }; // every dent you put in someone counts
+    // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
+    // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
+    // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); };
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
