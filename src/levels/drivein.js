@@ -178,7 +178,6 @@ export const drivein = {
     g.spawns = [{ pos: V(-40, 0, 20), yaw: Math.PI }, { pos: V(40, 0, 20), yaw: Math.PI }, { pos: V(-70, 0, 45), yaw: Math.PI / 2 }, { pos: V(70, 0, 45), yaw: -Math.PI / 2 },
       { pos: V(0, 0, 40), yaw: Math.PI }, { pos: V(-80, 0, -30), yaw: Math.PI / 2 }, { pos: V(80, 0, -30), yaw: -Math.PI / 2 }, { pos: V(0, 0, -5), yaw: 0 }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 3];
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, -14) }, { kind: 'oil', pos: V(-40, 0, -56) }, { kind: 'oil', pos: V(40, 0, -56) }, { kind: 'oil', pos: V(0, 0, 50) },
       { kind: 'ammo', pos: V(-40, 0, 14) }, { kind: 'ammo', pos: V(40, 0, 14) }, { kind: 'ammo', pos: V(-80, 0, 0) }, { kind: 'ammo', pos: V(80, 0, 0) }, { kind: 'ammo', pos: V(0, 0, 30) }];
     g.filmT = 0;

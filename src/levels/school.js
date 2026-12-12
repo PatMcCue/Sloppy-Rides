@@ -258,7 +258,6 @@ export const school = {
     g.spawns = [{ pos: V(-50, 0, 10), yaw: Math.PI / 2 }, { pos: V(58, 0, 40), yaw: -Math.PI / 2 }, { pos: V(-50, 0, -30), yaw: -Math.PI / 2 }, { pos: V(30, 0, -60), yaw: Math.PI },
       { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(84, 0, 60), yaw: Math.PI }, { pos: V(52, 0, -24), yaw: 0 }, { pos: V(4, 0, 10), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.spawnOrder = [0, 1, 2, 5];
     g.pickupSpots = [{ kind: 'oil', pos: V(-50, 0, -10) }, { kind: 'oil', pos: V(60, 9, -50) }, { kind: 'oil', pos: V(80, 0, 26) }, { kind: 'oil', pos: V(-40, 0, 60) },
       { kind: 'ammo', pos: V(-88, 0, -10) }, { kind: 'ammo', pos: V(28, 4.5, -26) }, { kind: 'ammo', pos: V(52, 0, -22) }, { kind: 'ammo', pos: V(30, 0, 60) }, { kind: 'ammo', pos: V(50, 0, -76) }];
 
