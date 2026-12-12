@@ -454,7 +454,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tStart').onclick = () => { st.tour = null; st.two = false; st.p1 = null; go('levels'); };
 $('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('levels'); };
 // ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
-const TOUR = [0, 1, 2, 4, 5, 3, 9, 6, 8, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, frozen lake, the Tater Dome, then the desert for the final
+const TOUR = [0, 1, 2, 4, 5, 3, 10, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
 // win any Tournament and the Health Inspector joins the roster
