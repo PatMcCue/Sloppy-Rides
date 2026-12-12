@@ -1,5 +1,5 @@
 // TWIN SPUD DRIVE-IN: a double-feature drive-in at midnight. Two giant screens actually playing
-// cartoons, humped parking rows (whoop-de-doos), dozens of speaker posts that snap off, a snack shack
+// cartoon B-movies, humped parking rows (whoop-de-doos), dozens of speaker posts that snap off, a snack shack
 // with a projection booth throwing beams of light, a playground, a ticket booth with a marquee.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
@@ -11,6 +11,7 @@ import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
+import { reel } from './reels.js';
 import { topple, picnicTable } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -19,32 +20,8 @@ const LOTS = [{ x: -40, screen: 'A' }, { x: 40, screen: 'B' }];
 const SCREEN_Z = -66, ROWS = [-44, -32, -20, -8, 4];
 
 // ---------- the movies ----------
-// Screen A: ATTACK OF THE 50 FT FRY. Screen B: intermission, with a dancing soda cup and a countdown.
-function filmA(c, w, h, t) {
-  const f = Math.floor(t * 8) / 8; // eight frames a second, like cheap animation
-  const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#1a1030'); sky.addColorStop(1, '#6a3060'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
-  const scene = Math.floor(t / 6) % 3;
-  if (scene === 0) { // title card
-    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
-    words(c, 'ATTACK OF THE', w / 2, h * .3, 34, '#ffd84a', '#c4161c');
-    words(c, '50 FT FRY', w / 2, h * .55, 72 + Math.sin(f * 6) * 3, '#ffd84a', '#c4161c');
-    c.font = 'italic 700 16px Georgia, serif'; c.fillStyle = '#eee'; c.textAlign = 'center'; c.fillText('HE CAME FROM THE DEEP FRYER. HE WANTS KETCHUP.', w / 2, h * .8);
-  } else { // the fry stomps a little city
-    c.fillStyle = '#20182a'; for (let i = 0; i < 14; i++) { const bh = 30 + ((i * 37) % 60), bx = i * w / 14; c.fillRect(bx, h - bh - 20, w / 14 - 4, bh + 20); c.fillStyle = '#ffd86a'; for (let k = 0; k < 4; k++) if ((i + k) % 3) c.fillRect(bx + 6 + (k % 2) * 12, h - bh - 10 + Math.floor(k / 2) * 14, 6, 6); c.fillStyle = '#20182a'; }
-    const x = ((f * 26) % (w + 200)) - 100, bob = Math.abs(Math.sin(f * 4)) * 10;
-    c.save(); c.translate(x, h - 150 - bob); c.rotate(Math.sin(f * 4) * .08);
-    c.fillStyle = '#ffd24a'; c.strokeStyle = '#7a4a10'; c.lineWidth = 4; c.fillRect(-22, -40, 44, 160); c.strokeRect(-22, -40, 44, 160);
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(-9, 0, 9, 0, 7); c.arc(11, 0, 9, 0, 7); c.fill(); c.fillStyle = '#c4161c'; c.beginPath(); c.arc(-7, 2, 4, 0, 7); c.arc(13, 2, 4, 0, 7); c.fill();
-    c.strokeStyle = '#7a1a10'; c.beginPath(); c.moveTo(-12, 26); c.lineTo(14, 22); c.stroke(); // angry mouth
-    c.fillStyle = '#ffd24a'; c.save(); c.rotate(Math.sin(f * 8) * .6); c.fillRect(20, 10, 50, 12); c.restore(); // arm waving
-    c.restore();
-    if (scene === 2) { c.fillStyle = 'rgba(255,90,40,.5)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc((i * 97 + f * 40) % w, h - 40 - (i * 23) % 40, 14 + (f * 10 + i * 5) % 18, 0, 7); c.fill(); } }
-    c.font = '700 15px Georgia, serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(scene === 1 ? '"SOMEBODY GET THE SALT!"' : '"HE\'S HEADED FOR THE DINER!"', w / 2, h - 8);
-  }
-  // film grain and a scratch
-  for (let i = 0; i < 80; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * .08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  if (Math.random() < .4) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(Math.random() * w, 0, 1, h); }
-}
+// Both screens run the projector from reels.js: shuffled original B-movie features with title cards and a leader
+// between reels; every few reels the intermission below (a dancing soda cup and a countdown) comes on instead.
 function filmB(c, w, h, t) {
   const f = Math.floor(t * 8) / 8;
   c.fillStyle = '#1f4a8a'; c.fillRect(0, 0, w, h);
@@ -84,7 +61,7 @@ function screen(g, x, which) {
   }
   for (let y = 3; y < y0 + H; y += 4) grp.add(PO(new THREE.Mesh(new Box(W, .15, .15), steel), 0, y, -.8));
   grp.traverse(m => m.isMesh && (m.castShadow = true));
-  return { cv, ctx: cv.getContext('2d'), tex, draw: which === 'A' ? filmA : filmB, mat, pos: V(x, y0 + H / 2, SCREEN_Z + .4) };
+  return { cv, ctx: cv.getContext('2d'), tex, draw: reel({ skip: which === 'A' ? 0 : 4, intermission: filmB, every: which === 'A' ? 5 : 4 }), mat, pos: V(x, y0 + H / 2, SCREEN_Z + .4) };
 }
 
 // a speaker post: the window speaker on a pole. Snaps off like a twig.

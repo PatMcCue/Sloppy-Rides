@@ -53,7 +53,7 @@ const LEVELS = [
 // (a 4x4-texel tent) gives a clean soft edge instead.
 {
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
-  const a = src.indexOf('// Use IGN to rotate sampling pattern per pixel'), b = src.indexOf(') * 0.2;', a);
+  const a = src.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;'), b = src.indexOf(') * 0.2;', a); // three's build strips comments, so anchor on code
   if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + `shadow = 0.0;
 				for ( int i = - 1; i <= 1; i ++ ) for ( int j = - 1; j <= 1; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vec2( float( i ), float( j ) ) * radius, shadowCoord.z ) );
 				shadow *= ( 1.0 / 9.0 );` + src.slice(b + ') * 0.2;'.length);
@@ -69,13 +69,70 @@ const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04)
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 // render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
-const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }); // stencil: holes cut out of the lake ice
 const comp = new EffectComposer(R, msaaRT()), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
 // split screen: player 2 gets their own camera and post chain, each drawn into half the canvas
 const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
+// ---------- water on the lens ----------
+// Spray, splashes and sinking throw droplets onto the camera. Each drop is a little lens: the picture behind it is
+// flipped and magnified, with a darker rim and a glint, so it reads as water rather than a smudge. Big drops slide down
+// and leave a few small ones behind; all of them fade in a few seconds. Up to 40 per player, drawn in one pass that
+// switches itself off when the lens is dry. Trigger it with game.wetScreen(worldPos, strength 0..1).
+const DROPS = 40;
+const LENS = { uniforms: { tDiffuse: { value: null }, drops: { value: Array.from({ length: DROPS }, () => new THREE.Vector4()) }, n: { value: 0 }, aspect: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 drops[${DROPS}]; uniform int n; uniform float aspect; varying vec2 vUv;
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv); vec3 col = base.rgb;
+      for (int i = 0; i < ${DROPS}; i++) { if (i >= n) break;
+        vec4 d = drops[i]; vec2 q = vUv - d.xy; q.x *= aspect; q.y *= .82 + .18 * step(0.0, q.y); // a bead sags: rounder below, pointier above
+        float l = length(q) / d.z; if (l >= 1.0) continue;
+        float h = sqrt(1.0 - l * l);
+        vec3 refr = texture2D(tDiffuse, d.xy - (vUv - d.xy) * (1.8 + h)).rgb; // flipped and magnified
+        refr = mix(refr, texture2D(tDiffuse, d.xy - (vUv - d.xy) * 2.6).rgb, .35); // a little soft
+        float rim = smoothstep(.55, .97, l);
+        vec3 dc = mix(refr * 1.12 + .02, refr * .3, rim * .8); // bright core, dark meniscus round the edge
+        dc += vec3(.9) * pow(max(0.0, 1.0 - length(q / d.z - vec2(-.3, .4)) * 3.6), 2.5); // glint from the sky
+        dc += vec3(.25) * smoothstep(.55, .9, l) * smoothstep(.0, -.6, q.y / d.z) * (1.0 - smoothstep(.9, 1.0, l)); // light gathered in the bottom edge
+        col = mix(col, dc, d.w * (1.0 - smoothstep(.86, 1.0, l)));
+      }
+      gl_FragColor = vec4(col, base.a);
+    }` };
+const lensPass = [new ShaderPass(LENS), new ShaderPass(LENS)]; lensPass.forEach(p => p.enabled = false);
+comp.insertPass(lensPass[0], comp.passes.length - 1); comp2.insertPass(lensPass[1], comp2.passes.length - 1);
+const lens = [[], []]; // per player: { x, y, r, a, life, age, vy }
+function wetScreen(pos, strength = 1) {
+  if (!game) return;
+  [gameCam, gameCam2].forEach((cam, k) => {
+    if (k === 1 && !splitOn) return;
+    const d = cam.position.distanceTo(pos), fw = new THREE.Vector3(); cam.getWorldDirection(fw);
+    const facing = d < .5 ? 1 : .45 + .55 * Math.max(0, fw.dot(pos.clone().sub(cam.position).normalize()));
+    let w = strength * Math.max(0, 1 - d / 8) * facing; if (w <= .02) return;
+    const L = lens[k], now = game.time; if (L.at === now) return; L.at = now; // at most one burst a frame
+    for (let i = Math.round(w * 9 + Math.random() * w * 4); i > 0; i--) {
+      if (L.length >= DROPS) { const j = L.findIndex(q => !q.big); L.splice(j < 0 ? 0 : j, 1); }
+      const big = Math.random() < .35 * w, r = big ? .035 + Math.random() * .035 : .012 + Math.random() * .02;
+      L.push({ x: Math.random(), y: .1 + Math.random() * .85, r, a: .55 + Math.random() * .35, life: 2 + Math.random() * 2.5, age: 0, vy: big ? -(.015 + Math.random() * .05) : 0, big, trail: 0 });
+    }
+  });
+}
+function tickLens(dt) {
+  lens.forEach((L, k) => {
+    if (game?.underwater?.()) L.length = 0;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const q = L[i]; q.age += dt; if (q.age > q.life) { L.splice(i, 1); continue; }
+      if (q.vy) { q.y += q.vy * dt * (q.age > .4 ? 1 : 0); q.vy *= 1 + dt * .4; q.trail -= dt; // slides down, leaving a bead now and then
+        if (q.trail <= 0 && q.age > .5 && L.length < DROPS) { q.trail = .25 + Math.random() * .3; L.push({ x: q.x + (Math.random() - .5) * .003, y: q.y + q.r * 1.2, r: q.r * (.25 + Math.random() * .2), a: q.a * .8, life: 1 + Math.random(), age: 0, vy: 0, big: false, trail: 0 }); }
+        if (q.y < -.05) { L.splice(i, 1); continue; } }
+    }
+    const P = lensPass[k], U = P.uniforms; P.enabled = L.length > 0; U.n.value = L.length;
+    const c = k ? gameCam2 : gameCam; U.aspect.value = c.aspect;
+    L.length = Math.min(L.length, DROPS); L.forEach((q, i) => U.drops.value[i].set(q.x, q.y, q.r, q.a * Math.min(1, (q.life - q.age) / .8) * Math.min(1, q.age * 12)));
+  });
+}
 let splitOn = false;
 // Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
 // ~600 MB per composer, and player 2's composer was kept full-size even in single player. Chrome kills a tab that runs
@@ -501,7 +558,7 @@ function sharpen(scene) {
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
-  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 });
+  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 }); game.wetScreen = wetScreen; lens[0].length = lens[1].length = 0;
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
@@ -582,6 +639,7 @@ const camRay = new CANNON.RaycastResult();
 function chaseCam(dt, inp, k = 0) {
   const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
+  if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k]; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
@@ -771,6 +829,7 @@ function frame(ts) {
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
   if (game && rp.scene === game.S) fitSun();
+  tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   R.info.reset(); const r0 = performance.now(); if (splitOn && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
 }
@@ -784,4 +843,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { photo, gameCam, gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { photo, gameCam, lens, gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
