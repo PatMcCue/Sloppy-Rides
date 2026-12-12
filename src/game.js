@@ -193,7 +193,8 @@ export class Game {
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
-    if (f.truck) { sfx.wreck(f.truck.center()); this.level.onWreck?.(this, f.truck); } // the woods send a scavenger now and then
+    if (f.truck) sfx.wreck(f.truck.center());
+    if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels react: forest scavengers, desert vultures, the Dome's crowd
     const name = f.char.truck;
     if (killer && killer !== f) {
       killer.kills++; killer.score += 1000;

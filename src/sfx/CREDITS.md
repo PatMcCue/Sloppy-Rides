@@ -10,3 +10,5 @@ https://github.com/Robj1925/free-sfx-library (which keeps each source's licence)
 - Freesound CC0 sounds 347561, 177242, 222517 (via Barty-Bart/motion-graphics): explosion-big
 - soundza/soundkit (CC0 audio, non-AI): explosion-big/distant-bass-boom, explosive-impact-whoosh, metal-crash/metallic-grate-hit
 - wyzowl/sfx-kit (CC0): sub/, metal-crash/cinematic-metal-big
+- soundza/soundkit (CC0 audio): crowd/stadium-crowd-applause, crowd/crowd-clapping. wyzowl/sfx-kit (CC0): crowd/celebration-applause-big.
+  Used by the Tater Dome's crowd (sfx.cheer and the stadium ambience).

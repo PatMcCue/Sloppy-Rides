@@ -27,6 +27,7 @@ import { drivein } from './levels/drivein.js';
 import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
+import { stadium } from './levels/stadium.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
@@ -45,6 +46,7 @@ const LEVELS = [
   { ...mall, art: paintMall, ready: true },
   { ...lake, art: paintLake, ready: true },
   { ...desert, art: paintDesert, ready: true },
+  { ...stadium, art: paintStadium, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -325,6 +327,22 @@ function paintDesert(g, w, h) {
   g.fillStyle = '#4a8a4a'; for (const x of [.2, .48, .9]) { g.fillRect(w * x - 7, h * .5, 14, h * .26); g.fillRect(w * x + 7, h * .58, 14, 7); g.fillRect(w * x + 16, h * .5, 7, 15); g.fillRect(w * x - 20, h * .6, 14, 7); g.fillRect(w * x - 20, h * .54, 7, 12); }
   postcardTitle(g, w, h, 'FRY GULCH', 'Greetings from', '#ffd84a', '#c4161c');
 }
+function paintStadium(g, w, h) {
+  sky(g, w, h, [[0, '#05040a'], [.5, '#1a1424'], [1, '#2a2030']]);
+  // the bowl: rows of fans in the dark, camera flashes
+  for (let r = 0; r < 9; r++) { const y = h * (.2 + r * .045); g.fillStyle = r % 2 ? '#2a1e2a' : '#241a26'; g.fillRect(0, y, w, h * .045); for (let i = 0; i < 70; i++) { g.fillStyle = ['#c84a3a', '#3a6aa8', '#e8c84a', '#ddd', '#4a9a3a'][(i * 7 + r * 3) % 5]; g.fillRect((i * 37 + r * 13) % w, y + 3, 5, 7); } }
+  g.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { g.beginPath(); g.arc((i * 131) % w, h * (.22 + (i * 17 % 40) / 100), 2.5, 0, 7); g.fill(); }
+  // beams from the roof
+  for (const [x, c] of [[.18, 'rgba(255,79,163,.22)'], [.5, 'rgba(74,216,255,.2)'], [.82, 'rgba(255,216,74,.2)']]) { g.fillStyle = c; g.beginPath(); g.moveTo(w * x - 6, 0); g.lineTo(w * x + 6, 0); g.lineTo(w * (x + .1), h); g.lineTo(w * (x - .1), h); g.fill(); }
+  g.fillStyle = '#5a3e28'; g.fillRect(0, h * .64, w, h * .36); g.fillStyle = '#d8d0c0'; g.fillRect(0, h * .6, w, h * .05);
+  // the bus row and a monster truck in the air over it
+  ['#f2b81a', '#e8ac18', '#f2b81a', '#e8ac18'].forEach((c, i) => { g.fillStyle = c; g.fillRect(w * .3 + i * 52, h * .7, 48, 34); g.fillStyle = '#1a1e22'; g.fillRect(w * .3 + i * 52 + 6, h * .71, 36, 10); });
+  g.fillStyle = '#7a7c80'; g.beginPath(); g.moveTo(w * .14, h * .86); g.lineTo(w * .3, h * .7); g.lineTo(w * .3, h * .86); g.fill();
+  g.save(); g.translate(w * .62, h * .5); g.rotate(-.18); g.fillStyle = '#4a8a2a'; g.beginPath(); g.ellipse(0, 0, 70, 26, 0, 0, 7); g.fill(); g.fillStyle = '#111'; for (const x of [-46, 46]) { g.beginPath(); g.arc(x, 34, 24, 0, 7); g.fill(); } g.fillStyle = '#ccc'; for (const x of [-46, 46]) { g.beginPath(); g.arc(x, 34, 9, 0, 7); g.fill(); } g.restore();
+  // the scoreboard hanging over it all
+  g.fillStyle = '#111'; g.fillRect(w * .42, h * .02, w * .16, h * .1); g.fillStyle = '#ffd84a'; g.font = '900 13px Bungee, Impact'; g.textAlign = 'center'; g.fillText('TATER DOME', w / 2, h * .08);
+  postcardTitle(g, w, h, 'TATER DOME', 'Monster Mash Sunday at the', '#ffd84a', '#7a1a10');
+}
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);
   g.fillStyle = '#ffd890'; g.beginPath(); g.arc(w * .3, h * .6, 40, Math.PI, 0); g.fill();
@@ -401,7 +419,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tStart').onclick = () => { st.tour = null; st.two = false; st.p1 = null; go('levels'); };
 $('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('levels'); };
 // ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
-const TOUR = [0, 1, 2, 4, 5, 3, 6, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, then the desert for the final
+const TOUR = [0, 1, 2, 4, 5, 3, 6, 8, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
 // win any Tournament and the Health Inspector joins the roster

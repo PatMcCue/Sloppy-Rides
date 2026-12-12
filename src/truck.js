@@ -541,9 +541,9 @@ export class Truck {
     const r = this.m.root, I = this.integrity;
     if (this.dead || I < 72) {
       const at = r.localToWorld(this.m.fireAt.clone());
-      if (Math.random() < dt * (I < 45 ? 14 : 6)) this.fx.emit(I < 45 ? 'smoke' : 'steam', at, { vel: new THREE.Vector3((Math.random() - .5), 2, (Math.random() - .5)), size: .6, grow: I < 45 ? 3.5 : 2, life: 2.2, shade: .08 });
-      if ((I < 25 || this.dead) && Math.random() < dt * 30) this.fx.emit('fire', at.clone().add(new THREE.Vector3((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)), { vel: new THREE.Vector3(0, 2.5, 0), size: .7, grow: .2, life: .5 });
-      if (this.dead && Math.random() < dt * 25) {
+      if (Math.random() < dt * (I < 45 ? 14 : 6)) this.fx.emit(I < 45 && !this.doused ? 'smoke' : 'steam', at, { vel: new THREE.Vector3((Math.random() - .5), 2, (Math.random() - .5)), size: .6, grow: I < 45 ? 3.5 : 2, life: 2.2, shade: .08 });
+      if ((I < 25 || this.dead) && !this.doused && Math.random() < dt * 30) this.fx.emit('fire', at.clone().add(new THREE.Vector3((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)), { vel: new THREE.Vector3(0, 2.5, 0), size: .7, grow: .2, life: .5 });
+      if (this.dead && !this.doused && Math.random() < dt * 25) { // (doused: a fire crew put it out; see the Tater Dome)
         const k = r.localToWorld(new THREE.Vector3((Math.random() - .5) * 2, 1.5, -.75 + (Math.random() - .5) * 3));
         this.fx.emit('fire', k, { vel: new THREE.Vector3(0, 3, 0), size: 1.2, grow: .3, life: .6 });
         if (Math.random() < .4) this.fx.emit('smoke', k.add(new THREE.Vector3(0, 1, 0)), { vel: new THREE.Vector3(0, 2.5, 0), size: 1.4, grow: 5, life: 4, shade: .05 });
