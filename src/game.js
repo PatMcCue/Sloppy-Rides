@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
+import { dressLevel } from './dress.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
@@ -12,7 +13,8 @@ import { Truck } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
-import { scatterPuddles } from './props.js';
+import { scatterPuddles, puddle } from './props.js';
+import { geyserMesh } from './water.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -80,7 +82,7 @@ export class Game {
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
-    level.build(this); placeQuirks(this);
+    level.build(this); dressLevel(this); placeQuirks(this);
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
@@ -192,6 +194,7 @@ export class Game {
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
     if (f.truck) sfx.wreck(f.truck.center());
+    if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels react: forest scavengers, desert vultures, the Dome's crowd
     const name = f.char.truck;
     if (killer && killer !== f) {
       killer.kills++; killer.score += 1000;
@@ -428,21 +431,48 @@ export class Game {
     }
     for (const p of this.puddles) if (p.rip > 0) { p.rip = Math.max(0, p.rip - dt * 1.5); p.m.material.roughness = .04 + p.rip * .35; }
   }
-  geyser(pos, life = 25) { this.geysers.push({ pos: pos.clone(), life, t: 0 }); sfx.splash(pos); }
+  // A sheared hydrant: a hard white jet of water ten metres up, a crown where it breaks into rain, mist drifting off
+  // downwind, a ring of splash at the foot and a puddle that spreads while it runs. Trucks in the column get lifted.
+  geyser(pos, life = 25) {
+    const wind = new THREE.Vector3(Math.random() - .5, 0, Math.random() - .5).normalize().multiplyScalar(.6 + Math.random() * .8);
+    const g = { pos: pos.clone(), life, t: 0, wind, acc: 0, mesh: geyserMesh(), pud: null };
+    g.mesh.position.copy(pos); this.S.add(g.mesh);
+    if (life > 6) { g.pud = puddle(this, pos.x + wind.x, pos.z + wind.z, .6, .5); g.pudE = this.puddles[this.puddles.length - 1]; }
+    this.geysers.push(g); sfx.splash(pos);
+  }
   updateGeysers(dt) {
+    const V3 = THREE.Vector3, R = Math.random;
     for (let i = this.geysers.length - 1; i >= 0; i--) {
-      const g = this.geysers[i]; g.t += dt; const k = Math.max(0, Math.min(1, (g.life - g.t) / 4));
-      if (g.t > g.life) { this.geysers.splice(i, 1); continue; }
-      for (let n = 0; n < 6; n++) this.fx.emit('water', g.pos.clone().add(new THREE.Vector3((Math.random() - .5) * .3, .3, (Math.random() - .5) * .3)),
-        { vel: new THREE.Vector3((Math.random() - .5) * 3, 14 + Math.random() * 5 * k, (Math.random() - .5) * 3).multiplyScalar(.4 + .6 * k), size: .35, grow: .9, life: 1.6 });
-      if (Math.random() < dt * 2) sfx.splash(g.pos);
+      const g = this.geysers[i]; g.t += dt;
+      const k = Math.max(0, Math.min(1, (g.life - g.t) / 4)) * Math.min(1, g.t * 4); // ramps up as the main lets go, sputters out at the end
+      if (g.t > g.life) { this.S.remove(g.mesh); this.geysers.splice(i, 1); continue; }
+      const H = 3 + 8.5 * k * (.92 + .08 * Math.sin(g.t * 13) * Math.sin(g.t * 5.3)); // the pressure surges a little
+      const m = g.mesh, u = m.userData; m.visible = k > .02;
+      u.col.scale.set(.75 + .25 * k, H, .75 + .25 * k); u.crown.position.y = H; u.crown.scale.setScalar(.5 + k * .9);
+      u.colMat.opacity = .62 * k; u.crownMat.opacity = .5 * k; u.tex.offset.y = -g.t * 3.2; u.tex2.offset.y = -g.t * 1.6;
+      // particles: a dense core, droplets falling out of the crown downwind, mist, and a splash ring at the foot
+      g.acc += dt * 60; const n = Math.min(12, Math.floor(g.acc)); g.acc -= n;
+      const p = g.pos, w = g.wind;
+      for (let j = 0; j < n; j++) {
+        const up = H * 1.32 + R() * 1.5;
+        this.fx.emit('water', new V3(p.x + (R() - .5) * .2, p.y + .2, p.z + (R() - .5) * .2), { vel: new V3((R() - .5) * .8 + w.x * .4, up * k + 2, (R() - .5) * .8 + w.z * .4), size: .3, grow: .8, life: .9 + R() * .5 });
+        if (R() < .7) { const a = R() * 6.283, s = 1.5 + R() * 2.5; // rain out of the crown
+          this.fx.emit('water', new V3(p.x + w.x * H * .15, p.y + H * .95, p.z + w.z * H * .15), { vel: new V3(Math.cos(a) * s + w.x * 2.2, R() * 2, Math.sin(a) * s + w.z * 2.2), size: .16, grow: .3, life: 1.3 + R() * .5 }); }
+        if (R() < .45) { const a = R() * 6.283, s = 2 + R() * 3; // splash at the foot
+          this.fx.emit('water', new V3(p.x, p.y + .15, p.z), { vel: new V3(Math.cos(a) * s, 1.5 + R() * 2, Math.sin(a) * s), size: .14, grow: .35, life: .45 }); }
+      }
+      if (R() < dt * 14 * k) this.fx.emit('mist', new V3(p.x + (R() - .5) * 2, p.y + H * (.5 + R() * .5), p.z + (R() - .5) * 2), { vel: new V3(w.x * 2.5, -.3, w.z * 2.5), size: 1.4, grow: 4.5, life: 2.4, opacity: .22 });
+      if (R() < dt * 6 * k) this.fx.emit('mist', new V3(p.x + w.x * 2, p.y + .4, p.z + w.z * 2), { vel: new V3(w.x * 1.5, .3, w.z * 1.5), size: 1.2, grow: 3.5, life: 1.8, opacity: .18 });
+      if (R() < dt * 2.5) sfx.splash(p);
+      this.wetScreen?.(new V3(p.x + w.x * 2, p.y + H * .6, p.z + w.z * 2), Math.min(1, k * 1.1)); // drops on the lens if you're close (rate-limits itself)
+      if (g.pudE) { const r = Math.min(4.5, .6 + g.t * .28); g.pud.scale.set(r / .6, 1, r / .6); g.pudE.rx = r * .8; g.pudE.rz = r * .67; } // the puddle spreads while it runs
       // the column of water shoves anything standing in it upward, and puts out burning trucks
       for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
         const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
-        const dx = b.position.x - g.pos.x, dz = b.position.z - g.pos.z;
-        if (dx * dx + dz * dz < 2.2 && b.position.y < 9) { b.wakeUp(); const tr = b.userData?.truck; if (tr && b.velocity.y > 3) continue; b.applyForce(new CANNON.Vec3(dx * b.mass * 3, b.mass * (tr ? 23 : 26) * k, dz * b.mass * 3)); }
+        const dx = b.position.x - p.x, dz = b.position.z - p.z;
+        if (dx * dx + dz * dz < 2.2 && b.position.y < p.y + 9) { b.wakeUp(); const tr = b.userData?.truck; if (tr && b.velocity.y > 3) continue; b.applyForce(new CANNON.Vec3(dx * b.mass * 3, b.mass * (tr ? 23 : 26) * k, dz * b.mass * 3)); }
       }
-      for (const t of this.trucks) if (t.burnT > 0 && t.center().distanceTo(g.pos) < 4) t.burnT = 0;
+      for (const t of this.trucks) if (t.burnT > 0 && t.center().distanceTo(p) < 4) t.burnT = 0;
     }
   }
 

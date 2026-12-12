@@ -383,6 +383,36 @@ export const sfx = {
     for (let i = 0; i < 16; i++) { const tt = t + Math.pow(Math.random(), 1.5) * .7, f = 2800 + Math.random() * 5200; osc(sy, tt, 'sine', f, f * .99, .08 + Math.random() * .2, .05 * (1 - (tt - t))); }
     sprinkle(sy, t + .1, .8, 14, 3000, 9000, .1, 10);
   },
+  shatter(at, big = 1) { // a lamp head or a window letting go: a sharp crack, then a cascade of glass hitting the ground
+    if (!ok() || busy('shatter', .08)) return; const o = out(at, { wet: .25, range: 1.3, dur: 2 }); if (!o) return; const { t } = o;
+    const sy = mix(o, 'glass', .3);
+    if (has('glass')) { layer(o.node, t, 'glass', .75 * big, .95 + Math.random() * .1); layer(o.node, t + .012, 'glass', .5 * big, .8 + Math.random() * .1); if (big > .8) { layer(o.node, t + .03, 'glass', .4, 1.15); layer(o.node, t + .02, 'debris', .3, 1.1); } }
+    nz(sy, t, .05, .55 * big, 10000, 5000, 'highpass', 1);
+    sprinkle(sy, t + .04, .5, 18, 3500, 11000, .14 * big, 12); sprinkle(sy, t + .35, .9, 12, 2500, 8000, .08 * big, 10); // the shards landing, then the last few skittering
+  },
+  woodBurst(at, s = 1) { // a barrel or crate bursting: a hollow knock and the staves clattering away
+    if (!ok() || busy('woodBurst', .06, 3)) return; const o = out(at, { wet: .15, dur: 1.4 }); if (!o) return; const { t } = o;
+    const sy = mix(o, 'wood', .35);
+    if (has('wood')) { layer(o.node, t, 'wood', .7 * s, .9 + Math.random() * .25); layer(o.node, t + .03, 'debris', .3 * s, 1); }
+    osc(sy, t, 'sine', 190, 70, .18, .35 * s); nz(sy, t, .08, .4 * s, 2600, 900, 'bandpass', 1.5);
+    sprinkle(sy, t + .06, .6, 10, 600, 3200, .12 * s, 5);
+  },
+  growl(at, kind = 'wolf', big = false) { // a grizzly's huff and roar, a wolf's snarl, a fox's yip
+    if (!ok() || busy('growl', .8, 2)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
+    if (kind === 'vulture') { nz(node, t, .5, .12, 900, 400, 'bandpass', 3, { att: .05 }); return; } // a hiss: they have no voice box
+    if (kind === 'fox') { for (let i = 0; i < 3; i++) osc(node, t + i * .16, 'sawtooth', 1300, 700, .09, .07); return; }
+    const f = kind === 'bear' ? 70 : 150, d = big ? 1.4 : .6;
+    osc(node, t, 'sawtooth', f, f * .8, d, big ? .22 : .12, { att: .08 }); osc(node, t, 'square', f * 1.5, f * 1.1, d * .9, .05, { att: .1 });
+    nz(node, t, d, big ? .28 : .14, kind === 'bear' ? 700 : 1400, kind === 'bear' ? 300 : 700, 'bandpass', 2, { att: .06 });
+  },
+  squawk(at) { // a gull: two or three falling cries
+    if (!ok() || busy('squawk', .5, 1)) return; const o = out(at, { wet: .25, range: 1.2, dur: 1.2 }); if (!o) return; const { node, t } = o;
+    const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 300; osc(node, t + i * .22, 'sawtooth', f, f * .55, .18, .035, { att: .02 }); osc(node, t + i * .22, 'square', f * 1.5, f * .8, .16, .012); }
+  },
+  rustle(at, s = 1) { // driving through a bush: leaves and snapping twigs
+    if (!ok() || busy('rustle', .15, 3)) return; const o = out(at, { wet: .08, dur: 1 }); if (!o) return; const { node, t } = o;
+    nz(node, t, .45, .22 * s, 5200, 2200, 'bandpass', .7, { att: .04 }); sprinkle(node, t + .02, .35, 7, 1500, 5000, .08 * s, 6);
+  },
   whoosh(at) {
     if (!ok() || busy('whoosh', .04, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .55, .32, 600, 3600, 'bandpass', 2.5, { att: .03 }); osc(o.node, o.t, 'sawtooth', 140, 520, .3, .03);
@@ -476,6 +506,36 @@ export const sfx = {
     if (!ok()) return; this.metalHit(2, at, { against: 'truck', key: 'wreck' }); this.boom(1.6, at);
     const o = out(at, { wet: .25, dur: 3.5 }); if (!o) return;
     for (let i = 0; i < 7; i++) metal(o.node, o.t + .6 + i * (.18 + i * .05), 600 + Math.random() * 150, .25, .05 * (1 - i / 8), 3);
+  },
+  // ---------- the Tater Dome: the crowd, the horn, the pyro, the extinguisher crew ----------
+  cheer(k = .6) { // the stands go up: a recorded crowd (src/sfx/crowd) over a swelling roar and a few whistles
+    if (!ok() || busy('cheer', .9, 1)) return; const o = out(null, { wet: .5, dur: 6, room: .2 }); if (!o) return;
+    const v = Math.min(1, .35 + k * .65), m = mix(o, 'crowd', .45);
+    if (has('crowd')) { layer(o.node, o.t, 'crowd', .55 * v, .95 + Math.random() * .1); if (k > .75) layer(o.node, o.t + .25, 'crowd', .35 * v); }
+    for (const [f, q, g] of [[480, .6, .2], [1100, .9, .1], [2600, 1.2, .035]]) nz(m, o.t, 2.2 + k * 2, g * v, f * .8, f * 1.15, 'bandpass', q, { att: .25, shape: 'lin' });
+    for (let i = 0; i < 2 + k * 5; i++) { const t = o.t + .2 + Math.random() * 1.6, f = 1900 + Math.random() * 900; osc(o.node, t, 'sine', f, f * (Math.random() < .5 ? 1.25 : .8), .35 + Math.random() * .3, .012 * v, { att: .03 }); } // whistles
+  },
+  ooh(k = .6) { // a whole arena going "ooooh": a choir of detuned voices through an "oo" formant, rising and falling
+    if (!ok() || busy('ooh', 1.6, 2)) return; const o = out(null, { wet: .55, dur: 2.6 }); if (!o) return;
+    const f1 = AC.createBiquadFilter(), f2 = AC.createBiquadFilter(), g = AC.createGain(); f1.type = f2.type = 'bandpass'; f1.frequency.value = 330; f1.Q.value = 3; f2.frequency.value = 800; f2.Q.value = 5; g.gain.value = .5 + k * .4;
+    f1.connect(g); f2.connect(g); g.connect(o.node); setTimeout(() => { f1.disconnect(); f2.disconnect(); g.disconnect(); }, 4000);
+    for (let i = 0; i < 9; i++) { const f = (i % 3 ? 140 : 210) * (1 + (Math.random() - .5) * .08), t = o.t + Math.random() * .12;
+      const s = AC.createOscillator(), e = AC.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f * .92, t); s.frequency.linearRampToValueAtTime(f * 1.12, t + .9); s.frequency.linearRampToValueAtTime(f * .86, t + 2);
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.05, t + .35); e.gain.linearRampToValueAtTime(.04, t + 1.3); e.gain.linearRampToValueAtTime(0, t + 2.1);
+      s.connect(e); e.connect(f1); e.connect(f2); track(s); s.start(t); s.stop(t + 2.2); }
+    nz(o.node, o.t, 2, .05, 380, 300, 'bandpass', 1.2, { att: .4, shape: 'lin' });
+  },
+  arenaHorn() { // the Dome's goal horn: a fat, sour, three-note blast from the scoreboard
+    if (!ok() || busy('ahorn', 1.2, 2)) return; const o = out(null, { wet: .6, dur: 2.4 }); if (!o) return; const sh = shaper(2.2); sh.connect(o.node);
+    for (const [f, d] of [[155, 0], [196, 6], [233, -5], [311, 3]]) osc(sh, o.t, 'sawtooth', f, f * .985, 1.7, .05, { att: .05, detune: d });
+  },
+  pyro(at) { // a flame cannon on the wall: a gas whump and a roaring column
+    if (!ok() || busy('pyro', .15, 1)) return; const o = out(at, { wet: .3, range: 3, dur: 1.4 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 90, 40, .35, .35); nz(o.node, o.t, 1.1, .3, 500, 1300, 'bandpass', .5, { att: .05 }); sprinkle(o.node, o.t + .1, .9, 14, 1200, 5000, .07, 5);
+  },
+  spray(at, dur = .8) { // a fire extinguisher: a hard, papery hiss with a cough at the start
+    if (!ok() || busy('spray' + Math.round((at?.x || 0) / 4), .5, 2)) return; const o = out(at, { wet: .12, range: 1.3, dur: dur + .3 }); if (!o) return;
+    nz(o.node, o.t, .06, .25, 1500, 900, 'bandpass', 1.5); nz(o.node, o.t + .02, dur, .16, 5200, 4200, 'highpass', .7, { att: .03, shape: 'lin' }); nz(o.node, o.t + .02, dur, .07, 1800, 1500, 'bandpass', .8, { att: .05, shape: 'lin' });
   },
   chime() { // a tiny, slightly cursed ice-cream-truck tune (original): Sprinkles' signature
     if (!ok()) return; const o = out(null, { wet: .35, dur: 3 }); const seq = [784, 659, 784, 880, 784, 659, 523, 587, 659];
@@ -668,6 +728,10 @@ export const SONGS = {
   desert: { bpm: 96, swing: .1, prog: [[52, 'm'], [52, 'm'], [48, 'M'], [50, 'M'], [52, 'm'], [57, 'm'], [59, '7'], [52, 'm']],
     calm: { k: 'x.......x.......', s: '............x...', bass: 'x.......x...x...', pad: null, gtr: 'x.....x.....x...', mel: '..x.......x.....', melOct: 76, melType: 'triangle' },
     heat: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', c: 'x...............', gtr: 'x.xxx.xxx.xxx.xx', mel: 'x.x..x.xx.x..x..', melOct: 76, melType: 'sawtooth' } },
+  // "Sunday Sunday Sunday": four-on-the-floor arena rock, chugging power chords, for the Tater Dome
+  stadium: { bpm: 132, swing: 0, prog: [[52, 'M'], [52, 'M'], [55, 'M'], [57, 'M'], [52, 'M'], [52, 'M'], [50, 'M'], [57, 'M']],
+    calm: { k: 'x...x...x...x...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', gtr: 'x..x..x...x..x..', pad: null },
+    heat: { k: 'x.x.x...x.x.x.x.', s: '....x..x....x...', c: 'x...............', stab: 'x.....x...x.....', mel: 'x.x.xx.x..x.xx..', melOct: 76, melType: 'sawtooth' } },
   // "Sunday In The Spork": a jaunty brass-band swing with a walking bass, then a hot trumpet when it kicks off, for the city park
   park: { bpm: 128, swing: .28, prog: [[48, 'M'], [45, 'm7'], [50, 'm7'], [55, '7'], [52, 'm7'], [57, '7'], [50, 'm7'], [55, '7']],
     calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: 'brass', mel: 'x..x..x.....x...', melOct: 74, melType: 'triangle' },
@@ -734,6 +798,10 @@ const AMB = (() => {
   const creak = (d, t) => { osc(d, t, 'triangle', 70 + Math.random() * 40, 45, 1.2, .03, { att: .2 }); nz(d, t, .9, .02, 300, 120, 'bandpass', 5, { att: .2 }); };
   const hawk = (d, t) => { osc(d, t, 'sine', 2900, 1900, 1.3, .016, { att: .05 }); osc(d, t, 'sawtooth', 2900, 1900, 1.3, .003, { att: .05 }); };
   const buoy = (d, t) => metal(d, t, 520, 3, .012, 4);
+  const crowdBit = (d, t) => { if (!sample(d, t, 'crowd', .06 + Math.random() * .06, .9 + Math.random() * .2)) nz(d, t, 1.6, .02, 900, 1100, 'bandpass', .8, { att: .3, shape: 'lin' }); }; // a section somewhere claps along
+  const fanHorn = (d, t) => { for (let i = 0; i < 2 + (Math.random() * 2 | 0); i++) osc(d, t + i * .3, 'square', 466, 452, .22, .006, { att: .01 }); }; // somebody in row Z with an air horn
+  const whistle = (d, t) => { const f = 2200 + Math.random() * 600; osc(d, t, 'sine', f, f * 1.3, .25, .008, { att: .02 }); osc(d, t + .32, 'sine', f * 1.3, f * .9, .45, .008, { att: .02 }); };
+  const cowbell = (d, t) => { for (let i = 0; i < 4; i++) metal(d, t + i * .22, 560, .18, .006, 3); };
   const siren = (d, t) => { for (let i = 0; i < 4; i++) osc(d, t + i * .9, 'sine', 700, 1100, .9, .005, { att: .3 }); }; // far off, a few streets over
   const honk = (d, t) => { const f = 340 + Math.random() * 160; for (let i = 0; i < 1 + (Math.random() * 2 | 0); i++) { osc(d, t + i * .3, 'square', f, f, .18, .004, { att: .01 }); osc(d, t + i * .3, 'square', f * 1.26, f * 1.26, .18, .003, { att: .01 }); } };
   const farHorn = (d, t) => { for (const f of [262, 330, 392]) osc(d, t, 'sawtooth', f, f * .99, 2.2, .004, { att: .3 }); };
@@ -746,6 +814,7 @@ const AMB = (() => {
     drivein: { beds: [['bandpass', 380, 2, .012, 2.3, .7]], ev: [[1.4, crickets], [.02, dog]] },
     mall: { beds: [['highpass', 2600, .5, .05, .02, .15], ['lowpass', 380, .7, .035, .03, .2]], ev: [[.6, drip], [.018, thunder]] },
     lake: { beds: [['bandpass', 650, 5, .03, .06, .8]], ev: [[.07, iceSing], [.05, creak]] },
+    stadium: { beds: [['bandpass', 520, .55, .06, .07, .35], ['bandpass', 1350, .9, .018, .13, .5], ['lowpass', 120, .7, .03, .05, .3]], ev: [[.18, crowdBit], [.05, fanHorn], [.08, whistle], [.03, cowbell]] },
     park: { beds: [['lowpass', 300, .7, .045, .04, .25], ['bandpass', 1400, .6, .01, .1, .5]], ev: [[.45, bird], [.03, farHorn], [.04, dog], [.02, siren], [.05, honk]] },
     desert: { beds: [['bandpass', 340, .8, .04, .08, .7], ['highpass', 6500, 3, .004, .5, .6]], ev: [[.025, hawk], [.05, bird]] },
   };
