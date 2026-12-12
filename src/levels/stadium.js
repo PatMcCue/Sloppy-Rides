@@ -224,7 +224,8 @@ function monster(g, x, z, yaw, kind) {
     const boat = PO(new THREE.Mesh(new THREE.LatheGeometry([V(0, 0, 0), V(.3, 0, 0), V(.55, .45, 0), V(.62, .6, 0)].map(v => new THREE.Vector2(v.x, v.y)), 16), toon('#f4f0e8', { side: THREE.DoubleSide })), 0, lift + 1.3, 1.5); boat.scale.z = 1.5; grp.add(boat);
     grp.add(PO(new THREE.Mesh(new Cyl(.5, .5, .1, 16), toon('#8a5a24')), 0, lift + 1.84, 1.5));
     grp.add(PO(new THREE.Mesh(new Cyl(.16, .2, .8, 10), brass), 0, lift + 1.4, .1)); // steam dome
-    const catcher = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.2, 4, 1, true), toon('#c41a1a', { side: THREE.DoubleSide })); catcher.rotation.set(-Math.PI / 2 - .5, Math.PI / 4, 0); catcher.position.set(0, TR + .6, 2.9); grp.add(catcher); // cowcatcher
+    for (let k = -3; k <= 3; k++) { const bar = PO(new THREE.Mesh(new Box(.1, .1, 1.5), toon('#c41a1a')), k * .32, TR + .55, 3.05 - Math.abs(k) * .12); bar.rotation.set(.75, -k * .12, 0); grp.add(bar); } // cowcatcher: a V of red bars
+    grp.add(PO(new THREE.Mesh(new Box(2.3, .14, .14), toon('#c41a1a')), 0, TR + .95, 2.75));
     g.gravySteam = grp.localToWorld(V(0, lift + 2, 1.5));
   }
   grp.traverse(o => o.isMesh && (o.castShadow = true));
