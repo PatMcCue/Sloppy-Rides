@@ -33,7 +33,28 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #title .tag{margin:8px 0 0;font:400 clamp(10px,1vw,13px) Bungee,sans-serif;color:var(--cream);letter-spacing:.08em}
 #title .press{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);font:400 clamp(18px,2.6vw,28px) Bungee,sans-serif;color:var(--cream);text-shadow:0 2px 0 var(--ketchup);animation:blink 1.1s steps(2) infinite;white-space:nowrap}
 @keyframes blink{50%{opacity:.25}}
-#title .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}#title .menu .chip{font-size:13px;padding:8px 12px}#title .menu #tControls{grid-column:1/3}
+#title .menu,#mode .menu{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+#title .menu .chip,#mode .menu .chip{font:400 clamp(16px,1.7vw,21px) Bungee,sans-serif;padding:12px 20px;min-height:58px;text-align:left;border-radius:10px;background:#140d18d9;border:3px solid #f6ecd655;box-shadow:4px 4px 0 #000a}
+#title .menu .chip small,#mode .menu .chip small{display:block;font:600 12px Rubik,sans-serif;opacity:.75;margin-top:2px;letter-spacing:.02em}
+#title .menu #tControls,#mode .menu #mBack{font-size:14px;min-height:44px;padding:8px 20px}
+#title .menu .chip.focus,#mode .menu .chip.focus{border-color:var(--mustard);background:var(--ketchup);transform:translateX(8px);outline:none;box-shadow:4px 4px 0 #000a,0 0 0 3px var(--mustard)}
+#mode .menu{position:absolute;left:3vw;bottom:9vh;width:min(380px,40vw);margin:0}
+/* battle settings: a diner chalkboard */
+.chalk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-.4deg);width:min(660px,94vw);max-height:80vh;overflow-y:auto;box-sizing:border-box;padding:18px 26px 20px;
+  background:radial-gradient(ellipse at 30% 20%,#2f3a33,#1c2420 70%);border:12px solid #6a4428;border-image:linear-gradient(135deg,#8a5a34,#5a3820 40%,#7a4e2c) 1;box-shadow:10px 12px 0 #000a,inset 0 0 60px #0008;color:#f2efe6}
+.chalk h2{margin:0 0 10px;font:400 30px 'Permanent Marker',cursive;color:#fff8e6;letter-spacing:.02em}.chalk h2 span{font:400 15px 'Permanent Marker',cursive;opacity:.6;margin-left:10px}
+.chalk .rules{display:flex;flex-direction:column;gap:3px}
+.chalk .rule{display:flex;align-items:center;gap:10px;width:100%;padding:7px 12px;border-radius:6px;background:none;border:2px solid transparent;color:inherit;font:400 19px 'Permanent Marker',cursive;text-align:left;min-height:44px}
+.chalk .rule .k{white-space:nowrap}.chalk .rule .dots{flex:1;border-bottom:3px dotted #f2efe655;transform:translateY(5px)}
+.chalk .rule .v{display:flex;align-items:center;gap:8px;color:#ffe9a6;white-space:nowrap}.chalk .rule .v b{font-weight:400;min-width:7.5em;text-align:center}
+.chalk .rule .v i{font-style:normal;font:400 22px Bungee,sans-serif;opacity:.25;padding:0 4px;cursor:pointer}
+.chalk .rule.focus{outline:none;background:#f6ecd619;border-color:var(--mustard);box-shadow:inset 6px 0 0 var(--mustard)}
+.chalk .rule.focus .v{color:var(--mustard)}.chalk .rule.focus .v i{opacity:1;color:var(--mustard)}
+.chalk .rule.focus .v .l{animation:nudgeL .9s ease-in-out infinite}.chalk .rule.focus .v .r{animation:nudgeR .9s ease-in-out infinite}
+@keyframes nudgeL{50%{transform:translateX(-3px)}}@keyframes nudgeR{50%{transform:translateX(3px)}}
+.chalk .note{min-height:3.2em;margin:10px 4px 12px;font:500 14px/1.4 Rubik,sans-serif;color:#f2efe6cc}.chalk .note b{color:#fff8e6}
+.chalk .go{position:static;display:block;width:100%;transform:none}
+.ticket.off{opacity:.35;filter:grayscale(1)}
 #title .corner{display:contents}#title .corner .marquee{position:absolute;right:3vw;top:4vh;width:min(330px,34vw);box-sizing:border-box}#title .corner .menu{position:absolute;left:3vw;bottom:4vh;width:min(330px,34vw);margin:0}#title .press{display:none}
 .chip{font:600 15px Rubik,sans-serif;padding:10px 16px;border-radius:999px;background:#0008;border:2px solid #f6ecd644;min-height:44px}
 .chip:hover{border-color:var(--mustard)}
@@ -169,6 +190,20 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud .p2 .hp{left:auto;right:18px}#hud .p2 .rhint{left:auto;right:18px}#hud .p2 .report{left:auto;right:18px}#hud .p2 .radar{left:auto;right:14px}#hud .p2 .scr{left:auto;right:156px;text-align:right}
 #hud.split>.timer{top:8px;bottom:auto;font-size:14px;z-index:1}#hud.split .rivals{top:42px;right:auto;left:calc(50% - 80px);width:160px;opacity:.9;z-index:1}#hud.split>.feed{top:auto;bottom:150px;width:min(400px,38vw)}#hud.split .feed div{font-size:13px}
 #hud.split>.big,#hud.split>.buff{left:25%}#hud .p2 .big,#hud .p2 .buff{left:50%}#hud.split .big{font-size:clamp(26px,3.4vw,52px)}#hud.split .scr{font-size:17px}
+/* 3 and 4 players: quarters. Player 1's HUD keeps to the top left; the others sit in their own boxes */
+#hud.quad .p2{left:50%;top:0;right:0;bottom:50%}#hud.quad .p3{left:0;top:50%;right:50%;bottom:0}#hud.quad .p4{left:50%;top:50%;right:0;bottom:0}#hud.trio .p4,#hud:not(.quad) .p3,#hud:not(.quad) .p4{display:none!important}
+#hud.quad::after{content:'';position:absolute;left:0;right:0;top:calc(50% - 2px);height:4px;background:#000;box-shadow:0 0 0 1px #f6ecd633;z-index:0}
+#hud.quad .hp{width:min(230px,21vw);padding:5px 8px 6px}#hud.quad .hp .face{width:36px;height:45px}#hud.quad .hp{padding-left:40px!important}
+#hud.quad .p2 .hp,#hud.quad .p2 .rhint,#hud.quad .p2 .report{left:12px;right:auto}#hud.quad .rhint{top:auto;bottom:6px;left:auto!important;right:12px!important;font-size:10px}
+#hud.quad .radar{width:92px;height:92px;left:8px;bottom:8px}#hud.quad .p2 .radar{left:8px;right:auto}
+#hud.quad .scr{left:106px;bottom:8px;font-size:14px}#hud.quad .p2 .scr{left:106px;right:auto;text-align:left}#hud.quad .scr small{font-size:10px}
+#hud.quad .wpn{width:min(150px,14vw);gap:3px;bottom:26px}#hud.quad .p2 .wpn{left:auto;right:10px}#hud.quad .wslot{font-size:11px}
+#hud.quad>.radar,#hud.quad>.scr{bottom:calc(50% + 8px)}#hud.quad>.wpn{right:calc(50% + 10px);bottom:calc(50% + 26px)}#hud.quad>.rhint{bottom:calc(50% + 6px);right:calc(50% + 12px)!important}
+#hud.quad>.big,#hud.quad>.buff{left:25%}#hud.quad>.big{top:22%}#hud.quad .p2 .big{top:44%}#hud.quad .big{font-size:clamp(20px,2.6vw,40px)}#hud.quad .big small{font-size:12px}
+#hud.quad>.buff{bottom:calc(50% + 40px)}#hud.quad .p2 .buff{bottom:40px}
+#hud.quad>.timer{top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:2;font-size:13px}#hud.quad .rivals{display:none}
+#hud.trio .rivals::before{content:'Scoreboard';font:400 22px Bungee,sans-serif;color:var(--mustard);margin-bottom:6px}#hud.trio .rivals{display:flex;left:calc(50% + 6vw);right:6vw;top:calc(50% + 6vh);width:auto;opacity:1}#hud.trio .rivals .rv{font-size:14px}
+#hud.quad>.feed{top:calc(50% + 22px);bottom:auto;width:min(360px,40vw);z-index:2}#hud.quad .feed div{font-size:12px}
 #hud .scr{position:absolute;left:156px;bottom:14px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
 /* ---------- pause / results ---------- */
@@ -209,8 +244,25 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 <section class="screen" id="title">
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tStart">Quick match</button><button class="chip" data-nav id="tTour">Tournament</button><button class="chip" data-nav id="tTwo">2 players</button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
+  <div class="menu hit"><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
   <div class="pad" id="padTitle"></div>
+</section>
+
+<section class="screen" id="mode">
+  <div class="plank" id="mHead">Single player<small id="mSub"></small></div>
+  <div class="menu hit"><button class="chip" data-nav id="mQuick">Quick match</button><button class="chip" data-nav id="mTour">Tournament</button><button class="chip" data-nav id="mBack">Back</button></div>
+  <div class="hints"><span><span class="g-ok"></span> pick</span><span><span class="g-back"></span> back</span></div>
+</section>
+
+<section class="screen" id="battle">
+  <div class="plank" id="bHead">Battle settings<small id="bStep"></small></div>
+  <div class="chalk hit">
+    <h2>House rules <span>tonight's specials, chalked fresh</span></h2>
+    <div class="rules" id="bRows"></div>
+    <p class="note" id="bNote"></p>
+    <button class="go" data-nav id="bGo">Start</button>
+  </div>
+  <div class="hints"><span><span class="g-lr"></span> change</span><span><span class="g-ok"></span> next option</span><span><span class="g-start"></span> start</span><span><span class="g-back"></span> back</span></div>
 </section>
 
 <section class="screen" id="levels">
@@ -271,7 +323,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <h2>Controls</h2><p id="ctlPad" style="margin:0 0 4px"></p><p id="stickRead" style="margin:0 0 8px;font-size:12px;opacity:.75"></p><dl class="ctl" id="ctlLive"></dl>
   <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch Pro controllers over USB or Bluetooth.</p>
   <p style="margin:6px 0 0;font-size:13px"><b>Switch 2 Pro Controller:</b> plug it in with a USB-C cable and click <i>Connect Switch 2 Pro</i> in Chrome or Edge (it may ask twice, once to wake it and once to read its buttons). Bluetooth isn't supported by browsers yet. <b id="sw2Status" style="color:var(--ketchup)"></b></p>
-  <p style="margin:6px 0 0;font-size:13px"><b>2 players:</b> with two controllers, each player gets one. With one controller, player 1 takes the keyboard and player 2 the controller. With none, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
+  <p style="margin:6px 0 0;font-size:13px"><b>Multiplayer (2 to 4):</b> with a controller each, everyone gets one. One controller short, player 1 takes the keyboard. With two players and no controllers, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
   <div class="btns sets"></div>
   <p style="margin:4px 0 0;font-size:12px;opacity:.8"><b>Anonymous stats:</b> to make the game better we count things like which lots and trucks get played, how long matches last and how smooth they run. No names, no cookies, no IP addresses: just a random number for this copy of the game, so repeat plays can be counted. Switch <i>Share stats</i> off and nothing is sent.</p>
   <div class="btns"><button data-nav id="cSw2">Connect Switch 2 Pro</button><button data-nav id="cBack">Back</button></div>

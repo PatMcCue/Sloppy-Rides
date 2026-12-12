@@ -11,6 +11,8 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------------- ground grain ----------------
 let grainTex = null;
+// wet weather: 0 dry .. 1 soaked, and the colour of the sky the wet ground reflects. Read by the ground and wear shaders.
+export const wetK = { value: 0 }, wetSky = { value: new THREE.Color('#7a8698') };
 export function grain() {
   if (grainTex) return grainTex;
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
@@ -25,12 +27,18 @@ function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
   const t = grain();
   mat.onBeforeCompile = sh => {
-    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength };
+    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
-        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`);
+        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`)
+      .replace('#include <opaque_fragment>', `
+      if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
+        vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
+        float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * smoothstep(0.52, 0.64, gB)); }
+      #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'grain' + strength; mat.needsUpdate = true;
 }
