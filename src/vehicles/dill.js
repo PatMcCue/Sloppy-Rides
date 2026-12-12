@@ -69,7 +69,7 @@ export function buildDill({ spots = true } = {}) {
     toon('#1a1a1a', { vc: true }), toon('#fff', { map: front, vc: true }), toon('#fff', { map: back, vc: true })]);
   box.position.copy(KC); v.panel(box);
   const noseT = paint(256, 128, (g, w, h) => { paintJob(g, w, h, 21); g.fillStyle = '#1c1c1c'; g.fillRect(w * .25, h * .25, w * .5, h * .5); for (let i = 0; i < 5; i++) { g.fillStyle = '#b8bcc0'; g.fillRect(w * .26, h * (.28 + i * .09), w * .48, h * .04); } });
-  const nose = panelBox(2.2, .8, .5, [10, 4, 4], toon('#fff', { map: noseT, vc: true })); nose.position.set(0, -.05, 2.08); v.panel(nose);
+  const nose = panelBox(2.2, .8, .5, [10, 4, 4], toon('#fff', { map: noseT, vc: true }), undefined, { crown: .05, slope: .1 }); nose.position.set(0, -.05, 2.08); v.panel(nose);
 
   // ---------- standard parts ----------
   windshield(v, 2.0, .82, V(0, 1.42, 2.04), -.04);

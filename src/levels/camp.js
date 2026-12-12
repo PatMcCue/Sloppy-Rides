@@ -149,7 +149,7 @@ function pine(g, x, z, s = 1, larch = false) { // one you can knock over
 function forest(g, spots, far) {
   const tiers = [], trunk = new THREE.CylinderGeometry(.16, .26, 3, 5).translate(0, 1.5, 0);
   for (let k = 0; k < (far ? 3 : 4); k++) {
-    const t = far ? new THREE.ConeGeometry(2 - k * .5, 2.6, 8, 1) : pineTier(2.1 - k * .45, 2.5);
+    const t = far ? new THREE.ConeGeometry(2 - k * .5, 2.6, 8, 1) : pineTier(2.1 - k * .45, 2.5, undefined, { needles: .2 }); // a thousand of these: a light dusting of needles
     if (far) { const n = t.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = t.attributes.position.getY(i), l = y < -1.2 ? .55 : .75 + y * .1; col[i * 3] = l * .95; col[i * 3 + 1] = l; col[i * 3 + 2] = l * .9; } t.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     t.translate(0, 2.8 + k * 1.45, 0); tiers.push(t.index ? t.toNonIndexed() : t);
   }

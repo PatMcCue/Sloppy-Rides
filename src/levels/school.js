@@ -1,8 +1,10 @@
 // FIGHTIN' FRYCOOKS HIGH: Friday night, homecoming's been cancelled, the stadium lights are on anyway.
 // A football field ringed by a running track, bleachers you can drive up, a three-level school
 // (cafeteria roof, then the main roof by the loading ramps), a courtyard, the student lot, and the auto shop.
+import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
+import { crownGeo } from '../foliage.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -220,6 +222,7 @@ function bleachers(g, x, z, yaw, len, rows, label) {
 function portable(g, x, z, yaw, n) {
   const face = facade(12, 3.2, { floors: 1, base: '#c9c2a8', block: true, lit: .5, trim: '#7a6a4a', door: 6, sign: `PORTABLE ${n}`, signCol: '#5a4a2a' });
   const m = block(g, 12, 3.2, 7, [toon('#c9c2a8'), toon('#c9c2a8'), toon('#8a8478'), toon('#555'), toon('#fff', { map: face }), toon('#fff', { map: face })], x, .5, z, yaw);
+  dressBlock(m, { w: 12, h: 3.2, d: 7, wall: '#c9c2a8', trim: '#7a6a4a', plinth: false, parapet: false, units: false });
   const skirt = new THREE.Mesh(new Box(12, .5, 7), toon('#6a6458')); skirt.position.set(x, .25, z); skirt.rotation.y = yaw; g.add(skirt);
   return m;
 }
@@ -293,7 +296,7 @@ export const school = {
     // concession stand ("the Fry Shack") under the home stands' east end
     const shackT = paint(512, 256, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.fillStyle = '#2a1a12'; c.fillRect(w * .1, h * .35, w * .8, h * .45); c.fillStyle = '#ffe7a8'; c.fillRect(w * .12, h * .38, w * .76, h * .4); words(c, 'THE FRY SHACK', w / 2, h * .17, 44, GOLD, '#fff');
       c.font = '700 18px "Courier Prime", monospace'; c.fillStyle = '#3a1a10'; c.textAlign = 'left'; ['NACHOS ....... 3', 'HOT DOG ...... 2', 'FRIES (DUH) .. 2', 'FRY-ADE ...... 1'].forEach((t, i) => c.fillText(t, w * .18, h * .48 + i * 22)); });
-    block(g, 8, 3.2, 4, [toon(MAROON), toon(MAROON), toon('#555'), toon('#555'), toon(MAROON), toon('#fff', { map: shackT })], -18, 0, 21);
+    dressBlock(block(g, 8, 3.2, 4, [toon(MAROON), toon(MAROON), toon('#555'), toon('#555'), toon(MAROON), toon('#fff', { map: shackT })], -18, 0, 21), { w: 8, h: 3.2, d: 4, wall: MAROON, trim: '#e8e0cc', units: false });
     for (let i = 0; i < 3; i++) P.propaneTank(g, -13.6, 20 + i * .8);
 
     // ===== SCHOOL =====
@@ -324,7 +327,8 @@ export const school = {
       c.fillStyle = '#2a2420'; c.fillRect(w * .44, h * .7, w * .12, h * .3); words(c, 'GYM', w / 2, h * .66, 26, MAROON); grime(c, w, h, 900, .12);
     });
     const gymE = facade(23, 11, { floors: 1, base: '#c9b48a', block: true, win: false });
-    block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
+    const gymB = block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
+    dressBlock(gymB, { w: 34, h: 11, d: 23, wall: '#c9b48a', trim: '#e8dcc0', parapet: false, units: false, faces: ['+x', '-x', '-z'], pil: [.2, .4, .6, .8] });
     { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls
       const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide });
       const vault = new THREE.Mesh(new Cyl(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
@@ -356,7 +360,7 @@ export const school = {
     // courtyard between the wings
     mascot(g, 52, -24, Math.PI * .1); flagpole(g, 58, -14);
     for (const [x, z, y] of [[46, -28, .3], [46, -20, -.2], [48, -16, 1.2]]) picnicTable(g, x, z, y);
-    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon('#2f5a26')); tr.position.set(x, 3, z); tr.castShadow = true; g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
+    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(crownGeo(1.6, '#3a6a2c', x), toon('#fff', { vc: true })); tr.position.set(x, 3, z); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
     bikeRack(g, 40, -14, 0); P.vendingMachine(g, 43, -36, 0); P.trashCan(g, 50, -34); P.trashCan(g, 61, -20);
     // kitchen yard behind the cafeteria: dumpsters, used fry oil, propane cage, tot pallets
     dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');

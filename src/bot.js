@@ -8,8 +8,8 @@ const _rr = new CANNON.RaycastResult();
 // how far, and how well lined up, each weapon wants to be before it fires
 const AIM = {
   fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 28, cone: .15 },
-  harpoon: { max: 24, cone: .12 }, shotgun: { max: 11, cone: .3 }, flame: { max: 8, cone: .4 }, freeze: { max: 26, cone: .12 },
-  soda: { max: 13, cone: .3 }, saw: { max: 5, cone: .6 }, ram: { min: 5, max: 14, cone: .15 }, mine: { max: 16, behind: true },
+  harpoon: { max: 24, cone: .12 }, shotgun: { max: 11, cone: .3 }, flame: { max: 10, cone: .5 }, freeze: { max: 26, cone: .12 },
+  soda: { max: 16, cone: .2 }, saw: { max: 5, cone: .6 }, ram: { min: 5, max: 14, cone: .15 }, mine: { max: 16, behind: true },
 };
 
 export class Bot {
@@ -24,7 +24,7 @@ export class Bot {
     for (let k = 0; k < 8; k++) {
       const d = fwd.clone().applyAxisAngle(V(0, 1, 0), k / 8 * Math.PI * 2 + Math.random() * .3), to = new CANNON.Vec3(me.x + d.x * 30, me.y + .4, me.z + d.z * 30);
       _rr.reset(); g.W.raycastClosest(from, to, { collisionFilterMask: 1, skipBackfaces: true }, _rr);
-      const free = (_rr.hasHit && !_rr.body.userData?.ramp ? _rr.distance : 30) + (k === 4 ? 3 : 0) + Math.random() * 2; // slight preference for straight back
+      const free = (_rr.hasHit && !(_rr.body.userData?.ramp && _rr.hitNormalWorld.y > .3) ? _rr.distance : 30) + (k === 4 ? 3 : 0) + Math.random() * 2; // slight preference for straight back
       if (free > bestD) { bestD = free; best = d; }
     }
     return me.clone().addScaledVector(best, Math.max(8, bestD - 3));
@@ -46,6 +46,8 @@ export class Bot {
       for (const ot of g.trucks) {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
         let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : .9; // the Inspector came for you specifically
+        // no dog-piling: once two rivals are already on a player, the rest would rather fight someone else
+        if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= 2) d *= 2.5;
         if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }
@@ -90,7 +92,7 @@ export class Bot {
       for (const s of [-1, 1]) {
         const d = f.clone().applyAxisAngle(V(0, 1, 0), s * .38), to = from.clone().addScaledVector(d, reach);
         _rr.reset(); g.W.raycastClosest(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), { collisionFilterMask: 1, skipBackfaces: true }, _rr);
-        const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !hb.userData?.ramp && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
+        const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !(hb.userData?.ramp && _rr.hitNormalWorld.y > .3) && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
       }
     }
     // levels with drops (the pier): look ahead, and turn away from open water before it's too late
@@ -142,7 +144,7 @@ export class Bot {
       });
       if (L.sigCd <= 0 && Math.random() < dt * 1.5) {
         const id = this.f.char.id;
-        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18) || (id === 'lobster' && td < 26 && Math.abs(ta) < .22) || (id === 'curry' && td < 13 && Math.abs(ta) < .35) || (id === 'brunch' && td < 34 && Math.abs(ta) < .4) || (id === 'inspector' && td < 36 && Math.abs(ta) < .35)) o.special = true;
+        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18) || (id === 'lobster' && td < 26 && Math.abs(ta) < .22) || (id === 'curry' && td < 13 && Math.abs(ta) < .35) || (id === 'brunch' && td < 34 && Math.abs(ta) < .4) || (id === 'inspector' && td < 36 && Math.abs(ta) < .35) || (id === 'greekish' && td < 45) || (id === 'habana' && td < 24 && Math.abs(ta) < .3)) o.special = true;
       }
     }
     return o;

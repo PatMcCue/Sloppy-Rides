@@ -41,7 +41,7 @@ export function buildBrisket({ spots = true } = {}) {
   cab.position.copy(CC); v.panel(cab);
   const hoodT = paint(512, 256, (g, w, h) => { paintJob(g, w, h, 21); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(w * .49, 0, w * .02, h); });
   const hoodSide = s => paint(512, 256, (g, w, h) => { paintJob(g, w, h, 25 + s); arch(g, ux(WF, 2.85, .85, s) * w, h, 110, DEEP); g.fillStyle = '#c8ccd0'; for (let i = 0; i < 4; i++) g.fillRect(w * (.15 + i * .06), h * .3, w * .03, h * .25); });
-  const hood = panelBox(2.2, .85, 1.7, [10, 4, 8], [toon('#fff', { map: hoodSide(1), vc: true }), toon('#fff', { map: hoodSide(-1), vc: true }), toon('#fff', { map: hoodT, vc: true }), toon('#1a1a1a', { vc: true }), toon(RUST, { vc: true }), toon(RUST, { vc: true })]);
+  const hood = panelBox(2.2, .85, 1.7, [10, 4, 8], [toon('#fff', { map: hoodSide(1), vc: true }), toon('#fff', { map: hoodSide(-1), vc: true }), toon('#fff', { map: hoodT, vc: true }), toon('#1a1a1a', { vc: true }), toon(RUST, { vc: true }), toon(RUST, { vc: true })], undefined, { crown: .05, slope: .18 });
   hood.position.set(0, -.02, 3.0); v.panel(hood);
   const bedSide = s => paint(1024, 160, (g, w, h) => {
     paintJob(g, w, h, 31 + s); arch(g, ux(WR, -1.55, 1.65, s) * w, h, 115, DEEP);

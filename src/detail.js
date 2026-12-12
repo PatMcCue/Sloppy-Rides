@@ -11,6 +11,8 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------------- ground grain ----------------
 let grainTex = null;
+// wet weather: 0 dry .. 1 soaked, and the colour of the sky the wet ground reflects. Read by the ground and wear shaders.
+export const wetK = { value: 0 }, wetSky = { value: new THREE.Color('#7a8698') };
 export function grain() {
   if (grainTex) return grainTex;
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
@@ -25,12 +27,18 @@ function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
   const t = grain();
   mat.onBeforeCompile = sh => {
-    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength };
+    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
-        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`);
+        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`)
+      .replace('#include <opaque_fragment>', `
+      if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
+        vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
+        float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * smoothstep(0.52, 0.64, gB)); }
+      #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'grain' + strength; mat.needsUpdate = true;
 }
@@ -50,9 +58,12 @@ function blades(n = 6, h = .32, w = .05) { // a tuft: thin tapering blades fanne
   const pos = [], col = [];
   for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2 + rnd(-.3, .3), lean = rnd(.1, .45), hh = h * rnd(.6, 1.2), ca = Math.cos(a), sa = Math.sin(a);
-    const bx = ca * .03, bz = sa * .03, tx = ca * (.03 + lean * hh), tz = sa * (.03 + lean * hh), px = -sa * w / 2, pz = ca * w / 2;
-    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, tx, hh, tz);
-    col.push(.45, .45, .45, .45, .45, .45, 1, 1, 1);
+    // each blade bends: straight-ish at the root, curling over toward the tip (two segments and a point)
+    const bx = ca * .03, bz = sa * .03, mx = ca * (.03 + lean * hh * .3), mz = sa * (.03 + lean * hh * .3), tx = ca * (.03 + lean * hh), tz = sa * (.03 + lean * hh), px = -sa * w / 2, pz = ca * w / 2, my = hh * .55, ty = hh * (1 - lean * .35);
+    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, mx + px * .7, my, mz + pz * .7,
+      bx - px, 0, bz - pz, mx + px * .7, my, mz + pz * .7, mx - px * .7, my, mz - pz * .7,
+      mx - px * .7, my, mz - pz * .7, mx + px * .7, my, mz + pz * .7, tx, ty, tz);
+    col.push(.4, .4, .4, .4, .4, .4, .75, .75, .75, .4, .4, .4, .75, .75, .75, .75, .75, .75, .75, .75, .75, .75, .75, .75, 1.05, 1.05, 1.05);
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   return geo;
@@ -63,9 +74,9 @@ const strip = g => { for (const k of Object.keys(g.attributes)) if (!['position'
 const merge = list => mergeGeometries(list.map(strip));
 
 const KIND = {
-  weeds: { geo: () => blades(7, .38, .05), cols: C('#7a8a3a', '#8a9a48', '#9a8a4a', '#6a7a30'), side: true, n: 1, s: [.7, 1.5] },
-  grass: { geo: () => blades(9, .26, .045), cols: C('#5a9a3a', '#6aaa42', '#4a8a30', '#7ab04a'), side: true, n: 1, s: [.8, 1.4] },
-  drygrass: { geo: () => blades(8, .3, .04), cols: C('#c8a860', '#b89a58', '#d8b870', '#a88a48'), side: true, n: 1, s: [.7, 1.4] },
+  weeds: { geo: () => blades(12, .4, .05), cols: C('#7a8a3a', '#8a9a48', '#9a8a4a', '#6a7a30'), side: true, n: 1, s: [.7, 1.5] },
+  grass: { geo: () => blades(16, .3, .04), cols: C('#5a9a3a', '#6aaa42', '#4a8a30', '#7ab04a'), side: true, n: 1, s: [.8, 1.4] },
+  drygrass: { geo: () => blades(13, .32, .035), cols: C('#c8a860', '#b89a58', '#d8b870', '#a88a48'), side: true, n: 1, s: [.7, 1.4] },
   pebbles: { geo: () => merge([0, 1, 2, 3].map(() => at(vc(new THREE.IcosahedronGeometry(rnd(.04, .09), 0), rnd(.8, 1)), rnd(-.25, .25), .02, rnd(-.25, .25), rnd(0, 3), rnd(0, 3), 0))), cols: C('#8a8478', '#6e6a62', '#a09a8c', '#7a6a58'), n: 1, s: [.7, 1.6], flat: .6 },
   rocks: { geo: () => vc(new THREE.IcosahedronGeometry(.28, 0)), cols: C('#9a7a5a', '#8a6a4a', '#aa8a68', '#7a6050'), n: 1, s: [.5, 1.8], flat: .55, sink: .08 },
   litter: { geo: () => merge([
@@ -103,8 +114,9 @@ export function scatter(g, quality = 1) {
   const near = g.pickupSpots.length ? g.pickupSpots : null;
   // where we'll check against props so bits don't poke through them
   const props = g.breakables.map(b => { const c = b.center(); return [c.x, c.z, Math.min(b.radius, 3) * .7]; });
-  for (const [kind, clusters, spread] of plan) {
-    const K = KIND[kind], geo = K.geo(), n = Math.round(clusters * quality * (spread > 1 ? spread * .8 : 1));
+  for (let [kind, clusters, spread] of plan) {
+    const K = KIND[kind], geo = K.geo(), grassy = /grass|weeds/.test(kind) ? 1.6 : 1; clusters = Math.round(clusters * grassy); // fuller lawns and verges
+    const n = Math.round(clusters * quality * (spread > 1 ? spread * .8 : 1));
     const mat = toon('#fff', { vc: true, side: K.side ? THREE.DoubleSide : THREE.FrontSide });
     const im = new THREE.InstancedMesh(geo, mat, n); im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false;
     let k = 0;

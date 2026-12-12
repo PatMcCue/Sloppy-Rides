@@ -56,7 +56,7 @@ export class Breakable {
     // a truck leaning on a post or a sign (too slowly to knock it over) pushes it over after a moment instead of wedging against it
     if (this.release && this.body.type === CANNON.Body.STATIC && other.collisionFilterGroup === 4) {
       this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
-      if (this.pressAcc > .3) { this.letGo(other); return; }
+      if (this.pressAcc > .18) { this.letGo(other); return; }
     }
     const v = Math.abs(c.getImpactVelocityAlongNormal());
     // fragile things (barrels, coolers, carts, hydrants) burst the moment a truck hits them instead of stopping it
@@ -72,7 +72,7 @@ export class Breakable {
     const isI = c.bi === this.body, n = new THREE.Vector3(c.ni.x, c.ni.y, c.ni.z), dir = isI ? n.negate() : n;
     const b = isI ? c.bi : c.bj, r = isI ? c.ri : c.rj, at = V(b.position.x + r.x, b.position.y + r.y, b.position.z + r.z);
     this.hit(at, dir, sev * 30 / this.toughness, sev, 'crash');
-    if (this.release && this.body.type === CANNON.Body.STATIC && v > 4 && (om > 150 || om === 0)) this.letGo(other);
+    if (this.release && this.body.type === CANNON.Body.STATIC && v > 3 && (om > 150 || om === 0)) this.letGo(other, other.collisionFilterGroup === 4 ? { v: other.velocity.clone(), w: other.angularVelocity.clone() } : null);
   }
   hit(at, dir, dmg, sev, cause) {
     const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
@@ -93,12 +93,23 @@ export class Breakable {
     if (this.burn && !this.burning && this.hp < this.max * .5) this.ignite();
     if (this.hp <= 0) queueMicrotask(() => this.smash());
   }
-  letGo(other) {
+  letGo(other, pre = null) {
     queueMicrotask(() => {
       const b = this.body; if (b.type !== CANNON.Body.STATIC) return;
+      // the post was a wall for the frame it got hit in, which stopped the truck dead. Hand back most of the speed
+      // the truck had going in: it ploughs on through, the post goes over in front of it.
+      if (pre) { other.velocity.set(pre.v.x * .85, Math.min(pre.v.y, other.velocity.y), pre.v.z * .85); other.angularVelocity.copy(pre.w); }
       b.type = CANNON.Body.DYNAMIC; b.mass = this.release.mass; b.updateMassProperties(); b.wakeUp();
-      if (other) b.velocity.set(other.velocity.x * .6, 2, other.velocity.z * .6);
-      b.angularVelocity.set(rnd(-2, 2), 0, rnd(-2, 2));
+      const ov = pre?.v || other?.velocity;
+      if (ov) b.velocity.set(ov.x * .6, 1.5, ov.z * .6); else b.velocity.set(0, 1, 0);
+      // tip it over the way the truck was going (a 140 kg pole a truck is still leaning on would otherwise pin it)
+      const hs = ov ? Math.hypot(ov.x, ov.z) : 0;
+      if (hs > .5) { const k = Math.min(3.2, 1.2 + hs * .12); b.angularVelocity.set(ov.z / hs * k + rnd(-.3, .3), rnd(-.5, .5), -ov.x / hs * k + rnd(-.3, .3)); }
+      else b.angularVelocity.set(rnd(-2, 2), 0, rnd(-2, 2));
+      // once it's going over it stops catching trucks: no riding along on a bumper, no getting wedged on one lying
+      // in the road. The wheels still roll over it (their rays see it) for a little bump.
+      if (other?.collisionFilterGroup === 4) b.collisionFilterMask &= ~4;
+      else this.game.after ? this.game.after(.4, () => { b.collisionFilterMask &= ~4; }) : (b.collisionFilterMask &= ~4);
       this.onRelease?.(this); if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
     });
   }
@@ -490,7 +501,7 @@ export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
   const cab = deformable(new THREE.Mesh(new Box(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
   for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new Cyl(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
   const bump = new THREE.Mesh(new Box(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
-  const b = new CANNON.Body({ mass: 850, material: g.mats.prop, angularDamping: .3 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
+  const b = new CANNON.Body({ mass: 520, material: g.mats.prop, angularDamping: .3 }); // about half a food truck: a ram shoves it, it doesn't stop you dead b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4 });
 }

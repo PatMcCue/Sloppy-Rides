@@ -63,7 +63,7 @@ export function buildGlaze({ spots = true } = {}) {
   box.position.copy(KC); v.panel(box);
   // rounded nose cap
   const noseT = paint(256, 128, (g, w, h) => { g.fillStyle = TEAL; g.fillRect(0, 0, w, h); g.fillStyle = HOT; g.fillRect(0, h * .2, w, h * .08); });
-  const nose = panelBox(2.1, .62, .42, [10, 4, 3], toon('#fff', { map: noseT, vc: true })); nose.position.set(0, .0, 2.36); v.panel(nose);
+  const nose = panelBox(2.1, .62, .42, [10, 4, 3], toon('#fff', { map: noseT, vc: true }), undefined, { crown: .05, slope: .1 }); nose.position.set(0, .0, 2.36); v.panel(nose);
 
   // ---------- parts ----------
   windshield(v, .9, .5, V(.48, 1.05, 2.18), -.05, 'windshieldL', 'Left windshield');

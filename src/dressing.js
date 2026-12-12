@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Box, Cyl, Ball, Cone } from './shape.js';
+import { withLeaves } from './foliage.js';
 import { toon, chrome, paint, addOutline, deformable } from './kit.js';
 import { Breakable, splinter, glassBurst } from './props.js';
 import { sfx } from './fx.js';
@@ -83,7 +84,10 @@ function bushGeo(kind, seed) {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cs, 3)); geo.computeVertexNormals(); parts.push(geo);
   }
-  return (BUSH_GEO[key] = mergeGeometries(parts));
+  const crown = mergeGeometries(parts);
+  // clipped boxwood: dense small leaves; wild bushes: bigger, looser ones; sage: grey-green slivers
+  const L = { boxwood: [260, .11, .25], sage: [200, .13, .3], snowy: [180, .15, .5] }[kind] || [240, .16, .45];
+  return (BUSH_GEO[key] = withLeaves(crown, { count: L[0], size: L[1], up: L[2], kind: kind === 'sage' ? 'needle' : 'leaf', seed: seed * 31 + kind.length }));
 }
 const BUSH_MAT = {};
 export function bush(g, x, z, s = 1, kind = 'green') {

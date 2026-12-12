@@ -87,6 +87,7 @@ function reboot(reason) {
   for (const e of engines) e.alive = false; engines.clear();
   if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
   if (amb) { clearInterval(amb.timer); amb = null; }
+  wx = null;
   skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1;
   const old = AC; AC = null; bus = null; meter = null; try { old.onstatechange = null; old.close(); } catch (e) { /* already gone */ }
   unlockAudio();
@@ -477,6 +478,18 @@ export const sfx = {
     if (has('splash')) { layer(o.node, o.t, 'splash', .7); }
     nz(sy, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(sy, o.t, 1.2, 26, 900, 5000, .12, 4);
   },
+  fizz(at) { // a giant soda bottle being shaken: sloshing, rattling, a pressure hiss climbing toward the pop
+    if (!ok() || busy('fizz', .3, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
+    nz(o.node, o.t, .4, .16, 400, 1400, 'bandpass', 2, { att: .05 }); sprinkle(o.node, o.t, .38, 14, 2500, 8000, .07, 6); nz(o.node, o.t + .1, .32, .1, 3000, 9000, 'highpass', 1, { att: .2 });
+  },
+  pop(at) { // the cap going: a fat cork pop and a gush
+    if (!ok() || busy('pop', .2, 1)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 900, 180, .08, .4); nz(o.node, o.t, .05, .5, 4000, 1200, 'bandpass', 1.5); osc(o.node, o.t + .01, 'square', 320, 90, .06, .08);
+  },
+  sodaJet(at) { // the jet itself: a roaring carbonated blast with crackling bubbles
+    if (!ok() || busy('sodajet', .4, 1)) return; const o = out(at, { wet: .2, range: 1.5, dur: 1.4 }); if (!o) return;
+    nz(o.node, o.t, .8, .38, 2400, 900, 'bandpass', .7, { att: .03 }); sprinkle(o.node, o.t, .8, 36, 1500, 7000, .1, 5); nz(o.node, o.t, .8, .14, 6000, 4000, 'highpass', 1, { att: .05 });
+  },
   hiss(at) { if (!ok() || busy('hiss', .12, 2)) return; const o = out(at, { wet: .1, dur: .8 }); if (!o) return; nz(o.node, o.t, .6, .07, 7000, 5000, 'highpass', 1, { att: .08 }); },
   click() { if (!ok() || busy('click', .02, 2)) return; const o = out(null, { wet: .05, dur: .2 }); osc(o.node, o.t, 'square', 1400, 900, .03, .04); osc(o.node, o.t, 'sine', 300, 200, .05, .08); },
   // ---- weapon voices ----
@@ -493,6 +506,11 @@ export const sfx = {
   zap(at) { // freeze ball / anything icy: a glassy descending shimmer
     if (!ok() || busy('zap', .05)) return; const o = out(at, { wet: .35, dur: 1.2 }); if (!o) return;
     for (let i = 0; i < 4; i++) osc(o.node, o.t + i * .03, 'sine', 3200 - i * 500, 600, .5, .06); nz(o.node, o.t, .4, .15, 9000, 3000, 'highpass');
+  },
+  thunder(at) { // a lightning strike: a white crack right on top of you, then the long roll
+    if (!ok() || busy('thunder', .08)) return; const o = out(at, { wet: .45, range: 1.6, dur: 3, room: .5 }); if (!o) return;
+    nz(o.node, o.t, .06, .9, 9000, 2500, 'highpass'); nz(o.node, o.t + .01, .25, .7, 2400, 400, 'bandpass', .8);
+    nz(o.node, o.t + .05, 2.4, .55, 320, 50, 'lowpass', .7, { att: .06 }); osc(o.node, o.t, 'sawtooth', 70, 30, .5, .5);
   },
   flame(at) { // flamethrower / smoke ring: a breathy roar
     if (!ok() || busy('flame', .12, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
@@ -573,6 +591,7 @@ const VOICES = {
   kei: { cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
   hearse: { cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
   radial: { cyl: 9, idle: 900, red: 2600, gears: [1], wave: 'sawtooth', sub: .65, lope: .42, grit: 2.8, cut: [320, 1700], whine: .12, clatter: .2 },
+  classic: { cyl: 6, idle: 640, red: 4300, gears: [2.9, 1.8, 1.25, 1.0], wave: 'sawtooth', sub: .6, lope: .32, grit: 1.9, cut: [340, 2000], whine: .04, clatter: .08 }, // a '52 straight six, lazy and happy
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
 export class Engine {
@@ -855,6 +874,48 @@ export const ambience = {
     if (!amb) return; const a = amb; amb = null; clearInterval(a.timer);
     const t = AC.currentTime; a.out.gain.cancelScheduledValues(t); a.out.gain.setValueAtTime(a.out.gain.value, t); a.out.gain.linearRampToValueAtTime(0, t + fade);
     setTimeout(() => { for (const n of a.nodes) try { n.stop(); } catch (e) { /* done */ } a.out.disconnect(); }, fade * 1000 + 200);
+  },
+};
+
+// ---------- weather: a storm's own bed (rain hiss, gusting wind) and thunder, on top of the level's ambience ----------
+let wx = null;
+export const weatherAudio = {
+  get kind() { return wx?.kind; },
+  // kind: 'rain' | 'snow' | 'dust' | 'indoor' (the Dome: just the roof drumming and far-off thunder)
+  start(kind) {
+    this.stop(.1); if (!ok()) return;
+    const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 3); out.connect(bus.sfx);
+    const nodes = [], bed = (type, f, q, g) => {
+      const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = NB; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4;
+      fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = g; s.connect(fl).connect(gn).connect(out); s.start(t, Math.random()); nodes.push(s); return { fl, gn };
+    };
+    const hiss = kind === 'rain' ? bed('highpass', 3000, .4, .05) : kind === 'indoor' ? bed('bandpass', 1500, .6, .02) : null; // rain on everything; on the Dome, rain on the roof
+    const patter = kind === 'rain' ? bed('bandpass', 900, .7, .025) : null;
+    const wind = kind === 'indoor' ? null : bed('bandpass', kind === 'dust' ? 520 : 380, 1.6, 0);
+    const sand = kind === 'dust' ? bed('highpass', 5200, .6, 0) : null;
+    wx = { kind, out, nodes, hiss, patter, wind, sand };
+  },
+  // gust 0..1: the wind swells and whistles; rain gets louder when it blows sideways
+  gust(v) {
+    if (!wx || !ok()) return; const t = AC.currentTime;
+    if (wx.wind) { wx.wind.gn.gain.setTargetAtTime(.012 + v * .06, t, .3); wx.wind.fl.frequency.setTargetAtTime((wx.kind === 'dust' ? 420 : 300) + v * 520, t, .4); }
+    if (wx.sand) wx.sand.gn.gain.setTargetAtTime(.004 + v * .02, t, .3);
+    if (wx.hiss) wx.hiss.gn.gain.setTargetAtTime((wx.kind === 'indoor' ? .015 : .04) + v * .025, t, .5);
+  },
+  // a lightning strike's thunder: near is a crack then a slam; far is a long low roll
+  thunder(near = .5) {
+    if (!ok()) return; const t = AC.currentTime, d = AC.createGain(); d.gain.value = wx?.kind === 'indoor' ? .5 : 1; d.connect(bus.sfx);
+    const send = AC.createGain(); send.gain.value = .35; d.connect(send).connect(bus.verb);
+    if (near > .7) { nz(d, t, .25, .5, 9000, 1800, 'lowpass', .7, { att: .001 }); osc(d, t, 'sine', 90, 30, 1.4, .5, { att: .004 }); nz(d, t + .05, 1.4, .3, 1400, 200, 'lowpass', .8, { att: .01 }); }
+    const roll = 3 + Math.random() * 3 + (1 - near) * 2;
+    nz(d, t + .1, roll, .09 + near * .1, 300 + near * 300, 50, 'lowpass', .7, { att: .25 + (1 - near) * .5 });
+    for (let i = 0; i < 4; i++) nz(d, t + .3 + Math.random() * roll * .6, 1.2 + Math.random(), .03 + near * .04, 500, 90, 'lowpass', .8, { att: .15 });
+    setTimeout(() => d.disconnect(), (roll + 2) * 1000);
+  },
+  stop(fade = 1.5) {
+    if (!wx) return; const w = wx; wx = null; if (!AC) return;
+    const t = AC.currentTime; w.out.gain.cancelScheduledValues(t); w.out.gain.setValueAtTime(w.out.gain.value, t); w.out.gain.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => { for (const n of w.nodes) try { n.stop(); } catch (e) { /* done */ } w.out.disconnect(); }, fade * 1000 + 200);
   },
 };
 
