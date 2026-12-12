@@ -310,7 +310,7 @@ function tree(g, x, z, s = 1) {
   const crown = PO(new THREE.Mesh(canopyGeo(s, pick(LEAF)), leafM), 0, hT + 1.2 * s, 0); addOutline(crown, .035); grp.add(crown);
   shadows(grp);
   return topple(g, grp, .35 * s, 2.2 * s, .35 * s, { name: 'Park tree', mat: 'wood', points: 60, release: { mass: 380 * s },
-    onRelease() { sfx.crunch(.9, grp.position); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: pick(LEAF) }); } });
+    onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: pick(LEAF) }); } });
 }
 // bushes: no collider at all. A truck flattens them (leaves fly, they stay squashed) instead of being stopped
 function bushGeos() {
@@ -349,7 +349,7 @@ function crushBushes(g, dt) {
       if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 > (1.5 + b.s * .7) ** 2) continue;
       b.flat = .01; b.t = 0; const at = V(b.x, .8, b.z), v = t.body.velocity;
       for (let i = 0; i < 12; i++) g.fx.emit('dust', at.clone().add(V(rnd(-.5, .5), rnd(0, .5), rnd(-.5, .5))), { vel: V(v.x * .25 + rnd(-2.5, 2.5), rnd(1.5, 4), v.z * .25 + rnd(-2.5, 2.5)), size: .22, grow: .3, life: 1.2, tint: pick(['#4a7a30', '#3e6a2a', '#6a9a3a', '#8a7a30']) });
-      sfx.impact('hay', .45, at);
+      sfx.rustle(at, Math.min(1.2, Math.hypot(v.x, v.z) / 12));
       const f = g.fighters.find(ff => ff.truck === t); if (f?.human && Math.random() < .5) g.addScore(5, 'Topiary', at, f);
     }
   }

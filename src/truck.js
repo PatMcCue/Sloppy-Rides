@@ -245,9 +245,9 @@ export class Truck {
     let snd = null;
     if (!other.userData?.isFloor) {
       const rel = V3(this.body.velocity).sub(V3(other.velocity)), vn = Math.abs(rel.dot(n)), vt = rel.addScaledVector(n, -rel.dot(n)).length();
-      const br = other.userData?.breakable, mat = ot ? 'truck' : br ? (br.mat === 'metal' ? 'metal' : br.mat) : 'wall';
+      const br = other.userData?.breakable, mat = ot ? 'truck' : br ? (br.mat === 'metal' ? 'metal' : br.tree ? 'tree' : br.mat) : 'wall';
       const glance = Math.min(1, vt / (vt + vn + 2)), heavy = om === 0 ? 2 : Math.min(2, om / 400);
-      const soft = { soft: 0, hay: 0, rubber: 0, plastic: .5, wood: .6, glass: .6, ice: .6 }[mat];
+      const soft = { soft: 0, hay: 0, rubber: 0, tree: .3, plastic: .5, wood: .6, glass: .6, ice: .6 }[mat];
       if (soft === undefined) snd = { s: sev, opt: { against: mat === 'truck' || mat === 'metal' ? mat : 'wall', glance, heavy, key: ot ? 'mh-truck' : 'mh-' + this.body.id } };
       else if (soft > 0 && sev > .5) snd = { s: sev * soft, opt: { against: 'wall', glance, heavy: .6, key: 'mh-' + this.body.id } };
       else snd = false;
