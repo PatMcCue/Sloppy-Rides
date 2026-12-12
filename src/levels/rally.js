@@ -2,6 +2,7 @@
 // The loop has crest jumps, a creek ford that sprays everyone, a kicker by the start, hay chicanes,
 // a picnic ground with a pavilion and the Bait & Ice, a farm with a barn and a windmill, and pine forest.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -66,7 +67,7 @@ function groundTex() {
 // ---------- props ----------
 function hayBale(g, x, z, yaw = 0, y0 = 0) {
   const t = paint(128, 64, (c, w, h) => { c.fillStyle = '#d8b25a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.strokeStyle = pick(['#c09040', '#e8c878', '#a87a30']); c.lineWidth = 1; c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-6, 6), y0 + rnd(-3, 3)); c.stroke(); } c.fillStyle = '#7a4a2a'; c.fillRect(w * .3, 0, 3, h); c.fillRect(w * .7, 0, 3, h); });
-  const grp = new THREE.Group(); const m = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .8, 4, 2, 2), toon('#fff', { map: t, vc: true }))); grp.add(m); grp.rotation.y = yaw;
+  const grp = new THREE.Group(); const m = deformable(new THREE.Mesh(new Box(1.4, .7, .8, 4, 2, 2), toon('#fff', { map: t, vc: true }))); grp.add(m); grp.rotation.y = yaw;
   const b = new CANNON.Body({ mass: 45, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.7, .35, .4))); b.position.set(x, .36 + y0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [m], hp: 30, name: 'Hay bale', points: 15, size: .8, burn: true, burnTime: 18,
     onBreak() { for (let i = 0; i < 24; i++) g.fx.emit('dust', grp.position.clone().add(V(0, .4, 0)), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.5, life: 1.4, tint: '#e0c070' }); } });
@@ -75,22 +76,22 @@ function roundBale(g, x, z, yaw = 0) {
   const t = paint(256, 64, (c, w, h) => { c.fillStyle = '#c8a050'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.strokeStyle = pick(['#b08838', '#e0c070', '#987028']); c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-10, 10), y0 + rnd(-1, 1)); c.stroke(); } });
   const end = paint(128, 128, (c, w, h) => { c.fillStyle = '#c8a050'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(120,80,30,.6)'; for (let r = 4; r < 64; r += 5) { c.beginPath(); c.arc(64, 64, r, 0, 7); c.stroke(); } });
   const grp = new THREE.Group(); const em = toon('#fff', { map: end }), sm = toon('#fff', { map: t });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 1.3, 20).rotateZ(Math.PI / 2), [sm, em, em]); m.castShadow = true; addOutline(m, .02); grp.add(m); grp.rotation.y = yaw;
+  const m = new THREE.Mesh(new Cyl(.8, .8, 1.3, 20).rotateZ(Math.PI / 2), [sm, em, em]); m.castShadow = true; addOutline(m, .02); grp.add(m); grp.rotation.y = yaw;
   const b = new CANNON.Body({ mass: 220, material: g.mats.prop, angularDamping: .1 }); b.addShape(new CANNON.Cylinder(.8, .8, 1.3, 12), new CANNON.Vec3(), new CANNON.Quaternion().setFromEuler(0, 0, Math.PI / 2)); b.position.set(x, .8, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Round bale', points: 30, size: 1.2, burn: true, burnTime: 25, fireSize: 1.3 });
 }
 function pine(g, x, z, s = 1, breakable = true) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(pick(['#2a4a2a', '#2f5230', '#244026'])), trunkM = toon('#5a3a22');
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
-  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry((2.2 - k * .55) * s, 2.6 * s, 8), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true }), trunkM = toon('#5a3a22');
+  const trunk = new THREE.Mesh(new Cyl(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
+  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(pineTier((2.2 - k * .55) * s, 2.6 * s), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
   trunk.castShadow = true;
   if (!breakable) { g.add(grp); return grp; }
   return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.crunch(.8, grp.position); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
 }
 function splitRail(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, .55, z); grp.rotation.y = yaw; const wood = toon('#8a6a48');
-  for (const y of [-.1, .3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, .12), wood); r.position.y = y; r.rotation.z = rnd(-.03, .03); grp.add(r); }
-  for (const px of [-1.75, 1.75]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.16, 1.2, .16), wood); p.position.x = px; grp.add(p); }
+  for (const y of [-.1, .3]) { const r = new THREE.Mesh(new Box(3.6, .14, .12), wood); r.position.y = y; r.rotation.z = rnd(-.03, .03); grp.add(r); }
+  for (const px of [-1.75, 1.75]) { const p = new THREE.Mesh(new Box(.16, 1.2, .16), wood); p.position.x = px; grp.add(p); }
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 30, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.8, .55, .12))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Fence', points: 10, size: 1 });
@@ -98,15 +99,15 @@ function splitRail(g, x, z, yaw) {
 function portaJohn(g, x, z, yaw, n) {
   const t = paint(128, 256, (c, w, h) => { c.fillStyle = pick(['#2f6fb0', '#2f8a4a', '#d8d4c8']); c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(10, 20, w - 20, 40); words(c, 'MUDLICK', w / 2, 32, 16, '#2a2a2a'); words(c, 'SANITATION', w / 2, 50, 11, '#2a2a2a', null, 'Rubik, Arial', 800); c.fillStyle = '#c4161c'; c.fillRect(w * .65, h * .5, 22, 10); words(c, n % 3 ? 'VACANT' : 'OCCUPIED', w * .5, h * .9, 12, '#fff', null, 'Rubik, Arial', 800); grime(c, w, h, 300, .2); });
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), [toon('#ddd'), toon('#ddd'), toon('#eee'), toon('#ddd'), toon('#fff', { map: t }), toon('#ddd')]); box.position.y = 1.15; addOutline(box, .02); box.castShadow = true;
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, .2, 16), toon('#eee')); roof.position.y = 2.4; grp.add(box, roof);
+  const box = new THREE.Mesh(new Box(1.2, 2.3, 1.2), [toon('#ddd'), toon('#ddd'), toon('#eee'), toon('#ddd'), toon('#fff', { map: t }), toon('#ddd')]); box.position.y = 1.15; addOutline(box, .02); box.castShadow = true;
+  const roof = new THREE.Mesh(new Cyl(.7, .7, .2, 16), toon('#eee')); roof.position.y = 2.4; grp.add(box, roof);
   const b = new CANNON.Body({ mass: 90, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, 1.15, .6)), new CANNON.Vec3(0, 1.15, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Porta-john', points: n % 3 ? 40 : 250, size: 1, centerOff: V(0, 1, 0) });
 }
 function grill(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const blk = toon('#222');
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), blk); bowl.position.y = 1; const lid = new THREE.Mesh(new THREE.SphereGeometry(.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), blk); lid.position.y = 1.02;
-  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1), toon('#555')); const a = k / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .25, .5, Math.sin(a) * .25); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); grp.add(l); }
+  const bowl = new THREE.Mesh(new Ball(.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), blk); bowl.position.y = 1; const lid = new THREE.Mesh(new Ball(.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), blk); lid.position.y = 1.02;
+  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new Cyl(.025, .025, 1), toon('#555')); const a = k / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .25, .5, Math.sin(a) * .25); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); grp.add(l); }
   grp.add(bowl, lid);
   const b = new CANNON.Body({ mass: 18, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.4, .7, .4)), new CANNON.Vec3(0, .7, 0)); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 20, name: 'Grill', points: 30, size: .6, burn: true, burnTime: 8, fireOff: V(0, 1.1, 0), centerOff: V(0, .7, 0) });
@@ -114,8 +115,8 @@ function grill(g, x, z) {
 function chevronSign(g, x, z, yaw, left) {
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#ffd21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; for (let k = 0; k < 3; k++) { const x0 = 30 + k * 70; c.beginPath(); if (left) { c.moveTo(x0 + 50, 14); c.lineTo(x0, h / 2); c.lineTo(x0 + 50, h - 14); c.lineTo(x0 + 70, h - 14); c.lineTo(x0 + 22, h / 2); c.lineTo(x0 + 70, 14); } else { c.moveTo(x0, 14); c.lineTo(x0 + 50, h / 2); c.lineTo(x0, h - 14); c.lineTo(x0 + 20, h - 14); c.lineTo(x0 + 70, h / 2); c.lineTo(x0 + 20, 14); } c.fill(); } });
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(2, 1, .06), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: t }), toon('#444')]); board.position.y = 1.3;
-  for (const px of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.3, .1), toon('#7a5a3a')); p.position.set(px, .65, -.05); grp.add(p); }
+  const board = new THREE.Mesh(new Box(2, 1, .06), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: t }), toon('#444')]); board.position.y = 1.3;
+  for (const px of [-.8, .8]) { const p = new THREE.Mesh(new Box(.1, 1.3, .1), toon('#7a5a3a')); p.position.set(px, .65, -.05); grp.add(p); }
   grp.add(board); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .9, .1)), new CANNON.Vec3(0, .9, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Corner sign', points: 20, size: .8, centerOff: V(0, 1, 0) });
@@ -123,10 +124,10 @@ function chevronSign(g, x, z, yaw, left) {
 function canopy(g, x, z, yaw, col, label) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
   const t = paint(512, 96, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); words(c, label, w / 2, h / 2, 40, '#fff', 'rgba(0,0,0,.4)'); for (let k = 0; k < 12; k++) { c.fillStyle = '#fff'; c.beginPath(); c.arc(k * 44 + 22, h, 22, Math.PI, 0); c.fill(); } });
-  const top = new THREE.Mesh(new THREE.ConeGeometry(2.4, .9, 4, 1, true), toon(col, { side: THREE.DoubleSide })); top.rotation.y = Math.PI / 4; top.position.y = 2.7;
-  const val = new THREE.Mesh(new THREE.BoxGeometry(3.4, .35, 3.4), [0, 1, 2, 3, 4, 5].map(i => i === 2 || i === 3 ? toon(col) : toon('#fff', { map: t }))); val.position.y = 2.2;
-  for (const [px, pz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.2), chrome()); l.position.set(px, 1.1, pz); grp.add(l); }
-  const table = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .8), toon('#f4f0e6')); table.position.y = .8; grp.add(top, val, table); grp.traverse(m => m.isMesh && (m.castShadow = true));
+  const top = new THREE.Mesh(new Cone(2.4, .9, 4, 1, true), toon(col, { side: THREE.DoubleSide })); top.rotation.y = Math.PI / 4; top.position.y = 2.7;
+  const val = new THREE.Mesh(new Box(3.4, .35, 3.4), [0, 1, 2, 3, 4, 5].map(i => i === 2 || i === 3 ? toon(col) : toon('#fff', { map: t }))); val.position.y = 2.2;
+  for (const [px, pz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const l = new THREE.Mesh(new Cyl(.04, .04, 2.2), chrome()); l.position.set(px, 1.1, pz); grp.add(l); }
+  const table = new THREE.Mesh(new Box(2, .06, .8), toon('#f4f0e6')); table.position.y = .8; grp.add(top, val, table); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 40, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.7, .2, 1.7)), new CANNON.Vec3(0, 2.3, 0)); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .4, .4)), new CANNON.Vec3(0, .5, 0));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Pop-up tent', points: 50, size: 1.6, centerOff: V(0, 1.5, 0) });
@@ -134,8 +135,8 @@ function canopy(g, x, z, yaw, col, label) {
 function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own bomb
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); words(c, 'FARM DIESEL', w / 2, h * .4, 30, '#fff'); words(c, 'NO SMOKING · NO FOOD TRUCKS', w / 2, h * .7, 14, '#ffd84a', null, 'Rubik, Arial', 800); grime(c, w, h, 400, .25); });
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
-  const tank = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3, 18, 4).rotateZ(Math.PI / 2), toon('#fff', { map: t, vc: true }))); tank.position.y = 2.4; grp.add(tank);
-  for (const [px, pz] of [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), toon('#555')); l.position.set(px, .8, pz); grp.add(l); }
+  const tank = deformable(new THREE.Mesh(new Cyl(.9, .9, 3, 18, 4).rotateZ(Math.PI / 2), toon('#fff', { map: t, vc: true }))); tank.position.y = 2.4; grp.add(tank);
+  for (const [px, pz] of [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]]) { const l = new THREE.Mesh(new Box(.12, 1.6, .12), toon('#555')); l.position.set(px, .8, pz); grp.add(l); }
   const hose = new THREE.Mesh(new THREE.TorusGeometry(.3, .04, 6, 16), toon('#111')); hose.position.set(1.5, 1.2, 0); grp.add(hose);
   return topple(g, grp, 1.5, 1.6, .9, { deform: [tank], hp: 60, name: 'Farm diesel tank', points: 300, burn: true, explosive: 1.6, fireOff: V(0, 2.6, 0), centerOff: V(0, 2.2, 0), release: { mass: 900 } });
 }
@@ -181,8 +182,8 @@ export const rally = {
       const s0 = at(.02), d0 = tangent(.02), yaw0 = Math.atan2(d0.x, d0.z);
       const gantry = new THREE.Group(); gantry.position.copy(s0); gantry.rotation.y = yaw0; g.add(gantry); gantry.updateMatrixWorld();
       const banner = paint(1024, 192, (c, w, h) => { for (let k = 0; k < 32; k++) for (let r = 0; r < 2; r++) { c.fillStyle = (k + r) % 2 ? '#111' : '#fff'; c.fillRect(k * 32, r * 20, 32, 20); c.fillRect(k * 32, h - 40 + r * 20, 32, 20); } c.fillStyle = '#c4161c'; c.fillRect(0, 40, w, h - 80); words(c, 'MUDLICK HOLLOW RALLY', w / 2, 82, 60, '#ffd21a', '#111'); words(c, 'STAGE 4 · SPONSORED BY MUDLICK FEED & TIRE', w / 2, 128, 24, '#fff', null, 'Rubik, Arial', 800); });
-      const bn = new THREE.Mesh(new THREE.BoxGeometry(17, 2.4, .2), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: banner }), toon('#fff', { map: banner })]); bn.position.y = 6.4; addOutline(bn, .03); gantry.add(bn);
-      for (const s of [-1, 1]) { const tw = new THREE.Mesh(new THREE.BoxGeometry(.6, 7.6, .6), toon('#c8ccd2')); tw.position.set(s * 8.2, 3.8, 0); addOutline(tw, .02); gantry.add(tw); g.solid(null, [[.3, 3.8, .3]], { pos: gantry.localToWorld(V(s * 8.2, 3.8, 0)).setY(3.8), quat: new THREE.Quaternion() }); }
+      const bn = new THREE.Mesh(new Box(17, 2.4, .2), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: banner }), toon('#fff', { map: banner })]); bn.position.y = 6.4; addOutline(bn, .03); gantry.add(bn);
+      for (const s of [-1, 1]) { const tw = new THREE.Mesh(new Box(.6, 7.6, .6), toon('#c8ccd2')); tw.position.set(s * 8.2, 3.8, 0); addOutline(tw, .02); gantry.add(tw); g.solid(null, [[.3, 3.8, .3]], { pos: gantry.localToWorld(V(s * 8.2, 3.8, 0)).setY(3.8), quat: new THREE.Quaternion() }); }
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const p = s0.clone().add(V(d0.z * s * (8 + k * 1.2), 0, -d0.x * s * (8 + k * 1.2))); P.tireStack(g, p.x, p.z, 3); }
       // kicker ramp just after the start
       { const p = at(.06), d = tangent(.06); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); }
@@ -195,10 +196,10 @@ export const rally = {
       }
       // ===== PICNIC GROUND =====
       const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = toon('#3a5a6a');
-      for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new THREE.BoxGeometry(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
-      for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(15, .2, 5.2), roofM); r.position.set(0, 3.8, s * 2.3); r.rotation.x = s * .38; r.castShadow = true; addOutline(r, .03); pv.add(r); }
+      for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new Box(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
+      for (const s of [-1, 1]) { const r = new THREE.Mesh(new Box(15, .2, 5.2), roofM); r.position.set(0, 3.8, s * 2.3); r.rotation.x = s * .38; r.castShadow = true; addOutline(r, .03); pv.add(r); }
       const ps = paint(512, 96, (c, w, h) => { c.fillStyle = '#5a3a22'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK HOLLOW PICNIC GROUND', w / 2, h * .42, 30, '#f4e4b8'); words(c, 'EST. 1961 · NO ENGINES PAST THIS POINT', w / 2, h * .78, 16, '#f4e4b8', null, 'Rubik, Arial', 700); });
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(5, 1, .12), toon('#fff', { map: ps })); sign.position.set(0, 4.6, 4.7); pv.add(sign);
+      const sign = new THREE.Mesh(new Box(5, 1, .12), toon('#fff', { map: ps })); sign.position.set(0, 4.6, 4.7); pv.add(sign);
       for (let i = 0; i < 6; i++) picnicTable(g, PICNIC.x - 5 + (i % 3) * 5, PICNIC.z + (i < 3 ? -1.4 : 1.4), rnd(-.1, .1));
       for (let i = 0; i < 4; i++) picnicTable(g, PICNIC.x + rnd(-16, 16), PICNIC.z + rnd(-16, -8), rnd(0, 3));
       for (const [dx, dz] of [[-10, 6], [9, -9], [12, 8]]) grill(g, PICNIC.x + dx, PICNIC.z + dz);
@@ -215,16 +216,16 @@ export const rally = {
       const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
       const bm = toon('#fff', { map: barnS });
       block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4);
-      { const r = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
-      const silo = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
+      { const r = new THREE.Mesh(new Cyl(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
+      const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
+      const dome = new THREE.Mesh(new Ball(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
       // windmill (its blades turn in update)
       { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); g.add(wm); const st = toon('#8a8f96');
-        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 12.4), st); leg.position.set(a * .9, 6, b * .9); leg.rotation.set(-b * .08, 0, a * .08); wm.add(leg); }
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new Cyl(.07, .07, 12.4), st); leg.position.set(a * .9, 6, b * .9); leg.rotation.set(-b * .08, 0, a * .08); wm.add(leg); }
         g.solid(null, [[1, 6, 1, V(0, 6, 0)]], { pos: wm.position, quat: new THREE.Quaternion() });
-        const head = new THREE.Group(); head.position.y = 12.4; head.userData.noBake = true; wm.add(head); const hub = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .4).rotateX(Math.PI / 2), st); head.add(hub);
-        const rotor = new THREE.Group(); rotor.userData.noBake = true; head.add(rotor); for (let k = 0; k < 16; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.2, .03), toon('#c8ccd2')); bl.userData.noBake = true; const a = k / 16 * Math.PI * 2; bl.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, .25); bl.rotation.z = -a; bl.rotation.y = .4; rotor.add(bl); }
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; }
+        const head = new THREE.Group(); head.position.y = 12.4; head.userData.noBake = true; wm.add(head); const hub = new THREE.Mesh(new Cyl(.25, .25, .4).rotateX(Math.PI / 2), st); head.add(hub);
+        const rotor = new THREE.Group(); rotor.userData.noBake = true; head.add(rotor); for (let k = 0; k < 16; k++) { const bl = new THREE.Mesh(new Box(.3, 2.2, .03), toon('#c8ccd2')); bl.userData.noBake = true; const a = k / 16 * Math.PI * 2; bl.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, .25); bl.rotation.z = -a; bl.rotation.y = .4; rotor.add(bl); }
+        const tail = new THREE.Mesh(new Box(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; }
       fuelTank(g, FARM.x - 4, FARM.z + 10);
       for (const [dx, dz] of [[-20, 4], [-24, 10], [-18, 14], [-28, -2], [-12, 22], [-30, 18]]) roundBale(g, FARM.x + dx, FARM.z + dz, rnd(0, 3));
       for (let i = 0; i < 8; i++) hayBale(g, FARM.x + 2 + (i % 4) * 1.5, FARM.z + 12 + Math.floor(i / 4) * .9, 0);
@@ -234,7 +235,7 @@ export const rally = {
       for (let k = 0; k < 9; k++) splitRail(g, FARM.x - 34 + k * 3.7, FARM.z + 26, 0);
       for (let k = 0; k < 6; k++) splitRail(g, FARM.x - 36, FARM.z + 23 - k * 3.7, Math.PI / 2);
       // mailbox and a sign about cows
-      { const grp = new THREE.Group(); grp.position.set(at(.66).x + 9, 0, at(.66).z + 4); const pst = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.1, .1), toon('#6a4a2a')); pst.position.y = .55; const box = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .55, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), toon('#2a4a7a')); box.position.y = 1.15; grp.add(pst, box); topple(g, grp, .1, .6, .1, { name: 'Mailbox', points: 50, release: { mass: 8 }, onRelease() { for (let i = 0; i < 10; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 1.2, 0)), { vel: V(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), size: .25, grow: 0, life: 3, tint: '#f4f0e6' }); g.say('Federal offense. Probably.'); } }); }
+      { const grp = new THREE.Group(); grp.position.set(at(.66).x + 9, 0, at(.66).z + 4); const pst = new THREE.Mesh(new Box(.1, 1.1, .1), toon('#6a4a2a')); pst.position.y = .55; const box = new THREE.Mesh(new Cyl(.2, .2, .55, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), toon('#2a4a7a')); box.position.y = 1.15; grp.add(pst, box); topple(g, grp, .1, .6, .1, { name: 'Mailbox', points: 50, release: { mass: 8 }, onRelease() { for (let i = 0; i < 10; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 1.2, 0)), { vel: V(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), size: .25, grow: 0, life: 3, tint: '#f4f0e6' }); g.say('Federal offense. Probably.'); } }); }
       // ===== THE FOREST =====
       // trees near the road can be knocked down; the deep forest is scenery (welded into a few meshes)
       let placed = 0;
@@ -250,7 +251,7 @@ export const rally = {
     });
     boundsFence(g, g.bounds, '#cbb');
     // distant hills with a farmhouse light or two (the terrain already rises past the fence)
-    for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(200, 300); const t = new THREE.Mesh(new THREE.ConeGeometry(rnd(3, 6), rnd(10, 18), 6), new THREE.MeshBasicMaterial({ color: '#3a5a3a' })); t.position.set(Math.cos(a) * r, 8 + heightFn(Math.cos(a) * 170, Math.sin(a) * 140), Math.sin(a) * r); g.add(t); }
+    for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(200, 300); const t = new THREE.Mesh(new Cone(rnd(3, 6), rnd(10, 18), 6), new THREE.MeshBasicMaterial({ color: '#3a5a3a' })); t.position.set(Math.cos(a) * r, 8 + heightFn(Math.cos(a) * 170, Math.sin(a) * 140), Math.sin(a) * r); g.add(t); }
     cropDuster(g);
   },
   update(g, dt) {

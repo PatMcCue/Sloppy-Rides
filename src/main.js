@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -67,53 +68,53 @@ function staticBox(mesh, hx, hy, hz) { S.add(mesh); const b = new CANNON.Body({ 
 // jump ramp
 const rampTex = paint(256, 512, (g, w, h) => { g.fillStyle = '#c98a3a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(90,50,20,.35)'; g.fillRect(0, i * 13 + Math.random() * 4, w, 2); }
   g.fillStyle = '#ffc928'; g.fillRect(0, 0, 18, h); g.fillRect(w - 18, 0, 18, h); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#111' : '#ffc928'; g.fillRect(0, i * 14, w, 14); } });
-const ramp = new THREE.Mesh(new THREE.BoxGeometry(5, .4, 9), [toon('#8a5a24'), toon('#8a5a24'), toon('#fff', { map: rampTex }), toon('#5a3a14'), toon('#8a5a24'), toon('#8a5a24')]);
+const ramp = new THREE.Mesh(new Box(5, .4, 9), [toon('#8a5a24'), toon('#8a5a24'), toon('#fff', { map: rampTex }), toon('#5a3a14'), toon('#8a5a24'), toon('#8a5a24')]);
 ramp.rotation.x = -.3; ramp.position.set(0, 1.15, 24); ramp.castShadow = ramp.receiveShadow = true; addOutline(ramp, .03); staticBox(ramp, 2.5, .2, 4.5);
 // concrete barriers
 const jersey = paint(256, 64, (g, w, h) => { g.fillStyle = '#b9b3a8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#d8352a' : '#f4efe4'; g.save(); g.translate(i * 32, 0); g.transform(1, 0, -.5, 1, 0, 0); g.fillRect(0, 20, 32, 22); g.restore(); } });
 for (const [x, z, r] of [[-13, 6, .3], [-14, -4, -.2], [14, -10, .9]]) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(5, 1.1, .8), toon('#fff', { map: jersey })); m.position.set(x, .55, z); m.rotation.y = r; m.castShadow = m.receiveShadow = true; addOutline(m); staticBox(m, 2.5, .55, .4);
+  const m = new THREE.Mesh(new Box(5, 1.1, .8), toon('#fff', { map: jersey })); m.position.set(x, .55, z); m.rotation.y = r; m.castShadow = m.receiveShadow = true; addOutline(m); staticBox(m, 2.5, .55, .4);
 }
 // knock-over-able stuff: hay bales, cones, oil drums
 const hayTex = paint(128, 64, (g, w, h) => { g.fillStyle = '#d9ae55'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.strokeStyle = `rgba(${140 + Math.random() * 80},${100 + Math.random() * 50},30,.6)`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 20, y + (Math.random() - .5) * 6); g.stroke(); } g.fillStyle = '#7a4a1a'; g.fillRect(w * .3, 0, 3, h); g.fillRect(w * .7, 0, 3, h); });
 const hayMat = toon('#fff', { map: hayTex });
 for (let k = 0; k < 9; k++) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, .7, .8), hayMat); m.receiveShadow = true; addOutline(m, .02);
+  const m = new THREE.Mesh(new Box(1.3, .7, .8), hayMat); m.receiveShadow = true; addOutline(m, .02);
   const b = new CANNON.Body({ mass: 25, material: mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.65, .35, .4)));
   b.position.set(11 + (k % 3) * 1.32, .36 + Math.floor(k / 3) * .71, 5); b.allowSleep = true; b.sleepSpeedLimit = .3; addProp(m, b); b.sleep();
 }
 const coneMat = toon('#ff6a1a'), stripeMat = toon('#f4efe4');
 for (let k = 0; k < 7; k++) {
-  const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .7, 16), coneMat); c.position.y = .05; const band = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .12, 16), stripeMat); band.position.y = .05; const base = new THREE.Mesh(new THREE.BoxGeometry(.5, .06, .5), toon('#222')); base.position.y = -.3;
+  const g = new THREE.Group(); const c = new THREE.Mesh(new Cone(.22, .7, 16), coneMat); c.position.y = .05; const band = new THREE.Mesh(new Cyl(.12, .15, .12, 16), stripeMat); band.position.y = .05; const base = new THREE.Mesh(new Box(.5, .06, .5), toon('#222')); base.position.y = -.3;
   g.add(c, band, base); addOutline(c, .015);
   const b = new CANNON.Body({ mass: 3, material: mats.prop }); b.addShape(new CANNON.Cylinder(.1, .24, .66, 8)); b.position.set(-6 + k * 2.2, .34, 16); addProp(g, b);
 }
 const drumTex = paint(64, 128, (g, w, h) => { g.fillStyle = '#b4261d'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a1510'; g.fillRect(0, h * .3, w, 4); g.fillRect(0, h * .7, w, 4); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(60,30,10,.4)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } });
 for (const [x, z] of [[-9, -12], [-8.3, -12.6], [-8.6, -11.4]]) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 1.2, 18), toon('#fff', { map: drumTex })); addOutline(m, .02);
+  const m = new THREE.Mesh(new Cyl(.42, .42, 1.2, 18), toon('#fff', { map: drumTex })); addOutline(m, .02);
   const b = new CANNON.Body({ mass: 40, material: mats.prop }); b.addShape(new CANNON.Cylinder(.42, .42, 1.2, 12)); b.position.set(x, .6, z); addProp(m, b);
 }
 
 // ---------- backdrop: fence of carnival lights, floodlight towers, ferris wheel ----------
 const bulbs = ['#ff3b3b', '#ffc928', '#7fd6ff', '#57e08a'].map(c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2) }));
-const bulbGeo = new THREE.SphereGeometry(.12, 8, 8);
+const bulbGeo = new Ball(.12, 8, 8);
 for (let i = 0; i < 140; i++) { const a = i / 140 * Math.PI * 2, b = new THREE.Mesh(bulbGeo, bulbs[i % 4]); b.position.set(Math.cos(a) * 38, 3.4 + Math.sin(i * .9) * .25, Math.sin(a) * 38); S.add(b); }
 const fenceMat = toon('#3a3540');
-for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, p = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 3.6), fenceMat); p.position.set(Math.cos(a) * 38, 1.8, Math.sin(a) * 38); S.add(p); }
+for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, p = new THREE.Mesh(new Cyl(.08, .08, 3.6), fenceMat); p.position.set(Math.cos(a) * 38, 1.8, Math.sin(a) * 38); S.add(p); }
 for (const [x, z] of [[-20, -20], [20, 20]]) {
   const t = new THREE.Group(); t.position.set(x, 0, z); S.add(t);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.18, .25, 14), toon('#4a4550')); mast.position.y = 7; mast.castShadow = true; t.add(mast);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, .6, .5), toon('#333')); head.position.y = 14; head.lookAt(0, 0, 0); t.add(head);
+  const mast = new THREE.Mesh(new Cyl(.18, .25, 14), toon('#4a4550')); mast.position.y = 7; mast.castShadow = true; t.add(mast);
+  const head = new THREE.Mesh(new Box(2.4, .6, .5), toon('#333')); head.position.y = 14; head.lookAt(0, 0, 0); t.add(head);
   for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.CircleGeometry(.22, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2d0').multiplyScalar(4) })); l.position.set(-.8 + k * .53, 14, 0); l.lookAt(-x, 0, -z); l.position.addScaledVector(new THREE.Vector3(-x, -14, -z).normalize(), .3); t.add(l); }
   const L = new THREE.SpotLight('#ffd9a0', 140, 70, .5, .6, 1.2); L.position.set(x, 14, z); L.target.position.set(0, 0, 0); L.castShadow = x < 0; L.shadow.mapSize.set(1024, 1024); S.add(L, L.target);
 }
 const wheel = new THREE.Group(); wheel.position.set(-10, 30, -88); S.add(wheel);
 wheel.add(new THREE.Mesh(new THREE.TorusGeometry(25, .5, 8, 64), new THREE.MeshBasicMaterial({ color: '#d8c8ff' })));
 for (let i = 0; i < 18; i++) {
-  const s = new THREE.Mesh(new THREE.BoxGeometry(.3, 50, .3), new THREE.MeshBasicMaterial({ color: '#6a5a80' })); s.rotation.z = i / 18 * Math.PI; wheel.add(s);
-  const a = i / 18 * Math.PI * 2, c = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 12), bulbs[i % 4]); c.position.set(Math.cos(a) * 25, Math.sin(a) * 25, 0); wheel.add(c);
+  const s = new THREE.Mesh(new Box(.3, 50, .3), new THREE.MeshBasicMaterial({ color: '#6a5a80' })); s.rotation.z = i / 18 * Math.PI; wheel.add(s);
+  const a = i / 18 * Math.PI * 2, c = new THREE.Mesh(new Ball(1.5, 12, 12), bulbs[i % 4]); c.position.set(Math.cos(a) * 25, Math.sin(a) * 25, 0); wheel.add(c);
 }
-const stand = new THREE.Mesh(new THREE.CylinderGeometry(.6, 1.4, 30), new THREE.MeshBasicMaterial({ color: '#3a2f48' })); stand.position.set(-10, 15, -88.5); S.add(stand);
+const stand = new THREE.Mesh(new Cyl(.6, 1.4, 30), new THREE.MeshBasicMaterial({ color: '#3a2f48' })); stand.position.set(-10, 15, -88.5); S.add(stand);
 
 // ---------- effects, truck, debris ----------
 const fx = new FX(S, 0);
@@ -153,9 +154,9 @@ const tests = {
   ram(side) {
     const off = { front: [0, 1], rear: [0, -1], left: [1, 0], right: [-1, 0] }[side];
     const from = truckDir(...off), start = truckPos().addScaledVector(from, 17).setY(1.1);
-    const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 1.8), toon('#fff', { map: dumpTex })); addOutline(box, .03);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.7, .12, 1.9), toon('#1f4a27')); lid.position.y = .85; lid.rotation.x = -.08; g.add(box, lid);
-    for (const [x, z] of [[-1.1, -.7], [1.1, -.7], [-1.1, .7], [1.1, .7]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .1).rotateX(Math.PI / 2), toon('#111')); w.position.set(x, -.85, z); g.add(w); }
+    const g = new THREE.Group(); const box = new THREE.Mesh(new Box(2.6, 1.6, 1.8), toon('#fff', { map: dumpTex })); addOutline(box, .03);
+    const lid = new THREE.Mesh(new Box(2.7, .12, 1.9), toon('#1f4a27')); lid.position.y = .85; lid.rotation.x = -.08; g.add(box, lid);
+    for (const [x, z] of [[-1.1, -.7], [1.1, -.7], [-1.1, .7], [1.1, .7]]) { const w = new THREE.Mesh(new Cyl(.14, .14, .1).rotateX(Math.PI / 2), toon('#111')); w.position.set(x, -.85, z); g.add(w); }
     const b = new CANNON.Body({ mass: 1600, material: slide, linearDamping: .02, angularDamping: .5 }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.3, .8, .9)));
     b.position.copy(start); const yaw = Math.atan2(from.x, from.z); b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw);
     const aim = truckPos().add(new THREE.Vector3((Math.random() - .5) * 1.5, 0, (Math.random() - .5) * 1.5)).sub(start).setY(0).normalize();
@@ -170,16 +171,16 @@ const tests = {
   rocket() {
     const a = Math.random() * Math.PI * 2, start = truckPos().add(new THREE.Vector3(Math.cos(a) * 18, 2.5 + Math.random() * 3, Math.sin(a) * 18));
     const tgt = truckPos().add(new THREE.Vector3((Math.random() - .5) * 2, .2 + Math.random() * 1.4, (Math.random() - .5) * 4));
-    const g = new THREE.Group(); const bd = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1.1, 12).rotateX(Math.PI / 2), toon('#d8352a')); const nose = new THREE.Mesh(new THREE.ConeGeometry(.12, .35, 12).rotateX(Math.PI / 2), toon('#f4efe4')); nose.position.z = .72;
-    for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(new THREE.BoxGeometry(.02, .28, .25), toon('#222')); f.rotation.z = k * Math.PI / 2; f.position.z = -.45; g.add(f); }
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb040').multiplyScalar(5) })); glow.position.z = -.6; g.add(bd, nose, glow);
+    const g = new THREE.Group(); const bd = new THREE.Mesh(new Cyl(.12, .12, 1.1, 12).rotateX(Math.PI / 2), toon('#d8352a')); const nose = new THREE.Mesh(new Cone(.12, .35, 12).rotateX(Math.PI / 2), toon('#f4efe4')); nose.position.z = .72;
+    for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(new Box(.02, .28, .25), toon('#222')); f.rotation.z = k * Math.PI / 2; f.position.z = -.45; g.add(f); }
+    const glow = new THREE.Mesh(new Ball(.13, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb040').multiplyScalar(5) })); glow.position.z = -.6; g.add(bd, nose, glow);
     g.position.copy(start); g.lookAt(tgt); S.add(g); sfx.whoosh();
     rockets.push({ g, v: tgt.clone().sub(start).normalize().multiplyScalar(36), age: 0, power: force() });
   },
   mine() {
     const p = truck.m.root.localToWorld(new THREE.Vector3((Math.random() - .5) * 1.4, 0, (Math.random() - .5) * 4.5)).setY(.06);
-    const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.CylinderGeometry(.35, .4, .12, 18), toon('#3a3a2a')));
-    const led = new THREE.Mesh(new THREE.SphereGeometry(.06), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2020').multiplyScalar(6) })); led.position.y = .08; m.add(led);
+    const m = new THREE.Group(); m.add(new THREE.Mesh(new Cyl(.35, .4, .12, 18), toon('#3a3a2a')));
+    const led = new THREE.Mesh(new Ball(.06), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2020').multiplyScalar(6) })); led.position.y = .08; m.add(led);
     m.position.copy(p); S.add(m); mines.push({ m, led, t: 1.1, p, power: 1.5 * force() });
   },
   drop() {

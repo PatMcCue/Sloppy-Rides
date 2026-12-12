@@ -3,6 +3,7 @@
 import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
+import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -31,6 +32,7 @@ import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth,
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { initModels } from './models.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -51,7 +53,7 @@ const LEVELS = [
 // (a 4x4-texel tent) gives a clean soft edge instead.
 {
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
-  const a = src.indexOf('// Use IGN to rotate sampling pattern per pixel'), b = src.indexOf(') * 0.2;', a);
+  const a = src.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;'), b = src.indexOf(') * 0.2;', a); // three's build strips comments, so anchor on code
   if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + `shadow = 0.0;
 				for ( int i = - 1; i <= 1; i ++ ) for ( int j = - 1; j <= 1; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vec2( float( i ), float( j ) ) * radius, shadowCoord.z ) );
 				shadow *= ( 1.0 / 9.0 );` + src.slice(b + ') * 0.2;'.length);
@@ -59,6 +61,7 @@ const LEVELS = [
 }
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
 $('stage').appendChild(R.domElement); R.info.autoReset = false;
@@ -66,13 +69,70 @@ const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04)
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 // render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
-const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }); // stencil: holes cut out of the lake ice
 const comp = new EffectComposer(R, msaaRT()), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
 // split screen: player 2 gets their own camera and post chain, each drawn into half the canvas
 const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
 const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
+// ---------- water on the lens ----------
+// Spray, splashes and sinking throw droplets onto the camera. Each drop is a little lens: the picture behind it is
+// flipped and magnified, with a darker rim and a glint, so it reads as water rather than a smudge. Big drops slide down
+// and leave a few small ones behind; all of them fade in a few seconds. Up to 40 per player, drawn in one pass that
+// switches itself off when the lens is dry. Trigger it with game.wetScreen(worldPos, strength 0..1).
+const DROPS = 40;
+const LENS = { uniforms: { tDiffuse: { value: null }, drops: { value: Array.from({ length: DROPS }, () => new THREE.Vector4()) }, n: { value: 0 }, aspect: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 drops[${DROPS}]; uniform int n; uniform float aspect; varying vec2 vUv;
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv); vec3 col = base.rgb;
+      for (int i = 0; i < ${DROPS}; i++) { if (i >= n) break;
+        vec4 d = drops[i]; vec2 q = vUv - d.xy; q.x *= aspect; q.y *= .82 + .18 * step(0.0, q.y); // a bead sags: rounder below, pointier above
+        float l = length(q) / d.z; if (l >= 1.0) continue;
+        float h = sqrt(1.0 - l * l);
+        vec3 refr = texture2D(tDiffuse, d.xy - (vUv - d.xy) * (1.8 + h)).rgb; // flipped and magnified
+        refr = mix(refr, texture2D(tDiffuse, d.xy - (vUv - d.xy) * 2.6).rgb, .35); // a little soft
+        float rim = smoothstep(.55, .97, l);
+        vec3 dc = mix(refr * 1.12 + .02, refr * .3, rim * .8); // bright core, dark meniscus round the edge
+        dc += vec3(.9) * pow(max(0.0, 1.0 - length(q / d.z - vec2(-.3, .4)) * 3.6), 2.5); // glint from the sky
+        dc += vec3(.25) * smoothstep(.55, .9, l) * smoothstep(.0, -.6, q.y / d.z) * (1.0 - smoothstep(.9, 1.0, l)); // light gathered in the bottom edge
+        col = mix(col, dc, d.w * (1.0 - smoothstep(.86, 1.0, l)));
+      }
+      gl_FragColor = vec4(col, base.a);
+    }` };
+const lensPass = [new ShaderPass(LENS), new ShaderPass(LENS)]; lensPass.forEach(p => p.enabled = false);
+comp.insertPass(lensPass[0], comp.passes.length - 1); comp2.insertPass(lensPass[1], comp2.passes.length - 1);
+const lens = [[], []]; // per player: { x, y, r, a, life, age, vy }
+function wetScreen(pos, strength = 1) {
+  if (!game) return;
+  [gameCam, gameCam2].forEach((cam, k) => {
+    if (k === 1 && !splitOn) return;
+    const d = cam.position.distanceTo(pos), fw = new THREE.Vector3(); cam.getWorldDirection(fw);
+    const facing = d < .5 ? 1 : .45 + .55 * Math.max(0, fw.dot(pos.clone().sub(cam.position).normalize()));
+    let w = strength * Math.max(0, 1 - d / 8) * facing; if (w <= .02) return;
+    const L = lens[k], now = game.time; if (L.at === now) return; L.at = now; // at most one burst a frame
+    for (let i = Math.round(w * 9 + Math.random() * w * 4); i > 0; i--) {
+      if (L.length >= DROPS) { const j = L.findIndex(q => !q.big); L.splice(j < 0 ? 0 : j, 1); }
+      const big = Math.random() < .35 * w, r = big ? .035 + Math.random() * .035 : .012 + Math.random() * .02;
+      L.push({ x: Math.random(), y: .1 + Math.random() * .85, r, a: .55 + Math.random() * .35, life: 2 + Math.random() * 2.5, age: 0, vy: big ? -(.015 + Math.random() * .05) : 0, big, trail: 0 });
+    }
+  });
+}
+function tickLens(dt) {
+  lens.forEach((L, k) => {
+    if (game?.underwater?.()) L.length = 0;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const q = L[i]; q.age += dt; if (q.age > q.life) { L.splice(i, 1); continue; }
+      if (q.vy) { q.y += q.vy * dt * (q.age > .4 ? 1 : 0); q.vy *= 1 + dt * .4; q.trail -= dt; // slides down, leaving a bead now and then
+        if (q.trail <= 0 && q.age > .5 && L.length < DROPS) { q.trail = .25 + Math.random() * .3; L.push({ x: q.x + (Math.random() - .5) * .003, y: q.y + q.r * 1.2, r: q.r * (.25 + Math.random() * .2), a: q.a * .8, life: 1 + Math.random(), age: 0, vy: 0, big: false, trail: 0 }); }
+        if (q.y < -.05) { L.splice(i, 1); continue; } }
+    }
+    const P = lensPass[k], U = P.uniforms; P.enabled = L.length > 0; U.n.value = L.length;
+    const c = k ? gameCam2 : gameCam; U.aspect.value = c.aspect;
+    L.length = Math.min(L.length, DROPS); L.forEach((q, i) => U.drops.value[i].set(q.x, q.y, q.r, q.a * Math.min(1, (q.life - q.age) / .8) * Math.min(1, q.age * 12)));
+  });
+}
 let splitOn = false;
 // Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
 // ~600 MB per composer, and player 2's composer was kept full-size even in single player. Chrome kills a tab that runs
@@ -115,12 +175,12 @@ function padKind(name = input.padName) { const id = (name || '').toLowerCase(); 
 const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
-  look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
-  sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
+  sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'H' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
-const KB2 = { fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
+const KB2 = { honk: 'Num 0', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
 const glyphFor = (a, k) => { if (!game?.player2) return GLYPH[a][padKind()]; const d = input.devs?.[k]; return d === 'kb2' ? KB2[a] ?? GLYPH[a].kb : d === 'kb' ? GLYPH[a].kb : GLYPH[a][padKind(d)]; };
 const Gk = (a, k) => `<span class="glyph${/^kb/.test(game?.player2 ? input.devs?.[k] || 'kb' : padKind()) ? ' k' : ''}">${glyphFor(a, k)}</span>`;
 let lastKind = '';
@@ -130,7 +190,7 @@ function refreshGlyphs() {
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
-const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
   const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
@@ -166,7 +226,7 @@ function buildShowroom() {
     g.strokeStyle = '#140d18'; g.lineWidth = 6; for (let a = 0; a < 7; a += .26) { g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * (w / 2 - 47), h / 2 + Math.sin(a) * (w / 2 - 47)); g.lineTo(w / 2 + Math.cos(a + .1) * (w / 2 - 13), h / 2 + Math.sin(a + .1) * (w / 2 - 13)); g.stroke(); }
   });
   turntable = new THREE.Group(); show.add(turntable);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
+  const disc = new THREE.Mesh(new Cyl(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
   disc.position.y = .1; disc.receiveShadow = true; turntable.add(disc);
   // back wall: corrugated tin, a neon sign, a tool board, string lights
   const tin = paint(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#2a2630'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2630'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,60,30,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 10 + Math.random() * 40); } });
@@ -175,14 +235,14 @@ function buildShowroom() {
   const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 118px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('SLOPPY RIDES', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(2.2, 2.2, 2.2), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(0, 7.2, -11.9); show.add(sign);
   showLights.neon = sign;
-  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new THREE.SphereGeometry(.07, 8, 6);
+  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new Ball(.07, 8, 6);
   for (let s = 0; s < 3; s++) for (let i = 0; i <= 18; i++) { const u = i / 18, x = -14 + s * 9.33 + u * 9.33, y = 10 - Math.sin(u * Math.PI) * 1.4; const b = new THREE.Mesh(bulbG, bulbM); b.position.set(x, y, -8 + s * 2); show.add(b); }
   // shop clutter: oil drums, a tyre stack, a workbench
-  const drum = (x, z, c) => { const d = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
+  const drum = (x, z, c) => { const d = new THREE.Mesh(new Cyl(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
   drum(-8, -6, '#c4161c'); drum(-7.1, -6.4, '#2f6fb0'); drum(-7.6, -5.4, '#c4161c'); drum(8.5, -7, '#e0a72a');
   for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 20).rotateX(Math.PI / 2), toon('#1c1c1c')); t.position.set(7, .2 + i * .38, -4.6); show.add(t); }
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
-  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
+  const bench = new THREE.Mesh(new Box(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
+  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new Box(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
   // every truck, parked for the title lineup
   showTrucks = ROSTER.map(c => { const m = c.build({ spots: false }); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
 }
@@ -357,7 +417,7 @@ $('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textCon
 const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 function applySettings() {
-  const q = GFX[SET.gfx] || GFX.high;
+  const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
   bloom.enabled = bloom2.enabled = q.bloom; surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   if (game) {
@@ -498,7 +558,7 @@ function sharpen(scene) {
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
-  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 });
+  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 }); game.wetScreen = wetScreen; lens[0].length = lens[1].length = 0;
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
@@ -579,6 +639,7 @@ const camRay = new CANNON.RaycastResult();
 function chaseCam(dt, inp, k = 0) {
   const t = (k ? game.player2 : game.player).truck, cam = k ? gameCam2 : gameCam, p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
+  if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k]; let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
@@ -734,9 +795,11 @@ function frame(ts) {
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) [inp, input.p2].forEach((q, k) => { if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud' && (k === 0 || game.player2)) $('hReport' + (k ? '2' : '')).hidden = !HS[k].held; hudT = 0; } });
+  if (game && screen === 'hud' && !paused) [inp, input.p2].forEach((q, k) => { const on = !!q?.honk, f = k ? game.player2 : game.player; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center()); HS[k].honk = on; });
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
-  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
+  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
+  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results') {
@@ -764,6 +827,7 @@ function frame(ts) {
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
   if (game && rp.scene === game.S) fitSun();
+  tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   R.info.reset(); const r0 = performance.now(); if (splitOn && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
 }
@@ -777,4 +841,4 @@ function frame(ts) {
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { lens, gameCam2, comp, comp2, get splitOn() { return splitOn; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };

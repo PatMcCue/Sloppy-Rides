@@ -1,6 +1,7 @@
 // The prop kit: everything in a level that dents, flies, burns, sprays or blows up.
 // Each factory builds the look, the physics body and a Breakable that knows how it reacts.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, panelBox } from './kit.js';
 import { sfx } from './fx.js';
@@ -191,7 +192,7 @@ export function oilDrum(g, x, z, o = {}) {
     rust(c, w, h, 14); grime(c, w, h, 200);
   });
   const grp = new THREE.Group(); grp.position.set(x, .6, z);
-  const body = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 1.2, 18, 6), toon('#fff', { map: t, vc: true })), true);
+  const body = deformable(new THREE.Mesh(new Cyl(.42, .42, 1.2, 18, 6), toon('#fff', { map: t, vc: true })), true);
   grp.add(body);
   for (const y of [-.58, .58]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.42, .03, 6, 18).rotateX(Math.PI / 2), toon('#333')); r.position.y = y; grp.add(r); }
   const b = new CANNON.Body({ mass: 60, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.42, .42, 1.2, 12)); b.position.set(x, .6, z); b.allowSleep = true;
@@ -203,8 +204,8 @@ export function propaneTank(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, .75, z);
   const t = tex('propane', 128, 128, (c, w, h) => { c.fillStyle = '#f2efe8'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8352a'; c.fillRect(0, h * .42, w, h * .16); stencil(c, 'PROPANE', w / 2, h * .5, 16, '#fff'); grime(c, w, h, 150); });
   const body = deformable(new THREE.Mesh(new THREE.CapsuleGeometry(.32, .8, 6, 16), toon('#fff', { map: t, vc: true })));
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .22, 14, 1, true), chrome()); collar.position.y = .78;
-  const valve = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .12), toon('#b08d2a')); valve.position.y = .78; grp.add(body, collar, valve);
+  const collar = new THREE.Mesh(new Cyl(.18, .22, .22, 14, 1, true), chrome()); collar.position.y = .78;
+  const valve = new THREE.Mesh(new Cyl(.05, .05, .12), toon('#b08d2a')); valve.position.y = .78; grp.add(body, collar, valve);
   const b = new CANNON.Body({ mass: 35, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.32, .32, 1.44, 10)); b.position.set(x, .75, z);
   g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 32, name: 'Propane tank', points: 75, size: .8, burn: true, explosive: 1.25, fireOff: V(0, .9, 0) });
@@ -212,12 +213,12 @@ export function propaneTank(g, x, z) {
 export function hydrant(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
   const red = toon('#d6312a'), top = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.24, .26, .12, 14), red); base.position.y = .06;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .55, 14), red); barrel.position.y = .4; addOutline(barrel, .015);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red); dome.position.y = .67;
-  const nut = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .08, 5), chrome()); nut.position.y = .88;
-  for (const s of [-1, 1]) { const nz = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .16, 10).rotateZ(Math.PI / 2), red); nz.position.set(s * .2, .45, 0); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .04, 6).rotateZ(Math.PI / 2), chrome()); cap.position.set(s * .29, .45, 0); top.add(nz, cap); }
-  const front = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .14, 12).rotateX(Math.PI / 2), red); front.position.set(0, .42, .2); top.add(barrel, dome, nut, front);
+  const base = new THREE.Mesh(new Cyl(.24, .26, .12, 14), red); base.position.y = .06;
+  const barrel = new THREE.Mesh(new Cyl(.17, .17, .55, 14), red); barrel.position.y = .4; addOutline(barrel, .015);
+  const dome = new THREE.Mesh(new Ball(.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red); dome.position.y = .67;
+  const nut = new THREE.Mesh(new Cyl(.05, .05, .08, 5), chrome()); nut.position.y = .88;
+  for (const s of [-1, 1]) { const nz = new THREE.Mesh(new Cyl(.07, .07, .16, 10).rotateZ(Math.PI / 2), red); nz.position.set(s * .2, .45, 0); const cap = new THREE.Mesh(new Cyl(.08, .08, .04, 6).rotateZ(Math.PI / 2), chrome()); cap.position.set(s * .29, .45, 0); top.add(nz, cap); }
+  const front = new THREE.Mesh(new Cyl(.1, .1, .14, 12).rotateX(Math.PI / 2), red); front.position.set(0, .42, .2); top.add(barrel, dome, nut, front);
   grp.add(base, top); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = g.solid(null, [[.22, .45, .22]], { pos: V(x, .45, z), quat: new THREE.Quaternion() });
   return new Breakable(g, { obj: grp, body: b, keep: [top], hp: 14, name: 'Fire hydrant', points: 100, size: .5, centerOff: V(0, .4, 0),
@@ -229,10 +230,10 @@ export function hydrant(g, x, z) {
       g.geyser(V(x, .3, z), 28); g.say('Hydrant popped! Drive into the spray.');
     } });
 }
-const plankGeo = new THREE.BoxGeometry(.12, .05, 1);
+const plankGeo = new Box(.12, .05, 1);
 function splinter(g, at, n, mat, len = 1.1, sz = 1) {
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.14 * sz, .05 * sz, len * rnd(.5, 1)), mat); m.position.copy(at).add(V(rnd(-.4, .4), rnd(0, .6), rnd(-.4, .4))); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+    const m = new THREE.Mesh(new Box(.14 * sz, .05 * sz, len * rnd(.5, 1)), mat); m.position.copy(at).add(V(rnd(-.4, .4), rnd(0, .6), rnd(-.4, .4))); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
     const b = new CANNON.Body({ mass: 3, material: g.mats.debris }); b.addShape(new CANNON.Box(new CANNON.Vec3(.07 * sz, .03 * sz, len * .3)));
     b.position.set(m.position.x, m.position.y, m.position.z); b.quaternion.set(m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w);
     b.velocity.set(rnd(-6, 6), rnd(3, 8), rnd(-6, 6)); b.angularVelocity.set(rnd(-10, 10), rnd(-10, 10), rnd(-10, 10)); b.userData = { ignoreDamage: true };
@@ -251,7 +252,7 @@ export function crate(g, x, z, o = {}) {
     c.strokeStyle = '#6e4a22'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.beginPath(); c.moveTo(8, 8); c.lineTo(w - 8, h - 8); c.stroke();
     stencil(c, crateKinds[k].word, w / 2, h / 2, k === 'sauce' || k === 'soda' ? 18 : 22, k === 'sauce' ? '#c0281c' : k === 'soda' ? '#1f6fb0' : 'rgba(30,20,10,.75)'); grime(c, w, h, 120);
   });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), toon('#fff', { map: t })); m.castShadow = m.receiveShadow = true; addOutline(m, .02);
+  const m = new THREE.Mesh(new Box(s, s, s), toon('#fff', { map: t })); m.castShadow = m.receiveShadow = true; addOutline(m, .02);
   m.position.set(x, y + s / 2, z); m.rotation.y = o.yaw ?? rnd(-.3, .3);
   const b = new CANNON.Body({ mass: 30 * s * s * s, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(s / 2, s / 2, s / 2)));
   b.position.set(x, y + s / 2, z); b.quaternion.setFromEuler(0, m.rotation.y, 0); b.allowSleep = true; const d = g.dynamic(m, b); b.sleep();
@@ -266,8 +267,8 @@ export function crate(g, x, z, o = {}) {
 }
 export function pallet(g, x, z, y = 0) {
   const grp = new THREE.Group(); grp.position.set(x, y + .08, z); grp.rotation.y = rnd(0, 3); const wood = toon('#a9814b');
-  for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, .03, .16), wood); p.position.set(0, .06, -.5 + i * .25); grp.add(p); }
-  for (const zz of [-.5, 0, .5]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.2, .1, .1), wood); r.position.z = zz; grp.add(r); }
+  for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new Box(1.2, .03, .16), wood); p.position.set(0, .06, -.5 + i * .25); grp.add(p); }
+  for (const zz of [-.5, 0, .5]) { const r = new THREE.Mesh(new Box(1.2, .1, .1), wood); r.position.z = zz; grp.add(r); }
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .08, .6))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, grp.rotation.y, 0); g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, hp: 12, name: 'Pallet', points: 10, size: .7, onBreak() { g.S.remove(grp); g.W.removeBody(b); g.dyn = g.dyn.filter(d => d.body !== b); splinter(g, grp.position, 5, wood, 1.2, .9); } });
@@ -275,8 +276,8 @@ export function pallet(g, x, z, y = 0) {
 export function trashCan(g, x, z) {
   const t = tex('trash', 128, 128, (c, w, h) => { c.fillStyle = '#7d8a7f'; c.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(i * 13, 0, 4, h); } stencil(c, 'SLOPPY JCT', w / 2, h * .45, 14, '#f4efe4'); grime(c, w, h, 200, .2); });
   const grp = new THREE.Group(); grp.position.set(x, .5, z);
-  const can = deformable(new THREE.Mesh(new THREE.CylinderGeometry(.34, .3, 1, 16, 5), toon('#fff', { map: t, vc: true })));
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .08, 16), toon('#6b766d')); lid.position.y = .54; const handle = new THREE.Mesh(new THREE.TorusGeometry(.08, .02, 6, 12, Math.PI), toon('#444')); handle.position.y = .58; lid.add(handle);
+  const can = deformable(new THREE.Mesh(new Cyl(.34, .3, 1, 16, 5), toon('#fff', { map: t, vc: true })));
+  const lid = new THREE.Mesh(new Cyl(.37, .37, .08, 16), toon('#6b766d')); lid.position.y = .54; const handle = new THREE.Mesh(new THREE.TorusGeometry(.08, .02, 6, 12, Math.PI), toon('#444')); handle.position.y = .58; lid.add(handle);
   grp.add(can, lid);
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.34, .3, 1, 10)); b.position.set(x, .5, z); b.allowSleep = true; g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, deform: [can], keep: [lid], hp: 30, name: 'Trash can', points: 10, size: .5, toughness: .6,
@@ -287,8 +288,8 @@ export function trashCan(g, x, z) {
     } });
 }
 export function cone(g, x, z) {
-  const grp = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(.22, .7, 16), toon('#ff6a1a')); c.position.y = .05; addOutline(c, .015);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, .12, 16), toon('#f4efe4')); band.position.y = .05; const base = new THREE.Mesh(new THREE.BoxGeometry(.5, .06, .5), toon('#222')); base.position.y = -.3;
+  const grp = new THREE.Group(); const c = new THREE.Mesh(new Cone(.22, .7, 16), toon('#ff6a1a')); c.position.y = .05; addOutline(c, .015);
+  const band = new THREE.Mesh(new Cyl(.12, .15, .12, 16), toon('#f4efe4')); band.position.y = .05; const base = new THREE.Mesh(new Box(.5, .06, .5), toon('#222')); base.position.y = -.3;
   grp.add(c, band, base); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 3, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.1, .24, .66, 8)); b.position.set(x, .34, z); b.allowSleep = true; g.dynamic(grp, b);
 }
@@ -302,17 +303,17 @@ export function tireStack(g, x, z, n = 3) {
 }
 export function bench(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, .45, z); grp.rotation.y = yaw; const wood = toon('#9c6b3c'), iron = toon('#2b2b2b');
-  for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2, .05, .14), wood); s.position.set(0, 0, -.18 + i * .18); grp.add(s); }
-  for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2, .14, .04), wood); s.position.set(0, .3 + i * .18, -.3); s.rotation.x = -.15; grp.add(s); }
-  for (const lx of [-.85, .85]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.06, .9, .6), iron); l.position.set(lx, -.05, -.05); grp.add(l); }
+  for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new Box(2, .05, .14), wood); s.position.set(0, 0, -.18 + i * .18); grp.add(s); }
+  for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new Box(2, .14, .04), wood); s.position.set(0, .3 + i * .18, -.3); s.rotation.x = -.15; grp.add(s); }
+  for (const lx of [-.85, .85]) { const l = new THREE.Mesh(new Box(.06, .9, .6), iron); l.position.set(lx, -.05, -.05); grp.add(l); }
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 45, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .45, .35)), new CANNON.Vec3(0, 0, -.05)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Bench', points: 20, size: 1, onBreak() { g.S.remove(grp); g.W.removeBody(b); g.dyn = g.dyn.filter(d => d.body !== b); splinter(g, grp.position, 5, wood, 2); } });
 }
 export function luggageCart(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, .45, z); grp.rotation.y = yaw;
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.6, .1, 3), toon('#4a5560')); grp.add(deck);
-  for (const [wx, wz] of [[-.7, -1.2], [.7, -1.2], [-.7, 1.2], [.7, 1.2]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .12, 12).rotateZ(Math.PI / 2), toon('#111')); w.position.set(wx, -.22, wz); grp.add(w); }
+  const deck = new THREE.Mesh(new Box(1.6, .1, 3), toon('#4a5560')); grp.add(deck);
+  for (const [wx, wz] of [[-.7, -1.2], [.7, -1.2], [-.7, 1.2], [.7, 1.2]]) { const w = new THREE.Mesh(new Cyl(.22, .22, .12, 12).rotateZ(Math.PI / 2), toon('#111')); w.position.set(wx, -.22, wz); grp.add(w); }
   const bar = new THREE.Mesh(new THREE.TorusGeometry(.5, .03, 6, 12, Math.PI), chrome()); bar.position.set(0, .05, 1.5); grp.add(bar);
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 70, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .2, 1.5))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); g.dynamic(grp, b);
@@ -320,7 +321,7 @@ export function luggageCart(g, x, z, yaw = 0) {
   for (let i = 0; i < 5; i++) { // suitcases with travel stickers
     const sw = rnd(.5, .8), sh = rnd(.25, .4), sd = rnd(.7, 1), col = colors[i % colors.length];
     const st = tex('case' + i, 64, 64, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); for (let k = 0; k < 3; k++) { c.fillStyle = ['#fff6e6', '#ffc928', '#7fd6ff'][k]; c.beginPath(); c.arc(rnd(10, 54), rnd(10, 54), rnd(5, 10), 0, 7); c.fill(); } c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, h / 2 - 2, w, 4); });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), toon('#fff', { map: st })); m.castShadow = true; addOutline(m, .012);
+    const m = new THREE.Mesh(new Box(sw, sh, sd), toon('#fff', { map: st })); m.castShadow = true; addOutline(m, .012);
     const off = new THREE.Vector3(rnd(-.4, .4), .1 + sh / 2 + Math.floor(i / 2) * .4, -.9 + (i % 3) * .9).applyAxisAngle(V(0, 1, 0), yaw);
     const sb = new CANNON.Body({ mass: 12, material: g.mats.debris }); sb.addShape(new CANNON.Box(new CANNON.Vec3(sw / 2, sh / 2, sd / 2))); sb.position.set(x + off.x, .45 + off.y, z + off.z); sb.quaternion.setFromEuler(0, yaw + rnd(-.3, .3), 0); sb.allowSleep = true;
     g.dynamic(m, sb);
@@ -338,23 +339,23 @@ export function vendingMachine(g, x, z, yaw = 0) {
   const glow = tex('vendGlow', 256, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#9aa'; c.fillRect(w * .08, h * .42, w * .6, h * .44); c.fillStyle = '#633'; c.fillRect(0, h * .1, w, h * .22); });
   const grp = new THREE.Group(); grp.position.set(x, 1.0, z); grp.rotation.y = yaw;
   const red = toon('#b3141a', { vc: true }), fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff', vc: true }); fm.userData.noBake = true;
-  const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, .9, 4, 8, 4), [red, red, red, red, fm, red]));
+  const box = deformable(new THREE.Mesh(new Box(1.1, 2, .9, 4, 8, 4), [red, red, red, red, fm, red]));
   grp.add(box);
   const b = new CANNON.Body({ mass: 230, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, 1, .45))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'Vending machine', points: 120, size: 1.1,
     onBreak() {
       fm.emissive.set('#000'); g.fx.sparks(grp.position.clone().add(V(0, .5, 0)), 20); sfx.crunch(1, grp.position);
-      const cg = new THREE.CylinderGeometry(.06, .06, .2, 8);
+      const cg = new Cyl(.06, .06, .2, 8);
       for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(cg, toon(['#c4161c', '#ffd84a', '#2f6fb0'][i % 3])); m.position.copy(grp.position).add(V(rnd(-.3, .3), rnd(-.5, .5), .5)); const cb = new CANNON.Body({ mass: .4, material: g.mats.debris }); cb.addShape(new CANNON.Cylinder(.06, .06, .2, 6)); cb.position.copy(m.position); cb.velocity.set(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)); cb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, cb); }
     } });
 }
 export function lampPost(g, x, z, yaw = 0, h = 7) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .14, h, 10), toon('#3d3a40')); pole.position.y = h / 2; pole.castShadow = true;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 1.4), toon('#3d3a40')); arm.position.set(0, h - .1, .6);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .14, .6), toon('#2b2b2b')); head.position.set(0, h - .15, 1.25);
+  const pole = new THREE.Mesh(new Cyl(.09, .14, h, 10), toon('#3d3a40')); pole.position.y = h / 2; pole.castShadow = true;
+  const arm = new THREE.Mesh(new Box(.08, .08, 1.4), toon('#3d3a40')); arm.position.set(0, h - .1, .6);
+  const head = new THREE.Mesh(new Box(.4, .14, .6), toon('#2b2b2b')); head.position.set(0, h - .15, 1.25);
   const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3) }); bulbMat.userData.noBake = true;
-  const bulb = new THREE.Mesh(new THREE.BoxGeometry(.3, .04, .45), bulbMat); bulb.position.set(0, h - .24, 1.25); grp.add(pole, arm, head, bulb);
+  const bulb = new THREE.Mesh(new Box(.3, .04, .45), bulbMat); bulb.position.set(0, h - .24, 1.25); grp.add(pole, arm, head, bulb);
   // a cheap pool of light on the ground (no real light: a level has dozens of these)
   const pool = new THREE.Mesh(POOL_GEO, poolMat()); const off = V(0, 0, 1.25).applyAxisAngle(V(0, 1, 0), yaw);
   pool.position.set(x + off.x, (g.heightAt?.(x + off.x, z + off.z) ?? 0) + .04, z + off.z); pool.scale.setScalar(h * .75); pool.renderOrder = 1; g.add(pool);
@@ -414,11 +415,11 @@ export function scatterPuddles(g, n, rects, size = [2, 4.5]) {
 
 export function signalMast(g, x, z, yaw = 0) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 5, 8), toon('#ddd')); pole.position.y = 2.5;
-  const box = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.1, .35), toon('#111')); box.position.set(0, 4.6, 0); addOutline(box, .015);
+  const pole = new THREE.Mesh(new Cyl(.08, .1, 5, 8), toon('#ddd')); pole.position.y = 2.5;
+  const box = new THREE.Mesh(new Box(.5, 1.1, .35), toon('#111')); box.position.set(0, 4.6, 0); addOutline(box, .015);
   const red = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(4), userData: { noBake: true } }), grn = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2aff6a').multiplyScalar(.6) });
   const l1 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), red); l1.position.set(0, 4.85, .18); const l2 = new THREE.Mesh(new THREE.CircleGeometry(.13, 14), grn); l2.position.set(0, 4.4, .18);
-  const hood = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .2, 12, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111')); hood.position.set(0, 4.92, .28);
+  const hood = new THREE.Mesh(new Cyl(.16, .16, .2, 12, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111')); hood.position.set(0, 4.92, .28);
   grp.add(pole, box, l1, l2, hood); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = g.solid(null, [[.15, 2.5, .15, V(0, 2.5, 0)]], { pos: grp.position, quat: grp.quaternion }); g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Rail signal', points: 40, size: .4, centerOff: V(0, 1, 0), release: { mass: 90 }, onRelease() { red.color.set('#300'); g.fx.sparks(grp.position.clone().add(V(0, 4.6, 0)), 15); } });
@@ -430,10 +431,10 @@ export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
   const win = tex('carwin', 128, 64, (c, w, h) => { c.fillStyle = '#20303a'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; for (let i = 0; i < 10; i++) { const x0 = rnd(0, w), y0 = rnd(0, h); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-30, 30), y0 + rnd(-20, 20)); c.stroke(); } });
   const grp = new THREE.Group(); grp.position.set(x, .62, z); grp.rotation.y = yaw;
   const bodyMat = toon('#fff', { map: t, vc: true });
-  const lower = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.8, .7, 4.2, 6, 3, 14), bodyMat)); grp.add(lower);
-  const cab = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
-  for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
-  const bump = new THREE.Mesh(new THREE.BoxGeometry(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
+  const lower = deformable(new THREE.Mesh(new Box(1.8, .7, 4.2, 6, 3, 14), bodyMat)); grp.add(lower);
+  const cab = deformable(new THREE.Mesh(new Box(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
+  for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new Cyl(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
+  const bump = new THREE.Mesh(new Box(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
   const b = new CANNON.Body({ mass: 850, material: g.mats.prop, angularDamping: .3 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1))); b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4 });

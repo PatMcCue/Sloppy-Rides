@@ -1,6 +1,7 @@
 // The armoury: 12 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
 // gear weapons (saw, ram, flamethrower...) run off a meter that drains with use and refills from pickups.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, addOutline } from './kit.js';
 import { sfx } from './fx.js';
@@ -8,11 +9,11 @@ import { sfx } from './fx.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const bratGeo = new THREE.CapsuleGeometry(.4, 2.6, 6, 12).rotateX(Math.PI / 2), bratMat = toon('#9a4a2a');
-const barrelGeo = new THREE.CylinderGeometry(.3, .3, .8, 12), barrelMat = toon('#7a5230');
+const barrelGeo = new Cyl(.3, .3, .8, 12), barrelMat = toon('#7a5230');
 const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(4) });
 const o = m => { m.castShadow = true; addOutline(m, .015); return m; };
-const box = (w, h, d, c) => o(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? toon(c) : c));
-const tube = (r, l, c, x = 0, y = 0, z = 0) => { const m = o(new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 12).rotateX(Math.PI / 2), typeof c === 'string' ? toon(c) : c)); m.position.set(x, y, z); return m; };
+const box = (w, h, d, c) => o(new THREE.Mesh(new Box(w, h, d), typeof c === 'string' ? toon(c) : c));
+const tube = (r, l, c, x = 0, y = 0, z = 0) => { const m = o(new THREE.Mesh(new Cyl(r, r, l, 12).rotateX(Math.PI / 2), typeof c === 'string' ? toon(c) : c)); m.position.set(x, y, z); return m; };
 
 // where on a truck each weapon bolts on: 'roof' (two spots), 'front', 'rear'
 export const WEAPONS = [
@@ -25,21 +26,21 @@ export const WEAPONS = [
   { id: 'mortar', name: 'Popcorn Mortar', kind: 'ammo', max: 8, start: 5, pickup: 2, cd: 1, where: 'roof', blurb: 'Lobs a shell that bursts into popping kernels. Hits things behind cover.',
     build() { const g = new THREE.Group(); g.add(box(.5, .2, .5, '#c4161c')); const t = tube(.17, .8, '#f4efe4', 0, .35, .1); t.rotation.x = -.9; g.add(t); return g; } },
   { id: 'meatball', name: 'Meatball Launcher', kind: 'ammo', max: 16, start: 10, pickup: 5, cd: .3, where: 'roof', blurb: 'Heavy bouncing meatballs. Real physics, real dents.',
-    build() { const g = new THREE.Group(); const h = o(new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 10), toon('#7a3d1c'))); h.position.y = .25; g.add(h, tube(.13, .8, chrome(), 0, .05, .4)); return g; } },
+    build() { const g = new THREE.Group(); const h = o(new THREE.Mesh(new Ball(.32, 12, 10), toon('#7a3d1c'))); h.position.y = .25; g.add(h, tube(.13, .8, chrome(), 0, .05, .4)); return g; } },
   { id: 'harpoon', name: 'Corn Dog Harpoon', kind: 'ammo', max: 6, start: 4, pickup: 2, cd: 1.2, where: 'front', blurb: 'Skewers whatever it hits and drags it along behind you.',
-    build() { const g = new THREE.Group(); g.add(box(.3, .3, .5, '#3a3a3a')); const d = tube(.07, 1, '#c98a3a', 0, .05, .6); g.add(d); const tip = o(new THREE.Mesh(new THREE.ConeGeometry(.09, .25, 8).rotateX(Math.PI / 2), chrome())); tip.position.set(0, .05, 1.2); g.add(tip); return g; } },
+    build() { const g = new THREE.Group(); g.add(box(.3, .3, .5, '#3a3a3a')); const d = tube(.07, 1, '#c98a3a', 0, .05, .6); g.add(d); const tip = o(new THREE.Mesh(new Cone(.09, .25, 8).rotateX(Math.PI / 2), chrome())); tip.position.set(0, .05, 1.2); g.add(tip); return g; } },
   { id: 'shotgun', name: 'Chili Shotgun', kind: 'ammo', max: 24, start: 14, pickup: 6, cd: .7, where: 'front', blurb: 'Nine chili peppers at once. Brutal up close, useless far away.',
     build() { const g = new THREE.Group(); for (const s of [-.14, .14]) g.add(tube(.1, .9, '#2a2a2a', s, 0, .3)); const st = box(.55, .22, .3, '#7a4a2a'); st.position.z = -.15; g.add(st); return g; } },
   { id: 'flame', name: 'Flame Grill', kind: 'meter', max: 100, start: 100, pickup: 45, hold: true, drain: 22, where: 'front', blurb: 'A propane grill with a nozzle. Sets things on fire. Fuel meter.',
-    build() { const g = new THREE.Group(); const grill = box(.7, .35, .4, '#1d1d22'); g.add(grill); for (let i = 0; i < 4; i++) { const b = box(.68, .02, .02, chrome()); b.position.set(0, .18, -.15 + i * .1); g.add(b); } g.add(tube(.08, .5, chrome(), 0, 0, .4)); const pilot = new THREE.Mesh(new THREE.SphereGeometry(.05), glowM('#4aa0ff')); pilot.position.set(0, 0, .67); g.add(pilot); return g; } },
+    build() { const g = new THREE.Group(); const grill = box(.7, .35, .4, '#1d1d22'); g.add(grill); for (let i = 0; i < 4; i++) { const b = box(.68, .02, .02, chrome()); b.position.set(0, .18, -.15 + i * .1); g.add(b); } g.add(tube(.08, .5, chrome(), 0, 0, .4)); const pilot = new THREE.Mesh(new Ball(.05), glowM('#4aa0ff')); pilot.position.set(0, 0, .67); g.add(pilot); return g; } },
   { id: 'freeze', name: 'Freezer Ray', kind: 'meter', max: 100, start: 100, pickup: 45, hold: true, drain: 25, where: 'roof', blurb: 'An ice-cream freezer that shoots its cold. Shatters what it freezes. Charge meter.',
-    build() { const g = new THREE.Group(); g.add(box(.6, .45, .5, '#e8f4ff')); const dish = o(new THREE.Mesh(new THREE.ConeGeometry(.28, .3, 16, 1, true).rotateX(-Math.PI / 2), toon('#7fd6ff', { side: THREE.DoubleSide }))); dish.position.set(0, .1, .4); g.add(dish); const c = new THREE.Mesh(new THREE.SphereGeometry(.07), glowM('#7fd6ff')); c.position.set(0, .1, .42); g.add(c); return g; } },
+    build() { const g = new THREE.Group(); g.add(box(.6, .45, .5, '#e8f4ff')); const dish = o(new THREE.Mesh(new Cone(.28, .3, 16, 1, true).rotateX(-Math.PI / 2), toon('#7fd6ff', { side: THREE.DoubleSide }))); dish.position.set(0, .1, .4); g.add(dish); const c = new THREE.Mesh(new Ball(.07), glowM('#7fd6ff')); c.position.set(0, .1, .42); g.add(c); return g; } },
   { id: 'soda', name: 'Soda Geyser', kind: 'meter', max: 100, start: 100, pickup: 50, cd: .6, cost: 34, where: 'roof', blurb: 'Shakes a two-ton Fry-Cola and lets go. Blasts everything in front away.',
-    build() { const g = new THREE.Group(); const b = o(new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, 1, 14).rotateX(Math.PI / 2), toon('#c4161c'))); g.add(b); const neck = o(new THREE.Mesh(new THREE.CylinderGeometry(.1, .28, .35, 14).rotateX(Math.PI / 2), toon('#c4161c'))); neck.position.z = .65; g.add(neck); const lab = box(.58, .2, .5, '#fff'); g.add(lab); return g; } },
+    build() { const g = new THREE.Group(); const b = o(new THREE.Mesh(new Cyl(.28, .28, 1, 14).rotateX(Math.PI / 2), toon('#c4161c'))); g.add(b); const neck = o(new THREE.Mesh(new Cyl(.1, .28, .35, 14).rotateX(Math.PI / 2), toon('#c4161c'))); neck.position.z = .65; g.add(neck); const lab = box(.58, .2, .5, '#fff'); g.add(lab); return g; } },
   { id: 'saw', name: 'Tortilla Saw', kind: 'meter', max: 100, start: 100, pickup: 50, hold: true, drain: 6, where: 'front', blurb: 'A spinning steel comal on the bumper. Hold to spin; carves anything it touches. Blade meter.',
-    build() { const g = new THREE.Group(); const arm = box(.2, .2, .5, '#2a2a2a'); g.add(arm); const blade = o(new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .05, 24), new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: .9, roughness: .3 }))); blade.position.set(0, .05, .55); blade.name = 'spin'; for (let i = 0; i < 12; i++) { const t = box(.12, .05, .06, '#e8e8e8'); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * .64, 0, Math.sin(a) * .64); t.rotation.y = -a; blade.add(t); } g.add(blade); return g; } },
+    build() { const g = new THREE.Group(); const arm = box(.2, .2, .5, '#2a2a2a'); g.add(arm); const blade = o(new THREE.Mesh(new Cyl(.62, .62, .05, 24), new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: .9, roughness: .3 }))); blade.position.set(0, .05, .55); blade.name = 'spin'; for (let i = 0; i < 12; i++) { const t = box(.12, .05, .06, '#e8e8e8'); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * .64, 0, Math.sin(a) * .64); t.rotation.y = -a; blade.add(t); } g.add(blade); return g; } },
   { id: 'ram', name: 'Rotisserie Ram', kind: 'meter', max: 100, start: 100, pickup: 50, cd: 1.5, cost: 25, where: 'front', blurb: 'A spit-roast spike plow. Doubles ram damage, shields your nose. Tap to charge forward.',
-    build() { const g = new THREE.Group(); const plate = box(2.2, .55, .15, '#3a3a3a'); g.add(plate); for (let i = 0; i < 5; i++) { const s = o(new THREE.Mesh(new THREE.ConeGeometry(.09, .55, 8).rotateX(Math.PI / 2), chrome())); s.position.set(-.9 + i * .45, 0, .32); g.add(s); } const spit = tube(.05, 2.3, '#8a5a2a'); spit.rotation.set(0, Math.PI / 2, 0); spit.position.set(0, .35, 0); g.add(spit); return g; } },
+    build() { const g = new THREE.Group(); const plate = box(2.2, .55, .15, '#3a3a3a'); g.add(plate); for (let i = 0; i < 5; i++) { const s = o(new THREE.Mesh(new Cone(.09, .55, 8).rotateX(Math.PI / 2), chrome())); s.position.set(-.9 + i * .45, 0, .32); g.add(s); } const spit = tube(.05, 2.3, '#8a5a2a'); spit.rotation.set(0, Math.PI / 2, 0); spit.position.set(0, .35, 0); g.add(spit); return g; } },
 ];
 export const weaponById = id => WEAPONS.find(w => w.id === id);
 
@@ -56,21 +57,21 @@ export function mountWeapons(model, ids, spots) {
   return out;
 }
 
-const fryGeo = new THREE.BoxGeometry(.07, .07, .45), fryMat = toon('#ffd23f');
-const pepGeo = new THREE.ConeGeometry(.07, .3, 6).rotateX(Math.PI / 2), pepMat = toon('#d8352a');
-const rocketParts = (() => { const g = new THREE.Group(); g.add(tube(.11, .9, '#d8352a')); const n = new THREE.Mesh(new THREE.ConeGeometry(.11, .3, 10).rotateX(Math.PI / 2), toon('#2e8b3a')); n.position.z = .6; g.add(n); const gl = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), glowM('#ffb040')); gl.position.z = -.5; g.add(gl); return g; })();
-const shellGeo = new THREE.SphereGeometry(.22, 10, 8), shellMat = toon('#f4efe4'), kernelGeo = new THREE.DodecahedronGeometry(.12), kernelMat = toon('#fff6c8');
-const ballGeo = new THREE.SphereGeometry(.3, 14, 10), ballMat = toon('#7a3d1c'), dogGeo = new THREE.CapsuleGeometry(.08, .7, 4, 8).rotateX(Math.PI / 2), dogMat = toon('#c98a3a');
-const mineGeo = new THREE.CylinderGeometry(.38, .44, .14, 16), mineMat = toon('#2a2418'), ledGeo = new THREE.SphereGeometry(.06), ledMat = glowM('#ff2020');
+const fryGeo = new Box(.07, .07, .45), fryMat = toon('#ffd23f');
+const pepGeo = new Cone(.07, .3, 6).rotateX(Math.PI / 2), pepMat = toon('#d8352a');
+const rocketParts = (() => { const g = new THREE.Group(); g.add(tube(.11, .9, '#d8352a')); const n = new THREE.Mesh(new Cone(.11, .3, 10).rotateX(Math.PI / 2), toon('#2e8b3a')); n.position.z = .6; g.add(n); const gl = new THREE.Mesh(new Ball(.12, 8, 8), glowM('#ffb040')); gl.position.z = -.5; g.add(gl); return g; })();
+const shellGeo = new Ball(.22, 10, 8), shellMat = toon('#f4efe4'), kernelGeo = new THREE.DodecahedronGeometry(.12), kernelMat = toon('#fff6c8');
+const ballGeo = new Ball(.3, 14, 10), ballMat = toon('#7a3d1c'), dogGeo = new THREE.CapsuleGeometry(.08, .7, 4, 8).rotateX(Math.PI / 2), dogMat = toon('#c98a3a');
+const mineGeo = new Cyl(.38, .44, .14, 16), mineMat = toon('#2a2418'), ledGeo = new Ball(.06), ledMat = glowM('#ff2020');
 const _r = new THREE.Raycaster(), _d = new THREE.Vector3();
 // one of everything that can appear mid-match, so its shader is compiled before the first shot
 export function warmupGroup() {
   const g = new THREE.Group(), add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
   add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat);
-  add(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); add(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true), glowM('#9ae6ff'));
+  add(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); add(new Cyl(.08, .08, 1, 8, 1, true), glowM('#9ae6ff'));
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), new THREE.LineBasicMaterial({ color: '#c98a3a' })));
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true;
-  const cracked = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .1), new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, emissiveMap: t, emissive: '#fff' })); cracked.castShadow = true; g.add(cracked);
+  const cracked = new THREE.Mesh(new Box(1, 1, .1), new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, emissiveMap: t, emissive: '#fff' })); cracked.castShadow = true; g.add(cracked);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
@@ -128,7 +129,7 @@ export class Loadout {
       }
       case 'freeze': {
         const hit = g.castRay(from, f, 30, this.truck), end = hit ? hit.point : from.clone().addScaledVector(f, 30);
-        if (!this.beam) { this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glowM('#9ae6ff')); g.S.add(this.beam); }
+        if (!this.beam) { this.beam = new THREE.Mesh(new Cyl(.08, .08, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glowM('#9ae6ff')); g.S.add(this.beam); }
         this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
         if (Math.random() < dt * 7) sfx.zap(from);
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
@@ -189,10 +190,10 @@ export class Loadout {
   pinchAndPull() { // a giant claw on a line: it grabs the first truck it hits and reels it in, with a squeeze for good measure
     const g = this.game, me = this.truck, from = this.nose(3, 1.1), f = this.fwd().setY(.03).normalize();
     const m = new THREE.Group(), red = toon('#d8361e');
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8).scale(1, .7, 1.4), red); m.add(palm);
-    for (const s of [-1, 1]) { const j = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.1, 8).rotateX(Math.PI / 2), red); j.position.set(s * .2, 0, .8); j.rotation.y = -s * .25; m.add(j); }
+    const palm = new THREE.Mesh(new Ball(.45, 12, 8).scale(1, .7, 1.4), red); m.add(palm);
+    for (const s of [-1, 1]) { const j = new THREE.Mesh(new Cone(.22, 1.1, 8).rotateX(Math.PI / 2), red); j.position.set(s * .2, 0, .8); j.rotation.y = -s * .25; m.add(j); }
     m.position.copy(from); m.lookAt(from.clone().add(f)); g.S.add(m); sfx.launch(from);
-    const line = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), toon('#e8d8a0')); g.S.add(line);
+    const line = new THREE.Mesh(new Cyl(.03, .03, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), toon('#e8d8a0')); g.S.add(line);
     const tie = () => { const a = me.m.root.localToWorld(V(0, 1.1, 2.6)); line.position.copy(a); line.lookAt(m.position); line.scale.set(1, 1, Math.max(.1, a.distanceTo(m.position))); };
     const done = () => { g.S.remove(line); };
     g.shots.push({ m, by: me, v: f.multiplyScalar(40).add(V().copy(me.body.velocity).multiplyScalar(.4)), life: 1.1, home: true, quiet: true, tick: tie,
@@ -225,9 +226,9 @@ export class Loadout {
     const aim = tgt ? tgt.center().add(V().copy(tgt.body.velocity).multiplyScalar(.6)) : me.center().addScaledVector(f, 22);
     const T = 1.1, grav = 22, v = aim.clone().sub(from).multiplyScalar(1 / T); v.y = (aim.y - from.y) / T + grav * T / 2;
     const m = new THREE.Group(), iron = toon('#2a2a2e');
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, .35, 24), iron); m.add(plate);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, .35, 24), iron); lid.position.set(0, .5, -1.2); lid.rotation.x = -1; m.add(lid);
-    const h = new THREE.Mesh(new THREE.BoxGeometry(.25, .2, 1.6), toon('#5a3a22')); h.position.set(0, 0, 2.1); m.add(h);
+    const plate = new THREE.Mesh(new Cyl(1.5, 1.5, .35, 24), iron); m.add(plate);
+    const lid = new THREE.Mesh(new Cyl(1.5, 1.5, .35, 24), iron); lid.position.set(0, .5, -1.2); lid.rotation.x = -1; m.add(lid);
+    const h = new THREE.Mesh(new Box(.25, .2, 1.6), toon('#5a3a22')); h.position.set(0, 0, 2.1); m.add(h);
     m.position.copy(from); g.S.add(m); sfx.launch(from);
     const land = at => {
       g.blastAt(at, .7, null, me, me); sfx.clank(at); sfx.crunch(1.4, at); g.fx.shake = Math.max(g.fx.shake, .35);
@@ -243,8 +244,8 @@ export class Loadout {
     const aim = tgt ? tgt.center().add(V().copy(tgt.body.velocity).multiplyScalar(.7)) : me.center().addScaledVector(f, 24);
     const T = 1.15, grav = 22, v = aim.clone().sub(from).multiplyScalar(1 / T); v.y = (aim.y - from.y) / T + grav * T / 2;
     const m = new THREE.Group(), wood = toon('#8a5a34');
-    m.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, .5, 1.6), wood)); const pad = new THREE.Mesh(new THREE.BoxGeometry(2.3, .16, 1.7), toon('#b8261c')); pad.position.y = -.32; m.add(pad);
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .9, 10), wood); h.position.y = .7; m.add(h); const knob = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 10), wood); knob.position.y = 1.25; m.add(knob);
+    m.add(new THREE.Mesh(new Box(2.2, .5, 1.6), wood)); const pad = new THREE.Mesh(new Box(2.3, .16, 1.7), toon('#b8261c')); pad.position.y = -.32; m.add(pad);
+    const h = new THREE.Mesh(new Cyl(.18, .22, .9, 10), wood); h.position.y = .7; m.add(h); const knob = new THREE.Mesh(new Ball(.34, 12, 10), wood); knob.position.y = 1.25; m.add(knob);
     m.position.copy(from); g.S.add(m); sfx.launch(from);
     const land = at => {
       g.blastAt(at, .55, null, me, me); sfx.crunch(1.6, at); sfx.thud(1, at); g.fx.shake = Math.max(g.fx.shake, .4);
