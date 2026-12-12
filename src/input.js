@@ -17,22 +17,26 @@ const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d
 //   two or more pads: P1 pad 1 (and the keyboard), P2 pad 2
 //   one pad: P1 the keyboard, P2 the pad
 //   no pads: P1 WASD + Space/E/F/R/LShift/Tab, P2 arrows + , . / and RShift
-const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'] };
-const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'] };
-const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'] };
+const nin = q => /nintendo|057e|pro controller|joy-con|switch/i.test(q?.id || '');
+const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'] };
+const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'] };
+const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'], honk: ['Numpad0'] };
 function drive(p, kb) {
   const btn = i => !!p?.buttons[i]?.pressed, val = i => p?.buttons[i]?.value || 0;
   const k = a => !!kb && kb[a].some(c => keys[c]);
+  // Nintendo pads (Pat's layout): ZR gas, ZL brake, A boost, X weapon 1, Y weapon 2, B special, L handbrake, R flip over
+  const N = nin(p);
   return {
     throttle: Math.max(-1, Math.min(1, val(B.RT) - val(B.LT) + (k('up') ? 1 : 0) - (k('down') ? 1 : 0))),
     steer: Math.max(-1, Math.min(1, -dz(p?.axes[0] || 0) + (k('left') ? 1 : 0) - (k('right') ? 1 : 0))),
     camX: dz(p?.axes[2] || 0, .2), camY: dz(p?.axes[3] || 0, .2),
-    brake: btn(B.A) || k('brake'),
-    fire1: btn(B.RB) || k('fire1'),
-    fire2: btn(B.LB) || k('fire2'),
-    special: btn(B.Y) || k('special'),
-    flip: btn(B.X) || k('flip'),
+    brake: btn(N ? B.LB : B.A) || k('brake'),
+    fire1: btn(N ? B.Y : B.RB) || k('fire1'),
+    fire2: btn(N ? B.X : B.LB) || k('fire2'),
+    special: btn(N ? B.A : B.Y) || k('special'),
+    flip: btn(N ? B.RB : B.X) || k('flip'),
     boost: btn(B.B) || btn(B.LS) || k('boost'),
+    honk: btn(B.RIGHT) || k('honk'),
     report: btn(B.BACK) || k('report'), // held: show the damage report
   };
 }
@@ -61,7 +65,6 @@ export const input = {
     const p = pads[0] || null;
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
     // Nintendo pads confirm with A (the right face button, index 1) and back out with B (the bottom one, index 0)
-    const nin = q => /nintendo|057e|pro controller|joy-con|switch/i.test(q.id);
     const edgeFor = (i, j) => pads.some((q, n) => { const k = nin(q) ? j : i; return q.buttons[k]?.pressed && !prevAll[n]?.[k]; });
     const ax = pads.reduce((a, q) => Math.abs(q.axes[0] || 0) > Math.abs(a) ? q.axes[0] : a, 0), ay = pads.reduce((a, q) => Math.abs(q.axes[1] || 0) > Math.abs(a) ? q.axes[1] : a, 0);
     this._stickT = (this._stickT || 0) - 1;
