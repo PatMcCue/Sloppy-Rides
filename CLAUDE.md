@@ -23,7 +23,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
   with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
-- Test hooks on `window.__fh`: `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
+- Menus: title (Single player / Multiplayer) → `mode` (Quick match / Tournament) → `battle` (Battle Settings chalkboard,
+  `src/battle.js`, saved in localStorage `fryhard.battle`) → levels → drivers → loadout. `matchRules()` turns the
+  settings into `game.rules` (timeLimit, fragLimit, lives, win, weapons, tod, storm). Split screen is 1-4 players:
+  `st.players`, `game.players`, `input.ps[k]`, `cams/comps[k]`, HUD boxes `hud2..hud4` (3-4 players = quarters).
+- Weather/time of day: `src/weather.js` `applyAtmosphere()` after the level builds. Storm = `game.storm` (rain fields per
+  camera, lightning strikes via `blastAt`, gusts push trucks); wet ground is the shared `wetK`/`wetSky` uniform in
+  detail.js (ground grain + surface wear shaders). Night gives rivals fake headlight beams. `NATIVE_TOD` lists each lot's own look.
+- Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
@@ -38,6 +45,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
+- `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's
+  cola jet mesh is `colaJetMesh()` in `water.js`; the shake → pop → jet sequence runs in `Loadout.tickJets`.
+- `touch.js`: phones/tablets. On-screen kit (floating drive stick, Fire/Fire 2/Special/Boost/Drift/Flip, pause) merged
+  into player one in `input.poll`; shown only in a live match, hidden when a pad is connected. `?touch` forces it on desktop.
+  `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
+  are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
+  `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.
