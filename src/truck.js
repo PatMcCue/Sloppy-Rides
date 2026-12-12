@@ -94,12 +94,21 @@ export class Truck {
     const v = this.vehicle, sp = this.speed();
     const force = 3800 * this.engine * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
     const nLost = this.wheelLost.filter(Boolean).length, limp = nLost ? 1.15 : 1; // enough to keep moving, not enough to make up the drag
-    for (const i of [2, 3]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force * limp, i);
-    for (const i of [0, 1]) v.applyEngineForce(this.wheelLost[i] ? 0 : -force * .35 * limp, i);
+    if (!nLost) { for (const i of [2, 3]) v.applyEngineForce(-force, i); for (const i of [0, 1]) v.applyEngineForce(-force * .35, i); }
+    else { // a wheel down: the drive goes to whichever wheels are still on the ground (the truck sits on three, often lifting a fourth)
+      const on = v.wheelInfos.map((w, i) => !this.wheelLost[i] && w.suspensionForce > 0), n = on.filter(Boolean).length || 1;
+      v.wheelInfos.forEach((_, i) => v.applyEngineForce(on[i] ? -force * 2.7 * limp / n : 0, i));
+    }
     const maxSteer = .55 - Math.min(.3, Math.abs(sp) * .012);
     this.steer = (this.steer || 0) + (steer * maxSteer - (this.steer || 0)) * Math.min(1, dt * 8);
     v.setSteeringValue(this.steer, 0); v.setSteeringValue(this.steer, 1);
-    for (let i = 0; i < 4; i++) v.setBrake(brake ? 60 : (throttle === 0 ? 4 : 0), i);
+    // handbrake at speed is a drift: the back end lets go (rear grip drops, the fronts ease off a touch), steering
+    // swings the tail round, throttle powers you through it. Let go and the rear grips back up over a moment.
+    // At low speed it's still just a brake.
+    const drift = brake && Math.abs(sp) > 7 && !this.dead;
+    this.drifting = drift; this.rearGrip = drift ? .42 : Math.min(1, (this.rearGrip ?? 1) + dt * 1.6);
+    for (let i = 0; i < 4; i++) v.setBrake(drift ? (i >= 2 ? 1.5 : 0) : brake ? 60 : (throttle === 0 ? 4 : 0), i);
+    if (drift && Math.abs(steer) > .2) { const b = this.body, w = b.angularVelocity.y, want = steer * 1.7; if (Math.abs(w) < Math.abs(want) || w * want < 0) b.angularVelocity.y += (want - w) * Math.min(1, dt * 3); }
   }
   // ---------- boost ----------
   boostTick(want, dt) {
@@ -115,7 +124,7 @@ export class Truck {
       // the shove: straight out of the tailpipe, along the nose (up a ramp, or level in the air), fading out near top speed
       const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), sp = f.dot(b.velocity);
       const k = Math.max(0, Math.min(1, (N.topSpeed - sp) / 10)) * (this.wheelLost.some(Boolean) ? .8 : 1);
-      const F = b.mass * N.thrust * k * (this.engine || 1); b.applyForce(new CANNON.Vec3(f.x * F, f.y * F, f.z * F), b.position);
+      const F = b.mass * N.thrust * k * (this.engine || 1); b.applyForce(new CANNON.Vec3(f.x * F, f.y * F, f.z * F)); // through the centre: cannon's point is relative, and the world position here spun trucks round
     } else if ((this.nitroWait -= dt) <= 0 || java) this.nitro = Math.min(100, this.nitro + N.refill * (java ? 6 : 1) * dt);
   }
   get boostHot() { return this.time - this.boostedAt < .3; } // boosting now or a blink ago: rams land harder
@@ -362,7 +371,7 @@ export class Truck {
     const w = this.m.wheels[i], hub = this.parts.find(p => p.name === 'hub' + i);
     if (hub && hub.state !== 'gone') hub.state = 'gone';
     const wi = this.vehicle.wheelInfos[i];
-    wi.radius = .14; wi.suspensionRestLength = .06; wi.maxSuspensionTravel = .06; wi.frictionSlip = .7; // the corner drops onto the bare axle
+    wi.radius = .27; wi.suspensionRestLength = .1; wi.maxSuspensionTravel = .08; wi.frictionSlip = .7; // the corner drops onto the bare axle (high enough that the body itself doesn't plough the ground)
     const g = w.group, b = new CANNON.Body({ mass: 35, material: this.mats.debris, angularDamping: .1 });
     const q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), -Math.PI / 2);
     const wr = w.r || .47; b.addShape(new CANNON.Cylinder(wr, wr, .38, 14), new CANNON.Vec3(), q);
@@ -454,7 +463,16 @@ export class Truck {
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
     // and ice (set by the level each frame): about half the grip, so everything slides but still steers
     const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .45 : 1;
-    if (grip !== (this.lastGrip ?? 1)) { this.lastGrip = grip; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip; }); }
+    const rg = this.rearGrip ?? 1, gk = grip * 100 + rg;
+    if (gk !== (this.lastGrip ?? 101)) { this.lastGrip = gk; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip * (i >= 2 ? rg : .85 + .15 * Math.min(1, (rg - .42) / .58)); }); }
+    // drifts hold an angle instead of spinning out: past ~45 degrees of slide (65 off the handbrake) the yaw that would
+    // widen it is reined in, and while you slide your momentum bends toward the nose so a drift carries speed
+    if (!this.dead && this.contacts >= 3) { const hv = Math.hypot(vel.x, vel.z); if (hv > 5) {
+      const f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); let sl = Math.atan2(f.x, f.z) - Math.atan2(vel.x, vel.z); sl = Math.atan2(Math.sin(sl), Math.cos(sl)); // nose ahead of travel, + = left
+      const a = Math.abs(sl), lim = this.drifting ? .8 : 1.15, w = b.angularVelocity.y;
+      if (a > lim && a < 2.4 && w * sl > 0) b.angularVelocity.y = w * (1 - Math.min(.9, dt * (this.drifting ? 14 : 6)));
+      if (a > .25 && a < 1.6 && this.throttle > 0) { const turn = Math.sign(sl) * Math.min(a, dt * 1.3), c = Math.cos(turn), s = Math.sin(turn); const vx = vel.x * c + vel.z * s, vz = -vel.x * s + vel.z * c; vel.x = vx; vel.z = vz; }
+    } }
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
     // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
     if (!this.dead && this.contacts <= 1 && this.up().y > .7 && vel.length() < 1.2) {
@@ -483,7 +501,7 @@ export class Truck {
       b.angularVelocity.x += ax.x * k; b.angularVelocity.z += ax.z * k; b.angularVelocity.x *= 1 - 1.5 * dt; b.angularVelocity.z *= 1 - 1.5 * dt; } }
     // anti-roll bar: hard cornering leans you but doesn't roll you over. Leaves weapon hits alone (a big one is
     // meant to tip you) and ignores the first 8 degrees so banked ground and two-wheel lurches still read
-    if (!this.dead && !this.righting && this.contacts >= 1 && this.time - (this.lastKnockT ?? -9) > .9) {
+    if (!this.dead && !this.righting && this.contacts >= 1 && this.time - (this.lastKnockT ?? -9) > .9 && !this.wheelLost.some(Boolean)) { // a missing corner sits low: leave that lean be
       const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), rt = b.quaternion.vmult(new CANNON.Vec3(1, 0, 0));
       const roll = Math.asin(Math.max(-1, Math.min(1, rt.y))), ex = Math.sign(roll) * Math.max(0, Math.abs(roll) - .14);
       if (ex && Math.abs(roll) < 1.1) { const w = b.angularVelocity.dot(fw), outw = w * Math.sign(roll) > 0 ? 1 : 0, dw = -(ex * 22 + w * (1 + 5 * outw)) * dt; // +w about the nose raises the right side
@@ -551,8 +569,8 @@ export class Truck {
       if (this.contacts < 2 || this.up().y < .5) return; // airborne or on its side: nothing to drag on
       // the bare axle digs in: drag at that corner (slower, and it pulls the truck toward that side)
       const lv = this.body.getVelocityAtWorldPoint(new CANNON.Vec3(at.x, at.y, at.z), new CANNON.Vec3());
-      const k = this.m.physics.mass * 1.3, c = this.body.position; // most of it slows the truck, some of it tugs at the corner (steerable)
-      this.body.applyForce(new CANNON.Vec3(-lv.x * k * .25, 0, -lv.z * k * .25), new CANNON.Vec3(at.x, at.y, at.z)); this.body.applyForce(new CANNON.Vec3(-lv.x * k * .75, 0, -lv.z * k * .75), c);
+      const k = this.m.physics.mass * .35, c = this.body.position; // most of it slows the truck, some of it tugs at the corner (steerable)
+      this.body.applyForce(new CANNON.Vec3(-lv.x * k * .25, 0, -lv.z * k * .25), new CANNON.Vec3(at.x - c.x, at.y - c.y, at.z - c.z)); this.body.applyForce(new CANNON.Vec3(-lv.x * k * .75, 0, -lv.z * k * .75)); // cannon's point is relative to the centre
       if (sp > 1.5) {
         if (Math.random() < dt * (20 + sp * 6)) this.fx.sparks(at.clone().setY(at.y - .1), 3 + (sp > 8 ? 3 : 0), vel.clone().normalize().negate().add(new THREE.Vector3(0, .6, 0)));
         if ((this.scrapeT = (this.scrapeT || 0) - dt) <= 0) { this.scrapeT = .22 + Math.random() * .15; sfx.scrape(at); }
