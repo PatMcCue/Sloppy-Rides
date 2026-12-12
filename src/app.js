@@ -453,8 +453,8 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 // ---------- title ----------
 $('tStart').onclick = () => { st.tour = null; st.two = false; st.p1 = null; go('levels'); };
 $('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('levels'); };
-// ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
-const TOUR = [0, 1, 2, 4, 5, 3, 10, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, frozen lake, the Tater Dome, then the desert for the final
+// ---------- tournament: one driver, every lot in a row, the newspaper ending at the end ----------
+const TOUR = [0, 1, 2, 4, 5, 3, 10, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, summer camp, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
 // win any Tournament and the Health Inspector joins the roster
@@ -495,7 +495,7 @@ function applySettings() {
 function go(id) {
   sfx.click(); show_(id);
   const who = st.two ? (st.p1 ? 'Player 2 · ' : 'Player 1 · ') : '';
-  $('dStep').textContent = who + (st.tour ? 'Tournament · eight lots, one driver, no take-backs' : 'Step 2 of 3 · every driver brings their own truck');
+  $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
   $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') pickDriver(st.driver, true); if (id === 'loadout') buildLoadoutScreen(); }
 
 // ---------- level select ----------
@@ -807,7 +807,7 @@ function results() {
     $('rAgain').textContent = 'On to the next lot'; $('rMenu').textContent = 'Quit the tournament';
     rAction = { again: () => { T.round++; st.level = TOUR[T.round]; startMatch(); }, menu: () => quit('title') };
   } else {
-    saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = 'Eight lots. Nobody left to fight. Read all about it.' + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
+    saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
   $('results').classList.toggle('won', !!end);

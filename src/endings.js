@@ -85,7 +85,7 @@ export const ENDINGS = {
     head: 'INSPECTOR PASSES HIMSELF',
     deck: 'Grimsby wins the tournament he spent 31 years trying to shut down; grades it "B, provisionally"',
     body: [
-      'Harold Grimsby, retired County Health Inspector, wrecked eight lots of food trucks and then, standing on the hood of his own van, issued every one of them a permit.',
+      'Harold Grimsby, retired County Health Inspector, wrecked eleven lots of food trucks and then, standing on the hood of his own van, issued every one of them a permit.',
       '"The trucks were clean. Mostly," Grimsby said, clipboard in hand. "The parking lots were a disgrace." He has filed 1,140 citations against the parking lots.',
       'Asked whether he had finally eaten at a food truck, Grimsby said "one taco, for scientific purposes," and then asked the reporter to leave. El Jefe has framed the receipt.',
     ],
