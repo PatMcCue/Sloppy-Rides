@@ -121,7 +121,7 @@ export class Cone extends THREE.ConeGeometry {
 // with a slight lean and lumps, shaded darker underneath and inside (vertex colour) so it reads as needles in depth.
 // Same footprint as ConeGeometry(r, h) centred the same way, so it swaps straight in.
 let _seed = 1;
-export function pineTier(r, h, seed = _seed++) {
+export function pineTier(r, h, seed = _seed++, o = {}) {
   let s = (seed * 9301 + 49297) % 233280; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const tips = Math.round((9 + rnd() * 4) * Math.max(.6, shapeQ.sides)), seg = tips * 2, rows = shapeQ.segs ? 4 : 2;
   const g = new THREE.ConeGeometry(r, h, seg, rows, false);
@@ -140,5 +140,9 @@ export function pineTier(r, h, seed = _seed++) {
     col[i * 3] = light * .95; col[i * 3 + 1] = light; col[i * 3 + 2] = light * .9;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  return g;
+  // needle tufts bristling off the boughs, hanging down at the skirt (o.needles: 1 = full, 0 = bare, for far forests)
+  const nd = o.needles ?? 1; if (!nd || !needleHook) return g;
+  return needleHook(g, { kind: 'needle', count: Math.round(r * h * 18 * nd), size: Math.min(.6, .22 + r * .1), up: .2, droop: .7, tint: [.95, 1.85], seed }); // tufts sun-bleached lighter than the shaded tier
 }
+// foliage.js plugs itself in here (it imports shape.js, so shape.js can't import it)
+let needleHook = null; export const setNeedleHook = f => { needleHook = f; };

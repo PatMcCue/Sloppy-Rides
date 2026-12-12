@@ -3,6 +3,7 @@
 // (cafeteria roof, then the main roof by the loading ramps), a courtyard, the student lot, and the auto shop.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
+import { crownGeo } from '../foliage.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -356,7 +357,7 @@ export const school = {
     // courtyard between the wings
     mascot(g, 52, -24, Math.PI * .1); flagpole(g, 58, -14);
     for (const [x, z, y] of [[46, -28, .3], [46, -20, -.2], [48, -16, 1.2]]) picnicTable(g, x, z, y);
-    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon('#2f5a26')); tr.position.set(x, 3, z); tr.castShadow = true; g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
+    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(crownGeo(1.6, '#3a6a2c', x), toon('#fff', { vc: true })); tr.position.set(x, 3, z); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
     bikeRack(g, 40, -14, 0); P.vendingMachine(g, 43, -36, 0); P.trashCan(g, 50, -34); P.trashCan(g, 61, -20);
     // kitchen yard behind the cafeteria: dumpsters, used fry oil, propane cage, tot pallets
     dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');

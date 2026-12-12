@@ -7,6 +7,7 @@
 // runs straight in from the south gate under a row of lamps.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone, shapeQ, setShapeQuality } from '../shape.js';
+import { withLeaves } from '../foliage.js';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, chrome, paint, addOutline } from '../kit.js';
@@ -263,7 +264,8 @@ function canopyGeo(s, base) {
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.deleteAttribute('normal'); geo.deleteAttribute('uv'); parts.push(geo);
   }
-  const m = mergeVertices(mergeGeometries(parts), .001); m.computeVertexNormals(); return m;
+  const m = mergeVertices(mergeGeometries(parts), .001); m.computeVertexNormals();
+  return withLeaves(m, { count: Math.round(700 * s), size: .3 * s, up: .6, seed: Math.floor(rnd(0, 1e4)) });
 }
 function tree(g, x, z, s = 1) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = rnd(0, 6.3);
@@ -285,7 +287,7 @@ function bushGeos() {
       const p = geo.attributes.position, col = []; for (let k = 0; k < p.count; k++) { const cc = base.clone().multiplyScalar((.65 + .5 * Math.min(1, p.getY(k) / 1.2)) * rnd(.9, 1.1)); col.push(cc.r, cc.g, cc.b); }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); parts.push(geo);
     }
-    const m = mergeGeometries(parts); m.computeVertexNormals(); return m;
+    const m = mergeGeometries(parts); m.computeVertexNormals(); return withLeaves(m, { count: 260, size: .17, up: .45, seed: v + 3 });
   });
 }
 function plantBushes(g, spots) {

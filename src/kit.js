@@ -49,7 +49,7 @@ function outlineMaterial(w) {
   return (outlineMats[k] = m);
 }
 export function addOutline(mesh, w = .025) {
-  const g = mesh.geometry; if (!g.attributes.outlineNormal) {
+  const g = mesh.geometry.userData.outlineGeo || mesh.geometry; if (!g.attributes.outlineNormal) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const pos = g.attributes.position, nor = g.attributes.normal, sum = new Map(), key = i => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
     for (let i = 0; i < pos.count; i++) { const k = key(i), v = sum.get(k) || [0, 0, 0]; v[0] += nor.getX(i); v[1] += nor.getY(i); v[2] += nor.getZ(i); sum.set(k, v); }

@@ -96,10 +96,10 @@ function snowmobile(g, x, z, yaw, col) {
   grp.traverse(o => o.isMesh && (o.castShadow = true));
   return topple(g, grp, .45, .5, 1.1, { name: 'Snowmobile', points: 120, release: { mass: 180 } });
 }
-function pine(g, x, z, s) {
+function pine(g, x, z, s, nd = 1) { // nd: needle density (the far shore ring gets a light dusting)
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const green = toon('#1e4a32', { vc: true }), snow = toon('#f0f4fa', { vc: true });
   grp.add(PO(new THREE.Mesh(new Cyl(.2 * s, .3 * s, 2 * s, 6), toon('#4a3020')), 0, s, 0));
-  for (let k = 0; k < 3; k++) { grp.add(PO(new THREE.Mesh(pineTier((2 - k * .5) * s, 2.4 * s), green), 0, (2.2 + k * 1.5) * s, 0)); grp.add(PO(new THREE.Mesh(pineTier((1.4 - k * .4) * s, 1 * s), snow), 0, (2.9 + k * 1.5) * s, 0)); }
+  for (let k = 0; k < 3; k++) { grp.add(PO(new THREE.Mesh(pineTier((2 - k * .5) * s, 2.4 * s, undefined, { needles: nd }), green), 0, (2.2 + k * 1.5) * s, 0)); grp.add(PO(new THREE.Mesh(pineTier((1.4 - k * .4) * s, 1 * s, undefined, { needles: 0 }), snow), 0, (2.9 + k * 1.5) * s, 0)); }
   grp.traverse(o => o.isMesh && (o.castShadow = true)); return grp;
 }
 
@@ -237,7 +237,7 @@ export const lake = {
         sm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, sm, .7, 1.5, .7, { name: 'Snowman', points: 75, release: { mass: 30 }, onRelease() { for (let i = 0; i < 20; i++) g.fx.emit('dust', sm.position.clone().setY(1.5), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: .5, grow: 2, life: 1.2, tint: '#ffffff' }); } }); }
     }
     // ---------- pines all round; snow falling ----------
-    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; g.add(pine(g, x, z, rnd(1.2, 2.4))); }
+    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); }
     for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const p = pine(g, x, z, rnd(.9, 1.4)); g.add(p); }
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];

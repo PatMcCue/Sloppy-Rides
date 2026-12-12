@@ -36,6 +36,7 @@ import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { initModels } from './models.js';
+import './foliage.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
