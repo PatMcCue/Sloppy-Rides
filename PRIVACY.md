@@ -1,0 +1,20 @@
+# Sloppy Rides: privacy note
+
+*For the itch.io page (paste under "Privacy" or at the end of the description).*
+
+**Anonymous play stats.** To make the game better, Sloppy Rides counts a few things about how it gets played:
+which lots and trucks people pick, how long matches last, whether they're won, lost or quit, which screen people
+stop at, the graphics setting, whether you're on a controller or the keyboard, rough frame rate, and your
+operating system and browser family (e.g. "macOS, Chrome").
+
+**What it doesn't collect.** No names, emails or accounts. No cookies, no ads, no tracking across other sites.
+IP addresses aren't stored and aren't used to look up where you are. No fingerprinting.
+
+**The one thing it keeps on your device:** a random number saved in your browser, so we can tell "one person played
+ten matches" from "ten people played one". It isn't tied to you or your itch.io account.
+
+**Turning it off.** Open *Controls* (or pause during a match) and switch **Share stats** off. Nothing more is sent,
+and the random number is deleted. If your browser sends Do Not Track or Global Privacy Control, stats start off.
+
+The numbers go to [PostHog](https://posthog.com), an analytics service, and are only used to improve the game.
+Questions: leave a comment on this page.

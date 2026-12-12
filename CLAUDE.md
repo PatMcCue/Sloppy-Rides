@@ -23,7 +23,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
   with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
-- Test hooks on `window.__fh`: `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
+- Menus: title (Single player / Multiplayer) → `mode` (Quick match / Tournament) → `battle` (Battle Settings chalkboard,
+  `src/battle.js`, saved in localStorage `fryhard.battle`) → levels → drivers → loadout. `matchRules()` turns the
+  settings into `game.rules` (timeLimit, fragLimit, lives, win, weapons, tod, storm). Split screen is 1-4 players:
+  `st.players`, `game.players`, `input.ps[k]`, `cams/comps[k]`, HUD boxes `hud2..hud4` (3-4 players = quarters).
+- Weather/time of day: `src/weather.js` `applyAtmosphere()` after the level builds. Storm = `game.storm` (rain fields per
+  camera, lightning strikes via `blastAt`, gusts push trucks); wet ground is the shared `wetK`/`wetSky` uniform in
+  detail.js (ground grain + surface wear shaders). Night gives rivals fake headlight beams. `NATIVE_TOD` lists each lot's own look.
+- Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
@@ -47,6 +54,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
+  preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
+  webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
+  visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end.
+  `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.

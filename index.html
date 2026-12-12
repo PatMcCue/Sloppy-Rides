@@ -191,7 +191,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud.split>.timer{top:8px;bottom:auto;font-size:14px;z-index:1}#hud.split .rivals{top:42px;right:auto;left:calc(50% - 80px);width:160px;opacity:.9;z-index:1}#hud.split>.feed{top:auto;bottom:150px;width:min(400px,38vw)}#hud.split .feed div{font-size:13px}
 #hud.split>.big,#hud.split>.buff{left:25%}#hud .p2 .big,#hud .p2 .buff{left:50%}#hud.split .big{font-size:clamp(26px,3.4vw,52px)}#hud.split .scr{font-size:17px}
 /* 3 and 4 players: quarters. Player 1's HUD keeps to the top left; the others sit in their own boxes */
-#hud.quad .p2{left:50%;top:0;right:0;bottom:50%}#hud.quad .p3{left:0;top:50%;right:50%;bottom:0}#hud.quad .p4{left:50%;top:50%;right:0;bottom:0}#hud.trio .p4{display:none!important}
+#hud.quad .p2{left:50%;top:0;right:0;bottom:50%}#hud.quad .p3{left:0;top:50%;right:50%;bottom:0}#hud.quad .p4{left:50%;top:50%;right:0;bottom:0}#hud.trio .p4,#hud:not(.quad) .p3,#hud:not(.quad) .p4{display:none!important}
 #hud.quad::after{content:'';position:absolute;left:0;right:0;top:calc(50% - 2px);height:4px;background:#000;box-shadow:0 0 0 1px #f6ecd633;z-index:0}
 #hud.quad .hp{width:min(230px,21vw);padding:5px 8px 6px}#hud.quad .hp .face{width:36px;height:45px}#hud.quad .hp{padding-left:40px!important}
 #hud.quad .p2 .hp,#hud.quad .p2 .rhint,#hud.quad .p2 .report{left:12px;right:auto}#hud.quad .rhint{top:auto;bottom:6px;left:auto!important;right:12px!important;font-size:10px}
@@ -323,8 +323,9 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
   <h2>Controls</h2><p id="ctlPad" style="margin:0 0 4px"></p><p id="stickRead" style="margin:0 0 8px;font-size:12px;opacity:.75"></p><dl class="ctl" id="ctlLive"></dl>
   <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch Pro controllers over USB or Bluetooth.</p>
   <p style="margin:6px 0 0;font-size:13px"><b>Switch 2 Pro Controller:</b> plug it in with a USB-C cable and click <i>Connect Switch 2 Pro</i> in Chrome or Edge (it may ask twice, once to wake it and once to read its buttons). Bluetooth isn't supported by browsers yet. <b id="sw2Status" style="color:var(--ketchup)"></b></p>
-  <p style="margin:6px 0 0;font-size:13px"><b>2 players:</b> with two controllers, each player gets one. With one controller, player 1 takes the keyboard and player 2 the controller. With none, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
+  <p style="margin:6px 0 0;font-size:13px"><b>Multiplayer (2 to 4):</b> with a controller each, everyone gets one. One controller short, player 1 takes the keyboard. With two players and no controllers, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
   <div class="btns sets"></div>
+  <p style="margin:4px 0 0;font-size:12px;opacity:.8"><b>Anonymous stats:</b> to make the game better we count things like which lots and trucks get played, how long matches last and how smooth they run. No names, no cookies, no IP addresses: just a random number for this copy of the game, so repeat plays can be counted. Switch <i>Share stats</i> off and nothing is sent.</p>
   <div class="btns"><button data-nav id="cSw2">Connect Switch 2 Pro</button><button data-nav id="cBack">Back</button></div>
 </div></section>
 
