@@ -237,6 +237,44 @@ export class Loadout {
     };
     g.shots.push({ m, by: me, v, life: 2.5, grav, spin: 0, quiet: true, onHit: at => land(at), onEnd: at => land(at) });
   }
+  zeusBolt() { // Greekish: calls down the thunder. Three bolts walk onto the nearest rival; whatever's struck sizzles and jams
+    const g = this.game, me = this.truck, f = this.fwd();
+    let tgt = null, best = 1e9;
+    for (const t of g.trucks) { if (t === me || t.dead || t.ghost > 0) continue; const d = t.center().sub(me.center()), dist = d.length(); const score = dist * (d.normalize().dot(f) > .3 ? 1 : 1.8); if (dist < 55 && score < best) { best = score; tgt = t; } }
+    const glow = this.boltGlow || (this.boltGlow = glowM('#cfe6ff')), core = this.boltCore || (this.boltCore = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 6) }));
+    const strike = k => {
+      if (me.dead) return;
+      const base = tgt && !tgt.dead ? tgt.center().add(V().copy(tgt.body.velocity).multiplyScalar(.12)) : me.center().addScaledVector(f, 18 + k * 5);
+      const at = k ? base.add(V(rnd(-2.5, 2.5), 0, rnd(-2.5, 2.5))) : base; at.y = Math.max(g.heightAt(at.x, at.z), at.y - 1.2);
+      // a jagged bolt out of a clear sky, with a couple of forks
+      const bolt = new THREE.Group(), seg = (a, b, r) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 5, 1, true), r > .09 ? glow : core); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); bolt.add(m); };
+      let p = at.clone().add(V(rnd(-4, 4), 36, rnd(-4, 4)));
+      for (let i = 0; i < 9; i++) { const u = (i + 1) / 9, q = p.clone().lerp(at, 1 / (9 - i)).add(i < 8 ? V(rnd(-1.6, 1.6), 0, rnd(-1.6, 1.6)) : V()); seg(p, q, .16); seg(p, q, .06);
+        if (i === 3 || i === 6) { const fk = q.clone().add(V(rnd(-5, 5), -rnd(3, 6), rnd(-5, 5))); seg(q, fk, .07); } p = q; if (u >= 1) break; }
+      g.S.add(bolt); g.after(.09, () => { bolt.visible = false; }); g.after(.14, () => { bolt.visible = true; }); g.after(.26, () => { g.S.remove(bolt); bolt.traverse(o => o.geometry?.dispose()); });
+      sfx.thunder(at); g.fx.shake = Math.max(g.fx.shake, .3);
+      for (let i = 0; i < 22; i++) g.fx.emit('spark', at.clone().add(V(0, .3, 0)), { vel: V(rnd(-9, 9), rnd(2, 8), rnd(-9, 9)), size: .4, life: .5, tint: '#bfe0ff' });
+      for (let i = 0; i < 6; i++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), size: 1, grow: 2.5, life: 1.4, shade: .25 });
+      g.blastAt(at, .55, null, me, me);
+      for (const t of g.trucks) { if (t === me || t.dead) continue; const d = t.center().distanceTo(at); if (d < 4.2) { t.hit(at, V(0, -1, 0), 22 * (1 - d / 8.4), .5, 'blast', me); t.jammed = Math.max(t.jammed || 0, g.time + 1.6); if (k === 0) g.say(t.isPlayer ? 'Struck by lightning. Your weapons are fried.' : `${t.name} got Zeus Fried`); } }
+      for (const br of g.hittables(me)) { if (br.isTruck) continue; const c = br.center(), d = c.distanceTo(at); if (d < 3 + br.size) { br.hit(c, V(0, -1, 0), 40, .5, 'blast', me); if (br.burn && !br.burning) br.ignite(); } }
+    };
+    for (let k = 0; k < 3; k++) g.after(.08 + k * .32, () => strike(k));
+  }
+  plantainStorm() { // Habana 406: two fans of razor-crisp plantain chips, flung like throwing stars
+    const g = this.game, me = this.truck, chipGeo = this.chipGeo || (this.chipGeo = new Cyl(.36, .36, .05, 14)), chipMat = [toon('#f2c83a'), toon('#e8b02a'), toon('#ffd860')];
+    const volley = (k) => {
+      if (me.dead) return; const f = this.fwd().setY(.02).normalize(), from = this.nose(2.8, 1.1);
+      for (let i = 0; i < 9; i++) {
+        const a = (i - 4) * .075 + (k ? .037 : 0), dir = f.clone().applyAxisAngle(V(0, 1, 0), a);
+        const m = new THREE.Mesh(chipGeo, chipMat[i % 3]); m.position.copy(from).addScaledVector(dir, .3); m.rotation.set(rnd(-.4, .4), 0, rnd(-.3, .3)); g.S.add(m);
+        const s = { m, by: me, v: dir.multiplyScalar(rnd(40, 46)).add(V().copy(me.body.velocity).multiplyScalar(.5)), life: 1.1, dmg: 18, push: 140, quiet: true, tick: dt => { m.rotation.y += dt * 30; } };
+        g.shots.push(s);
+      }
+      sfx.whoosh(); sfx.launch(from);
+    };
+    volley(0); g.after(.28, () => volley(1));
+  }
   citation() { // the Inspector's stamp: lobbed at whoever's ahead, lands face-down, and whatever's under it is CLOSED
     const g = this.game, me = this.truck, from = me.m.root.localToWorld(V(0, 2.4, 1.5));
     let tgt = null, best = 1e9; const f = this.fwd();

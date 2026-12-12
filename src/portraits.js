@@ -19,6 +19,17 @@ export function drawPortrait(x, id, W, H) {
   for (let y = 30, n = 7; y < 300; y += 38, n--) { x.beginPath(); x.moveTo(0, y); x.lineTo(240, y); x.stroke(); x.fillText(`${n}'`, 6, y - 4); }
   const fl = x.createRadialGradient(150, 90, 10, 150, 90, 170); fl.addColorStop(0, '#ffffff38'); fl.addColorStop(1, '#ffffff00'); x.fillStyle = fl; x.fillRect(0, 0, 240, 300);
   P.back?.(x);
+  if (P.pair) { // two people on one permit: the partner a step behind and to the side, then the operator
+    x.save(); x.translate(56, 42); x.scale(.86, .86); person(x, P.pair); x.restore();
+    x.save(); x.translate(-40, 4); person(x, P); x.restore();
+  } else person(x, P);
+  // a little grain and a stapled corner, so it reads as a photo on paper
+  for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? '#ffffff0c' : '#0000000e'; x.fillRect(Math.random() * 240, Math.random() * 300, 2, 2); }
+  x.fillStyle = '#c9ccd2'; x.strokeStyle = INK; x.lineWidth = 2; x.beginPath(); x.rect(14, 10, 28, 6); x.fill(); x.stroke();
+  x.restore();
+}
+
+function person(x, P) {
   // shoulders and clothes
   body(x, P);
   // neck and head
@@ -33,10 +44,6 @@ export function drawPortrait(x, id, W, H) {
   mouth(x, P);
   P.hair?.(x);
   P.top?.(x);
-  // a little grain and a stapled corner, so it reads as a photo on paper
-  for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? '#ffffff0c' : '#0000000e'; x.fillRect(Math.random() * 240, Math.random() * 300, 2, 2); }
-  x.fillStyle = '#c9ccd2'; x.strokeStyle = INK; x.lineWidth = 2; x.beginPath(); x.rect(14, 10, 28, 6); x.fill(); x.stroke();
-  x.restore();
 }
 
 // ---------- the kit ----------
@@ -244,6 +251,59 @@ const PEOPLE = {
     glasses: (x, cx, y, sp) => { for (const s of [-1, 1]) { x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(cx + s * sp - 16, y - 11, 32, 22); x.fillStyle = '#ffffff30'; x.fillRect(cx + s * sp - 13, y - 9, 10, 6); } line(x, [cx - 6, y - 4, cx + 6, y - 4], 5); },
     clothes: x => { shape(x, '#3a4a6a', () => { x.moveTo(114, 236); x.lineTo(126, 236); x.lineTo(130, 290); x.lineTo(120, 300); x.lineTo(110, 290); }, 3); line(x, [100, 228, 120, 240, 140, 228], 3);
       shape(x, '#b08a5a', () => { x.rect(150, 246, 52, 60); }, 3); x.fillStyle = '#ddd'; x.fillRect(166, 242, 20, 8); x.fillStyle = '#fff'; x.fillRect(156, 256, 40, 44); x.fillStyle = '#c4161c'; x.font = '400 26px Bungee,sans-serif'; x.fillText('C', 164, 290); },
+  },
+};
+PEOPLE.greekish = { // a wheat farmer's kid turned god of garlic sauce; the beard came first
+  bg: '#a8b4c0', skin: '#eab89c', shirt: '#1c1a20', build: 1.3, head: { w: 54, h: 60, jaw: 1 }, blush: '#e0786a55',
+  eyes: { style: 'squint', lift: 3, brow: .12, browT: 7, browY: 19, browCol: '#8a8278', sp: 22 }, nose: { style: 'big' }, mouth: { style: 'grin', w: 13, dy: 2 },
+  face: x => { // the beard: big, grey, salt-and-pepper, comes down to the collar
+    shape(x, '#bdb8b0', () => { x.moveTo(66, 146); x.quadraticCurveTo(64, 206, 92, 230); x.quadraticCurveTo(120, 256, 148, 230); x.quadraticCurveTo(176, 206, 174, 146); x.quadraticCurveTo(166, 172, 146, 174); x.quadraticCurveTo(134, 166, 120, 168); x.quadraticCurveTo(106, 166, 94, 174); x.quadraticCurveTo(74, 172, 66, 146); });
+    for (let i = 0; i < 26; i++) { const a = 84 + (i * 37) % 72, b = 184 + (i * 23) % 36; line(x, [a, b, a + 2, b + 9], 2, i % 3 ? '#8a847c' : '#f4f0ea'); }
+    shape(x, '#a8a29a', () => { x.moveTo(120, 170); x.bezierCurveTo(104, 164, 90, 170, 88, 184); x.bezierCurveTo(100, 178, 110, 180, 120, 178); x.bezierCurveTo(130, 180, 140, 178, 152, 184); x.bezierCurveTo(150, 170, 136, 164, 120, 170); }, 3);
+    shape(x, '#5a1820', () => { x.moveTo(108, 190); x.quadraticCurveTo(120, 202, 132, 190); x.quadraticCurveTo(120, 194, 108, 190); }, 3); // the grin, peeking out of the beard
+  },
+  glasses: (x, cx, y, sp) => { for (const s of [-1, 1]) { ell(x, cx + s * sp, y, 17, 13, '#6a9ad866', 4.5); ell(x, cx + s * sp - 6, y - 4, 4, 2.5, '#ffffff88', 0); } line(x, [cx - 5, y - 2, cx + 5, y - 2], 4); line(x, [cx - sp - 17, y - 2, cx - 52, y - 4], 4); line(x, [cx + sp + 17, y - 2, cx + 52, y - 4], 4); },
+  top: x => { // the brown hat, short brim, worn every day since Detroit
+    shape(x, '#6a4428', () => { x.moveTo(50, 110); x.quadraticCurveTo(120, 94, 190, 110); x.quadraticCurveTo(198, 122, 180, 122); x.quadraticCurveTo(120, 110, 60, 122); x.quadraticCurveTo(42, 122, 50, 110); });
+    shape(x, '#7a5232', () => { x.moveTo(72, 108); x.quadraticCurveTo(68, 58, 100, 56); x.quadraticCurveTo(120, 66, 140, 56); x.quadraticCurveTo(172, 58, 168, 108); });
+    x.fillStyle = '#3a2416'; x.fillRect(72, 94, 96, 11); x.fillStyle = '#ffc81e'; x.beginPath(); x.moveTo(152, 92); x.lineTo(146, 100); x.lineTo(150, 100); x.lineTo(147, 108); x.lineTo(155, 98); x.lineTo(151, 98); x.closePath(); x.fill();
+  },
+  clothes: x => { // black tee, a watch, a little purple-and-yellow thunderbolt over the heart
+    shape(x, '#2a2630', () => { x.moveTo(100, 226); x.quadraticCurveTo(120, 240, 140, 226); x.quadraticCurveTo(120, 248, 100, 226); }, 3);
+    x.save(); x.translate(158, 262); x.fillStyle = '#ffc81e'; x.strokeStyle = '#55288a'; x.lineWidth = 3; x.beginPath(); x.moveTo(4, -16); x.lineTo(-8, 2); x.lineTo(0, 2); x.lineTo(-5, 18); x.lineTo(9, -3); x.lineTo(1, -3); x.lineTo(7, -16); x.closePath(); x.stroke(); x.fill(); x.restore();
+    x.fillStyle = '#ffc81e'; x.font = '400 10px Bungee,sans-serif'; x.textAlign = 'center'; x.fillText('-ISH', 158, 292); x.textAlign = 'left';
+  },
+};
+PEOPLE.habana = { // he drives; he has been told which way to turn since 1998
+  bg: '#a4b4c4', skin: '#5a3624', shirt: '#1a1a1e', build: 1.15, head: { w: 50, h: 60, jaw: .92 },
+  eyes: { style: 'squint', lift: 4, brow: .14, browT: 6, browY: 18 }, nose: { style: 'big' }, mouth: { style: 'grin', w: 22, dy: 2 },
+  hairBack: x => { // long braided locs over both shoulders
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const bx = 120 + s * (40 + k * 9); for (let j = 0; j < 9; j++) ell(x, bx + s * j * 1.5, 140 + j * 14, 6, 8, j % 2 ? '#2a1c16' : '#1a1210', 2); }
+  },
+  face: x => { shape(x, '#1a1210', () => { x.moveTo(98, 196); x.quadraticCurveTo(120, 214, 142, 196); x.quadraticCurveTo(120, 204, 98, 196); }, 2); },
+  top: x => { // a flat-brimmed black hat, the one in every photo from the window
+    shape(x, '#141216', () => { x.moveTo(48, 112); x.quadraticCurveTo(120, 96, 192, 112); x.quadraticCurveTo(200, 126, 180, 124); x.quadraticCurveTo(120, 112, 60, 124); x.quadraticCurveTo(40, 126, 48, 112); });
+    shape(x, '#1c1a1e', () => { x.moveTo(72, 110); x.quadraticCurveTo(70, 60, 100, 58); x.quadraticCurveTo(120, 68, 140, 58); x.quadraticCurveTo(170, 60, 168, 110); });
+    x.fillStyle = '#c8202a'; x.fillRect(72, 96, 96, 9); x.fillStyle = '#e8b84a'; x.fillRect(150, 96, 6, 9);
+  },
+  clothes: x => { // black work jacket, the yellow zipper pulls, a red apron string
+    line(x, [120, 232, 120, 300], 4); for (const yy of [250, 270]) { x.fillStyle = '#ffd23a'; x.fillRect(110, yy, 5, 12); x.fillRect(126, yy, 5, 12); }
+    line(x, [60, 252, 112, 238], 4, '#c8202a');
+  },
+  pair: { // she navigates; she has been right about the turn since 1998
+    skin: '#7a4a2c', shirt: '#d8822a', head: { w: 46, h: 58, jaw: .8 }, blush: '#d8604a44',
+    eyes: { style: 'squint', lift: 4, brow: .16, browT: 5, browY: 18 }, nose: {}, mouth: { style: 'grin', w: 20 },
+    earrings: (x, l, r, y) => { for (const ex of [l, r]) ell(x, ex, y + 10, 9, 11, null, 3); x.strokeStyle = '#e8b84a'; x.lineWidth = 2; for (const ex of [l, r]) { x.beginPath(); x.ellipse(ex, y + 10, 9, 11, 0, 0, 7); x.stroke(); } },
+    top: x => { // a headwrap in rust, gold and teal, knotted high
+      shape(x, '#a8542a', () => { x.moveTo(70, 126); x.quadraticCurveTo(62, 66, 120, 62); x.quadraticCurveTo(178, 66, 170, 126); x.quadraticCurveTo(150, 100, 120, 100); x.quadraticCurveTo(90, 100, 70, 126); });
+      for (const [a, b, c] of [[86, 92, '#e8b84a'], [108, 78, '#2a8a8a'], [134, 80, '#e8b84a'], [154, 96, '#2a8a8a'], [120, 92, '#f4e2c0'], [98, 104, '#2a8a8a']]) ell(x, a, b, 6, 4, c, 1.5, a * .1);
+      for (const [a, b, r] of [[108, 52, 15], [132, 50, 16], [120, 40, 13]]) ell(x, a, b, r, r * .8, '#b8622e', 3);
+      for (const [a, b] of [[104, 50], [128, 46], [122, 36]]) ell(x, a, b, 4, 3, '#e8b84a', 1.5);
+    },
+    clothes: x => { // the caramel puffer jacket, quilted
+      for (const yy of [248, 268, 288]) curve(x, 40, yy, 120, yy + 8, 200, yy, 3, '#9a5a1a');
+      line(x, [120, 232, 120, 300], 3); shape(x, '#2a2026', () => { x.moveTo(104, 224); x.lineTo(120, 244); x.lineTo(136, 224); }, 2.5);
+    },
   },
 };
 export const HAS_PORTRAIT = id => !!PEOPLE[id];

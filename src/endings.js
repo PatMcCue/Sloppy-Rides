@@ -90,6 +90,24 @@ export const ENDINGS = {
       'Asked whether he had finally eaten at a food truck, Grimsby said "one taco, for scientific purposes," and then asked the reporter to leave. El Jefe has framed the receipt.',
     ],
   },
+  greekish: {
+    head: 'THUNDER ON MAIN STREET',
+    deck: 'Greekish wins it; meteorologists "cannot explain the weather"',
+    body: [
+      'Dale Vandersloot took the trophy, put it on the roof next to the gyro and asked if there was a category for best sauce. There was not. He has written to the county about it.',
+      'Witnesses report three lightning strikes, a smell of garlic that lingered for a week and a very large man in a brown hat shouting "OPA" at the sky.',
+      'Asked if he was actually Greek, Vandersloot said "ish," handed the reporter a gyro and drove off into a thunderstorm that was not on any forecast.',
+    ],
+  },
+  habana: {
+    head: 'LIGHTHOUSE COUPLE TAKE CROWN',
+    deck: 'Ferrers win, then argue about which way the podium is',
+    body: [
+      'Rafa and Yoli Ferrer accepted the trophy together, after a short disagreement about which of them was holding it and a longer one about which way to the parking lot.',
+      'They fed both semi-finalists, three firefighters and the referee before the confetti landed. Nobody remembers paying.',
+      'The county has quietly added their lighthouse to the state register of navigational aids. Nobody knows what it warns ships about. Montana has no ships. "It works," says Yoli. "Nobody has hit it yet."',
+    ],
+  },
   brunch: {
     head: 'A LOVELY SERVICE',
     deck: 'Graves wins, invites the losers to brunch',
