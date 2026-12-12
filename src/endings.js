@@ -100,12 +100,12 @@ export const ENDINGS = {
     ],
   },
   habana: {
-    head: 'LIGHTHOUSE COUPLE TAKE CROWN',
+    head: 'DOMINO COUPLE TAKE CROWN',
     deck: 'Ferrers win, then argue about which way the podium is',
     body: [
       'Rafa and Yoli Ferrer accepted the trophy together, after a short disagreement about which of them was holding it and a longer one about which way to the parking lot.',
       'They fed both semi-finalists, three firefighters and the referee before the confetti landed. Nobody remembers paying.',
-      'The county has quietly added their lighthouse to the state register of navigational aids. Nobody knows what it warns ships about. Montana has no ships. "It works," says Yoli. "Nobody has hit it yet."',
+      'The trophy now rides on the dashboard next to the dominoes. Yoli says winning was her idea. Rafa says it was his. The trophy has not been asked.',
     ],
   },
   brunch: {

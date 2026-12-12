@@ -303,6 +303,7 @@ export const sfx = {
   impact(mat = 'metal', s = 1, at) {
     if (!ok() || busy('imp-' + mat, .04)) return; const v = Math.min(1.3, Math.max(.2, s));
     if (mat === 'metal') return sfx.metalHit(v * .8, at, { against: 'metal', key: 'mh-prop' }); if (mat === 'glass') return sfx.glass(at);
+    if (mat === 'tree') return sfx.treeHit(at, v); if (mat === 'leaves') return sfx.rustle(at, v);
     const o = out(at, { wet: .16, range: 1.1, dur: 1.4, room: .2 }); if (!o) return; const { node, t } = o, r = () => .85 + Math.random() * .3;
     if (mat === 'wood' && has('wood') && v > .45) layer(node, t, 'wood', .6 * v, .9 + Math.random() * .2);
     if (mat === 'stone' && has('stone') && v > .45) layer(node, t, 'stone', .6 * v);
@@ -326,7 +327,7 @@ export const sfx = {
     if (!ok() || busy('hit-' + mat, .035, 1)) return; const o = out(at, { wet: .12, range: .9, dur: .8, minGain: .03 }); if (!o) return; const { node, t } = o;
     if (mat === 'metal' && has('metal-light') && Math.random() < .3) layer(node, t, 'metal-light', .18, 1.3 + Math.random() * .3);
     if (mat === 'metal') { const f = 1800 + Math.random() * 1600; osc(node, t, 'sine', f, f * (Math.random() < .35 ? .45 : .92), Math.random() < .35 ? .35 : .12, .08); nz(node, t, .03, .3, 7000, 4000, 'highpass', 1); } // a ping, sometimes a ricochet whine
-    else if (mat === 'wood') { nz(node, t, .04, .4, 1800, 900, 'bandpass', 4); osc(node, t, 'triangle', 240, 140, .06, .15); }
+    else if (mat === 'wood' || mat === 'tree') { nz(node, t, .04, .4, 1800, 900, 'bandpass', 4); osc(node, t, 'triangle', 240, 140, .06, .15); }
     else if (mat === 'glass') { nz(node, t, .05, .3, 8000, 5000, 'highpass', 1); for (let i = 0; i < 4; i++) { const f = 3000 + Math.random() * 4000; osc(node, t + Math.random() * .1, 'sine', f, f, .08, .04); } }
     else if (mat === 'stone') { nz(node, t, .05, .45, 2600, 900, 'bandpass', 2); sprinkle(node, t + .01, .15, 4, 1500, 5000, .1, 5); }
     else if (mat === 'plastic') { osc(node, t, 'square', 700, 500, .03, .08); nz(node, t, .03, .25, 3800, 2500, 'bandpass', 5); }
@@ -422,9 +423,39 @@ export const sfx = {
     if (!ok() || busy('squawk', .5, 1)) return; const o = out(at, { wet: .25, range: 1.2, dur: 1.2 }); if (!o) return; const { node, t } = o;
     const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 300; osc(node, t + i * .22, 'sawtooth', f, f * .55, .18, .035, { att: .02 }); osc(node, t + i * .22, 'square', f * 1.5, f * .8, .16, .012); }
   },
-  rustle(at, s = 1) { // driving through a bush: leaves and snapping twigs
-    if (!ok() || busy('rustle', .15, 3)) return; const o = out(at, { wet: .08, dur: 1 }); if (!o) return; const { node, t } = o;
-    nz(node, t, .45, .22 * s, 5200, 2200, 'bandpass', .7, { att: .04 }); sprinkle(node, t + .02, .35, 7, 1500, 5000, .08 * s, 6);
+  rustle(at, s = 1) { // driving through a bush: the branches whip, the leaves thrash, twigs snap. Louder the faster you hit it
+    if (!ok() || busy('rustle', .12, 3)) return; const v = Math.min(1.3, Math.max(.25, s)), o = out(at, { wet: .08, dur: 1.4 }); if (!o) return; const { node, t } = o;
+    if (has('foliage')) {
+      layer(node, t, 'swish', .45 * v, 1.05 + Math.random() * .25);
+      layer(node, t + .01, 'foliage', .75 * v, .95 + Math.random() * .2); layer(node, t + .07 + Math.random() * .05, 'foliage', .5 * v, 1.1 + Math.random() * .2);
+      if (v > .7) { layer(node, t + .03, 'foliage', .4 * v, .8); layer(node, t + .05, 'wood', .12 * v, 1.6 + Math.random() * .3); } // a few twigs going
+    }
+    const sy = mix(o, 'foliage', .3);
+    nz(sy, t, .45, .22 * v, 5200, 2200, 'bandpass', .7, { att: .04 }); sprinkle(sy, t + .02, .35, 7, 1500, 5000, .08 * v, 6);
+  },
+  // a truck into a tree trunk: the thunk of the trunk, the wood splitting, the whole crown thrashing overhead
+  treeHit(at, s = 1, big = 1) {
+    if (!ok() || busy('treeHit', .1, 1)) return; const v = Math.min(1.3, Math.max(.2, s)), o = out(at, { wet: .2, range: 1.3, dur: 2, room: .2 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
+    if (has('wood-heavy')) layer(node, t, 'wood-heavy', .75 * v, (.75 - big * .08) * r());
+    if (has('wood') && v > .3) { layer(node, t + .008, 'wood', .7 * v, (.85 - big * .08) * r()); if (v > .8) layer(node, t + .05, 'wood', .4 * v, 1.15 * r()); }
+    if (has('foliage')) { layer(node, t + .06, 'foliage', .5 * v * big, .85 * r()); layer(node, t + .14, 'foliage', .35 * v * big, 1.05 * r()); layer(node, t + .03, 'swish', .3 * v * big, .8 * r()); }
+    const sy = mix(o, 'wood-heavy', .3);
+    osc(sy, t, 'sine', 85 * r(), 45, .3, .45 * v); nz(sy, t, .05, .4 * v, 2000, 800, 'bandpass', 3);
+    if (v > .5) sprinkle(sy, t + .03, .4, 8 + Math.round(v * 8), 1800, 6000, .12 * v, 7); // splinters
+  },
+  // a tree giving way: the trunk splits with a crack, the crown swishes down through the air, branches smash into the ground
+  treeFall(at, s = 1) {
+    if (!ok() || busy('treeFall', .25, 1)) return; const o = out(at, { wet: .3, range: 1.7, dur: 3.2, room: .3 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
+    const land = .75 + s * .35; // a bigger tree takes longer to come down
+    if (has('wood')) { layer(node, t, 'wood', .85 * s, .7 * r()); layer(node, t + .06, 'wood', .55 * s, .95 * r()); layer(node, t + .2, 'wood', .3 * s, 1.25 * r()); } // the split, then the fibres tearing
+    if (has('swish')) { layer(node, t + land * .45, 'swish', .45 * s, .6 * r()); layer(node, t + land * .7, 'swish', .35 * s, .75 * r()); }
+    if (has('foliage')) { layer(node, t + land, 'foliage', .8 * s, .7 * r()); layer(node, t + land + .05, 'foliage', .6 * s, .9 * r()); layer(node, t + land + .18, 'foliage', .4 * s, 1.1 * r()); }
+    if (has('wood-heavy')) layer(node, t + land, 'wood-heavy', .8 * s, .55 * r());
+    if (has('debris')) layer(node, t + land + .08, 'debris', .25 * s, .8);
+    if (has('sub') && s > .6) layer(node, t + land, 'sub', .25 * s);
+    const sy = mix(o, 'wood', .3);
+    osc(sy, t, 'sine', 70, 40, .4, .4 * s); sprinkle(sy, t + .02, .5, 14, 1500, 6000, .14 * s, 8);
+    osc(sy, t + land, 'sine', 60, 32, .5, .5 * s); nz(sy, t + land, .7, .3 * s, 3000, 900, 'bandpass', .7, { att: .02 });
   },
   whoosh(at) {
     if (!ok() || busy('whoosh', .04, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;

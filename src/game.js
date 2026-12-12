@@ -105,7 +105,11 @@ export class Game {
     // them, and one that ends up under the chassis is squeezed out the side (squeezeProps). Heavy stuff (junk cars,
     // round bales, containers) stays a real obstacle.
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.mass > 0 && b.mass < 200 && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
-    W.addEventListener('postStep', () => this.squeezeProps());
+    // parked cars too: the chassis still hits them square (Breakable.ram shoves them aside), but the wheels never
+    // drive up onto a hood and leave the truck perched there
+    for (const b of W.bodies) if (b.userData?.car && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
+    this.rams = [];
+    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); });
 
     this.vetSpawns(); // every spawn faces open ground, not a wall a truck length away
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
@@ -507,7 +511,8 @@ export class Game {
   squeezeProps() {
     for (const c of this.W.contacts) {
       const bi = c.bi, bj = c.bj, ti = bi.collisionFilterGroup === 4;
-      if (!(ti ? bj.collisionFilterGroup === LIGHT : bi.collisionFilterGroup === LIGHT && bj.collisionFilterGroup === 4)) continue;
+      const sq = b => b.collisionFilterGroup === LIGHT || b.userData?.car; // light props, and a parked car a truck has ended up on
+      if (!(ti ? sq(bj) : sq(bi) && bj.collisionFilterGroup === 4)) continue;
       const tb = ti ? bi : bj, pb = ti ? bj : bi, t = tb.userData?.truck; if (!t || t.dead) continue;
       const upN = ti ? -c.ni.y : c.ni.y; // how much the contact pushes the truck upward
       const r = ti ? c.ri : c.rj, q = tb.quaternion, u = t.up();
@@ -521,6 +526,34 @@ export class Game {
       const br = pb.userData?.breakable, at = new THREE.Vector3(pb.position.x, pb.position.y, pb.position.z);
       if (br && !br.broken) br.hit(at, new THREE.Vector3(0, -1, 0), 22 / (br.toughness || 1), .8, 'crash');
     }
+  }
+  // after a step in which a truck rammed a parked car (Breakable.ram): the solver treated the car as a 520 kg wall
+  // and took a big bite out of the truck's speed. Give most of it back, keep the truck pointing where it was going,
+  // and send the car skidding off ahead and to the side so the truck isn't ploughing it down the road.
+  settleRams() {
+    if (!this.rams.length) return;
+    for (const { br, tb, v, w, hs, pinned } of this.rams.splice(0)) {
+      const t = tb.userData?.truck; if (!t || t.dead) continue;
+      if (pinned) { this.unpin(br, tb); continue; }
+      const { keep, shove } = br.ram, dx = v.x / hs, dz = v.z / hs, along = tb.velocity.x * dx + tb.velocity.z * dz, want = hs * keep;
+      if (along < want) { tb.velocity.x += dx * (want - along); tb.velocity.z += dz * (want - along); }
+      tb.angularVelocity.set(w.x * .7 + tb.angularVelocity.x * .3, w.y * .7 + tb.angularVelocity.y * .3, w.z * .7 + tb.angularVelocity.z * .3);
+      const cb = br.body, side = Math.sign((cb.position.x - tb.position.x) * dz - (cb.position.z - tb.position.z) * dx) || (Math.random() < .5 ? -1 : 1);
+      const lx = dz * side, lz = -dx * side, push = hs * shove; // lateral: off to whichever side of the bumper the car sat
+      cb.wakeUp();
+      cb.velocity.set(dx * push + lx * hs * .5, Math.max(cb.velocity.y, Math.min(3.2, .6 + hs * .09)), dz * push + lz * hs * .5);
+      cb.angularVelocity.set(cb.angularVelocity.x + (Math.random() - .5) * 2, side * Math.min(4, hs * .18) * (Math.random() < .5 ? 1 : -1) + (Math.random() - .5), cb.angularVelocity.z + (Math.random() - .5) * 2);
+    }
+  }
+  // a car a truck has been leaning on for a while rolls off sideways over whatever it's jammed against
+  unpin(br, tb) {
+    const cb = br.body, fw = tb.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), fl = Math.hypot(fw.x, fw.z) || 1, dx = fw.x / fl, dz = fw.z / fl;
+    const side = Math.sign((cb.position.x - tb.position.x) * dz - (cb.position.z - tb.position.z) * dx) || (Math.random() < .5 ? -1 : 1);
+    cb.wakeUp(); cb.collisionFilterMask &= ~4; this.after(.7, () => { cb.collisionFilterMask |= 4; });
+    cb.velocity.set(dz * side * 4.5 + dx * 2, 5.5, -dx * side * 4.5 + dz * 2);
+    cb.angularVelocity.set(dx * side * -5, (Math.random() - .5) * 2, dz * side * -5); // roll about the truck's heading, away from it
+    const along = tb.velocity.x * dx + tb.velocity.z * dz; if (along < 4) { tb.velocity.x += dx * (4 - along); tb.velocity.z += dz * (4 - along); }
+    br.hit(new THREE.Vector3(cb.position.x, cb.position.y + .3, cb.position.z), new THREE.Vector3(dx, 0, dz), 14 / (br.toughness || 1), .9, 'crash');
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there

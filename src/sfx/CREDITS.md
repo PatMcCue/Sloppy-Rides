@@ -12,3 +12,9 @@ https://github.com/Robj1925/free-sfx-library (which keeps each source's licence)
 - wyzowl/sfx-kit (CC0): sub/, metal-crash/cinematic-metal-big
 - soundza/soundkit (CC0 audio): crowd/stadium-crowd-applause, crowd/crowd-clapping. wyzowl/sfx-kit (CC0): crowd/celebration-applause-big.
   Used by the Tater Dome's crowd (sfx.cheer and the stadium ambience).
+- Kenney, Impact Sounds (kenney.nl, CC0, via lavenderdotpet/CC0-Public-Domain-Sounds): `foliage/footstep_grass_*`,
+  `wood-heavy/impactWood_heavy_*`. Licence: KENNEY-LICENSE.txt
+- "Micro Pack - Paper Cutter" (bb, CC0, via lavenderdotpet/CC0-Public-Domain-Sounds): `foliage/leaf-shake-*`, 0.7 s
+  cuts of paper flutter and plastic shuffle (classic leaf foley)
+- "Micro Pack - Organic Wooshes" (bb, CC0, same source): `swish/branch-*`, branches whipping through the air
+  Used by sfx.rustle (bushes), sfx.treeHit (trunk hits) and sfx.treeFall (a tree coming down).

@@ -1,6 +1,5 @@
 // HABANA 406: the front half of a 1952 sky-blue sedan, whitewalls, chrome teeth and all, welded to a cherry-red
-// kitchen with a painted Malecón sunset down both sides. On the roof, the only lighthouse in Montana, beam turning,
-// warning everyone about something nobody has identified. A bunch of plantains swings off the back ladder, a pair
+// kitchen with a painted Malecón sunset down both sides and a gold-on-black name board up top. A bunch of plantains swings off the back ladder, a pair
 // of dominoes hangs from the mirror, and the horn plays the first four notes of a song they argue about.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
@@ -70,8 +69,8 @@ export function buildHabana({ spots = true } = {}) {
   const back = paint(512, 512, (g, w, h) => {
     kitchenJob(g, w, h, 12);
     nameBoard(g, w / 2, h * .2, .9);
-    letter(g, 'THE ONLY LIGHTHOUSE', w / 2, h * .42, 30, CREAM, INK); letter(g, 'IN MONTANA', w / 2, h * .5, 40, GOLD, INK);
-    g.font = '600 17px Rubik, Arial'; g.fillStyle = CREAM; g.textAlign = 'center'; g.fillText('we don\'t know what it warns you about either', w / 2, h * .58);
+    letter(g, 'HONK FOR', w / 2, h * .42, 30, CREAM, INK); letter(g, 'CAFECITO', w / 2, h * .5, 40, GOLD, INK);
+    g.font = '600 17px Rubik, Arial'; g.fillStyle = CREAM; g.textAlign = 'center'; g.fillText('we won\'t stop, but we appreciate it', w / 2, h * .58);
     letter(g, 'HECHO CON CARIÑO', w / 2, h * .7, 28, CREAM, null, { font: 'Georgia, serif' });
   });
   const roofT = paint(256, 512, (g, w, h) => { g.fillStyle = '#e8e2d4'; g.fillRect(0, 0, w, h); });
@@ -110,38 +109,18 @@ export function buildHabana({ spots = true } = {}) {
   // whitewall fender skirts over the rear kitchen wheels, in cream
   for (const s of [1, -1]) { const sk = om(new Box(.06, .5, 1.0), toon(CREAM), s * 1.1, -.18, WR, .015); part(s > 0 ? 'skirtL' : 'skirtR', s > 0 ? 'Left fender skirt' : 'Right fender skirt', sk, { hp: 12, mass: 5 }); }
 
-  // ---------- the hat: a striped lighthouse with a turning beam ----------
-  const lh = new THREE.Group(); lh.position.set(0, 1.72, -1.6);
-  const tower = new THREE.Group();
-  for (let k = 0; k < 4; k++) tower.add(om(new Cyl(.36 - k * .05 - .05, .36 - k * .05, .34, 18), toon(k % 2 ? RED : CREAM), 0, .17 + k * .34, 0, .012));
-  tower.add(om(new Cyl(.3, .3, .05, 18), toon(INK), 0, 1.38, 0, .01)); // the gallery deck
-  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; tower.add(om(new Box(.02, .14, .02), toon(INK), Math.cos(a) * .28, 1.46, Math.sin(a) * .28, 0)); }
-  const lamp = new THREE.MeshStandardMaterial({ color: '#fff2a0', emissive: '#ffd84a', emissiveIntensity: 3 }); lamp.userData.noBake = true;
-  tower.add(new THREE.Mesh(new Cyl(.15, .15, .28, 14), lamp).translateY(1.55));
-  tower.add(om(new Cone(.24, .26, 14), toon(INK), 0, 1.82, 0, .01), om(new Ball(.04, 8, 6), toon(GOLD), 0, 1.97, 0, 0));
-  const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe890'), transparent: true, opacity: .06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); beamMat.userData.noBake = true;
-  const beam = new THREE.Group(); beam.position.y = 1.55;
-  for (const d of [1, -1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(.32, 3.2, 16, 1, true).translate(0, -1.6, 0).rotateZ(d * Math.PI / 2), beamMat); b.userData.noHit = true; beam.add(b); }
-  tower.add(beam); lh.add(tower);
-  const turn = tower.children[0]; turn.onBeforeRender = () => { beam.rotation.y = performance.now() * .0018; };
-  // a little brass plaque on the base
-  const plT = paint(256, 64, (g, w, h) => { g.fillStyle = GOLD; g.fillRect(0, 0, w, h); letter(g, 'EST. 406', w / 2, h / 2, 30, INK, null, { font: 'Georgia, serif' }); });
-  lh.add(om(new Box(.5, .14, .03), [toon(GOLD), toon(GOLD), toon(GOLD), toon(GOLD), toon('#fff', { map: plT }), toon(GOLD)], 0, .3, .36, .01));
-  posts(lh, [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]], .1);
-  part('lighthouse', 'Lighthouse', lh, { hp: 45, mass: 35, pivot: V(0, 1.72, -1.6), swing: { axis: 'z', angle: .45 } });
-  beam.traverse(o => { o.castShadow = false; });
   // a roof sign over the cab: the name board in 3D, lit from below
-  const sg = new THREE.Group(); sg.position.set(0, 1.72, -.05);
+  const sg = new THREE.Group(); sg.position.set(0, 1.72, -.9);
   const sgT = paint(512, 192, (g, w, h) => { g.fillStyle = INK; g.fillRect(0, 0, w, h); nameBoard(g, w / 2, h * .58, 1.1); });
   sg.add(om(new Box(1.6, .5, .08), [toon(INK), toon(INK), toon(INK), toon(INK), toon('#fff', { map: sgT }), toon('#fff', { map: sgT })], 0, .33, 0, .02));
   posts(sg, [[-.6, 0], [.6, 0]], .1, toon('#555'));
-  part('sign', 'Roof sign', sg, { hp: 12, mass: 6, pivot: V(0, 1.72, -.05), swing: { axis: 'x', angle: .7 } });
+  part('sign', 'Roof sign', sg, { hp: 12, mass: 6, pivot: V(0, 1.72, -.9), swing: { axis: 'x', angle: .7 } });
   // a bunch of plantains swinging off the back ladder, green going yellow
   const pl = new THREE.Group(); pl.position.set(-.75, 1.1, -2.72);
   pl.add(om(new Cyl(.04, .05, .4, 8), toon('#5a4a2a'), 0, .15, 0, 0));
   for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, b = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .34, 4, 8), toon(k % 3 ? '#8ab03a' : '#e8c83a')); b.position.set(Math.cos(a) * .1, -.15, Math.sin(a) * .1); b.rotation.set(Math.sin(a) * .5, 0, Math.cos(a) * -.5); b.castShadow = true; addOutline(b, .012); pl.add(b); }
   part('plantains', 'Plantains', pl, { hp: 8, mass: 3, pivot: V(-.75, 1.4, -2.72), swing: { axis: 'x', angle: .9 } });
-  // a ladder up the back to the lighthouse, of course
+  // a ladder up the back to the roof sign
   const lad = new THREE.Group(); lad.position.set(.6, .9, -2.7);
   for (const x of [-.18, .18]) lad.add(om(new Box(.04, 1.9, .04), chrome(), x, 0, 0, 0));
   for (let k = 0; k < 6; k++) lad.add(om(new Box(.36, .03, .03), chrome(), 0, -.8 + k * .32, 0, 0));
