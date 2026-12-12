@@ -84,60 +84,116 @@ const gameCam2 = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 6
 const comp2 = new EffectComposer(R, msaaRT()), rp2 = new RenderPass(new THREE.Scene(), gameCam2); comp2.addPass(rp2); comp2.addPass(new ShaderPass(CLEAN));
 const bloom2 = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp2.addPass(bloom2); comp2.addPass(new OutputPass());
 // ---------- water on the lens ----------
-// Spray, splashes and sinking throw droplets onto the camera. Each drop is a little lens: the picture behind it is
-// flipped and magnified, with a darker rim and a glint, so it reads as water rather than a smudge. Big drops slide down
-// and leave a few small ones behind; all of them fade in a few seconds. Up to 40 per player, drawn in one pass that
-// switches itself off when the lens is dry. Trigger it with game.wetScreen(worldPos, strength 0..1).
-const DROPS = 40;
-const LENS = { uniforms: { tDiffuse: { value: null }, drops: { value: Array.from({ length: DROPS }, () => new THREE.Vector4()) }, n: { value: 0 }, aspect: { value: 1 } },
+// Spray, splashes and sinking throw water onto the camera. The water lives in a small height map per player (a 2D
+// canvas): every splash paints a fat irregular blob with spatter flung out round it and a mist of specks, and the big
+// blobs turn into runners that crawl down the glass, wobbling, stalling and speeding up, merging when they meet,
+// thinning as they go and leaving a wet streak that breaks into beads as it dries. The shader thresholds the map,
+// so overlapping blobs merge like real water, and bends the picture through its slope with a dark meniscus and a
+// glint. Everything evaporates in a few seconds and the pass switches itself off when the lens is dry.
+// Trigger it with game.wetScreen(worldPos, strength 0..1).
+const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 drops[${DROPS}]; uniform int n; uniform float aspect; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; varying vec2 vUv;
+    float H(vec2 p){ return texture2D(wet, p).r; }
     void main(){
-      vec4 base = texture2D(tDiffuse, vUv); vec3 col = base.rgb;
-      for (int i = 0; i < ${DROPS}; i++) { if (i >= n) break;
-        vec4 d = drops[i]; vec2 q = vUv - d.xy; q.x *= aspect; q.y *= .82 + .18 * step(0.0, q.y); // a bead sags: rounder below, pointier above
-        float l = length(q) / d.z; if (l >= 1.0) continue;
-        float h = sqrt(1.0 - l * l);
-        vec3 refr = texture2D(tDiffuse, d.xy - (vUv - d.xy) * (1.8 + h)).rgb; // flipped and magnified
-        refr = mix(refr, texture2D(tDiffuse, d.xy - (vUv - d.xy) * 2.6).rgb, .35); // a little soft
-        float rim = smoothstep(.55, .97, l);
-        vec3 dc = mix(refr * 1.12 + .02, refr * .3, rim * .8); // bright core, dark meniscus round the edge
-        dc += vec3(.9) * pow(max(0.0, 1.0 - length(q / d.z - vec2(-.3, .4)) * 3.6), 2.5); // glint from the sky
-        dc += vec3(.25) * smoothstep(.55, .9, l) * smoothstep(.0, -.6, q.y / d.z) * (1.0 - smoothstep(.9, 1.0, l)); // light gathered in the bottom edge
-        col = mix(col, dc, d.w * (1.0 - smoothstep(.86, 1.0, l)));
-      }
+      float h = H(vUv);
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (h < .03) { gl_FragColor = base; return; }
+      vec2 e = texel * 1.5;
+      vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
+      vec2 E = texel * 6.; // the wide slope: still curved in the middle of a fat drop, where the map tops out
+      vec2 G = vec2(H(vUv + vec2(E.x, 0.)) - H(vUv - vec2(E.x, 0.)), H(vUv + vec2(0., E.y)) - H(vUv - vec2(0., E.y))) * .45;
+      float water = smoothstep(.27, .34, h);             // inside a drop or a rivulet
+      float film = smoothstep(.03, .27, h) * (1. - water); // the thin wet smear round them and along drying streaks
+      float body = clamp((h - .3) * 1.6, 0., 1.);        // how thick: flat on top of a big blob, steep at the edge
+      vec2 bend = -g * 2.2 - G * (2. + 4. * body);                 // a drop is a lens: the picture slides against its slope (flips it)
+      vec3 refr = texture2D(tDiffuse, vUv + bend * .07).rgb * .6 + texture2D(tDiffuse, vUv + bend * .11).rgb * .4;
+      float slope = length(g) * 12.;
+      vec3 n = normalize(vec3(-g * 7., 1.));
+      float spec = pow(max(0., dot(n, normalize(vec3(-.3, .5, .81)))), 160.) * 1.1;
+      float lip = smoothstep(.0, .8, slope) * (1. - smoothstep(.5, .9, body));  // dark meniscus where it's steep
+      float catchL = smoothstep(.2, .7, slope) * smoothstep(0., .02, g.y) * .1; // light gathers in the lower edge
+      vec3 wc = refr * (1.05 - .38 * lip) + .02 + spec + catchL;
+      vec3 col = mix(base.rgb, wc, water * .92);
+      col = mix(col, texture2D(tDiffuse, vUv - g * .05).rgb * 1.03 + .01, film * .55);
       gl_FragColor = vec4(col, base.a);
     }` };
 const lensPass = [new ShaderPass(LENS), new ShaderPass(LENS)]; lensPass.forEach(p => p.enabled = false);
 comp.insertPass(lensPass[0], comp.passes.length - 1); comp2.insertPass(lensPass[1], comp2.passes.length - 1);
-const lens = [[], []]; // per player: { x, y, r, a, life, age, vy }
+function wetGlass() {
+  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false };
+  W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
+  W.view = document.createElement('canvas'); W.vx = W.view.getContext('2d');   // that plus the moving runners, this frame
+  W.tex = new THREE.CanvasTexture(W.view); W.tex.colorSpace = THREE.NoColorSpace; W.tex.minFilter = W.tex.magFilter = THREE.LinearFilter; W.tex.generateMipmaps = false;
+  W.size = aspect => { const w = Math.max(64, Math.round(W.H * aspect)); if (w === W.w) return; W.w = w; for (const c of [W.store, W.view]) { c.width = w; c.height = W.H; } W.reset(); };
+  W.reset = () => { W.runners.length = 0; W.live = false; W.dry = 0; for (const x of [W.sx, W.vx]) { x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W.w || 1, W.H); } };
+  return W;
+}
+const lens = [wetGlass(), wetGlass()];
+function dab(x, cx, cy, r, a) { // one soft mound of water; overlapping mounds add up, and the shader cuts them at a level, so they merge
+  if (r < .4) return; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.55, `rgba(255,255,255,${a * .55})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill();
+}
+function splat(W, cx, cy, R, w) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist
+  const x = W.sx; x.globalCompositeOperation = 'lighter';
+  for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * .55; dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75); }
+  for (let i = 0, n = Math.round(6 + 16 * w * Math.random() + R * .6); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
+    const a = Math.random() * 6.28, d = R * (1 + Math.random() * 2.2), r = Math.max(.8, R * (.06 + Math.random() * .18) * (1.4 - d / R / 3.2)), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
+    dab(x, px, py, r, .9); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6);
+  }
+  for (let i = 0, n = Math.round(20 * w); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5); }
+  if (R > 7) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6, stall: 0, lx: cx, ly: cy }); // heavy enough to run
+  // a few more of the thicker spatter drops are heavy enough to crawl, too
+  for (let i = 0, n = Math.random() < w ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random(), stall: 0, lx: 0, ly: 0 }); }
+  W.live = true; W.dry = 0;
+}
 function wetScreen(pos, strength = 1) {
   if (!game) return;
   [gameCam, gameCam2].forEach((cam, k) => {
     if (k === 1 && !splitOn) return;
     const d = cam.position.distanceTo(pos), fw = new THREE.Vector3(); cam.getWorldDirection(fw);
     const facing = d < .5 ? 1 : .45 + .55 * Math.max(0, fw.dot(pos.clone().sub(cam.position).normalize()));
-    let w = strength * Math.max(0, 1 - d / 8) * facing; if (w <= .02) return;
-    const L = lens[k], now = game.time; if (L.at === now) return; L.at = now; // at most one burst a frame
-    for (let i = Math.round(w * 9 + Math.random() * w * 4); i > 0; i--) {
-      if (L.length >= DROPS) { const j = L.findIndex(q => !q.big); L.splice(j < 0 ? 0 : j, 1); }
-      const big = Math.random() < .35 * w, r = big ? .035 + Math.random() * .035 : .012 + Math.random() * .02;
-      L.push({ x: Math.random(), y: .1 + Math.random() * .85, r, a: .55 + Math.random() * .35, life: 2 + Math.random() * 2.5, age: 0, vy: big ? -(.015 + Math.random() * .05) : 0, big, trail: 0 });
-    }
+    const w = Math.min(1, strength * Math.max(0, 1 - d / 8) * facing); if (w <= .02) return;
+    const W = lens[k], now = game.time; if (W.at === now) return; W.at = now; // at most one burst a frame
+    W.size(cam.aspect); if (W.runners.length > 26) W.runners.splice(0, W.runners.length - 26);
+    for (let i = Math.max(1, Math.round(w * 2.4 + Math.random() * w * 1.5)); i > 0; i--)
+      splat(W, Math.random() * W.w, W.H * (.05 + Math.random() * .8), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w);
   });
 }
 function tickLens(dt) {
-  lens.forEach((L, k) => {
-    if (game?.underwater?.()) L.length = 0;
-    for (let i = L.length - 1; i >= 0; i--) {
-      const q = L[i]; q.age += dt; if (q.age > q.life) { L.splice(i, 1); continue; }
-      if (q.vy) { q.y += q.vy * dt * (q.age > .4 ? 1 : 0); q.vy *= 1 + dt * .4; q.trail -= dt; // slides down, leaving a bead now and then
-        if (q.trail <= 0 && q.age > .5 && L.length < DROPS) { q.trail = .25 + Math.random() * .3; L.push({ x: q.x + (Math.random() - .5) * .003, y: q.y + q.r * 1.2, r: q.r * (.25 + Math.random() * .2), a: q.a * .8, life: 1 + Math.random(), age: 0, vy: 0, big: false, trail: 0 }); }
-        if (q.y < -.05) { L.splice(i, 1); continue; } }
+  lens.forEach((W, k) => {
+    const P = lensPass[k];
+    if (game?.underwater?.() && W.live) W.reset();
+    if (!W.live || !dt) { P.enabled = W.live; return; }
+    dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
+    const x = W.sx, H = W.H;
+    // drying: take a little off everywhere, evenly, so thin streaks bead up and vanish first and fat blobs last
+    W.acc += dt * 62; const off = Math.floor(W.acc); W.acc -= off;
+    if (off > 0) { x.globalCompositeOperation = 'difference'; x.fillStyle = `rgb(${off},${off},${off})`; x.fillRect(0, 0, W.w, H); }
+    x.globalCompositeOperation = 'lighter';
+    const R = W.runners;
+    for (let i = R.length - 1; i >= 0; i--) {
+      const q = R[i];
+      if (q.wait > 0) { q.wait -= dt; continue; }
+      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * .9) q.stall = .08 + Math.random() * .5; // catches on the glass, then lets go
+      const sp = q.stall > 0 ? 0 : Math.max(0, q.m - 2.2) * H * .045 * (1 + Math.random() * .4); // heavier runs faster
+      q.vx += (Math.random() - .5) * dt * 90 - q.vx * dt * 3; // wanders side to side
+      const dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0), dist = Math.hypot(dx, dy);
+      for (let s = 0, n = Math.ceil(dist / Math.max(.6, q.m * .3)); s < n; s++) { // leave a wet streak behind (thinner than the drop)
+        const t = (s + 1) / n; dab(x, q.x + dx * t, q.y + dy * t, q.m * (.34 + Math.random() * .1), .6);
+        if (Math.random() < .04) dab(x, q.x + dx * t, q.y + dy * t, q.m * .6, .8); // the odd bead left behind
+      }
+      q.x += dx; q.y += dy; q.m -= dist * .022; // loses water as it goes
+      for (let j = i - 1; j >= 0; j--) { const o = R[j]; if (Math.abs(o.x - q.x) < (o.m + q.m) * .6 && Math.abs(o.y - q.y) < (o.m + q.m) * .6) { q.m = Math.hypot(q.m, o.m) * 1.05; R.splice(j, 1); i--; } } // two meet: one bigger drop
+      if (q.y > H + q.m) { R.splice(i, 1); continue; }
+      if (q.m < 2.4) { dab(x, q.x, q.y, q.m * 1.1, .8); R.splice(i, 1); } // too little left to move: it stays as a bead
     }
-    const P = lensPass[k], U = P.uniforms; P.enabled = L.length > 0; U.n.value = L.length;
-    const c = k ? gameCam2 : gameCam; U.aspect.value = c.aspect;
-    L.length = Math.min(L.length, DROPS); L.forEach((q, i) => U.drops.value[i].set(q.x, q.y, q.r, q.a * Math.min(1, (q.life - q.age) / .8) * Math.min(1, q.age * 12)));
+    const v = W.vx; v.globalCompositeOperation = 'source-over'; v.drawImage(W.store, 0, 0); v.globalCompositeOperation = 'lighter';
+    for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45); } // the runner itself: round, heavy bottom, tapering tail
+    W.tex.needsUpdate = true; P.uniforms.wet.value = W.tex; P.uniforms.texel.value.set(1 / W.w, 1 / H);
+    W.dry += dt; if (!R.length && W.dry > 5) W.reset(); // dry: switch off
+    else if (R.length) W.dry = Math.min(W.dry, 1);
+    P.enabled = W.live;
   });
 }
 let splitOn = false;
@@ -612,7 +668,7 @@ function sharpen(scene) {
 function newGame() {
   if (game) game.dispose();
   const c = st.config;
-  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 }); game.wetScreen = wetScreen; lens[0].length = lens[1].length = 0;
+  game = new Game({ level: c.level, player: c.player, player2: c.player2, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0 }); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
