@@ -62,8 +62,20 @@ export function addOutline(mesh, w = .025) {
 
 // A box subdivided finely enough to dent, with per-vertex colour (for scorch) and a copy of its original shape.
 // Panels get softer edges than trim: a food truck's body is all rolled seams and rounded corners.
-export function panelBox(w, h, d, [sx, sy, sz], mats, r = Math.min(.22, Math.min(w, h, d) * .15)) {
-  const g = new Box(w, h, d, sx, sy, sz, { r }); twins(g);
+// o.crown: the top bulges up this much in the middle (roofs and hoods are never flat); tall panels get a little by default
+// o.slope: the top falls away this much toward the front (+z), like a hood running down to the grille
+export function panelBox(w, h, d, [sx, sy, sz], mats, r = Math.min(.22, Math.min(w, h, d) * .15), o = {}) {
+  const g = new Box(w, h, d, sx, sy, sz, { r });
+  const crown = o.crown ?? (h >= 1 && w > 1 ? Math.min(.07, w * .03) : 0), slope = o.slope || 0;
+  if (crown || slope) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ty = (y + h / 2) / h, top = ty ** 3;
+      p.setY(i, y + crown * Math.max(0, 1 - (2 * x / w) ** 2) * top - slope * ((z + d / 2) / d) * ty);
+    }
+    g.computeVertexNormals(); g.computeBoundingSphere();
+  }
+  twins(g); smoothNormals(g);
   const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.userData.orig = g.attributes.position.array.slice();
   const m = new THREE.Mesh(g, mats); m.castShadow = m.receiveShadow = true; addOutline(m); return m;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Box, Cyl, tyreGeometry } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
-import { menuBoard, fenders } from './vkit.js';
+import { menuBoard, fenders, lamp } from './vkit.js';
 
 const GREEN = '#1f9d55', DARK = '#13703b', MUSTARD = '#ffc928', RED = '#d8352a';
 
@@ -90,7 +90,7 @@ export function buildElJefe({ spots = true } = {}) {
     toon('#fff', { map: cabFront, vc: true }), toon(GREEN, { vc: true })]);
   cab.position.copy(CC); root.add(cab); panels.push(cab);
   const hoodTex = paint(256, 128, (g, w, h) => livery(g, w, h, 23));
-  const hood = panelBox(2.2, .75, .75, [10, 4, 4], toon('#fff', { map: hoodTex, vc: true }));
+  const hood = panelBox(2.2, .75, .75, [10, 4, 4], toon('#fff', { map: hoodTex, vc: true }), undefined, { crown: .05, slope: .1 });
   hood.position.set(0, -.075, 3.075); root.add(hood); panels.push(hood);
 
   // ---------- breakable parts ----------
@@ -135,8 +135,7 @@ export function buildElJefe({ spots = true } = {}) {
   // headlights: real spotlights that go dark when smashed
   for (const s of [1, -1]) {
     const h = new THREE.Group(); h.position.set(s * .82, .05, 3.46);
-    const lens = new THREE.Mesh(new Cyl(.15, .15, .06, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 }));
-    const ringM = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 8, 20), chrome()); h.add(lens, ringM);
+    const { lens, ring: ringM } = lamp(.15, false, new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 })); h.add(lens, ringM);
     let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); lights.push(L); }
     part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
   }

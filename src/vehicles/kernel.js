@@ -60,7 +60,7 @@ export function buildKernel({ spots = true } = {}) {
   const cab = panelBox(2.0, CH, CL, [10, 8, 8], [toon('#fff', { map: cabSide(1), vc: true }), toon('#fff', { map: cabSide(-1), vc: true }), toon(WHITE, { vc: true }), toon('#1a1a1a', { vc: true }), toon(WHITE, { vc: true }), toon(WHITE, { vc: true })]);
   cab.position.copy(CC); v.panel(cab);
   const hoodT = paint(256, 128, (g, w, h) => { paintJob(g, w, h, 23, false); g.fillStyle = RED; g.fillRect(w * .45, 0, w * .1, h); });
-  const hood = panelBox(1.9, .8, .75, [10, 5, 5], toon('#fff', { map: hoodT, vc: true })); hood.position.set(0, -.08, 2.62); v.panel(hood);
+  const hood = panelBox(1.9, .8, .75, [10, 5, 5], toon('#fff', { map: hoodT, vc: true }), undefined, { crown: .05, slope: .1 }); hood.position.set(0, -.08, 2.62); v.panel(hood);
   // the rounded '50s nose: half a fat cylinder across the front
   const snout = om(new Cyl(.42, .42, 1.88, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), toon(WHITE), 0, -.08, 2.99, .02);
   part('nose', 'Nose cone', snout, { hp: 50, mass: 25 });

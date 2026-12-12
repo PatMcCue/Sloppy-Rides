@@ -107,13 +107,27 @@ export function bumpers(v, zF, zR, y, w, mat = chrome(), depth = .24) {
     v.part(nm, lb, b, { hp: 45, mass: 25, pivot: V(w / 2 - .1, y, z), swing: { axis: 'z', angle: .45 } });
   }
 }
+// A sealed-beam lamp: a domed lens sitting in a chrome bucket with a fat bezel round it (square: a rounded slab lens)
+export function lamp(r, square, lensMat) {
+  const ring = new THREE.Group();
+  let lens;
+  if (square) {
+    lens = new THREE.Mesh(new Box(r * 2.2, r * 1.4, .07), lensMat);
+    ring.add(new THREE.Mesh(new Box(r * 2.55, r * 1.75, .1), chrome())); ring.position.z = -.03;
+  } else {
+    lens = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 28, 10, 0, Math.PI * 2, 0, .9).translate(0, -r * 1.25 * Math.cos(.9), 0).rotateX(Math.PI / 2), lensMat);
+    const bucket = new THREE.Mesh(new Cyl(r * 1.08, r * .9, .14, 24, 1, true).rotateX(Math.PI / 2), chrome()); bucket.position.z = -.07;
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(r * 1.04, .032, 10, 28), chrome());
+    ring.add(bucket, bezel);
+  }
+  return { lens, ring };
+}
 // Headlights: real spotlights that go dark when smashed (spots: false for rivals, to keep it fast)
 export function headlights(v, x, y, z, { spots = true, r = .15, square = false } = {}) {
   for (const s of [1, -1]) {
     const h = new THREE.Group(); h.position.set(s * x, y, z);
     const lensMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 });
-    const lens = new THREE.Mesh(square ? new Box(r * 2.2, r * 1.4, .06) : new Cyl(r, r, .06, 20).rotateX(Math.PI / 2), lensMat);
-    const ring = new THREE.Mesh(square ? new Box(r * 2.5, r * 1.7, .04) : new THREE.TorusGeometry(r + .01, .025, 8, 20), chrome()); ring.position.z = -.02; h.add(lens, ring);
+    const { lens, ring } = lamp(r, square, lensMat); h.add(lens, ring);
     let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); v.lights.push(L); }
     v.part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
   }

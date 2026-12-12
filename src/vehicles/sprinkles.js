@@ -74,7 +74,7 @@ export function buildSprinkles({ spots = true } = {}) {
   const cab = panelBox(2.16, CH, CL, [10, 8, 8], [toon('#fff', { map: cabSide(1), vc: true }), toon('#fff', { map: cabSide(-1), vc: true }), toon(CREAM, { vc: true }), toon('#1a1a1a', { vc: true }), toon('#fff', { map: cabFront, vc: true }), toon(PINK, { vc: true })]);
   cab.position.copy(CC); v.panel(cab);
   const noseT = paint(256, 128, (g, w, h) => { paintJob(g, w, h, 23); g.fillStyle = '#222'; g.fillRect(w * .3, h * .35, w * .4, h * .35); for (let i = 0; i < 4; i++) { g.fillStyle = '#ccc'; g.fillRect(w * .31, h * (.38 + i * .08), w * .38, h * .03); } });
-  const nose = panelBox(2.1, .7, .6, [10, 4, 4], toon('#fff', { map: noseT, vc: true })); nose.position.set(0, -.1, 2.8); v.panel(nose);
+  const nose = panelBox(2.1, .7, .6, [10, 4, 4], toon('#fff', { map: noseT, vc: true }), undefined, { crown: .05, slope: .1 }); nose.position.set(0, -.1, 2.8); v.panel(nose);
 
   // ---------- parts ----------
   windshield(v, 1.95, .5, V(0, .56, 2.52), -.12);
