@@ -18,6 +18,7 @@ import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
 import { building } from './buildings.js';
+import { vendorCart } from '../vendor.js';
 import { dressTower, dressBlock } from '../architecture.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -905,21 +906,6 @@ function comfortStation(g) {
 }
 
 // ---------- the plaza: a fountain, carts, chess tables ----------
-function cart(g, x, z, yaw, { name, sub, col, umb }) {
-  const grp = new THREE.Group(); grp.position.set(x, .75, z); grp.rotation.y = yaw;
-  const t = paint(512, 160, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); words(c, name, w / 2, h * .38, name.length > 12 ? 40 : 52, '#fff', '#1a1a1a'); c.font = '700 22px Rubik'; c.fillStyle = '#ffe8a0'; c.textAlign = 'center'; c.fillText(sub, w / 2, h * .8); grime(c, w, h, 300, .1); });
-  const sm = toon('#fff', { map: t }), bm = toon('#c8ccd0');
-  grp.add(new THREE.Mesh(new Box(2.2, 1, 1.1), [bm, bm, bm, bm, sm, sm]));
-  for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.35, .35, .1, 14).rotateX(Math.PI / 2), toon('#222')), s * .7, -.45, .58));
-  grp.add(PO(new THREE.Mesh(new Cyl(.03, .03, 1.8, 6), chrome()), .6, 1.2, 0));
-  const us = paint(256, 32, (c, w, h) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#f4ecd8' : umb; c.fillRect(k * w / 8, 0, w / 8, h); } });
-  grp.add(PO(new THREE.Mesh(new Cone(1.4, .6, 8, 1, true), toon('#fff', { map: us, side: THREE.DoubleSide })), .6, 2.3, 0));
-  grp.add(PO(new THREE.Mesh(new Box(.4, .5, .4), toon('#e8e4dc')), -.7, .75, 0)); // the steamer
-  shadows(grp);
-  const b = new CANNON.Body({ mass: 150, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.1, .75, .55))); b.position.set(x, .75, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
-  return new Breakable(g, { obj: grp, body: b, hp: 45, name: name.charAt(0) + name.slice(1).toLowerCase() + ' cart', mat: 'metal', points: 150, size: 1, burn: true, explosive: .8, linger: 10, fireOff: V(0, .9, 0),
-    onBreak() { for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 1, 0)), { vel: V(rnd(-5, 5), rnd(3, 8), rnd(-5, 5)), size: .25, grow: .2, life: 1.6, tint: pick(['#c4502e', '#e8b070', '#ffd21a']) }); } });
-}
 function chessTable(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const conc = toon('#a8a49c');
   const board = paint(128, 128, (c, w, h) => { c.fillStyle = '#a8a49c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) { c.fillStyle = (i + k) % 2 ? '#2a2a2a' : '#e8e0cc'; c.fillRect(16 + i * 12, 16 + k * 12, 12, 12); } });
@@ -943,9 +929,12 @@ function plaza(g) {
   g.add(shadows(grp));
   g.fountain = [V(x - 1.3, 4.6, z), V(x + 1.3, 4.6, z)];
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; if (Math.abs(Math.sin(a)) > .9) continue; P.bench(g, x + Math.cos(a) * 8.6, z + Math.sin(a) * 8.6, Math.atan2(-Math.cos(a), -Math.sin(a))); }
-  cart(g, x - 7, z - 12, .3, { name: "FRANK'S FRANKS", sub: 'ALL BEEF · ALL DAY · NO QUESTIONS', col: '#c4161c', umb: '#ffd21a' });
-  cart(g, x + 8, z + 9, -2.2, { name: 'KNOT YOUR AVERAGE', sub: 'SOFT PRETZELS · SALT EXTRA', col: '#8a5a2a', umb: '#1c2f55' });
-  cart(g, 30, 20, 2.6, { name: 'SCOOP DE VILLE', sub: 'SOFT SERVE · HARD TIMES', col: '#2f6fb0', umb: '#ff7ad0' });
+  // the vendors: Sal roasts nuts where the Pretzel Walk crosses into the plaza, so the whole plaza smells of them;
+  // pretzels on the far side of the fountain; soft serve out by the basketball court where the kids are.
+  // Frank works the south gate, first thing you pass coming up the Mustard Mile (see build()).
+  vendorCart(g, x - 7, z - 12, .3, 'nuts');
+  vendorCart(g, x + 8, z + 9, -2.2, 'pretzel');
+  vendorCart(g, 30, 20, 2.6, 'scoop');
   chessTable(g, -24, 26); chessTable(g, -20, 30); chessTable(g, -26, 32);
   for (const [tx, tz] of [[-10, 20], [10, 22], [-14, 44], [12, 46]]) P.trashCan(g, tx, tz);
 }
@@ -973,6 +962,7 @@ export const park = {
 
     // ---------- the attractions ----------
     playground(g); tennis(g); basketball(g); carousel(g); sculptures(g); comfortStation(g); plaza(g); nutPile(g, NUTS.x, NUTS.z);
+    vendorCart(g, -6.6, 78, Math.PI / 2, 'dog'); // Frank's Franks: parked on the Mustard Mile just inside the south gate, where everyone comes in
 
     // ---------- along the paths: lamps, benches, bins, a hedge down the Mustard Mile ----------
     const taken = [];

@@ -411,6 +411,16 @@ export const sfx = {
     osc(sy, t, 'sine', 190, 70, .18, .35 * s); nz(sy, t, .08, .4 * s, 2600, 900, 'bandpass', 1.5);
     sprinkle(sy, t + .06, .6, 10, 600, 3200, .12 * s, 5);
   },
+  cartBurst(at, s = 1) { // a vendor cart going over: a tinny steel clang, the bell, a wet splat of the stock and a flutter of napkins
+    if (!ok() || busy('cartBurst', .1, 2)) return; const o = out(at, { wet: .2, range: 1.2, dur: 1.8 }); if (!o) return; const { node, t } = o;
+    if (has('metal-light')) layer(node, t, 'metal-light', .6 * s, 1.1 + Math.random() * .2);
+    if (has('splat')) { layer(node, t + .02, 'splat', .8 * s, .9 + Math.random() * .2); layer(node, t + .12 + Math.random() * .1, 'splat', .5 * s, 1.1 + Math.random() * .2); }
+    if (has('paper')) layer(node, t + .05, 'paper', .5 * s, 1 + Math.random() * .2);
+    if (has('debris')) layer(node, t + .35 + Math.random() * .15, 'debris', .25 * s, 1.15);
+    const sy = mix(o, 'splat', .35);
+    osc(sy, t, 'triangle', 2350, 2300, .5, .05 * s, { att: .002 }); osc(sy, t + .003, 'sine', 3520, 3500, .35, .025 * s); // the cart bell, knocked
+    nz(sy, t, .12, .3 * s, 1400, 500, 'bandpass', 1.2); sprinkle(sy, t + .08, .5, 9, 900, 3600, .08 * s, 5);
+  },
   growl(at, kind = 'wolf', big = false) { // a grizzly's huff and roar, a wolf's snarl, a fox's yip
     if (!ok() || busy('growl', .8, 2)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
     if (kind === 'vulture') { nz(node, t, .5, .12, 900, 400, 'bandpass', 3, { att: .05 }); return; } // a hiss: they have no voice box

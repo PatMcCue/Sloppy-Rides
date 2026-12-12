@@ -61,7 +61,7 @@ export class Breakable {
     const v = Math.abs(c.getImpactVelocityAlongNormal());
     // fragile things (barrels, coolers, carts, hydrants) burst the moment a truck hits them instead of stopping it
     if (this.fragile && !this.broken && other.collisionFilterGroup === 4 && Math.max(v, Math.hypot(other.velocity.x, other.velocity.z)) > this.fragile) {
-      this.fragileBy = other; this.hp = 0; queueMicrotask(() => this.smash()); return;
+      this.fragileBy = other; this.fragileV = other.velocity.clone(); this.hp = 0; // fragileV: the truck's speed going in, before the solver took any off queueMicrotask(() => this.smash()); return;
     }
     // a truck ramming a parked car: the car takes the hit and gets shoved aside, the truck keeps most of its speed
     // (Game.settleRams fixes the velocities up after the solver has run)
