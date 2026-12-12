@@ -86,7 +86,7 @@ function xmasTree(g, x, z, s = 1, lights = true) {
   if (lights) { const cols = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff', '#ff6af0']; for (let i = 0; i < 16; i++) { const a = i * 2.4, y = (.6 + (i / 16) * 2.2) * s, r = (1.25 - (i / 16) * .95) * s;
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(pick(cols)).multiplyScalar(2.5) }); m.userData.noBake = true; grp.add(PO(new THREE.Mesh(new Ball(.07 * s, 5, 4), m), Math.cos(a) * r, y, Math.sin(a) * r)); } }
   grp.traverse(o => o.isMesh && (o.castShadow = true));
-  return topple(g, grp, .7 * s, 1.4 * s, .7 * s, { name: 'Christmas tree', points: 30, release: { mass: 25 * s }, onRelease() { sfx.crunch(.4, grp.position); } });
+  return topple(g, grp, .7 * s, 1.4 * s, .7 * s, { name: 'Christmas tree', points: 30, release: { mass: 25 * s }, onRelease() { sfx.treeFall(grp.position, .45 * s); } });
 }
 
 export const mall = {

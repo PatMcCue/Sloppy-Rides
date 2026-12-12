@@ -145,7 +145,7 @@ function pine(g, x, z, s = 1, larch = false) { // one you can knock over
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .3 * s, 3.4 * s, 7), trunkM); trunk.position.y = 1.7 * s; grp.add(trunk);
   for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(pineTier((2.1 - k * .45) * s, 2.5 * s), dark); c.position.y = (3 + k * 1.45) * s; c.rotation.y = rnd(0, 3); addOutline(c, .03); grp.add(c); }
   shadow(grp);
-  return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.crunch(.8, grp.position); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
+  return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
 }
 // the forest that fills the mountain and the far shore: instanced, a few draw calls for a thousand trees
 function forest(g, spots, far) {
