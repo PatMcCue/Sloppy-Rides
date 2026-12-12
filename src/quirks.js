@@ -28,10 +28,10 @@ const score = (g, t, pts, what, at) => { const f = fighterOf(g, t); if (f?.human
 const PLAN = {
   // the junkyard is where old mattresses go to die; the depot platform has a gumball machine by the benches
   railyard: [['mattress', 1, 70, 42, 14], ['gumball', 1, -46, -3, 5]],
-  // a JUGS-style pitching machine on each end of the practice field; the cancelled homecoming fair in the student lot
-  school: [['pitcher', 1, -86, -10, 6], ['pitcher', 1, -14, -10, 6], ['castle', 1, 70, 52, 12], ['striker', 1, 52, 30, 10]],
-  // cows in the pasture inside the split-rail fence by the farm; a bounce house at the family-reunion picnic ground
-  rally: [['cow', 4, 20, 37, 9], ['castle', 1, -66, 8, 8]],
+  // a JUGS-style pitching machine on each end of the practice field; the cancelled homecoming fair's strongman bell in the student lot
+  school: [['pitcher', 1, -86, -10, 6], ['pitcher', 1, -14, -10, 6], ['striker', 1, 52, 30, 10]],
+  // cows in the pasture inside the split-rail fence by the farm
+  rally: [['cow', 4, 20, 37, 9]],
   // boardwalk midway: the strongman bell by the bumper cars, gumball machines outside the shops
   pier: [['striker', 1, 30, 22, 8], ['gumball', 1, -36, 23, 6], ['gumball', 1, 48, 23, 6]],
   // the dying mall: a tube man out front of each store with a closing-down sale, gumball machines by the entrance doors
@@ -40,12 +40,12 @@ const PLAN = {
   drivein: [['gumball', 2, 0, -19, 5]],
   // the ice-fishing derby: a gumball machine on the Walleye Lodge porch, nothing silly out on the ice
   lake: [['gumball', 1, 33, -63, 5]],
+  // summer camp: nothing from the quirk box (Pat, 2026-12-12: the bounce house belongs only at the park)
+  camp: [],
   // the truck stop: tube men selling the gas station's GRAND RE-OPENING to the highway, open-range cattle out past
   // the road, a pile of motel mattresses dumped behind the Sleep-Eezy
-  // summer camp: the bounce house from carnival night, still up on the east lawn by the swim-beach path
-  camp: [['castle', 1, 26, 16, 8]],
   desert: [['tubeMan', 2, -28, -9, 9], ['cow', 3, 50, 72, 14], ['mattress', 1, -62, -54, 8]],
-  // a birthday party on the Great Lawn, bounce house and all
+  // a birthday party on the Great Lawn, bounce house and all. The ONLY bounce house in the game (Pat's call).
   park: [['castle', 1, 0, -64, 10]],
 };
 
