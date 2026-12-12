@@ -75,6 +75,7 @@ const FLOCKS = {
   geese: { color: '#2a2622', scale: 1.5, n: [5, 11], speed: [12, 15], flap: 6, form: 'vee', alt: [34, 55] },
   bats: { color: '#0c0a14', scale: .8, n: [4, 9], speed: [8, 12], flap: 22, form: 'bats', alt: [14, 30] },
   gulls: { color: '#f4f0e8', scale: 1.3, n: [2, 5], speed: [8, 11], flap: 5, form: 'loose', alt: [20, 36] },
+  pigeons: { color: '#6a6a78', scale: .75, n: [6, 14], speed: [9, 12], flap: 12, form: 'loose', alt: [12, 26] },
 };
 
 export function sky(g, o) {

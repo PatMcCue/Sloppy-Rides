@@ -42,7 +42,11 @@ const PLAN = {
   lake: [['gumball', 1, 33, -63, 5]],
   // the truck stop: tube men selling the gas station's GRAND RE-OPENING to the highway, open-range cattle out past
   // the road, a pile of motel mattresses dumped behind the Sleep-Eezy
+  // summer camp: the bounce house from carnival night, still up on the east lawn by the swim-beach path
+  camp: [['castle', 1, 26, 16, 8]],
   desert: [['tubeMan', 2, -28, -9, 9], ['cow', 3, 50, 72, 14], ['mattress', 1, -62, -54, 8]],
+  // a birthday party on the Great Lawn, bounce house and all
+  park: [['castle', 1, 0, -64, 10]],
 };
 
 export function placeQuirks(g) {
@@ -66,6 +70,7 @@ export function findSpot(g, r, taken, ax, az, ar) {
   const avoid = [...(g.spawns || [g.spawn]).map(s => [s.pos.x, s.pos.z, 6]), ...g.pickupSpots.map(p => [p.pos ? p.pos.x : p.x, p.pos ? p.pos.z : p.z, 3])];
   for (let tries = 0; tries < 260; tries++) {
     const d = tries ? Math.sqrt(tries / 260) * ar : 0, a = tries * 2.4 + Math.random() * .5, x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
+    if (g.isWater?.(x, z) || g.isWater?.(x + r, z) || g.isWater?.(x - r, z) || g.isWater?.(x, z + r) || g.isWater?.(x, z - r)) continue;
     const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 2.5);
     if (y == null || Math.abs(y - h) > .4) continue;
     if (Math.abs(g.heightAt(x + r, z) - h) > .6 || Math.abs(g.heightAt(x - r, z) - h) > .6 || Math.abs(g.heightAt(x, z + r) - h) > .6 || Math.abs(g.heightAt(x, z - r) - h) > .6) continue;

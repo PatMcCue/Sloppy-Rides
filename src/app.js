@@ -27,7 +27,9 @@ import { drivein } from './levels/drivein.js';
 import { mall } from './levels/mall.js';
 import { lake } from './levels/lake.js';
 import { desert } from './levels/desert.js';
+import { camp } from './levels/camp.js';
 import { stadium } from './levels/stadium.js';
+import { park } from './levels/park.js';
 import { sfx, unlockAudio } from './fx.js';
 import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
@@ -47,7 +49,9 @@ const LEVELS = [
   { ...mall, art: paintMall, ready: true },
   { ...lake, art: paintLake, ready: true },
   { ...desert, art: paintDesert, ready: true },
+  { ...camp, art: paintCamp, ready: true },
   { ...stadium, art: paintStadium, ready: true },
+  { ...park, art: paintPark, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -319,6 +323,24 @@ function paintLake(g, w, h) {
   g.fillStyle = '#fff'; for (let i = 0; i < 160; i++) g.fillRect((i * 83) % w, (i * 47) % h, 2.5, 2.5);
   postcardTitle(g, w, h, 'LAKE SCHMALTZ', 'Bundle up at', '#fff6e6', '#1c2f55');
 }
+function paintCamp(g, w, h) {
+  sky(g, w, h, [[0, '#3a78c8'], [.42, '#a8cce8'], [.6, '#f2e2c4'], [.6, '#3a6a7a'], [1, '#2a5060']]);
+  // the mountain behind camp, the white cross on its summit
+  g.fillStyle = '#3e6a44'; g.beginPath(); g.moveTo(0, h * .6); g.lineTo(w * .2, h * .44); g.lineTo(w * .42, h * .2); g.lineTo(w * .62, h * .38); g.lineTo(w * .82, h * .32); g.lineTo(w, h * .5); g.lineTo(w, h * .6); g.fill();
+  g.fillStyle = '#2a4a2e'; for (let i = 0; i < 70; i++) { const x = (i * 37) % w, y = h * (.42 + (i * 13 % 18) / 100), s = 7 + (i % 4) * 2; if (y < h * .2 + Math.abs(x - w * .42) * .6) continue; g.beginPath(); g.moveTo(x, y - s * 2); g.lineTo(x - s * .5, y); g.lineTo(x + s * .5, y); g.fill(); }
+  g.fillStyle = '#f8f4ea'; g.fillRect(w * .42 - 2, h * .2 - 26, 4, 26); g.fillRect(w * .42 - 9, h * .2 - 19, 18, 4);
+  // the lake: lily pads in the cove, the dock and the pontoon, a canoe
+  g.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 0; i < 40; i++) g.fillRect((i * 71) % w, h * (.64 + (i * 7 % 30) / 100), 18, 2);
+  g.fillStyle = '#4a8a30'; for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100), 9, 4, 0, .3, Math.PI * 2 - .3); g.lineTo(w * .05 + (i * 23) % 120, h * (.68 + (i * 11 % 20) / 100)); g.fill(); }
+  g.fillStyle = '#f4a8c8'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(w * .07 + i * 19, h * (.72 + (i % 3) * .05), 3, 0, 7); g.fill(); }
+  g.fillStyle = '#a88a62'; g.fillRect(w * .52, h * .66, 16, h * .34); g.fillRect(w * .46, h * .66, 90, 10);
+  g.fillStyle = '#d8d0b8'; g.fillRect(w * .58, h * .76, 80, 12); g.fillStyle = '#2a6ab0'; g.fillRect(w * .585, h * .7, 72, 5); g.fillStyle = '#c8ccd0'; g.fillRect(w * .58, h * .78, 80, 6);
+  g.fillStyle = '#c8ccd0'; g.beginPath(); g.ellipse(w * .82, h * .88, 46, 6, 0, 0, Math.PI); g.fill();
+  // a log cabin on the shore
+  g.fillStyle = '#7a4a2a'; g.fillRect(w * .78, h * .5, 80, 34); g.fillStyle = '#3e5a3a'; g.beginPath(); g.moveTo(w * .78 - 8, h * .5); g.lineTo(w * .78 + 40, h * .5 - 24); g.lineTo(w * .78 + 88, h * .5); g.fill();
+  g.fillStyle = '#ffe2a0'; g.fillRect(w * .78 + 10, h * .5 + 10, 14, 10); g.fillRect(w * .78 + 56, h * .5 + 10, 14, 10);
+  postcardTitle(g, w, h, 'TALL TALE LODGE', 'Greetings from camp at', '#fff6e6', '#1e4a32');
+}
 function paintDesert(g, w, h) {
   sky(g, w, h, [[0, '#2a6ad0'], [.5, '#9ac8f0'], [.62, '#f0dcb8'], [.62, '#d8b07a'], [1, '#c89a64']]);
   g.fillStyle = '#b86a40'; for (const [x, wd, ht] of [[.1, 90, 50], [.35, 140, 34], [.8, 110, 60]]) { g.fillRect(w * x - wd / 2, h * .62 - ht, wd, ht); }
@@ -343,6 +365,19 @@ function paintStadium(g, w, h) {
   // the scoreboard hanging over it all
   g.fillStyle = '#111'; g.fillRect(w * .42, h * .02, w * .16, h * .1); g.fillStyle = '#ffd84a'; g.font = '900 13px Bungee, Impact'; g.textAlign = 'center'; g.fillText('TATER DOME', w / 2, h * .08);
   postcardTitle(g, w, h, 'TATER DOME', 'Monster Mash Sunday at the', '#ffd84a', '#7a1a10');
+}
+function paintPark(g, w, h) {
+  sky(g, w, h, [[0, '#3a6ab8'], [.45, '#e8c098'], [.58, '#f6d8b0'], [.58, '#5f8a34'], [1, '#4a7428']]);
+  g.fillStyle = 'rgba(255,230,180,.9)'; g.beginPath(); g.arc(w * .14, h * .3, 26, 0, 7); g.fill();
+  for (let i = 0; i < 16; i++) { const x = i * w / 15 - 10, tw = 26 + (i * 37) % 22, th = 60 + (i * 53) % 110; g.fillStyle = ['#7a8aa0', '#a88a7a', '#8a96a8', '#9a8a8a'][i % 4]; g.fillRect(x, h * .58 - th, tw, th); g.fillStyle = 'rgba(255,220,150,.55)'; for (let r = 0; r < th / 10 - 1; r++) for (let k = 0; k < 3; k++) if ((r + k + i) % 3) g.fillRect(x + 4 + k * (tw - 8) / 3, h * .58 - th + 6 + r * 10, 4, 5); }
+  g.fillStyle = '#1c1e1c'; g.fillRect(0, h * .6, w, 3); for (let x = 0; x < w; x += 8) g.fillRect(x, h * .57, 2, h * .04);
+  for (const [x, y, r, c] of [[.08, .66, 34, '#d0702a'], [.92, .68, 38, '#c8a030'], [.22, .7, 28, '#5d8a34'], [.8, .72, 30, '#b8442a']]) { g.fillStyle = '#5a4232'; g.fillRect(w * x - 4, h * y, 8, 40); g.fillStyle = c; g.beginPath(); g.arc(w * x, h * y - 6, r, 0, 7); g.arc(w * x - r * .6, h * y + 4, r * .7, 0, 7); g.arc(w * x + r * .6, h * y + 4, r * .7, 0, 7); g.fill(); }
+  const cx = w * .52, cy = h * .64; g.fillStyle = '#e8c45a'; g.fillRect(cx - 3, cy - 46, 6, 56);
+  for (let k = 0; k < 10; k++) { g.fillStyle = k % 2 ? '#f4ecd8' : '#c4161c'; g.beginPath(); g.moveTo(cx, cy - 78); g.lineTo(cx - 70 + k * 14, cy - 44); g.lineTo(cx - 56 + k * 14, cy - 44); g.fill(); }
+  g.fillStyle = '#c4161c'; g.fillRect(cx - 70, cy - 46, 140, 10); g.fillStyle = '#9a6a3a'; g.fillRect(cx - 74, cy + 8, 148, 8);
+  for (const k of [-2, -1, 0, 1, 2]) { g.fillStyle = '#e8c45a'; g.fillRect(cx + k * 26 - 1, cy - 36, 2, 44); g.fillStyle = ['#f4f0e8', '#3a2a22', '#c8a070', '#8a5a3a', '#f4f0e8'][k + 2]; g.fillRect(cx + k * 26 - 10, cy - 14 + (k % 2) * 6, 20, 9); g.fillRect(cx + k * 26 + 6, cy - 22 + (k % 2) * 6, 5, 9); }
+  g.strokeStyle = '#878079'; g.lineWidth = 14; g.beginPath(); g.moveTo(0, h * .95); g.bezierCurveTo(w * .3, h * .8, w * .5, h, w, h * .84); g.stroke();
+  postcardTitle(g, w, h, 'CENTRAL SPORK', 'A stroll through', '#fff6e6', '#1e4a2e');
 }
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);
@@ -420,7 +455,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tStart').onclick = () => { st.tour = null; st.two = false; st.p1 = null; go('levels'); };
 $('tTwo').onclick = () => { st.tour = null; st.two = true; st.p1 = null; go('levels'); };
 // ---------- tournament: one driver, all eight lots in a row, the newspaper ending at the end ----------
-const TOUR = [0, 1, 2, 4, 5, 3, 6, 8, 7]; // rail yard, high school, rally, drive-in, mall, pier, frozen lake, the Tater Dome, then the desert for the final
+const TOUR = [0, 1, 2, 4, 5, 3, 10, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
 // win any Tournament and the Health Inspector joins the roster
