@@ -55,7 +55,7 @@ export class Truck {
     for (const pt of m.parts) bake(pt.root);
     bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
     this.boost = 0; this.nitro = 100; this.boosting = false; this.boostedAt = -9; this.nitroWait = 0; this.dry = false; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
-    this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline) { o.userData.truck = this; this.rayMeshes.push(o); } });
+    this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.noHit) { o.userData.truck = this; this.rayMeshes.push(o); } });
     scene.add(m.root);
     this.parts = m.parts; this.panels = m.panels; this.integrity = 100; this.dead = false; this.time = 0;
     this.pending = []; this.cool = new Map(); this.prevV = new THREE.Vector3(); this.log = [];

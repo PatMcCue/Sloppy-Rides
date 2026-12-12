@@ -507,6 +507,11 @@ export const sfx = {
     if (!ok() || busy('zap', .05)) return; const o = out(at, { wet: .35, dur: 1.2 }); if (!o) return;
     for (let i = 0; i < 4; i++) osc(o.node, o.t + i * .03, 'sine', 3200 - i * 500, 600, .5, .06); nz(o.node, o.t, .4, .15, 9000, 3000, 'highpass');
   },
+  thunder(at) { // a lightning strike: a white crack right on top of you, then the long roll
+    if (!ok() || busy('thunder', .08)) return; const o = out(at, { wet: .45, range: 1.6, dur: 3, room: .5 }); if (!o) return;
+    nz(o.node, o.t, .06, .9, 9000, 2500, 'highpass'); nz(o.node, o.t + .01, .25, .7, 2400, 400, 'bandpass', .8);
+    nz(o.node, o.t + .05, 2.4, .55, 320, 50, 'lowpass', .7, { att: .06 }); osc(o.node, o.t, 'sawtooth', 70, 30, .5, .5);
+  },
   flame(at) { // flamethrower / smoke ring: a breathy roar
     if (!ok() || busy('flame', .12, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .45, .4, 700, 1500, 'bandpass', .6, { att: .04 }); sprinkle(o.node, o.t, .4, 8, 1500, 6000, .08, 5);
@@ -586,6 +591,7 @@ const VOICES = {
   kei: { cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
   hearse: { cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
   radial: { cyl: 9, idle: 900, red: 2600, gears: [1], wave: 'sawtooth', sub: .65, lope: .42, grit: 2.8, cut: [320, 1700], whine: .12, clatter: .2 },
+  classic: { cyl: 6, idle: 640, red: 4300, gears: [2.9, 1.8, 1.25, 1.0], wave: 'sawtooth', sub: .6, lope: .32, grit: 1.9, cut: [340, 2000], whine: .04, clatter: .08 }, // a '52 straight six, lazy and happy
   flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
 export class Engine {
