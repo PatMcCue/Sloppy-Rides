@@ -20,6 +20,21 @@ const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d
 //   two or more short: player 1 WASD + Space/E/F/R/LShift/Tab, player 2 arrows + , . / and RShift, the rest pads
 //   (anyone still without a controller sits idle until one is plugged in)
 const nin = q => /nintendo|057e|pro controller|joy-con|switch/i.test(q?.id || '');
+// Once a Switch 2 Pro Controller is awake (woken by our Connect button earlier, or by Steam), Chrome on a Mac also lists it
+// as a plain HID gamepad with no "standard" mapping: its buttons come in report-bit order, so ZR is button 5 and ZL
+// button 13, not 7 and 6, and the sticks report up as positive. That left gas and brake dead and up/down flipped
+// whenever the game read that raw view instead of switch2.js. Reorder it into standard positions (SDL's mapping,
+// gamecontrollerdb "Nintendo Switch 2 Pro Controller", Mac OS X).
+const SW2_RAW = [0, 1, 2, 3, 12, 4, 13, 5, 14, 6, 15, 7, 11, 8, 10, 9, 16];
+const isSw2 = q => /057e.*2069|2069.*057e/i.test(q?.id || '');
+const rawCache = new Map();
+function standardise(q) {
+  if (!isSw2(q) || q.mapping === 'standard' || q.buttons.length < 17) return q;
+  let o = rawCache.get(q.index); if (!o) rawCache.set(q.index, o = { buttons: SW2_RAW.map(() => ({ pressed: false, touched: false, value: 0 })), axes: [0, 0, 0, 0] });
+  SW2_RAW.forEach((r, i) => { const b = q.buttons[r], d = o.buttons[i]; d.pressed = !!b?.pressed; d.touched = !!(b?.touched ?? b?.pressed); d.value = b?.value || (d.pressed ? 1 : 0); });
+  const a = q.axes; o.axes[0] = a[0] || 0; o.axes[1] = -(a[1] || 0); o.axes[2] = a[2] || 0; o.axes[3] = -(a[3] || 0);
+  return Object.assign(o, { id: q.id, index: q.index, mapping: 'standard', connected: q.connected, timestamp: q.timestamp, vibrationActuator: q.vibrationActuator || null, raw: true });
+}
 const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'] };
 const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'] };
 const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'], honk: ['Numpad0'] };
@@ -52,7 +67,7 @@ export const input = {
   ps: [],       // every player's controls, read in the same poll (ps[0] is the same object poll() returns)
   get p2() { return this.ps[1] || null; },
   // the Switch 2 Pro Controller over USB-C comes from switch2.js; while it's live, hide the browser's raw view of the same pad
-  get pads() { const n = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; return sw2.live ? [...n.filter(q => !/057e.*2069|2069.*057e/i.test(q.id)), sw2.pad] : n; },
+  get pads() { const n = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; return sw2.live ? [sw2.pad, ...n.filter(q => !isSw2(q))] : n.map(standardise); },
   // read once per frame
   poll() {
     const pads = this.pads;
@@ -66,6 +81,8 @@ export const input = {
     this.seats = seat; lastPad = seat.find(s => s.pad)?.pad || null;
     this.devs = seat.map(s => s.pad ? s.pad.id : s.kb === KB_P2 ? 'kb2' : s.kb ? 'kb' : 'none'); // what each player is holding, for the button labels
     this.ps = seat.map(s => drive(s.pad, s.kb));
+    // one player: every pad drives, so a second listed device (a dongle, a raw duplicate) can't leave the real one dead
+    if (n === 1) for (const q of pads.slice(1)) { const o = this.ps[0], e = drive(q, null); for (const k in o) o[k] = typeof o[k] === 'number' ? (Math.abs(e[k]) > Math.abs(o[k]) ? e[k] : o[k]) : o[k] || e[k]; }
     const out = this.ps[0];
     const T = touch.read(); out.tap = touch.tap; // the on-screen kit (phones) adds to player one
     if (T) { out.steer = Math.max(-1, Math.min(1, out.steer + T.steer)); out.throttle = Math.max(-1, Math.min(1, out.throttle + T.throttle)); for (const k of ['fire1', 'fire2', 'special', 'boost', 'brake', 'flip']) out[k] = out[k] || T[k]; }
