@@ -5,6 +5,8 @@ import * as P from './props.js';
 import * as D from './dressing.js';
 import { onGround } from './levels/lkit.js';
 import { picnicTable } from './levels/school.js';
+import { tumbleweeds } from './tumbleweed.js';
+import { seaside } from './seaside.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -52,6 +54,44 @@ function campground(g, cx, cz) {
   clumps(g, cx, cz, 16.5, 19.5, 18, 'green', 1.1); clumps(g, cx, cz, 15, 19, 6, 'autumn', 1);
 }
 
+// ---------- the back of the gym: where everybody goes to say what they really think ----------
+// Spray paint on the east wall (the side nobody watches): the headline, drips, tags, a caricature, and a grey
+// rectangle where the janitor tried to roll over last week's version. Spray cans in the weeds below.
+function gymGraffiti(g) {
+  const tex = paintCanvas(1536, 512, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = 'rgba(150,140,120,.85)'; c.fillRect(w * .62, h * .1, w * .3, h * .5); // the janitor's buff-out patch
+    c.font = '900 64px "Permanent Marker", cursive'; c.fillStyle = 'rgba(40,40,40,.25)'; c.fillText('TALLOWS', w * .66, h * .4); // ghost of the old one bleeding through
+    const spray = (txt, x, y, size, col, rot = 0, outline = '#111') => {
+      c.save(); c.translate(x, y); c.rotate(rot); c.font = `900 ${size}px "Permanent Marker", "Comic Sans MS", cursive`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineJoin = 'round'; c.lineWidth = size * .14; c.strokeStyle = outline; c.strokeText(txt, 0, 0); c.fillStyle = col; c.fillText(txt, 0, 0);
+      const m = c.measureText(txt).width; c.fillStyle = col; // drips running down from the letters
+      for (let i = 0; i < txt.length * 1.4; i++) { const dx = -m / 2 + Math.random() * m, len = 10 + Math.random() * size * .9; c.fillRect(dx, size * .25, 3 + Math.random() * 3, len); c.beginPath(); c.arc(dx + 2.5, size * .25 + len, 3.5, 0, 7); c.fill(); }
+      c.restore();
+    };
+    spray('PRINCIPAL', w * .3, h * .3, 120, '#ff3a6e', -.06);
+    spray('TALLOWS SUX', w * .36, h * .62, 150, '#ffd21a', -.04, '#2a1a4a');
+    spray('!!!', w * .62, h * .55, 110, '#3ad0ff', .1);
+    // the caricature: bald, a mustache, steam coming off his head
+    c.save(); c.translate(w * .78, h * .36); c.strokeStyle = '#111'; c.lineWidth = 9; c.fillStyle = '#ffd8b0';
+    c.beginPath(); c.ellipse(0, 0, 70, 84, 0, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-40, 30); c.quadraticCurveTo(0, 10, 40, 30); c.quadraticCurveTo(0, 45, -40, 30); c.fillStyle = '#4a2a1a'; c.fill(); c.stroke();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(-25, -10, 8, 0, 7); c.arc(25, -10, 8, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(-40, -32); c.lineTo(-10, -22); c.moveTo(40, -32); c.lineTo(10, -22); c.stroke(); // angry brows
+    c.strokeStyle = '#ffffff'; c.lineWidth = 6; for (const sx of [-30, 0, 30]) { c.beginPath(); c.moveTo(sx, -95); c.quadraticCurveTo(sx + 14, -115, sx, -135); c.stroke(); }
+    c.restore();
+    spray('DETENTION 4 LIFE', w * .2, h * .88, 46, '#7aff5a', .03);
+    spray('C.R. + J.T.', w * .62, h * .86, 40, '#ffffff', -.08, '#c4161c');
+    spray('GO FRYCOOKS', w * .88, h * .82, 42, '#f2b632', .05, '#7a1d2e');
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(21, 7), new THREE.MeshToonMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.position.set(96.06, 3.6, -21.5); m.rotation.y = Math.PI / 2; m.renderOrder = 1; g.add(m);
+  // the evidence: spray cans in the gravel by the wall, and a milk crate to stand on
+  const cols = ['#ff3a6e', '#ffd21a', '#3ad0ff', '#7aff5a'];
+  for (let i = 0; i < 5; i++) { const can = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 10), new THREE.MeshToonMaterial({ color: cols[i % 4] })); can.position.set(97 + Math.random() * 1.5, .04, -26 + Math.random() * 9); can.rotation.set(Math.PI / 2, 0, Math.random() * 6); can.castShadow = true; g.add(can); }
+}
+function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+
 const DRESS = {
   rally(g) {
     campground(g, CAMP.x, CAMP.z);
@@ -74,15 +114,19 @@ const DRESS = {
     for (const [x, z, k] of [[-22.5, -5, 'nails'], [-21.6, -5.5, 'nails'], [-22, -4.2, 'pickles'], [-57.5, -5.2, 'whiskey'], [-58.3, -4.6, 'plain']]) D.woodBarrel(g, x, z, k);
     // the junkyard's rain barrels
     for (const [x, z] of [[78, 30], [78.9, 30.4]]) D.woodBarrel(g, x, z, 'water');
+    // a few tumbleweeds blowing through the yard on the evening wind
+    tumbleweeds(g, 7, { x0: -88, x1: 88, z0: -60, z1: 68 }, { wind: [1, -.12] });
     // scrub growing up through the gravel along the access road
     for (let x = -70; x < 80; x += rnd(9, 16)) D.bush(g, x, 30 + rnd(-.8, .8), rnd(.7, 1), pick(['sage', 'autumn']));
   },
   school(g) {
+    gymGraffiti(g);
     // trimmed hedges along the front of the school, with a gap for the doors
     hedge(g, 44, -66, 93, -66, 2, 'boxwood', 1, [[68.5, -66]], 5);
     clumps(g, 52, -34, 2, 6, 5, 'boxwood', .9);
   },
   pier(g) {
+    seaside(g, { shore: 30, waterY: -1.6, perches: [[-8.9, 1.2, 36], [-8.9, 1.2, 47], [8.9, 1.2, 52], [8.9, 1.2, 63], [-15, 1.2, 83.9], [6, 1.2, 83.9], [19, 1.2, 70.1], [-40, 1.2, 29.6], [44, 1.2, 29.6], [70, 1.2, 29.6], [-23.9, 1.2, 76]] });
     // bait barrels by the bait shack on the pier head; pickle and cider barrels outside the boardwalk shops
     for (const [x, z, k] of [[-12.6, 76.4, 'fish'], [-12.2, 77.4, 'fish'], [-19.8, 75.8, 'water']]) D.woodBarrel(g, x, z, k);
     for (const [x, z, k] of [[-70, 18, 'pickles'], [-69.2, 18.5, 'pickles'], [56, 18, 'cider']]) D.woodBarrel(g, x, z, k);

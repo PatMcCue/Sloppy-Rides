@@ -454,7 +454,7 @@ export class Game {
       const p = g.pos, w = g.wind;
       for (let j = 0; j < n; j++) {
         const up = H * 1.32 + R() * 1.5;
-        this.fx.emit('water', new V3(p.x + (R() - .5) * .2, p.y + .2, p.z + (R() - .5) * .2), { vel: new V3((R() - .5) * .8 + w.x * .4, up * k + 2, (R() - .5) * .8 + w.z * .4), size: .22, grow: .55, life: .9 + R() * .5 });
+        this.fx.emit('water', new V3(p.x + (R() - .5) * .2, p.y + .2, p.z + (R() - .5) * .2), { vel: new V3((R() - .5) * .8 + w.x * .4, up * k + 2, (R() - .5) * .8 + w.z * .4), size: .3, grow: .8, life: .9 + R() * .5 });
         if (R() < .7) { const a = R() * 6.283, s = 1.5 + R() * 2.5; // rain out of the crown
           this.fx.emit('water', new V3(p.x + w.x * H * .15, p.y + H * .95, p.z + w.z * H * .15), { vel: new V3(Math.cos(a) * s + w.x * 2.2, R() * 2, Math.sin(a) * s + w.z * 2.2), size: .16, grow: .3, life: 1.3 + R() * .5 }); }
         if (R() < .45) { const a = R() * 6.283, s = 2 + R() * 3; // splash at the foot

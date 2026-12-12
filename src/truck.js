@@ -200,7 +200,7 @@ export class Truck {
   // ---------- collisions → dents ----------
   onCollide(e) {
     const c = e.contact, other = e.body, now = this.time;
-    if (other.userData?.ignoreDamage || this.ghost > 0) return;
+    if (other.userData?.ignoreDamage || other.collisionResponse === false || this.ghost > 0) return; // things you drive straight through (hydrants, outhouses) don't hurt
     const vel = Math.abs(c.getImpactVelocityAlongNormal());
     const om = other.userData?.mass ?? other.mass, massF = om === 0 ? 1 : Math.min(1, om / 700);
     let sev = Math.min(2, Math.max(0, vel - 3) * massF / 7);

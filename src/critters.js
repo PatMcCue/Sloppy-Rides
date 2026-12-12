@@ -52,9 +52,68 @@ function build(kind) {
 }
 
 // a level's onWreck hook calls this; chance of a visitor, one at a time
-export function maybeScavenger(g, truck, chance = .1) {
+export function maybeScavenger(g, truck, chance = .1, kinds = ['bear', 'wolf', 'fox']) {
   if (!truck || Math.random() > (g.scavengerChance ?? chance) || (g.critters || []).some(c => !c.gone)) return null;
-  return scavenger(g, truck, ['bear', 'wolf', 'fox'][Math.floor(Math.random() * 3)]);
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === 'vulture') { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) vulture(g, truck, i); return true; }
+  return scavenger(g, truck, kind);
+}
+
+// ---------- vultures: they find you from the sky ----------
+// a kettle of two or three circles high over the wreck, spirals down, lands round it and hops in to pick at it.
+// Anything moving close and they lumber off, flapping hard.
+function vultureModel() {
+  const root = new THREE.Group(), blk = toon('#1e1a1c'), brown = toon('#3a2e2a'), red = toon('#c8564a'), bone = toon('#e8dcc0');
+  const body = new THREE.Group(); body.position.y = .55; root.add(body);
+  const torso = out(new THREE.Mesh(new Ball(.28, 14, 10), blk)); torso.scale.set(.85, .8, 1.35); body.add(torso);
+  const ruff = out(PO(new THREE.Mesh(new Ball(.15, 10, 8), toon('#5a4a44')), 0, .1, .26)); body.add(ruff);
+  const head = new THREE.Group(); head.position.set(0, .2, .36); body.add(head);
+  const neck = PO(new THREE.Mesh(new Cyl(.04, .05, .2, 8), red), 0, -.03, 0); neck.rotation.x = .6; head.add(neck);
+  head.add(out(PO(new THREE.Mesh(new Ball(.075, 10, 8), red), 0, .06, .06)));
+  const beak = PO(new THREE.Mesh(new Cone(.03, .1, 6).rotateX(Math.PI / 2), bone), 0, .05, .16); head.add(beak);
+  const wings = [-1, 1].map(sd => { const w = new THREE.Group(); w.position.set(sd * .2, .08, 0); body.add(w);
+    const inner = out(PO(new THREE.Mesh(new Box(.6, .04, .38, 2, 1, 2, { r: .02 }), brown), sd * .3, 0, 0)); w.add(inner);
+    const tip = new THREE.Group(); tip.position.set(sd * .6, 0, 0); w.add(tip);
+    tip.add(out(PO(new THREE.Mesh(new Box(.5, .03, .3, 2, 1, 2, { r: .015 }), blk), sd * .25, 0, -.03)));
+    for (let k = 0; k < 4; k++) tip.add(PO(new THREE.Mesh(new Box(.16, .015, .05), blk), sd * (.55 + .02 * k), 0, .1 - k * .08)); // fingered primaries
+    return { w, tip, sd }; });
+  const tail = out(PO(new THREE.Mesh(new Box(.22, .03, .25), blk), 0, -.02, -.42)); body.add(tail);
+  const legs = [-1, 1].map(sd => { const l = PO(new THREE.Mesh(new Cyl(.02, .02, .35, 5), toon('#c8b8a0')), sd * .08, .2, 0); root.add(l); return l; });
+  root.traverse(m => { if (m.isMesh && !m.userData.outline) m.castShadow = true; m.userData.noBake = true; });
+  return { root, body, head, wings, legs };
+}
+function vulture(g, truck, i) {
+  const A = vultureModel(), c = { kind: 'vulture', A, truck, state: 'circle', t: -i * 1.3, ang: Math.random() * 6.28 + i * 2.1, r: 9 + i * 2, alt: 18 + i * 3, gone: false };
+  const at = truck.body.position; A.root.position.set(at.x + Math.cos(c.ang) * c.r, (g.heightAt(at.x, at.z) || 0) + c.alt, at.z + Math.sin(c.ang) * c.r); g.add(A.root);
+  (g.critters || (g.critters = [])).push(c);
+  if (!g.critterTick) { g.critterTick = true; (g.tickers || (g.tickers = [])).push(dt => { for (const k of g.critters) if (!k.gone) tick(g, k, dt); }); }
+  if (!i && g.player?.truck && g.player.truck.center().distanceTo(at) < 90) g.say(['Vultures. Of course there are vultures.', 'Something is circling the wreck.', 'The buzzards have spotted dinner.'][Math.floor(Math.random() * 3)], 3);
+  return c;
+}
+function tickVulture(g, c, dt) {
+  const A = c.A, p = A.root.position, w = c.truck.body.position, gy = g.heightAt(w.x, w.z) || 0; c.t += dt;
+  const flap = (amp, sp) => { for (const k of A.wings) { const f = Math.sin(c.t * sp) * amp; k.w.rotation.z = k.sd * f; k.tip.rotation.z = k.sd * f * .6; } };
+  if (c.state !== 'flee') { for (const t of g.trucks) { if (t.dead || t === c.truck) continue; const tp = t.body.position; if (Math.hypot(tp.x - p.x, tp.z - p.z) < 10 && p.y < gy + 4) { c.state = 'flee'; c.fleeT = c.t + 8; c.fleeFrom = tp.clone(); break; } } if (!c.truck.body?.world) { c.state = 'flee'; c.fleeT = c.t + 8; c.fleeFrom = w.clone(); } }
+  if (c.state === 'circle') { // soaring: wings flat and still, tilted into the turn, spiralling down
+    c.ang += dt * (6 / c.r); c.alt = Math.max(3, c.alt - dt * (c.t > 0 ? 1.4 : 0));
+    p.set(w.x + Math.cos(c.ang) * c.r, gy + c.alt, w.z + Math.sin(c.ang) * c.r); A.root.rotation.set(0, -c.ang, 0); A.body.rotation.z = -.35; flap(.06, 2);
+    for (const l of A.legs) l.visible = false;
+    if (c.alt <= 3.2) { c.state = 'land'; c.spot = V(w.x + Math.cos(c.ang) * 2.4, 0, w.z + Math.sin(c.ang) * 2.4); }
+  } else if (c.state === 'land') {
+    const d = V(c.spot.x - p.x, 0, c.spot.z - p.z), dist = d.length(); const ty = (g.heightAt(c.spot.x, c.spot.z) || 0);
+    p.addScaledVector(d.normalize(), Math.min(dist, dt * 4)); p.y += (ty - p.y) * Math.min(1, dt * 2.5); A.root.rotation.y = Math.atan2(w.x - p.x, w.z - p.z); A.body.rotation.z *= .9; flap(.9, 14);
+    if (dist < .2 && p.y < ty + .15) { c.state = 'eat'; c.eatT = 0; for (const l of A.legs) l.visible = true; }
+  } else if (c.state === 'eat') { // hop, peck, mantle the wings, hop again
+    c.eatT += dt; const ty = g.heightAt(p.x, p.z) || 0, hop = Math.max(0, Math.sin(c.eatT * 1.7 + c.ang)) > .97;
+    A.root.rotation.y = Math.atan2(w.x - p.x, w.z - p.z) + Math.sin(c.eatT * .8) * .4;
+    const peck = Math.max(0, Math.sin(c.eatT * 7 + c.ang * 3)); A.head.rotation.x = .3 + peck * .7; A.body.rotation.x = .25 + peck * .15;
+    if (hop) { p.y = ty + .25; const d = V(w.x - p.x, 0, w.z - p.z); if (d.length() > 1.4) p.addScaledVector(d.normalize(), dt * 2); flap(.7, 16); } else { p.y += (ty - p.y) * .3; for (const k of A.wings) { k.w.rotation.z = k.sd * -.25; k.tip.rotation.z = k.sd * .3; } }
+    if (Math.random() < dt * .3) sfx.growl?.(p.clone().setY(p.y + .6), 'vulture');
+  } else { // flee: labouring flaps, climbing away
+    const f = c.fleeFrom || w, d = V(p.x - f.x, 0, p.z - f.z).normalize();
+    p.addScaledVector(d, dt * 7); p.y += dt * 4; A.root.rotation.y = Math.atan2(d.x, d.z); A.body.rotation.x = -.2; flap(1.1, 12); for (const l of A.legs) l.visible = false;
+    if (c.t > c.fleeT) { g.S.remove(A.root); c.gone = true; }
+  }
 }
 
 export function scavenger(g, truck, kind) {
@@ -71,6 +130,7 @@ export function scavenger(g, truck, kind) {
 }
 
 function tick(g, c, dt) {
+  if (c.kind === 'vulture') return tickVulture(g, c, dt);
   const K = KINDS[c.kind], A = c.A, p = A.root.position, h = g.heightAt; c.t += dt;
   const wreckAlive = !!c.truck.body?.world; // until the wreck is towed away (disposed)
   const target = c.truck.body.position;

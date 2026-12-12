@@ -25,7 +25,7 @@ export function geyserMesh() {
   const tex = streakTex(2, 1.4), tex2 = streakTex(3, 1);
   const colMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dcefff').multiplyScalar(1.15), map: tex, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide });
   // the core: narrow at the break, swelling as it climbs and loses pressure
-  const prof = []; for (let k = 0; k <= 10; k++) { const y = k / 10; prof.push(new THREE.Vector2(.1 + .26 * y * y + .03 * Math.sin(y * 9), y)); }
+  const prof = []; for (let k = 0; k <= 10; k++) { const y = k / 10; prof.push(new THREE.Vector2(.15 + .4 * y * y + .04 * Math.sin(y * 9), y)); }
   const col = new THREE.Mesh(new THREE.LatheGeometry(prof, 14), colMat); grp.add(col);
   const inner = new THREE.Mesh(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p.x * .55, p.y)), 10), colMat); col.add(inner); // a brighter core inside
   // the crown: water fanning out and over, like an umbrella with ragged edges

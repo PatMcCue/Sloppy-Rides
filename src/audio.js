@@ -399,10 +399,15 @@ export const sfx = {
   },
   growl(at, kind = 'wolf', big = false) { // a grizzly's huff and roar, a wolf's snarl, a fox's yip
     if (!ok() || busy('growl', .8, 2)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
+    if (kind === 'vulture') { nz(node, t, .5, .12, 900, 400, 'bandpass', 3, { att: .05 }); return; } // a hiss: they have no voice box
     if (kind === 'fox') { for (let i = 0; i < 3; i++) osc(node, t + i * .16, 'sawtooth', 1300, 700, .09, .07); return; }
     const f = kind === 'bear' ? 70 : 150, d = big ? 1.4 : .6;
     osc(node, t, 'sawtooth', f, f * .8, d, big ? .22 : .12, { att: .08 }); osc(node, t, 'square', f * 1.5, f * 1.1, d * .9, .05, { att: .1 });
     nz(node, t, d, big ? .28 : .14, kind === 'bear' ? 700 : 1400, kind === 'bear' ? 300 : 700, 'bandpass', 2, { att: .06 });
+  },
+  squawk(at) { // a gull: two or three falling cries
+    if (!ok() || busy('squawk', .5, 1)) return; const o = out(at, { wet: .25, range: 1.2, dur: 1.2 }); if (!o) return; const { node, t } = o;
+    const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 300; osc(node, t + i * .22, 'sawtooth', f, f * .55, .18, .035, { att: .02 }); osc(node, t + i * .22, 'square', f * 1.5, f * .8, .16, .012); }
   },
   rustle(at, s = 1) { // driving through a bush: leaves and snapping twigs
     if (!ok() || busy('rustle', .15, 3)) return; const o = out(at, { wet: .08, dur: 1 }); if (!o) return; const { node, t } = o;
