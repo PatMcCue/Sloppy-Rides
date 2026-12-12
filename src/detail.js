@@ -91,6 +91,7 @@ const PLAN = {
   drivein: [['weeds', 240, 4], ['popcorn', 160, 2], ['litter', 150, 1], ['pebbles', 260, 3], ['drygrass', 120, 3]],
   mall: [['litter', 280, 1], ['leaves', 200, 3], ['weeds', 120, 2], ['fries', 50, 1], ['pebbles', 120, 2]],
   lake: [['snow', 360, 4], ['pebbles', 120, 2], ['drygrass', 120, 3], ['litter', 40, 1]],
+  park: [['grass', 420, 5], ['leaves', 360, 4], ['flowers', 110, 4], ['litter', 110, 1], ['pebbles', 90, 2]],
   desert: [['sage', 200, 2], ['rocks', 220, 3], ['pebbles', 380, 3], ['drygrass', 200, 3], ['litter', 70, 1]],
 };
 

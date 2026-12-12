@@ -668,6 +668,10 @@ export const SONGS = {
   desert: { bpm: 96, swing: .1, prog: [[52, 'm'], [52, 'm'], [48, 'M'], [50, 'M'], [52, 'm'], [57, 'm'], [59, '7'], [52, 'm']],
     calm: { k: 'x.......x.......', s: '............x...', bass: 'x.......x...x...', pad: null, gtr: 'x.....x.....x...', mel: '..x.......x.....', melOct: 76, melType: 'triangle' },
     heat: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', c: 'x...............', gtr: 'x.xxx.xxx.xxx.xx', mel: 'x.x..x.xx.x..x..', melOct: 76, melType: 'sawtooth' } },
+  // "Sunday In The Spork": a jaunty brass-band swing with a walking bass, then a hot trumpet when it kicks off, for the city park
+  park: { bpm: 128, swing: .28, prog: [[48, 'M'], [45, 'm7'], [50, 'm7'], [55, '7'], [52, 'm7'], [57, '7'], [50, 'm7'], [55, '7']],
+    calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: 'brass', mel: 'x..x..x.....x...', melOct: 74, melType: 'triangle' },
+    heat: { k: 'x..x..x.x..x..x.', s: '....x..x....x..x', c: 'x...............', stab: 'x.....x...x.....', mel: 'x.xx.x.xx.x.xx..', melOct: 77, melType: 'sawtooth' } },
   // "Gravel In My Teeth": bluegrass-ish banjo roll for the dirt track
   rally: { bpm: 136, swing: .05, prog: [[55, 'M'], [55, 'M'], [60, 'M'], [55, 'M'], [62, 'M'], [60, 'M'], [55, 'M'], [62, '7']],
     calm: { k: 'x.......x.......', w: '....x.......x...', bass: 'x...x...x...x...', bassAlt: true, banjo: 'xxxxxxxxxxxxxxxx', pad: null },
@@ -730,6 +734,8 @@ const AMB = (() => {
   const creak = (d, t) => { osc(d, t, 'triangle', 70 + Math.random() * 40, 45, 1.2, .03, { att: .2 }); nz(d, t, .9, .02, 300, 120, 'bandpass', 5, { att: .2 }); };
   const hawk = (d, t) => { osc(d, t, 'sine', 2900, 1900, 1.3, .016, { att: .05 }); osc(d, t, 'sawtooth', 2900, 1900, 1.3, .003, { att: .05 }); };
   const buoy = (d, t) => metal(d, t, 520, 3, .012, 4);
+  const siren = (d, t) => { for (let i = 0; i < 4; i++) osc(d, t + i * .9, 'sine', 700, 1100, .9, .005, { att: .3 }); }; // far off, a few streets over
+  const honk = (d, t) => { const f = 340 + Math.random() * 160; for (let i = 0; i < 1 + (Math.random() * 2 | 0); i++) { osc(d, t + i * .3, 'square', f, f, .18, .004, { att: .01 }); osc(d, t + i * .3, 'square', f * 1.26, f * 1.26, .18, .003, { att: .01 }); } };
   const farHorn = (d, t) => { for (const f of [262, 330, 392]) osc(d, t, 'sawtooth', f, f * .99, 2.2, .004, { att: .3 }); };
   return {
     //        noise beds: [filter, freq, Q, gain, swell rate (Hz), swell depth]   tone: [freq, gain]   events: [per second, fn]
@@ -740,6 +746,7 @@ const AMB = (() => {
     drivein: { beds: [['bandpass', 380, 2, .012, 2.3, .7]], ev: [[1.4, crickets], [.02, dog]] },
     mall: { beds: [['highpass', 2600, .5, .05, .02, .15], ['lowpass', 380, .7, .035, .03, .2]], ev: [[.6, drip], [.018, thunder]] },
     lake: { beds: [['bandpass', 650, 5, .03, .06, .8]], ev: [[.07, iceSing], [.05, creak]] },
+    park: { beds: [['lowpass', 300, .7, .045, .04, .25], ['bandpass', 1400, .6, .01, .1, .5]], ev: [[.45, bird], [.03, farHorn], [.04, dog], [.02, siren], [.05, honk]] },
     desert: { beds: [['bandpass', 340, .8, .04, .08, .7], ['highpass', 6500, 3, .004, .5, .6]], ev: [[.025, hawk], [.05, bird]] },
   };
 })();

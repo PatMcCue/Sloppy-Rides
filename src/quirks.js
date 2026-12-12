@@ -32,6 +32,7 @@ const PLAN = {
   drivein: [['castle', 1], ['gumball', 1], ['tubeMan', 1], ['cow', 2]],
   lake: [['tubeMan', 2], ['striker', 1], ['mattress', 1]],
   desert: [['tubeMan', 3], ['cow', 3], ['mattress', 1]],
+  park: [['castle', 1]], // somebody's kid is having a birthday on the Great Lawn
 };
 
 export function placeQuirks(g) {
