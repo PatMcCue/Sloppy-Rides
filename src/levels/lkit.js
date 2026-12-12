@@ -1,5 +1,6 @@
 // Little helpers every level uses: painting signs, blocks you can crash into, ramps at any height, skies, fences.
 import * as THREE from 'three';
+import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, paint, addOutline } from '../kit.js';
 
@@ -18,11 +19,11 @@ export function skyDome(top, mid, bot, stars = 0) {
     const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(.75, bot); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, w, h);
     for (let i = 0; i < stars; i++) { const y = Math.random() * h * .5; c.fillStyle = `rgba(255,255,240,${Math.random() * .8 * (1 - y / h / .5)})`; c.fillRect(Math.random() * w, y, 1, 1); }
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
+  const m = new THREE.Mesh(new Ball(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
 // A solid block: mesh + static collider. mats can be one material or the usual six-face array.
 export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shadow = true, solid = true } = {}) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
+  const m = new THREE.Mesh(new Box(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
   m.castShadow = shadow; m.receiveShadow = true; if (outline) addOutline(m, outline); g.add(m);
   if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
 }
@@ -30,7 +31,7 @@ export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shado
 export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails = null } = {}) {
   const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .5;
   const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
+  const m = new THREE.Mesh(new Box(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
   m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); grp.add(m);
   if (sides) { // filled sides so it reads as a structure, not a floating plank
     const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0); sh.lineTo(len / 2, 0); sh.lineTo(len / 2, h); sh.lineTo(-len / 2, 0);
@@ -40,7 +41,7 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails
   grp.updateMatrixWorld(true); const wp = m.getWorldPosition(new THREE.Vector3()), wq = m.getWorldQuaternion(new THREE.Quaternion());
   g.solid(null, [[wid / 2, t / 2, L / 2]], { pos: wp, quat: wq, userData: { ramp: true } });
   if (rails) for (const s of [-1, 1]) { // kerbs along both edges so nobody drives off the side
-    const r = new THREE.Mesh(new THREE.BoxGeometry(.35, .7, L), rails); r.castShadow = true; addOutline(r, .03);
+    const r = new THREE.Mesh(new Box(.35, .7, L), rails); r.castShadow = true; addOutline(r, .03);
     r.rotation.x = -ang; r.position.set(s * (wid / 2 - .18), h / 2 + .3, 0); grp.add(r);
     grp.updateMatrixWorld(true); g.solid(null, [[.18, .35, L / 2]], { pos: r.getWorldPosition(new THREE.Vector3()), quat: r.getWorldQuaternion(new THREE.Quaternion()), userData: { ramp: true } });
   }
@@ -83,7 +84,7 @@ export function boundsFence(g, B, col = '#bbb', skip = []) {
     if (skip.includes(side)) continue;
     const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, col)); f.position.set(x, 1.6, z); f.rotation.y = ry; g.add(f);
-    for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
+    for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
   }
 }
 export function groundPlane(g, size, tex, repeat, color = '#fff') {

@@ -3,6 +3,7 @@
 import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
+import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -31,6 +32,7 @@ import { music, ambience, listen, audioReady, meterRead, setVolume, audioHealth,
 import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { initModels } from './models.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -59,6 +61,7 @@ const LEVELS = [
 }
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
 $('stage').appendChild(R.domElement); R.info.autoReset = false;
@@ -172,12 +175,12 @@ function padKind(name = input.padName) { const id = (name || '').toLowerCase(); 
 const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
-  look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'R', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'L', kb: 'E' },
-  sig: { xb: 'Y', ps: '△', nin: 'X', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'B', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'Y', kb: 'R' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
+  sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'H' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
-const KB2 = { fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
+const KB2 = { honk: 'Num 0', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
 const glyphFor = (a, k) => { if (!game?.player2) return GLYPH[a][padKind()]; const d = input.devs?.[k]; return d === 'kb2' ? KB2[a] ?? GLYPH[a].kb : d === 'kb' ? GLYPH[a].kb : GLYPH[a][padKind(d)]; };
 const Gk = (a, k) => `<span class="glyph${/^kb/.test(game?.player2 ? input.devs?.[k] || 'kb' : padKind()) ? ' k' : ''}">${glyphFor(a, k)}</span>`;
 let lastKind = '';
@@ -187,7 +190,7 @@ function refreshGlyphs() {
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
-const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
   const rows = CONTROL_ROWS.map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
@@ -223,7 +226,7 @@ function buildShowroom() {
     g.strokeStyle = '#140d18'; g.lineWidth = 6; for (let a = 0; a < 7; a += .26) { g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * (w / 2 - 47), h / 2 + Math.sin(a) * (w / 2 - 47)); g.lineTo(w / 2 + Math.cos(a + .1) * (w / 2 - 13), h / 2 + Math.sin(a + .1) * (w / 2 - 13)); g.stroke(); }
   });
   turntable = new THREE.Group(); show.add(turntable);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
+  const disc = new THREE.Mesh(new Cyl(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
   disc.position.y = .1; disc.receiveShadow = true; turntable.add(disc);
   // back wall: corrugated tin, a neon sign, a tool board, string lights
   const tin = paint(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#2a2630'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2630'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,60,30,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 10 + Math.random() * 40); } });
@@ -232,14 +235,14 @@ function buildShowroom() {
   const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 118px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('SLOPPY RIDES', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(2.2, 2.2, 2.2), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(0, 7.2, -11.9); show.add(sign);
   showLights.neon = sign;
-  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new THREE.SphereGeometry(.07, 8, 6);
+  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new Ball(.07, 8, 6);
   for (let s = 0; s < 3; s++) for (let i = 0; i <= 18; i++) { const u = i / 18, x = -14 + s * 9.33 + u * 9.33, y = 10 - Math.sin(u * Math.PI) * 1.4; const b = new THREE.Mesh(bulbG, bulbM); b.position.set(x, y, -8 + s * 2); show.add(b); }
   // shop clutter: oil drums, a tyre stack, a workbench
-  const drum = (x, z, c) => { const d = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
+  const drum = (x, z, c) => { const d = new THREE.Mesh(new Cyl(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
   drum(-8, -6, '#c4161c'); drum(-7.1, -6.4, '#2f6fb0'); drum(-7.6, -5.4, '#c4161c'); drum(8.5, -7, '#e0a72a');
   for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 20).rotateX(Math.PI / 2), toon('#1c1c1c')); t.position.set(7, .2 + i * .38, -4.6); show.add(t); }
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
-  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
+  const bench = new THREE.Mesh(new Box(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
+  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new Box(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
   // every truck, parked for the title lineup
   showTrucks = ROSTER.map(c => { const m = c.build({ spots: false }); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
 }
@@ -414,7 +417,7 @@ $('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textCon
 const SET = Object.assign({ gfx: 'high', music: .3, sfx: 1, diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 function applySettings() {
-  const q = GFX[SET.gfx] || GFX.high;
+  const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
   bloom.enabled = bloom2.enabled = q.bloom; surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   if (game) {
@@ -792,9 +795,11 @@ function frame(ts) {
   if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
   const inp = input.poll(); refreshGlyphs(); if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) [inp, input.p2].forEach((q, k) => { if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud' && (k === 0 || game.player2)) $('hReport' + (k ? '2' : '')).hidden = !HS[k].held; hudT = 0; } });
+  if (game && screen === 'hud' && !paused) [inp, input.p2].forEach((q, k) => { const on = !!q?.honk, f = k ? game.player2 : game.player; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center()); HS[k].honk = on; });
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
-  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, report: inp.nav.select, pause: inp.nav.start })[a]); });
+  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
+  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results') {

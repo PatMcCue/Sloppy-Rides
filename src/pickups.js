@@ -1,6 +1,7 @@
 // Things worth driving to: jugs of fry oil (repairs) and restock crates (ammo + weapon meters).
 // They hover over a glowing ring with a column of light so you can spot them across the map.
 import * as THREE from 'three';
+import { Box, Cyl } from './shape.js';
 import { toon, paint, addOutline } from './kit.js';
 import { sfx } from './fx.js';
 
@@ -39,39 +40,39 @@ function makeLooks() {
 function oilJug() {
   const g = new THREE.Group(), L = looks;
   const plastic = new THREE.MeshStandardMaterial({ color: '#f2c033', roughness: .25, metalness: 0, transparent: true, opacity: .85, emissive: '#5a3a00', emissiveIntensity: .6 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.1, .6, 2, 2, 2), plastic); body.castShadow = true; addOutline(body, .02); g.add(body);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.84, .5), toon('#fff', { map: L.label })); lab.position.set(0, -.05, .305); g.add(lab);
+  const body = new THREE.Mesh(new Box(.9, 1.1, .6, 2, 2, 2), plastic); body.castShadow = true; addOutline(body, .02); g.add(body);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.66, .4), toon('#fff', { map: L.label })); lab.position.set(0, -.05, .305); g.add(lab);
   const lab2 = lab.clone(); lab2.rotation.y = Math.PI; lab2.position.z = -.305; g.add(lab2);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, .2, 14), plastic); neck.position.set(.22, .65, 0); g.add(neck);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .14, 14), toon('#c4161c')); cap.position.set(.22, .8, 0); addOutline(cap, .015); g.add(cap);
+  const neck = new THREE.Mesh(new Cyl(.13, .16, .2, 14), plastic); neck.position.set(.22, .65, 0); g.add(neck);
+  const cap = new THREE.Mesh(new Cyl(.15, .15, .14, 14), toon('#c4161c')); cap.position.set(.22, .8, 0); addOutline(cap, .015); g.add(cap);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 8, 16, Math.PI), plastic); handle.position.set(-.18, .55, 0); g.add(handle);
-  const oil = new THREE.Mesh(new THREE.BoxGeometry(.82, .7, .52), new THREE.MeshBasicMaterial({ color: '#ffb000', transparent: true, opacity: .4 })); oil.position.y = -.17; g.add(oil);
+  const oil = new THREE.Mesh(new Box(.82, .7, .52), new THREE.MeshBasicMaterial({ color: '#ffb000', transparent: true, opacity: .4 })); oil.position.y = -.17; g.add(oil);
   return g;
 }
 function spareTire() { // a fat tire on a steel rim with a paper tag zip-tied to it, and the lug wrench
   const g = new THREE.Group(), rubber = toon('#1e1e20'), steel = new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: .8, roughness: .35 });
   const tire = new THREE.Mesh(new THREE.TorusGeometry(.48, .2, 12, 28), rubber); tire.castShadow = true; addOutline(tire, .02); g.add(tire);
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, tr = new THREE.Mesh(new THREE.BoxGeometry(.08, .1, .42), rubber); tr.position.set(Math.cos(a) * .66, Math.sin(a) * .66, 0); tr.rotation.z = a; g.add(tr); }
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .3, 20).rotateX(Math.PI / 2), steel); g.add(rim);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .36, 12).rotateX(Math.PI / 2), toon('#555')); g.add(hub);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, n = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .4, 6).rotateX(Math.PI / 2), toon('#ddd')); n.position.set(Math.cos(a) * .2, Math.sin(a) * .2, 0); g.add(n); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, tr = new THREE.Mesh(new Box(.08, .1, .42), rubber); tr.position.set(Math.cos(a) * .66, Math.sin(a) * .66, 0); tr.rotation.z = a; g.add(tr); }
+  const rim = new THREE.Mesh(new Cyl(.34, .34, .3, 20).rotateX(Math.PI / 2), steel); g.add(rim);
+  const hub = new THREE.Mesh(new Cyl(.12, .12, .36, 12).rotateX(Math.PI / 2), toon('#555')); g.add(hub);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, n = new THREE.Mesh(new Cyl(.03, .03, .4, 6).rotateX(Math.PI / 2), toon('#ddd')); n.position.set(Math.cos(a) * .2, Math.sin(a) * .2, 0); g.add(n); }
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(.5, .25), toon('#fff', { map: looks.tag, side: THREE.DoubleSide })); tag.position.set(.5, -.62, .12); tag.rotation.z = .3; g.add(tag);
-  const wr = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .06), steel); wr.position.set(0, .05, .2); wr.rotation.z = .5; g.add(wr);
+  const wr = new THREE.Mesh(new Box(.9, .06, .06), steel); wr.position.set(0, .05, .2); wr.rotation.z = .5; g.add(wr);
   return g;
 }
 function coffeeCup() { // a quad espresso the size of a fire hydrant
   const g = new THREE.Group();
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.45, .32, 1.1, 20, 1, true), toon('#fff', { map: looks.cup, side: THREE.DoubleSide })); cup.castShadow = true; addOutline(cup, .02); g.add(cup);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.43, .38, .34, 20, 1, true), toon('#8a5a30')); sleeve.position.y = -.05; g.add(sleeve);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.5, .48, .12, 20), toon('#2a1c14')); lid.position.y = .6; addOutline(lid, .015); g.add(lid);
-  const bump = new THREE.Mesh(new THREE.CylinderGeometry(.34, .44, .12, 20), toon('#2a1c14')); bump.position.y = .7; g.add(bump);
+  const cup = new THREE.Mesh(new Cyl(.45, .32, 1.1, 20, 1, true), toon('#fff', { map: looks.cup, side: THREE.DoubleSide })); cup.castShadow = true; addOutline(cup, .02); g.add(cup);
+  const sleeve = new THREE.Mesh(new Cyl(.43, .38, .34, 20, 1, true), toon('#8a5a30')); sleeve.position.y = -.05; g.add(sleeve);
+  const lid = new THREE.Mesh(new Cyl(.5, .48, .12, 20), toon('#2a1c14')); lid.position.y = .6; addOutline(lid, .015); g.add(lid);
+  const bump = new THREE.Mesh(new Cyl(.34, .44, .12, 20), toon('#2a1c14')); bump.position.y = .7; g.add(bump);
   for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.TorusGeometry(.12 + i * .03, .025, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .5 })); s.position.set(.08 * (i - 1), .95 + i * .18, 0); s.rotation.z = i * .7; g.add(s); } // steam curls
   return g;
 }
 function foilRoll() { // a roll of heavy-duty foil, half-unrolled
   const g = new THREE.Group(), silver = new THREE.MeshStandardMaterial({ color: '#e4e8ee', metalness: 1, roughness: .28 });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, .32, .32), [toon('#1c4aa8'), toon('#1c4aa8'), toon('#fff', { map: looks.foilBox }), toon('#1c4aa8'), toon('#fff', { map: looks.foilBox }), toon('#fff', { map: looks.foilBox })]); box.castShadow = true; addOutline(box, .02); g.add(box);
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 1.4, 16).rotateZ(Math.PI / 2), silver); roll.position.y = .22; g.add(roll);
+  const box = new THREE.Mesh(new Box(1.5, .32, .32), [toon('#1c4aa8'), toon('#1c4aa8'), toon('#fff', { map: looks.foilBox }), toon('#1c4aa8'), toon('#fff', { map: looks.foilBox }), toon('#fff', { map: looks.foilBox })]); box.castShadow = true; addOutline(box, .02); g.add(box);
+  const roll = new THREE.Mesh(new Cyl(.13, .13, 1.4, 16).rotateZ(Math.PI / 2), silver); roll.position.y = .22; g.add(roll);
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .9, 8, 6), new THREE.MeshStandardMaterial({ color: '#e4e8ee', metalness: 1, roughness: .3, side: THREE.DoubleSide }));
   const pa = sheet.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, (Math.random() - .5) * .06 + Math.sin(pa.getY(i) * 4) * .06); sheet.geometry.computeVertexNormals();
   sheet.position.set(0, -.25, .35); sheet.rotation.x = -.9; g.add(sheet);
@@ -81,7 +82,7 @@ function foilRoll() { // a roll of heavy-duty foil, half-unrolled
 export function foilShell(t) {
   const grp = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#b8c0cc', metalness: .9, roughness: .42, transparent: true, opacity: .4, depthWrite: false });
   for (const [hx, hy, hz, c] of t.m.physics.boxes) {
-    const geo = new THREE.BoxGeometry(hx * 2 + .35, hy * 2 + .35, hz * 2 + .35, 8, 5, 12), pa = geo.attributes.position;
+    const geo = new Box(hx * 2 + .35, hy * 2 + .35, hz * 2 + .35, 8, 5, 12), pa = geo.attributes.position;
     for (let i = 0; i < pa.count; i++) { const k = .045; pa.setXYZ(i, pa.getX(i) + (Math.random() - .5) * k, pa.getY(i) + (Math.random() - .5) * k, pa.getZ(i) + (Math.random() - .5) * k); }
     geo.computeVertexNormals(); const b = new THREE.Mesh(geo, m); b.position.copy(c); grp.add(b);
   }
@@ -89,8 +90,8 @@ export function foilShell(t) {
 }
 function restockCrate() {
   const g = new THREE.Group();
-  const c = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), toon('#fff', { map: looks.crate })); c.castShadow = true; addOutline(c, .02); g.add(c);
-  for (let i = 0; i < 3; i++) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .5, 8), toon(['#ffd23f', '#d8352a', '#7a3d1c'][i])); sh.position.set(-.25 + i * .25, .72, 0); sh.rotation.z = (i - 1) * .3; addOutline(sh, .012); g.add(sh); }
+  const c = new THREE.Mesh(new Box(1, 1, 1), toon('#fff', { map: looks.crate })); c.castShadow = true; addOutline(c, .02); g.add(c);
+  for (let i = 0; i < 3; i++) { const sh = new THREE.Mesh(new Cyl(.07, .07, .5, 8), toon(['#ffd23f', '#d8352a', '#7a3d1c'][i])); sh.position.set(-.25 + i * .25, .72, 0); sh.rotation.z = (i - 1) * .3; addOutline(sh, .012); g.add(sh); }
   return g;
 }
 
@@ -108,7 +109,7 @@ export class Pickups {
       const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(RC[kind]).multiplyScalar(2.5), transparent: true, opacity: .8 }));
       ring.position.y = .04; root.add(ring);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
+      const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
       game.S.add(root);
       this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
     }

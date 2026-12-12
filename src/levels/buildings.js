@@ -3,6 +3,7 @@
 // themed room behind it (arcade cabinets, washers, diner booths...) that a truck can plough into and reverse straight
 // back out of: the floor is level with the street, there's no lip, and the room is wider and deeper than any truck.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import { Breakable } from '../props.js';
@@ -42,10 +43,10 @@ function wallMat(style, base, w, h) {
 
 // ---------------- little geometry helpers ----------------
 function box(grp, w, h, d, m, x, y, z, { ol = .02, shadow = true, ry = 0, rx = 0, rz = 0 } = {}) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = shadow; b.receiveShadow = true; if (ol) addOutline(b, ol); grp.add(b); return b;
+  const b = new THREE.Mesh(new Box(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = shadow; b.receiveShadow = true; if (ol) addOutline(b, ol); grp.add(b); return b;
 }
 function plane(grp, w, h, m, x, y, z, ry = 0, rx = 0) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); p.receiveShadow = true; grp.add(p); return p; }
-function cyl(grp, r, h, m, x, y, z, seg = 10) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); c.position.set(x, y, z); c.castShadow = true; grp.add(c); return c; }
+function cyl(grp, r, h, m, x, y, z, seg = 10) { const c = new THREE.Mesh(new Cyl(r, r, h, seg), m); c.position.set(x, y, z); c.castShadow = true; grp.add(c); return c; }
 
 // ---------------- windows on the upper floors ----------------
 const winTex = {
@@ -76,7 +77,7 @@ function window_(grp, x, y, zf, ww, wh, o) {
     box(grp, ww + .2, .26, .32, T('#6a4a2a'), x, y - wh / 2 - .25, zf + .3, { ol: .012 });
     for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 0), T(pick(['#d83a5a', '#f4d03a', '#e8e8f0', '#c84ad8', '#4a9a3a']))); f.position.set(x - ww / 2 + .2 + k * (ww - .4) / 4, y - wh / 2 - .05, zf + .32); grp.add(f); }
   } else if (r < .36) { // a little satellite dish bolted under the window
-    const d = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 6, 0, Math.PI * 2, 0, 1.1), T('#e8e8e8', { side: THREE.DoubleSide })); d.position.set(x + ww / 2 + .35, y - .2, zf + .3); d.rotation.x = Math.PI / 2 + .4; grp.add(d);
+    const d = new THREE.Mesh(new Ball(.28, 10, 6, 0, Math.PI * 2, 0, 1.1), T('#e8e8e8', { side: THREE.DoubleSide })); d.position.set(x + ww / 2 + .35, y - .2, zf + .3); d.rotation.x = Math.PI / 2 + .4; grp.add(d);
   }
 }
 
@@ -139,7 +140,7 @@ function iprop(g, kind, wx, wy, wz, yaw) {
     case 'cabinet': { hw = .45; hh = .95; hd = .45; mass = 120; name = 'Arcade cabinet'; m = 'metal'; const col = pick(['#2a2a6a', '#6a1a2a', '#1a4a2a', '#3a3a3a']);
       add(.9, 1.9, .9, col, 0, 0, 0); add(.7, .5, .05, basic(pick(['#3ae0ff', '#ff4fa3', '#7aff5a', '#ffe84a'])), 0, .35, .46, { ol: 0 }); add(.9, .25, .3, '#222', 0, -.15, .55);
       add(.85, .28, .05, basic(pick(['#ffd84a', '#ff8a3a'])), 0, .8, .44, { ol: 0 }); break; }
-    case 'washer': { hw = .4; hh = .48; hd = .4; mass = 110; name = 'Washing machine'; m = 'metal'; add(.8, .96, .8, '#f4f4f0', 0, 0, 0); const d = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .06, 18).rotateX(Math.PI / 2), T('#6a8aa0')); d.position.set(0, -.05, .42); grp.add(d); add(.8, .12, .1, '#c8c8c4', 0, .42, .36); break; }
+    case 'washer': { hw = .4; hh = .48; hd = .4; mass = 110; name = 'Washing machine'; m = 'metal'; add(.8, .96, .8, '#f4f4f0', 0, 0, 0); const d = new THREE.Mesh(new Cyl(.24, .24, .06, 18).rotateX(Math.PI / 2), T('#6a8aa0')); d.position.set(0, -.05, .42); grp.add(d); add(.8, .12, .1, '#c8c8c4', 0, .42, .36); break; }
     case 'basket': { hw = .3; hh = .25; hd = .25; mass = 6; name = 'Laundry basket'; m = 'plastic'; add(.6, .5, .5, pick(['#4a8ad8', '#e85a8a']), 0, 0, 0); add(.5, .15, .4, '#fff', 0, .3, 0, { ol: 0 }); break; }
     case 'booth': { hw = 1; hh = .55; hd = .9; mass = 90; name = 'Diner booth'; add(1.6, .08, .8, '#e8e8e8', 0, .2, 0); add(.1, .75, .1, '#bbb', 0, -.2, 0); add(1.8, .5, .45, '#c4161c', 0, -.3, -.75); add(1.8, .9, .2, '#c4161c', 0, .1, -.95); add(1.8, .5, .45, '#c4161c', 0, -.3, .75); break; }
     case 'stool': { hw = .25; hh = .45; hd = .25; mass = 12; name = 'Stool'; m = 'metal'; cyl(grp, .25, .12, T('#c4161c'), 0, .4, 0, 12); cyl(grp, .05, .8, chrome(), 0, 0, 0, 6); cyl(grp, .22, .04, chrome(), 0, -.42, 0, 12); break; }
@@ -225,7 +226,7 @@ export function building(g, o) {
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(grp, .18, 3, .18, T('#5a4030'), tx + a * 1.1, H + 1.5, tz + b * 1.1, { ol: 0 });
       const barrel = cyl(grp, 1.7, 2.8, T('#8a6a48'), tx, H + 4.4, tz, 16); addOutline(barrel, .03);
       for (const yy of [-.9, 0, .9]) cyl(grp, 1.74, .1, T('#3a3a3a'), tx, H + 4.4 + yy, tz, 16);
-      const top = new THREE.Mesh(new THREE.ConeGeometry(1.85, 1.1, 16), T('#5a4a3a')); top.position.set(tx, H + 6.35, tz); top.castShadow = true; grp.add(top);
+      const top = new THREE.Mesh(new Cone(1.85, 1.1, 16), T('#5a4a3a')); top.position.set(tx, H + 6.35, tz); top.castShadow = true; grp.add(top);
     }
     if (o.antenna !== false && Math.random() < .7) { const ax = rnd(-w / 2 + 1, w / 2 - 1), az = rnd(-F + 1, 0); box(grp, .06, 3.5, .06, T('#888'), ax, H + 1.75, az, { ol: 0 }); for (let k = 0; k < 4; k++) box(grp, 1.2 - k * .2, .04, .04, T('#888'), ax, H + 2 + k * .4, az, { ol: 0 }); }
   }

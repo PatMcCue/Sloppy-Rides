@@ -1,6 +1,7 @@
 // SLOPPY JUNCTION: a rail yard at dusk. Trains with gaps to thread, flatcars to drive along and jump off,
 // a brick depot with a clock tower, a water tower, a junkyard with scrap mounds, and stacks of containers.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -42,14 +43,14 @@ function boxcarSide(base, i) {
 }
 function bogie(parent, z) {
   const g = new THREE.Group(); g.position.set(0, .45, z);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, .35, 2.4), toon('#262426')); g.add(frame);
-  for (const dz of [-.8, .8]) for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .12, 14).rotateZ(Math.PI / 2), toon('#3a3634')); w.position.set(s * .72, -.02, dz); g.add(w); }
+  const frame = new THREE.Mesh(new Box(2.4, .35, 2.4), toon('#262426')); g.add(frame);
+  for (const dz of [-.8, .8]) for (const s of [-1, 1]) { const w = new THREE.Mesh(new Cyl(.42, .42, .12, 14).rotateZ(Math.PI / 2), toon('#3a3634')); w.position.set(s * .72, -.02, dz); g.add(w); }
   parent.add(g);
 }
 function car(g, x, z, len, build) { // a car on the tracks along world x
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = Math.PI / 2; g.add(grp);
   bogie(grp, -len / 2 + 2); bogie(grp, len / 2 - 2);
-  const coupler = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, len + .8), toon('#222')); coupler.position.y = .95; grp.add(coupler);
+  const coupler = new THREE.Mesh(new Box(.3, .3, len + .8), toon('#222')); coupler.position.y = .95; grp.add(coupler);
   build(grp); grp.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return grp;
 }
@@ -60,8 +61,8 @@ function boxcar(g, x, z, i) {
     const side = boxcarSide(base, i), end = paint(128, 128, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); grime(c, w, h, 100); rust(c, w, h, 6); });
     const m = toon('#fff', { map: side, vc: true }), m2 = toon('#fff', { map: side, vc: true }), e = toon('#fff', { map: end, vc: true }), roof = toon('#555049', { vc: true });
     body = panelBox(3, 3.2, 13, [6, 8, 26], [m, m2, roof, roof, e, e]); body.position.y = 2.9; grp.add(body);
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(.6, .06, 13), toon('#2a2a2a')); walk.position.y = 4.55; grp.add(walk);
-    for (const s of [-1, 1]) { const lad = new THREE.Mesh(new THREE.BoxGeometry(.05, 2.6, .5), toon('#ddd')); lad.position.set(s * 1.53, 2.6, 6.2); grp.add(lad); }
+    const walk = new THREE.Mesh(new Box(.6, .06, 13), toon('#2a2a2a')); walk.position.y = 4.55; grp.add(walk);
+    for (const s of [-1, 1]) { const lad = new THREE.Mesh(new Box(.05, 2.6, .5), toon('#ddd')); lad.position.set(s * 1.53, 2.6, 6.2); grp.add(lad); }
   });
   const b = g.solid(null, [[1.5, 2.25, 6.6, V(0, 2.25, 0)]], { pos: grp.position, quat: grp.quaternion });
   new P.Breakable(g, { obj: grp, body: b, deform: [body], hp: 1e9, name: 'Boxcar', size: 6, dentScale: 1.3 });
@@ -76,25 +77,25 @@ function tanker(g, x, z) {
       c.font = '600 14px Rubik'; c.fillStyle = '#ccc'; c.textAlign = 'left'; c.fillText('GASOLINE · DOT-111 · DO NOT HUMP', 30, h * .7);
       streaks(c, w, h, 30); grime(c, w, h, 500, .25);
     });
-    const geo = new THREE.CylinderGeometry(1.5, 1.5, 11, 26, 18, true).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
+    const geo = new Cyl(1.5, 1.5, 11, 26, 18, true).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
     tank = deformable(new THREE.Mesh(geo, toon('#fff', { map: t, side: THREE.DoubleSide, vc: true }))); tank.position.y = 2.8; grp.add(tank);
-    for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#1d1d22')); cap.rotation.x = s * Math.PI / 2; cap.scale.y = .45; cap.position.set(0, 2.8, s * 5.5); grp.add(cap); }
-    const dome = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .5, 16), toon('#2a2a30')); dome.position.y = 4.45; grp.add(dome);
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(1.6, .06, 2.2), toon('#555')); walk.position.y = 4.32; grp.add(walk);
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(1, .5, 12.5), toon('#222')); sill.position.y = 1.2; grp.add(sill);
+    for (const s of [-1, 1]) { const cap = new THREE.Mesh(new Ball(1.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#1d1d22')); cap.rotation.x = s * Math.PI / 2; cap.scale.y = .45; cap.position.set(0, 2.8, s * 5.5); grp.add(cap); }
+    const dome = new THREE.Mesh(new Cyl(.6, .6, .5, 16), toon('#2a2a30')); dome.position.y = 4.45; grp.add(dome);
+    const walk = new THREE.Mesh(new Box(1.6, .06, 2.2), toon('#555')); walk.position.y = 4.32; grp.add(walk);
+    const sill = new THREE.Mesh(new Box(1, .5, 12.5), toon('#222')); sill.position.y = 1.2; grp.add(sill);
   });
   const b = g.solid(null, [[1.5, 2.2, 6.6, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion });
   new P.Breakable(g, { obj: grp, body: b, deform: [tank], hp: 240, name: 'Gasoline tanker', points: 600, size: 6, explosive: 2.4, burn: true, linger: 45, fireSize: 2.4, fireOff: V(0, 4, 0), centerOff: V(0, 2.8, 0) });
 }
 function flatcar(g, x, z, load) {
   const grp = car(g, x, z, 13, grp => {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3, .35, 13), toon('#6b5a44')); deck.position.y = 1.25; grp.add(deck);
-    const side = new THREE.Mesh(new THREE.BoxGeometry(3.1, .3, 13.1), toon('#3a3a3a')); side.position.y = 1.0; grp.add(side);
-    if (load) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.2, .12), toon('#4a3a2a')); st.position.set(s * 1.45, 2, -5 + i * 2.5); grp.add(st); }
+    const deck = new THREE.Mesh(new Box(3, .35, 13), toon('#6b5a44')); deck.position.y = 1.25; grp.add(deck);
+    const side = new THREE.Mesh(new Box(3.1, .3, 13.1), toon('#3a3a3a')); side.position.y = 1.0; grp.add(side);
+    if (load) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const st = new THREE.Mesh(new Box(.12, 1.2, .12), toon('#4a3a2a')); st.position.set(s * 1.45, 2, -5 + i * 2.5); grp.add(st); }
   });
   g.solid(null, [[1.5, .71, 6.5, V(0, .71, 0)]], { pos: grp.position, quat: grp.quaternion });
   if (load === 'pipes') {
-    const pm = toon('#7d8a92'), geo = new THREE.CylinderGeometry(.36, .36, 11, 16, 1, true).rotateZ(Math.PI / 2);
+    const pm = toon('#7d8a92'), geo = new Cyl(.36, .36, 11, 16, 1, true).rotateZ(Math.PI / 2);
     const rows = [[-.78, 0], [0, 0], [.78, 0], [-.39, .68], [.39, .68], [0, 1.36]];
     for (const [pz, py] of rows) {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#8a9298', metalness: .7, roughness: .45, side: THREE.DoubleSide })); m.castShadow = true;
@@ -105,7 +106,7 @@ function flatcar(g, x, z, load) {
   if (load === 'lumber') {
     const lt = paint(256, 64, (c, w, h) => { c.fillStyle = '#d9b47a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { c.fillStyle = 'rgba(120,80,40,.4)'; c.fillRect(0, i * 8, w, 1); } c.fillStyle = '#2a5aa0'; for (const x0 of [40, 128, 216]) c.fillRect(x0, 0, 8, h); words(c, 'SR&F LUMBER', w / 2, h / 2, 14, 'rgba(60,30,10,.7)'); });
     for (const [pz, py] of [[-.7, 0], [.7, 0], [0, .9]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(5.5, .85, 1.3), toon('#fff', { map: lt })); m.castShadow = true; addOutline(m, .02);
+      const m = new THREE.Mesh(new Box(5.5, .85, 1.3), toon('#fff', { map: lt })); m.castShadow = true; addOutline(m, .02);
       for (const px of [-3, 3]) {
         const mm = m.clone(); const b = new CANNON.Body({ mass: 260, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(2.75, .425, .65)));
         b.position.set(x + px, 1.85 + py, z + pz); b.allowSleep = true; g.dynamic(mm, b); b.sleep();
@@ -117,9 +118,9 @@ function flatcar(g, x, z, load) {
 function hopper(g, x, z) {
   const grp = car(g, x, z, 11, grp => {
     const t = paint(512, 192, (c, w, h) => { c.fillStyle = '#4a4a50'; c.fillRect(0, 0, w, h); for (let k = 0; k < 12; k++) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(k * w / 12, 0, 4, h); } words(c, 'SLOPPY COAL CO.', w / 2, h * .35, 34, '#e8e4da'); streaks(c, w, h, 40); grime(c, w, h, 300, .3); });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 11), toon('#fff', { map: t })); body.position.y = 2.9; grp.add(body); addOutline(body, .03);
-    const coal = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 10.6, 8, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), toon('#151517')); coal.position.y = 4.15; coal.scale.y = .35; grp.add(coal);
-    for (const s of [-1, 1]) { const chute = new THREE.Mesh(new THREE.ConeGeometry(.9, 1, 4), toon('#3a3a40')); chute.rotation.x = Math.PI; chute.position.set(0, 1.4, s * 2.5); grp.add(chute); }
+    const body = new THREE.Mesh(new Box(3, 2.6, 11), toon('#fff', { map: t })); body.position.y = 2.9; grp.add(body); addOutline(body, .03);
+    const coal = new THREE.Mesh(new Cyl(1.3, 1.45, 10.6, 8, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), toon('#151517')); coal.position.y = 4.15; coal.scale.y = .35; grp.add(coal);
+    for (const s of [-1, 1]) { const chute = new THREE.Mesh(new Cone(.9, 1, 4), toon('#3a3a40')); chute.rotation.x = Math.PI; chute.position.set(0, 1.4, s * 2.5); grp.add(chute); }
   });
   g.solid(null, [[1.5, 2.15, 5.6, V(0, 2.15, 0)]], { pos: grp.position, quat: grp.quaternion });
 }
@@ -140,14 +141,14 @@ function locomotive(g, x, z) {
     const lm = toon('#fff', { map: liv, vc: true });
     hood = panelBox(2.5, 2.8, 11, [6, 7, 22], [lm, lm, toon('#ffc928', { vc: true }), toon('#222', { vc: true }), lm, lm]); hood.position.set(0, 2.7, -2.5); grp.add(hood);
     const cm = toon('#fff', { map: cabT, emissiveMap: glow, emissive: '#ffffff' });
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.4, 3.2), [cm, cm, toon('#c4161c'), toon('#222'), cm, cm]); cab.position.set(0, 3, 4.6); addOutline(cab, .03); grp.add(cab);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2), toon('#ffc928')); nose.position.set(0, 2.2, 7.2); addOutline(nose, .03); grp.add(nose);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, .3, 18), toon('#1d1d22')); deck.position.y = 1.2; grp.add(deck);
+    const cab = new THREE.Mesh(new Box(3.1, 3.4, 3.2), [cm, cm, toon('#c4161c'), toon('#222'), cm, cm]); cab.position.set(0, 3, 4.6); addOutline(cab, .03); grp.add(cab);
+    const nose = new THREE.Mesh(new Box(2.6, 1.8, 2), toon('#ffc928')); nose.position.set(0, 2.2, 7.2); addOutline(nose, .03); grp.add(nose);
+    const deck = new THREE.Mesh(new Box(3.2, .3, 18), toon('#1d1d22')); deck.position.y = 1.2; grp.add(deck);
     const head = new THREE.Mesh(new THREE.CircleGeometry(.22, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(5) })); head.position.set(0, 2.85, 8.21); grp.add(head);
     for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(.14, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(4) })); d.position.set(s * 1, 1.6, 8.21); grp.add(d); }
-    for (const s of [-1, 1]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 17).rotateX(Math.PI / 2), chrome()); rail.position.set(s * 1.55, 2.2, 0); grp.add(rail); }
-    for (const zz of [-6, -3]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(.22, .25, .6, 12), toon('#222')); st.position.set(0, 4.35, zz); grp.add(st); }
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(.12, .5, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.4, 4.85, 4.6); grp.add(horn);
+    for (const s of [-1, 1]) { const rail = new THREE.Mesh(new Cyl(.03, .03, 17).rotateX(Math.PI / 2), chrome()); rail.position.set(s * 1.55, 2.2, 0); grp.add(rail); }
+    for (const zz of [-6, -3]) { const st = new THREE.Mesh(new Cyl(.22, .25, .6, 12), toon('#222')); st.position.set(0, 4.35, zz); grp.add(st); }
+    const horn = new THREE.Mesh(new Cone(.12, .5, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.4, 4.85, 4.6); grp.add(horn);
   });
   const b = g.solid(null, [[1.6, 2.4, 9, V(0, 2.4, 0)]], { pos: grp.position, quat: grp.quaternion });
   new P.Breakable(g, { obj: grp, body: b, deform: [hood], hp: 1e9, name: 'Locomotive', size: 8, dentScale: 1.2 });
@@ -168,16 +169,16 @@ function expressLoco(g) {
       grime(c, w, h, 300, .12); streaks(c, w, h, 14);
     });
     const lm = toon('#fff', { map: liv });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3, 3.4, 13), [lm, lm, toon('#b8bcc4'), toon('#222'), lm, lm]); body.position.set(0, 3, -1.5); addOutline(body, .03); grp.add(body);
+    const body = new THREE.Mesh(new Box(3, 3.4, 13), [lm, lm, toon('#b8bcc4'), toon('#222'), lm, lm]); body.position.set(0, 3, -1.5); addOutline(body, .03); grp.add(body);
     // the bulldog nose: a stack of boxes stepping down, with the headlight and the stripes wrapping round
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 2.4), toon('#c4161c')); nose.position.set(0, 2.5, 6.2); addOutline(nose, .03); grp.add(nose);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 1.2), toon('#ffc928')); snout.position.set(0, 1.9, 7.9); addOutline(snout, .03); grp.add(snout);
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(2.6, .9, .1), toon('#18242c')); wind.position.set(0, 4.1, 5.06); wind.rotation.x = -.3; grp.add(wind);
+    const nose = new THREE.Mesh(new Box(3, 2.4, 2.4), toon('#c4161c')); nose.position.set(0, 2.5, 6.2); addOutline(nose, .03); grp.add(nose);
+    const snout = new THREE.Mesh(new Box(2.8, 1.4, 1.2), toon('#ffc928')); snout.position.set(0, 1.9, 7.9); addOutline(snout, .03); grp.add(snout);
+    const wind = new THREE.Mesh(new Box(2.6, .9, .1), toon('#18242c')); wind.position.set(0, 4.1, 5.06); wind.rotation.x = -.3; grp.add(wind);
     const lamp = new THREE.Mesh(new THREE.CircleGeometry(.32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(6) })); lamp.position.set(0, 2.9, 7.42); grp.add(lamp);
     for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(.16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2c0').multiplyScalar(5) })); d.position.set(s * 1, 1.9, 8.51); grp.add(d); }
-    const plow = new THREE.Mesh(new THREE.BoxGeometry(3, .7, .6), toon('#2a2a2e')); plow.position.set(0, .9, 8.4); plow.rotation.x = .5; grp.add(plow);
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(.14, .6, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.5, 4.95, 3); grp.add(horn);
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, .5, 10), toon('#222')); stack.position.set(0, 4.9, -5); grp.add(stack);
+    const plow = new THREE.Mesh(new Box(3, .7, .6), toon('#2a2a2e')); plow.position.set(0, .9, 8.4); plow.rotation.x = .5; grp.add(plow);
+    const horn = new THREE.Mesh(new Cone(.14, .6, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.5, 4.95, 3); grp.add(horn);
+    const stack = new THREE.Mesh(new Cyl(.25, .3, .5, 10), toon('#222')); stack.position.set(0, 4.9, -5); grp.add(stack);
   });
   return grp;
 }
@@ -194,19 +195,19 @@ function expressReefer(g, i) {
       grime(c, w, h, 500, .14); streaks(c, w, h, 18);
     });
     const m = toon('#fff', { map: side }), roof = toon('#d8d4cc');
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 13.4), [m, m, roof, toon('#222'), toon(col), toon(col)]); body.position.y = 2.9; addOutline(body, .03); grp.add(body);
-    const unit = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, 1.4), toon('#7a8a9a')); unit.position.set(0, 4.85, 5.4); addOutline(unit, .02); grp.add(unit);
+    const body = new THREE.Mesh(new Box(3, 3.2, 13.4), [m, m, roof, toon('#222'), toon(col), toon(col)]); body.position.y = 2.9; addOutline(body, .03); grp.add(body);
+    const unit = new THREE.Mesh(new Box(2.2, .7, 1.4), toon('#7a8a9a')); unit.position.set(0, 4.85, 5.4); addOutline(unit, .02); grp.add(unit);
   });
 }
 function crossing(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, 4.4, 8), toon('#e8e8e8')); pole.position.y = 2.2; addOutline(pole, .02); grp.add(pole);
+  const pole = new THREE.Mesh(new Cyl(.09, .1, 4.4, 8), toon('#e8e8e8')); pole.position.y = 2.2; addOutline(pole, .02); grp.add(pole);
   const buck = paint(256, 64, (c, w, h) => { c.fillStyle = '#f4f4ee'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 4; c.strokeRect(2, 2, w - 4, h - 4); words(c, 'RAILROAD', w / 2, h * .55, 34, '#111', null); });
   const bm = toon('#fff', { map: buck, side: THREE.DoubleSide });
   for (const r of [.7, -.7]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .5), bm); b.position.set(0, 4.1, .12); b.rotation.z = r; grp.add(b); }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, .12, .12), toon('#222')); bar.position.set(0, 3.1, .1); grp.add(bar);
+  const bar = new THREE.Mesh(new Box(1.5, .12, .12), toon('#222')); bar.position.set(0, 3.1, .1); grp.add(bar);
   const lamps = [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.CircleGeometry(.2, 14), new THREE.MeshBasicMaterial({ color: '#3a0808' })); l.position.set(s * .62, 3.1, .2); grp.add(l);
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .2, 14, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111', { side: THREE.DoubleSide })); hood.position.set(s * .62, 3.15, .25); grp.add(hood); return l; });
+    const hood = new THREE.Mesh(new Cyl(.24, .24, .2, 14, 1, true, 0, Math.PI).rotateX(Math.PI / 2), toon('#111', { side: THREE.DoubleSide })); hood.position.set(s * .62, 3.15, .25); grp.add(hood); return l; });
   const b = g.solid(null, [[.15, 2.2, .15, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion });
   new P.Breakable(g, { obj: grp, body: b, hp: 30, name: 'Crossing signal', points: 120, size: 2, release: { mass: 80 } });
   g.noBake = (g.noBake || []).concat(lamps);
@@ -306,14 +307,14 @@ function depot(g, x, z) {
   });
   const glow = paint(2048, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { if (k === 4) continue; const cx = w * (.08 + k * .105); c.fillStyle = '#a07a3a'; c.fillRect(cx - 42, h * .24, 84, h * .44); c.beginPath(); c.arc(cx, h * .24, 42, Math.PI, 0); c.fill(); } });
   const fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff' }), bm = toon('#fff', { map: brick });
-  const hall = new THREE.Mesh(new THREE.BoxGeometry(34, 9, 11), [bm, bm, toon('#3a3238'), bm, bm, fm]); hall.position.set(0, 4.5, 0); grp.add(hall); addOutline(hall, .05);
+  const hall = new THREE.Mesh(new Box(34, 9, 11), [bm, bm, toon('#3a3238'), bm, bm, fm]); hall.position.set(0, 4.5, 0); grp.add(hall); addOutline(hall, .05);
   // gabled slate roof
   const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#3a3a48'; c.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(${20 + Math.random() * 30},${20 + Math.random() * 30},${35 + Math.random() * 30},.9)`; c.fillRect(k * 32 - (r % 2) * 16, r * 16, 30, 14); } });
   roofT.wrapS = roofT.wrapT = THREE.RepeatWrapping; roofT.repeat.set(6, 2);
   const shape = new THREE.Shape([new THREE.Vector2(-6.2, 0), new THREE.Vector2(6.2, 0), new THREE.Vector2(0, 4)]);
   const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 35, bevelEnabled: false }).translate(0, 0, -17.5).rotateY(Math.PI / 2), toon('#fff', { map: roofT })); roof.position.y = 9; grp.add(roof); addOutline(roof, .05);
   // clock tower
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(5, 9, 5), bm); tower.position.set(0, 13.5, 0); grp.add(tower); addOutline(tower, .04);
+  const tower = new THREE.Mesh(new Box(5, 9, 5), bm); tower.position.set(0, 13.5, 0); grp.add(tower); addOutline(tower, .04);
   const clockT = paint(256, 256, (c, w, h) => {
     c.fillStyle = '#f6efd8'; c.beginPath(); c.arc(128, 128, 120, 0, 7); c.fill(); c.strokeStyle = '#2a1a10'; c.lineWidth = 8; c.stroke();
     c.font = '700 26px Georgia, serif'; c.fillStyle = '#2a1a10'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -321,50 +322,50 @@ function depot(g, x, z) {
     c.lineWidth = 9; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 55, 128 - 20); c.stroke(); c.lineWidth = 5; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 - 12, 128 - 85); c.stroke();
   });
   for (const s of [-1, 1]) { const cf = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32), new THREE.MeshBasicMaterial({ map: clockT, color: new THREE.Color(1.4, 1.3, 1.1) })); cf.position.set(0, 15, s * 2.52); if (s < 0) cf.rotation.y = Math.PI; grp.add(cf); }
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(3.8, 5, 4).rotateY(Math.PI / 4), toon('#2f5a4a')); spire.position.y = 20.5; grp.add(spire); addOutline(spire, .04);
-  const vane = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.6, .06), toon('#222')); vane.position.y = 23.6; grp.add(vane);
+  const spire = new THREE.Mesh(new Cone(3.8, 5, 4).rotateY(Math.PI / 4), toon('#2f5a4a')); spire.position.y = 20.5; grp.add(spire); addOutline(spire, .04);
+  const vane = new THREE.Mesh(new Box(.06, 1.6, .06), toon('#222')); vane.position.y = 23.6; grp.add(vane);
   // big sign facing the tracks
   const signT = paint(1024, 160, (c, w, h) => { c.fillStyle = '#1f3a2e'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b45a'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); words(c, 'SLOPPY JUNCTION', w / 2, h * .45, 72, '#f2d58a'); c.font = '600 20px Georgia, serif'; c.fillStyle = '#d9b45a'; c.textAlign = 'center'; c.fillText('EST. 1911  ·  ELEV. 1,204 FT', w / 2, h * .82); });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(14, 2.2, .3), [toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#fff', { map: signT })]);
+  const sign = new THREE.Mesh(new Box(14, 2.2, .3), [toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#1f3a2e'), toon('#fff', { map: signT })]);
   sign.position.set(0, 7.4, -5.7); sign.rotation.y = Math.PI; grp.add(sign);
   grp.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   g.solid(null, [[17, 4.5, 5.5, V(0, 4.5, 0)], [2.5, 9, 2.5, V(0, 9, 0)]], { pos: grp.position, quat: grp.quaternion });
   // platform and canopy along the tracks side (-z)
-  const plat = new THREE.Mesh(new THREE.BoxGeometry(46, .35, 6), toon('#a8a090')); plat.position.set(x, .175, z - 9); plat.receiveShadow = true; g.add(plat);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(46, .02, .4), toon('#ffd23f')); edge.position.set(x, .36, z - 11.8); g.add(edge);
+  const plat = new THREE.Mesh(new Box(46, .35, 6), toon('#a8a090')); plat.position.set(x, .175, z - 9); plat.receiveShadow = true; g.add(plat);
+  const edge = new THREE.Mesh(new Box(46, .02, .4), toon('#ffd23f')); edge.position.set(x, .36, z - 11.8); g.add(edge);
   g.solid(null, [[23, .175, 3]], { pos: plat.position, quat: new THREE.Quaternion() });
   for (const s of [-1, 1]) g.ramp(x + s * 25.5, z - 9, s > 0 ? -Math.PI / 2 : Math.PI / 2, 3, 6, .35, toon('#a8a090'));
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(40, .25, 5), toon('#2f5a4a')); canopy.position.set(x, 4.2, z - 9); canopy.rotation.x = -.06; canopy.castShadow = true; g.add(canopy); addOutline(canopy, .04);
-  for (let k = 0; k < 7; k++) { const px = x - 18 + k * 6; const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 4.1, 8), toon('#2f5a4a')); post.position.set(px, 2.2, z - 9); post.castShadow = true; g.add(post); g.solid(null, [[.15, 2.1, .15]], { pos: post.position, quat: new THREE.Quaternion() }); }
+  const canopy = new THREE.Mesh(new Box(40, .25, 5), toon('#2f5a4a')); canopy.position.set(x, 4.2, z - 9); canopy.rotation.x = -.06; canopy.castShadow = true; g.add(canopy); addOutline(canopy, .04);
+  for (let k = 0; k < 7; k++) { const px = x - 18 + k * 6; const post = new THREE.Mesh(new Cyl(.12, .12, 4.1, 8), toon('#2f5a4a')); post.position.set(px, 2.2, z - 9); post.castShadow = true; g.add(post); g.solid(null, [[.15, 2.1, .15]], { pos: post.position, quat: new THREE.Quaternion() }); }
 }
 function waterTower(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
   const legM = toon('#5a4a3a');
-  for (const [lx, lz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 12, 8), legM); l.position.set(lx, 6, lz); grp.add(l); g.solid(null, [[.3, 6, .3]], { pos: V(x + lx, 6, z + lz), quat: new THREE.Quaternion() }); }
+  for (const [lx, lz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { const l = new THREE.Mesh(new Cyl(.25, .3, 12, 8), legM); l.position.set(lx, 6, lz); grp.add(l); g.solid(null, [[.3, 6, .3]], { pos: V(x + lx, 6, z + lz), quat: new THREE.Quaternion() }); }
   for (let y of [4, 8]) for (const [a, b] of [[[-3, -3], [3, -3]], [[3, -3], [3, 3]], [[3, 3], [-3, 3]], [[-3, 3], [-3, -3]]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 6), legM); m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); m.lookAt(grp.position.clone().add(V(b[0], y, b[1]))); m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); grp.add(m);
+    const m = new THREE.Mesh(new Box(.12, .12, 6), legM); m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); m.lookAt(grp.position.clone().add(V(b[0], y, b[1]))); m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); grp.add(m);
   }
   const tankT = paint(1024, 256, (c, w, h) => {
     c.fillStyle = '#c9c2b0'; c.fillRect(0, 0, w, h); for (let k = 0; k < 24; k++) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(k * w / 24, 0, 3, h); }
     for (const x0 of [w * .25, w * .75]) { words(c, 'SLOPPY', x0, h * .4, 70, '#c4161c', '#fff'); words(c, 'JCT', x0, h * .7, 50, '#1f3a2e'); }
     streaks(c, w, h, 60); rust(c, w, h, 30);
   });
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 5.5, 32), toon('#fff', { map: tankT })); tank.position.y = 14.8; grp.add(tank); addOutline(tank, .05);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 32), toon('#5a5048')); cap.position.y = 18.85; grp.add(cap); addOutline(cap, .04);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.35, 12, 12), toon('#c4161c')); ball.position.y = 20.3; grp.add(ball);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 4).rotateZ(Math.PI / 2.5), toon('#3a3a3a')); spout.position.set(4.6, 11.5, 0); grp.add(spout);
-  const lad = new THREE.Mesh(new THREE.BoxGeometry(.5, 12, .06), toon('#888')); lad.position.set(-3.4, 6, -3.4); grp.add(lad);
+  const tank = new THREE.Mesh(new Cyl(4.2, 4.2, 5.5, 32), toon('#fff', { map: tankT })); tank.position.y = 14.8; grp.add(tank); addOutline(tank, .05);
+  const cap = new THREE.Mesh(new Cone(4.6, 2.6, 32), toon('#5a5048')); cap.position.y = 18.85; grp.add(cap); addOutline(cap, .04);
+  const ball = new THREE.Mesh(new Ball(.35, 12, 12), toon('#c4161c')); ball.position.y = 20.3; grp.add(ball);
+  const spout = new THREE.Mesh(new Cyl(.25, .25, 4).rotateZ(Math.PI / 2.5), toon('#3a3a3a')); spout.position.set(4.6, 11.5, 0); grp.add(spout);
+  const lad = new THREE.Mesh(new Box(.5, 12, .06), toon('#888')); lad.position.set(-3.4, 6, -3.4); grp.add(lad);
   grp.traverse(m => { if (m.isMesh) m.castShadow = true; });
 }
 function mound(g, x, z, yaw, w, h, top, mat, junk) {
   const d = V(Math.sin(yaw), 0, Math.cos(yaw)), len = h * 3.2;
   g.ramp(x - d.x * (top / 2 + len / 2), z - d.z * (top / 2 + len / 2), yaw, len, w, h, mat);
   g.ramp(x + d.x * (top / 2 + len / 2), z + d.z * (top / 2 + len / 2), yaw + Math.PI, len, w, h, mat);
-  const t = new THREE.Mesh(new THREE.BoxGeometry(w, .4, top), mat); t.position.set(x, h - .2, z); t.rotation.y = yaw; t.castShadow = t.receiveShadow = true; g.add(t);
+  const t = new THREE.Mesh(new Box(w, .4, top), mat); t.position.set(x, h - .2, z); t.rotation.y = yaw; t.castShadow = t.receiveShadow = true; g.add(t);
   g.solid(t, [[w / 2, .2, top / 2]]);
   // clutter piled on the sides so it reads as a heap, not a ramp
   for (let i = 0; i < (junk ? 40 : 18); i++) {
-    const s = rnd(.4, 1.4), m = new THREE.Mesh(junk ? pick([new THREE.BoxGeometry(s, s * .4, s * 1.3), new THREE.CylinderGeometry(s * .4, s * .4, s * .3, 10), new THREE.TorusGeometry(s * .35, s * .12, 6, 12)]) : new THREE.DodecahedronGeometry(s * .8), junk ? toon(pick(['#5a4a3a', '#3a4a55', '#7a3a2a', '#444', '#8a7a5a', '#1c1c1c'])) : mat);
+    const s = rnd(.4, 1.4), m = new THREE.Mesh(junk ? pick([new Box(s, s * .4, s * 1.3), new Cyl(s * .4, s * .4, s * .3, 10), new THREE.TorusGeometry(s * .35, s * .12, 6, 12)]) : new THREE.DodecahedronGeometry(s * .8), junk ? toon(pick(['#5a4a3a', '#3a4a55', '#7a3a2a', '#444', '#8a7a5a', '#1c1c1c'])) : mat);
     const side = Math.random() < .5 ? -1 : 1, along = rnd(-1, 1) * (top / 2 + len * .9);
     const px = x + d.z * side * (w / 2 + rnd(-.2, .8)) + d.x * along, pz = z - d.x * side * (w / 2 + rnd(-.2, .8)) + d.z * along;
     const hy = Math.max(.2, h * (1 - Math.max(0, Math.abs(along) - top / 2) / len)) * rnd(.4, 1);
@@ -376,15 +377,15 @@ function track(g, z, x0 = -130, x1 = 130) {
   const bal = paint(256, 64, (c, w, h) => { c.fillStyle = '#6d665e'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const t = 70 + Math.random() * 70; c.fillStyle = `rgb(${t},${t - 6},${t - 12})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   bal.wrapS = bal.wrapT = THREE.RepeatWrapping; bal.repeat.set(len / 4, 1);
   const b = new THREE.Mesh(new THREE.PlaneGeometry(len, 4.4), toon('#fff', { map: bal })); b.rotation.x = -Math.PI / 2; b.position.set(cx, .02, z); b.receiveShadow = true; g.add(b);
-  const n = Math.floor(len / .75), sl = new THREE.InstancedMesh(new THREE.BoxGeometry(.28, .14, 2.7), toon('#4a3a2c'), n), m4 = new THREE.Matrix4();
+  const n = Math.floor(len / .75), sl = new THREE.InstancedMesh(new Box(.28, .14, 2.7), toon('#4a3a2c'), n), m4 = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { m4.makeRotationY(rnd(-.03, .03)); m4.setPosition(x0 + i * .75, .07, z); sl.setMatrixAt(i, m4); }
   sl.receiveShadow = true; g.add(sl);
   const steel = new THREE.MeshStandardMaterial({ color: '#8a8580', metalness: .8, roughness: .35 });
-  for (const s of [-.72, .72]) { const r = new THREE.Mesh(new THREE.BoxGeometry(len, .14, .09), steel); r.position.set(cx, .2, z + s); g.add(r); }
+  for (const s of [-.72, .72]) { const r = new THREE.Mesh(new Box(len, .14, .09), steel); r.position.set(cx, .2, z + s); g.add(r); }
 }
 function skyDome(top, mid, bot) {
   const t = paint(4, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(.75, bot); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
+  const m = new THREE.Mesh(new Ball(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
 
 export const railyard = {
@@ -455,8 +456,8 @@ export const railyard = {
     for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 10; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into
-    const cr = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
-    const crT = new THREE.Mesh(new THREE.BoxGeometry(5, .6, 8), toon('#333')); crT.position.set(88, 4.6, 40); S.add(crT);
+    const cr = new THREE.Mesh(new Box(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
+    const crT = new THREE.Mesh(new Box(5, .6, 8), toon('#333')); crT.position.set(88, 4.6, 40); S.add(crT);
 
     // container stacks (west), some stacked two high, a few loose on the ground to shove
     const cols = [['#c4161c', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f9d55', 'EL JEFE IMPORTS'], ['#e0a72a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO'], ['#d9d4c8', 'FRY-COLA']];
@@ -467,7 +468,7 @@ export const railyard = {
     }
     P.container(g, -56, 0, 56, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -60, 0, 8, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
     // loading dock with a ramp, to launch off
-    const dock = new THREE.Mesh(new THREE.BoxGeometry(12, 1.6, 8), toon('#9a948a')); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
+    const dock = new THREE.Mesh(new Box(12, 1.6, 8), toon('#9a948a')); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
     g.ramp(-50, 30.5, 0, 6, 5, 1.6, toon('#8a6a3a'));
 
     // gravel piles in the middle of the yard
@@ -489,17 +490,17 @@ export const railyard = {
     for (const [w, x, z, ry] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]]) {
       const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
       const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set(x, 1.6, z); f.rotation.y = ry; S.add(f);
-      for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.6, 6), toon('#777')); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); S.add(p); }
+      for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), toon('#777')); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); S.add(p); }
     }
     // distant town: grain elevator, chimneys, warehouses with lit windows
     const winT = paint(128, 128, (c, w, h) => { c.fillStyle = '#2a2030'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = Math.random() < .5 ? '#ffd98a' : '#3a3040'; c.fillRect((i % 8) * 16 + 4, Math.floor(i / 8) * 24 + 6, 8, 12); } });
     for (let i = 0; i < 26; i++) {
       const a = rnd(0, Math.PI * 2), r = rnd(150, 230), w = rnd(12, 30), h = rnd(8, 30);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, rnd(10, 25)), new THREE.MeshBasicMaterial({ map: winT, color: '#8a7a9a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); S.add(m);
+      const m = new THREE.Mesh(new Box(w, h, rnd(10, 25)), new THREE.MeshBasicMaterial({ map: winT, color: '#8a7a9a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); S.add(m);
     }
-    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 40, 16), new THREE.MeshBasicMaterial({ color: '#7a6a7a' })); s.position.set(-140 + i * 11, 20, -170); S.add(s); }
+    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new Cyl(5, 5, 40, 16), new THREE.MeshBasicMaterial({ color: '#7a6a7a' })); s.position.set(-140 + i * 11, 20, -170); S.add(s); }
     g.chimneys = [V(120, 34, -150), V(150, 40, -120)];
-    for (const c of g.chimneys) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, c.y, 12), new THREE.MeshBasicMaterial({ color: '#5a4a5a' })); m.position.set(c.x, c.y / 2, c.z); S.add(m); }
+    for (const c of g.chimneys) { const m = new THREE.Mesh(new Cyl(1.6, 2.4, c.y, 12), new THREE.MeshBasicMaterial({ color: '#5a4a5a' })); m.position.set(c.x, c.y / 2, c.z); S.add(m); }
   },
   update(g, dt) {
     const p = g.truck.body.position;

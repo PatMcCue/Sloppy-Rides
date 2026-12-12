@@ -2,6 +2,7 @@
 // a carousel that's closed for the season, bumper cars, and a long pier on stilts with wooden rails
 // you can smash through. The ocean is not a wall: drive (or get shoved) off the edge and you go swimming.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -65,30 +66,30 @@ function shop(g, x, z, i) {
 function railing(g, x, z, yaw, len = 6) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
   const wood = toon('#e8dcc0'), post = toon('#cfc2a0');
-  for (const px of [-len / 2 + .1, len / 2 - .1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.18, 1.15, .18), post); p.position.set(px, .58, 0); p.castShadow = true; grp.add(p); }
-  for (const y of [.5, 1.05]) { const r = new THREE.Mesh(new THREE.BoxGeometry(len, .12, .1), wood); r.position.y = y; r.castShadow = true; addOutline(r, .015); grp.add(r); }
-  for (let k = 1; k < len / .5; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .5, .05), wood); b.position.set(-len / 2 + k * .5, .78, 0); grp.add(b); }
+  for (const px of [-len / 2 + .1, len / 2 - .1]) { const p = new THREE.Mesh(new Box(.18, 1.15, .18), post); p.position.set(px, .58, 0); p.castShadow = true; grp.add(p); }
+  for (const y of [.5, 1.05]) { const r = new THREE.Mesh(new Box(len, .12, .1), wood); r.position.y = y; r.castShadow = true; addOutline(r, .015); grp.add(r); }
+  for (let k = 1; k < len / .5; k++) { const b = new THREE.Mesh(new Box(.05, .5, .05), wood); b.position.set(-len / 2 + k * .5, .78, 0); grp.add(b); }
   const b = g.solid(null, [[len / 2, .55, .1, V(0, .55, 0)]], { pos: grp.position, quat: grp.quaternion }); g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, name: 'Railing', points: 25, size: len / 2, centerOff: V(0, .6, 0), release: { mass: 45 }, onRelease() { sfx.wood?.(grp.position) ?? sfx.clank(grp.position); } });
 }
 // coin-op telescope: 25 cents for two minutes of fog
 function viewer(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
-  const steel = toon('#2f7a6a'); grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.08, .14, 1.1, 10), toon('#555')), { position: V(0, .55, 0) }));
+  const steel = toon('#2f7a6a'); grp.add(PO(new THREE.Mesh(new Cyl(.08, .14, 1.1, 10), toon('#555')), { position: V(0, .55, 0) }));
   const head = new THREE.Group(); head.position.y = 1.25; head.rotation.x = -.15;
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(.22, .4, 4, 12).rotateX(Math.PI / 2), steel); addOutline(body, .015); head.add(body);
-  for (const s of [-1, 1]) head.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .3, 10).rotateX(Math.PI / 2), toon('#222')), { position: V(s * .1, .05, .42) }));
+  for (const s of [-1, 1]) head.add(PO(new THREE.Mesh(new Cyl(.07, .07, .3, 10).rotateX(Math.PI / 2), toon('#222')), { position: V(s * .1, .05, .42) }));
   grp.add(head); grp.traverse(m => m.isMesh && (m.castShadow = true));
   return topple(g, grp, .25, .8, .25, { name: 'Coin viewer', points: 60, release: { mass: 60 } });
 }
 // bumper car: light, bouncy, and already used to being hit
 function bumperCar(g, x, z, yaw, col) {
   const grp = new THREE.Group(); grp.position.set(x, .45, z); grp.rotation.y = yaw;
-  const shell = deformable(new THREE.Mesh(new THREE.BoxGeometry(1.3, .5, 1.9, 4, 2, 5), toon(col, { vc: true }))); shell.castShadow = true; addOutline(shell, .02); grp.add(shell);
+  const shell = deformable(new THREE.Mesh(new Box(1.3, .5, 1.9, 4, 2, 5), toon(col, { vc: true }))); shell.castShadow = true; addOutline(shell, .02); grp.add(shell);
   const bump = new THREE.Mesh(new THREE.TorusGeometry(1, .16, 6, 24).rotateX(Math.PI / 2), toon('#1a1a1a')); bump.scale.set(.78, 1, 1.08); bump.position.y = -.2; grp.add(bump);
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.9, .5, .3), toon('#222')), { position: V(0, .45, -.5) }));
-  grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.2), chrome()), { position: V(0, 1.3, -.7) }));
-  grp.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#9ff').multiplyScalar(2) })), { position: V(0, 2.4, -.7) }));
+  grp.add(PO(new THREE.Mesh(new Box(.9, .5, .3), toon('#222')), { position: V(0, .45, -.5) }));
+  grp.add(PO(new THREE.Mesh(new Cyl(.03, .03, 2.2), chrome()), { position: V(0, 1.3, -.7) }));
+  grp.add(PO(new THREE.Mesh(new Ball(.08, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#9ff').multiplyScalar(2) })), { position: V(0, 2.4, -.7) }));
   const b = new CANNON.Body({ mass: 90, material: g.mats.prop, linearDamping: .2 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.75, .35, 1.05))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true;
   g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [shell], hp: 1e9, name: 'Bumper car', points: 30, size: 1.1, dentScale: 1.2 });
@@ -145,7 +146,7 @@ export const pier = {
     block(g, 18, .5, 40.5, [toon('#7a5a3a'), toon('#7a5a3a'), toon('#fff', { map: deckT }), toon('#5a4028'), toon('#7a5a3a'), toon('#7a5a3a')], 0, -.5, 50, 0, { outline: .03, solid: false });
     const headT = planks.clone(); headT.repeat.set(48 / 6, 14 / 6); headT.needsUpdate = true;
     block(g, 48, .5, 14, [toon('#7a5a3a'), toon('#7a5a3a'), toon('#fff', { map: headT }), toon('#5a4028'), toon('#7a5a3a'), toon('#7a5a3a')], 0, -.5, 77, 0, { outline: .03, solid: false });
-    const pil = toon('#4a3a2a'), pilG = new THREE.CylinderGeometry(.28, .32, -SEABED, 8);
+    const pil = toon('#4a3a2a'), pilG = new Cyl(.28, .32, -SEABED, 8);
     const piling = (x, z) => { const p = new THREE.Mesh(pilG, pil); p.position.set(x, SEABED / 2 - .3, z); g.add(p); };
     for (let z = SHORE + 2; z <= 70; z += 5) { piling(-8.6, z); piling(8.6, z); piling(0, z); }
     for (let x = -23.5; x <= 23.5; x += 4.7) { piling(x, 70.6); piling(x, 83.6); piling(x, 77); }
@@ -159,9 +160,9 @@ export const pier = {
     // entrance arch: two pylons and a lit sign
     const arch = new THREE.Group(); arch.position.set(0, 0, SHORE - 1.5); g.add(arch);
     const archT = paint(1024, 192, (c, w, h) => { c.fillStyle = '#1c2f55'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffd84a'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12); words(c, 'VINEGAR PIER', w / 2, h * .42, 96, '#ffd84a', '#c4161c'); c.font = '700 26px Rubik, Arial'; c.fillStyle = '#f4ecd2'; c.textAlign = 'center'; c.fillText('EST. 1924 · NO FISHING FROM THE ROLLER COASTER', w / 2, h * .82); });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(18, 3.2, .4), [toon('#1c2f55'), toon('#1c2f55'), toon('#1c2f55'), toon('#1c2f55'), toon('#fff', { map: archT }), toon('#fff', { map: archT })]); sign.position.y = 8.2; addOutline(sign, .04); arch.add(sign);
+    const sign = new THREE.Mesh(new Box(18, 3.2, .4), [toon('#1c2f55'), toon('#1c2f55'), toon('#1c2f55'), toon('#1c2f55'), toon('#fff', { map: archT }), toon('#fff', { map: archT })]); sign.position.y = 8.2; addOutline(sign, .04); arch.add(sign);
     const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8a0').multiplyScalar(2.6) }); bulb.userData.noBake = true;
-    for (let k = 0; k < 24; k++) for (const zz of [.22, -.22]) { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), bulb); b.position.set(-8.6 + k * .75, 9.95, zz); arch.add(b); }
+    for (let k = 0; k < 24; k++) for (const zz of [.22, -.22]) { const b = new THREE.Mesh(new Ball(.09, 6, 4), bulb); b.position.set(-8.6 + k * .75, 9.95, zz); arch.add(b); }
     for (const s of [-1, 1]) block(g, 1.3, 9.8, 1.3, toon('#f4ecd2'), s * 10.2, 0, SHORE - 1.5, 0, { outline: .03 });
 
     // ---------- the shops, facing the sea ----------
@@ -180,19 +181,19 @@ export const pier = {
     // Gully: twenty feet of fiberglass seagull with a french fry in his beak. The town's mascot. The town's problem.
     {
       const grp = new THREE.Group(); grp.position.set(0, 0, 6);
-      grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 1.2, 16), toon('#a8a294')), { position: V(0, .6, 0) }));
+      grp.add(PO(new THREE.Mesh(new Cyl(1.6, 1.9, 1.2, 16), toon('#a8a294')), { position: V(0, .6, 0) }));
       const wht = toon('#f8f6ee'), gry = toon('#8a94a0'), yel = toon('#f2b51c');
-      const body = new THREE.Mesh(new THREE.SphereGeometry(1.3, 20, 14), wht); body.scale.set(1, 1.1, 1.5); body.position.set(0, 3.4, 0); addOutline(body, .04); grp.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(.8, 18, 12), wht); head.position.set(0, 5, .9); addOutline(head, .04); grp.add(head);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(.28, 1.1, 10).rotateX(Math.PI / 2), yel); beak.position.set(0, 4.85, 1.9); addOutline(beak, .03); grp.add(beak);
-      const fry = new THREE.Mesh(new THREE.BoxGeometry(1.6, .22, .22), toon('#ffd24a')); fry.position.set(.3, 4.8, 2.2); fry.rotation.z = .2; addOutline(fry, .02); grp.add(fry);
+      const body = new THREE.Mesh(new Ball(1.3, 20, 14), wht); body.scale.set(1, 1.1, 1.5); body.position.set(0, 3.4, 0); addOutline(body, .04); grp.add(body);
+      const head = new THREE.Mesh(new Ball(.8, 18, 12), wht); head.position.set(0, 5, .9); addOutline(head, .04); grp.add(head);
+      const beak = new THREE.Mesh(new Cone(.28, 1.1, 10).rotateX(Math.PI / 2), yel); beak.position.set(0, 4.85, 1.9); addOutline(beak, .03); grp.add(beak);
+      const fry = new THREE.Mesh(new Box(1.6, .22, .22), toon('#ffd24a')); fry.position.set(.3, 4.8, 2.2); fry.rotation.z = .2; addOutline(fry, .02); grp.add(fry);
       for (const s of [-1, 1]) {
-        const wing = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gry); wing.scale.set(.25, .8, 1.5); wing.position.set(s * 1.25, 3.7, -.2); wing.rotation.z = s * .35; addOutline(wing, .03); grp.add(wing);
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), toon('#111')); eye.position.set(s * .42, 5.2, 1.5); grp.add(eye);
-        const brow = new THREE.Mesh(new THREE.BoxGeometry(.4, .08, .1), toon('#555')); brow.position.set(s * .42, 5.45, 1.52); brow.rotation.z = s * .4; grp.add(brow); // he is plotting
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 1.2), yel); leg.position.set(s * .5, 1.8, 0); grp.add(leg);
+        const wing = new THREE.Mesh(new Ball(1, 14, 10), gry); wing.scale.set(.25, .8, 1.5); wing.position.set(s * 1.25, 3.7, -.2); wing.rotation.z = s * .35; addOutline(wing, .03); grp.add(wing);
+        const eye = new THREE.Mesh(new Ball(.16, 10, 8), toon('#111')); eye.position.set(s * .42, 5.2, 1.5); grp.add(eye);
+        const brow = new THREE.Mesh(new Box(.4, .08, .1), toon('#555')); brow.position.set(s * .42, 5.45, 1.52); brow.rotation.z = s * .4; grp.add(brow); // he is plotting
+        const leg = new THREE.Mesh(new Cyl(.1, .1, 1.2), yel); leg.position.set(s * .5, 1.8, 0); grp.add(leg);
       }
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.4, 4).rotateX(-Math.PI / 2), gry); tail.position.set(0, 3.2, -2.1); grp.add(tail);
+      const tail = new THREE.Mesh(new Cone(.7, 1.4, 4).rotateX(-Math.PI / 2), gry); tail.position.set(0, 3.2, -2.1); grp.add(tail);
       grp.traverse(m => m.isMesh && !m.userData.outline && (m.castShadow = true));
       topple(g, grp, 1.6, 3, 1.6, { name: 'Gully the gull', points: 800, release: { mass: 700 }, onRelease() { g.say('GULLY IS DOWN. The gulls will remember this.'); } });
     }
@@ -205,14 +206,14 @@ export const pier = {
       for (let k = 0; k < N; k++) {
         const p0 = pt(k), p1 = pt(k + 1), mid = p0.clone().lerp(p1, .5), len = p0.distanceTo(p1);
         const seg = new THREE.Group(); seg.position.copy(mid); seg.lookAt(p1); trk.add(seg);
-        for (const s of [-.55, .55]) seg.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.12, .12, len + .05), rail), { position: V(s, .1, 0) }));
-        seg.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, .14, .3), tie));
-        seg.add(PO(new THREE.Mesh(new THREE.BoxGeometry(1.8, .3, len + .05), wood), { position: V(0, -.25, 0) }));
+        for (const s of [-.55, .55]) seg.add(PO(new THREE.Mesh(new Box(.12, .12, len + .05), rail), { position: V(s, .1, 0) }));
+        seg.add(new THREE.Mesh(new Box(1.6, .14, .3), tie));
+        seg.add(PO(new THREE.Mesh(new Box(1.8, .3, len + .05), wood), { position: V(0, -.25, 0) }));
         if (k % 3 === 0) { // a bent: two legs and a cross brace, down to the ground
           const right = V(0, 0, 1).applyQuaternion(seg.quaternion).cross(V(0, 1, 0)).normalize(), h = p0.y - .4;
           const bent = new THREE.Group(); bent.position.set(p0.x, 0, p0.z); bent.lookAt(p0.x + right.x, 0, p0.z + right.z); g.add(bent);
-          for (const s of [-1.1, 1.1]) bent.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.25, h, .25), wood), { position: V(0, h / 2, s) }));
-          const br = new THREE.Mesh(new THREE.BoxGeometry(.12, Math.hypot(h, 2.2), .12), wood); br.position.set(0, h / 2, 0); br.rotation.x = Math.atan2(2.2, h); bent.add(br);
+          for (const s of [-1.1, 1.1]) bent.add(PO(new THREE.Mesh(new Box(.25, h, .25), wood), { position: V(0, h / 2, s) }));
+          const br = new THREE.Mesh(new Box(.12, Math.hypot(h, 2.2), .12), wood); br.position.set(0, h / 2, 0); br.rotation.x = Math.atan2(2.2, h); bent.add(br);
           bent.traverse(m => m.isMesh && (m.castShadow = true));
           g.solid(null, [[.2, h / 2, .2, V(0, h / 2, -1.1)], [.2, h / 2, .2, V(0, h / 2, 1.1)]], { pos: bent.position, quat: bent.quaternion });
         }
@@ -223,31 +224,31 @@ export const pier = {
       block(g, 10, 3, 4, [toon('#d8ccb0'), toon('#d8ccb0'), toon('#6a4a3a'), toon('#333'), toon('#fff', { map: stT }), toon('#d8ccb0')], cx + 6, 0, cz - bz - 4.5, 0, { outline: .03 });
       const tall = new THREE.Group(); tall.position.set(cx - 2, 0, cz - bz - 2.5);
       const tt = paint(128, 256, (c, w, h) => { c.fillStyle = '#f4ecd2'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, h * .08, w, 6); words(c, 'YOU MUST', w / 2, h * .2, 18, '#1c2f55'); words(c, 'BE THIS', w / 2, h * .3, 18, '#1c2f55'); words(c, 'SALTY', w / 2, h * .42, 26, '#c4161c'); c.fillStyle = '#8a94a0'; c.beginPath(); c.ellipse(w / 2, h * .7, 30, 40, 0, 0, 7); c.fill(); c.fillStyle = '#f2b51c'; c.fillRect(w / 2 + 20, h * .6, 30, 8); });
-      tall.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.9, 2, .1), toon('#fff', { map: tt })), { position: V(0, 1.6, 0) }));
-      tall.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1), toon('#555')), { position: V(0, .5, 0) }));
+      tall.add(PO(new THREE.Mesh(new Box(.9, 2, .1), toon('#fff', { map: tt })), { position: V(0, 1.6, 0) }));
+      tall.add(PO(new THREE.Mesh(new Cyl(.05, .05, 1), toon('#555')), { position: V(0, .5, 0) }));
       topple(g, tall, .45, 1.2, .1, { name: '"Must be this salty" sign', points: 50, release: { mass: 30 } });
     }
 
     // ---------- carousel: closed for the season, horses still bolted on (for now) ----------
     {
       const cx = 42, cz = -58, R = 7;
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(R, R + .2, .22, 40), toon('#c9b08a')); base.position.set(cx, .11, cz); base.receiveShadow = true; addOutline(base, .03); g.add(base);
+      const base = new THREE.Mesh(new Cyl(R, R + .2, .22, 40), toon('#c9b08a')); base.position.set(cx, .11, cz); base.receiveShadow = true; addOutline(base, .03); g.add(base);
       const pb = new CANNON.Body({ mass: 0, material: g.mats.ground }); pb.addShape(new CANNON.Cylinder(R, R + .2, .22, 20)); pb.position.set(cx, .11, cz); pb.userData = { ramp: true }; g.W.addBody(pb);
       block(g, 1.4, 5.2, 1.4, toon('#e8d0a0'), cx, 0, cz, Math.PI / 4, { outline: .03 });
       const canT = paint(512, 64, (c, w, h) => { for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#c4161c' : '#f4ecd2'; c.fillRect(k * w / 16, 0, w / 16 + 1, h); } });
-      const can = new THREE.Mesh(new THREE.ConeGeometry(R + .8, 2.4, 16, 1, true), toon('#fff', { map: canT, side: THREE.DoubleSide })); can.position.set(cx, 6.4, cz); can.castShadow = true; g.add(can);
+      const can = new THREE.Mesh(new Cone(R + .8, 2.4, 16, 1, true), toon('#fff', { map: canT, side: THREE.DoubleSide })); can.position.set(cx, 6.4, cz); can.castShadow = true; g.add(can);
       const valT = paint(1024, 64, (c, w, h) => { c.fillStyle = '#1c2f55'; c.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++) words(c, 'CLOSED FOR THE SEASON', (k + .5) * w / 4, h / 2, 20, '#ffd84a'); });
-      const val = new THREE.Mesh(new THREE.CylinderGeometry(R + .8, R + .8, .8, 16, 1, true), toon('#fff', { map: valT, side: THREE.DoubleSide })); val.position.set(cx, 4.8, cz); g.add(val);
+      const val = new THREE.Mesh(new Cyl(R + .8, R + .8, .8, 16, 1, true), toon('#fff', { map: valT, side: THREE.DoubleSide })); val.position.set(cx, 4.8, cz); g.add(val);
       const cols = ['#f4ecd2', '#c9a06a', '#3a3a3a', '#f4ecd2', '#d88aa8', '#8ab8d8', '#f4ecd2', '#c9a06a'];
       for (let k = 0; k < 8; k++) {
         const t = k / 8 * Math.PI * 2, x = cx + Math.cos(t) * (R - 1.6), z = cz + Math.sin(t) * (R - 1.6);
         const h = new THREE.Group(); h.position.set(x, .22, z); h.rotation.y = -t; const hm = toon(cols[k]);
         const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.28, .9, 4, 10).rotateX(Math.PI / 2), hm); torso.position.y = 1.2; addOutline(torso, .02); h.add(torso);
         const neck = new THREE.Mesh(new THREE.CapsuleGeometry(.16, .5, 4, 8), hm); neck.position.set(0, 1.6, .5); neck.rotation.x = .6; h.add(neck);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(.22, .25, .55), hm); head.position.set(0, 1.95, .75); head.rotation.x = .4; addOutline(head, .02); h.add(head);
-        for (const [lx, lz] of [[-.15, .35], [.15, .35], [-.15, -.35], [.15, -.35]]) h.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .7), hm), { position: V(lx, .75, lz) }));
-        h.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.4, .08, .35), toon('#c4161c')), { position: V(0, 1.5, 0) })); // saddle
-        h.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 4.8), chrome()), { position: V(0, 2.4, 0) }));
+        const head = new THREE.Mesh(new Box(.22, .25, .55), hm); head.position.set(0, 1.95, .75); head.rotation.x = .4; addOutline(head, .02); h.add(head);
+        for (const [lx, lz] of [[-.15, .35], [.15, .35], [-.15, -.35], [.15, -.35]]) h.add(PO(new THREE.Mesh(new Cyl(.05, .05, .7), hm), { position: V(lx, .75, lz) }));
+        h.add(PO(new THREE.Mesh(new Box(.4, .08, .35), toon('#c4161c')), { position: V(0, 1.5, 0) })); // saddle
+        h.add(PO(new THREE.Mesh(new Cyl(.04, .04, 4.8), chrome()), { position: V(0, 2.4, 0) }));
         h.traverse(m => m.isMesh && (m.castShadow = true));
         topple(g, h, .25, 1, .55, { name: 'Carousel horse', points: 150, release: { mass: 70 } });
       }
@@ -261,7 +262,7 @@ export const pier = {
       const post = toon('#e8e0d0');
       for (const [px, pz] of [[-W2, -D2], [W2, -D2], [-W2, D2], [W2, D2], [0, -D2], [0, D2]]) block(g, .4, 4.6, .4, post, cx + px, 0, cz + pz, 0, { outline: .02 });
       const roofT = paint(512, 128, (c, w, h) => { for (let k = 0; k < 12; k++) { c.fillStyle = k % 2 ? '#ffd84a' : '#4a2a7a'; c.fillRect(k * w / 12, 0, w / 12 + 1, h); } c.fillStyle = '#4a2a7a'; c.fillRect(w * .25, h * .2, w * .5, h * .6); words(c, 'BUMP-O-RAMA', w / 2, h / 2, 40, '#ffd84a'); });
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(W2 * 2 + 1, .5, D2 * 2 + 1), [toon('#fff', { map: roofT }), toon('#fff', { map: roofT }), toon('#3a3a44'), toon('#3a3a44'), toon('#fff', { map: roofT }), toon('#fff', { map: roofT })]);
+      const roof = new THREE.Mesh(new Box(W2 * 2 + 1, .5, D2 * 2 + 1), [toon('#fff', { map: roofT }), toon('#fff', { map: roofT }), toon('#3a3a44'), toon('#3a3a44'), toon('#fff', { map: roofT }), toon('#fff', { map: roofT })]);
       roof.position.set(cx, 4.85, cz); roof.castShadow = true; addOutline(roof, .04); g.add(roof);
       const grid = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 2, D2 * 2), new THREE.MeshBasicMaterial({ color: '#2a2a30', side: THREE.DoubleSide })); grid.rotation.x = Math.PI / 2; grid.position.set(cx, 4.58, cz); g.add(grid);
       const bc = ['#c4161c', '#2f6fb0', '#ffd23a', '#3a9a4a', '#ff7ab0', '#e86a2a', '#7a5ad0', '#1fb3a8'];
@@ -283,13 +284,13 @@ export const pier = {
       viewer(g, -4, 82.8, Math.PI); viewer(g, 4, 82.8, Math.PI);
       // Clawdia the crab, guardian of the pier head
       const grp = new THREE.Group(); grp.position.set(16, 0, 78); grp.rotation.y = -Math.PI / 2;
-      const red = toon('#e0442a'), shell = new THREE.Mesh(new THREE.SphereGeometry(1.4, 18, 10), red); shell.scale.set(1.3, .55, 1); shell.position.y = 1.4; addOutline(shell, .04); grp.add(shell);
+      const red = toon('#e0442a'), shell = new THREE.Mesh(new Ball(1.4, 18, 10), red); shell.scale.set(1.3, .55, 1); shell.position.y = 1.4; addOutline(shell, .04); grp.add(shell);
       for (const s of [-1, 1]) {
         const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.1, 4, 8), red); arm.position.set(s * 1.6, 1.8, .9); arm.rotation.set(.8, 0, s * -.6); grp.add(arm);
-        const claw = new THREE.Mesh(new THREE.SphereGeometry(.55, 12, 8), red); claw.scale.set(1, .7, 1.3); claw.position.set(s * 2.1, 2.5, 1.5); addOutline(claw, .03); grp.add(claw);
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .6), red); stalk.position.set(s * .35, 2.1, .9); grp.add(stalk);
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), toon('#fff')); eye.position.set(s * .35, 2.45, .95); grp.add(eye);
-        grp.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), toon('#111')), { position: V(s * .35, 2.47, 1.1) }));
+        const claw = new THREE.Mesh(new Ball(.55, 12, 8), red); claw.scale.set(1, .7, 1.3); claw.position.set(s * 2.1, 2.5, 1.5); addOutline(claw, .03); grp.add(claw);
+        const stalk = new THREE.Mesh(new Cyl(.06, .06, .6), red); stalk.position.set(s * .35, 2.1, .9); grp.add(stalk);
+        const eye = new THREE.Mesh(new Ball(.17, 10, 8), toon('#fff')); eye.position.set(s * .35, 2.45, .95); grp.add(eye);
+        grp.add(PO(new THREE.Mesh(new Ball(.08, 8, 6), toon('#111')), { position: V(s * .35, 2.47, 1.1) }));
         for (let k = 0; k < 3; k++) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .9, 3, 6), red); leg.position.set(s * 1.6, .7, -.6 + k * .55); leg.rotation.z = s * .9; grp.add(leg); }
       }
       grp.traverse(m => m.isMesh && !m.userData.outline && (m.castShadow = true));
@@ -299,7 +300,7 @@ export const pier = {
     g.gulls = [];
     const gm = toon('#f8f6ee'), gw = toon('#8a94a0');
     for (let k = 0; k < 14; k++) {
-      const b = new THREE.Group(), w1 = new THREE.Mesh(new THREE.BoxGeometry(.9, .04, .3), gw), w2 = w1.clone(); w1.position.x = -.45; w2.position.x = .45;
+      const b = new THREE.Group(), w1 = new THREE.Mesh(new Box(.9, .04, .3), gw), w2 = w1.clone(); w1.position.x = -.45; w2.position.x = .45;
       b.add(new THREE.Mesh(new THREE.CapsuleGeometry(.12, .4, 3, 6).rotateX(Math.PI / 2), gm), w1, w2); g.add(b);
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }

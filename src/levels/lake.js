@@ -2,6 +2,7 @@
 // everything slides. Ice shacks to splinter, a hockey rink with nets, a pressure ridge to launch off,
 // the church fish-fry tent on the shore with its propane, the Walleye Lodge, snowmobiles, pines.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
@@ -16,7 +17,7 @@ const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
 const onIce = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1;
 const HOLE_LIFE = 32, OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color('#8aa4b8');
 const HOLE_GEO = (() => { const sh = new THREE.Shape(); for (let k = 0; k <= 18; k++) { const a = k / 18 * Math.PI * 2, r = .9 + Math.sin(k * 2.7) * .08 + Math.sin(k * 5.1) * .05; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } return new THREE.ShapeGeometry(sh); })();
-const RIM_GEO = new THREE.PlaneGeometry(4.6, 4.6), SLAB_GEO = new THREE.BoxGeometry(.42, .07, .3), SLAB_MAT = toon('#a8cce4');
+const RIM_GEO = new THREE.PlaneGeometry(4.6, 4.6), SLAB_GEO = new Box(.42, .07, .3), SLAB_MAT = toon('#a8cce4');
 // ---------- open water: what's under a hole ----------
 // Ripples: a tileable height field of a few integer-frequency waves, turned into a normal map and scrolled.
 let _rip = null;
@@ -77,28 +78,28 @@ function shack(g, x, z, yaw, [name, wall, roof]) {
   const t = paint(256, 256, (c, w, h) => { c.fillStyle = wall; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(0, y, w, 2); }
     c.fillStyle = '#2a2420'; c.fillRect(w * .32, h * .3, w * .36, h * .7); c.fillStyle = '#f4ecd2'; c.fillRect(w * .26, h * .1, w * .48, h * .14);
     c.font = '900 22px "Permanent Marker", cursive'; c.fillStyle = '#1c1c1c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, w / 2, h * .17); grime(c, w, h, 200, .15); });
-  const side = toon(wall), body = PO(new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 3), [side, side, side, side, toon('#fff', { map: t }), side]), 0, 1.25, 0); addOutline(body, .03);
-  const r = PO(new THREE.Mesh(new THREE.CylinderGeometry(.01, 2.1, 1, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon(roof)), 0, 2.85, 0); addOutline(r, .03);
-  const snowCap = PO(new THREE.Mesh(new THREE.CylinderGeometry(.01, 1.95, .5, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon('#f4f8ff')), 0, 3.12, 0);
-  const pipe = PO(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.4, 8), chrome()), .7, 3.3, -.8);
-  const skids = [-.9, .9].map(s => PO(new THREE.Mesh(new THREE.BoxGeometry(.15, .15, 3.4), toon('#5a4030')), s, .08, 0));
+  const side = toon(wall), body = PO(new THREE.Mesh(new Box(2.4, 2.2, 3), [side, side, side, side, toon('#fff', { map: t }), side]), 0, 1.25, 0); addOutline(body, .03);
+  const r = PO(new THREE.Mesh(new Cyl(.01, 2.1, 1, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon(roof)), 0, 2.85, 0); addOutline(r, .03);
+  const snowCap = PO(new THREE.Mesh(new Cyl(.01, 1.95, .5, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon('#f4f8ff')), 0, 3.12, 0);
+  const pipe = PO(new THREE.Mesh(new Cyl(.08, .08, 1.4, 8), chrome()), .7, 3.3, -.8);
+  const skids = [-.9, .9].map(s => PO(new THREE.Mesh(new Box(.15, .15, 3.4), toon('#5a4030')), s, .08, 0));
   grp.add(body, r, snowCap, pipe, ...skids); grp.traverse(o => o.isMesh && (o.castShadow = true));
   g.smokers.push(grp.localToWorld ? { grp, off: V(.7, 4, -.8) } : null);
   return topple(g, grp, 1.2, 1.3, 1.5, { name: 'Ice shack', points: 150, release: { mass: 220 }, onRelease() { sfx.crunch(1, grp.position); g.say(`Somebody flattened ${name}.`); } });
 }
 function snowmobile(g, x, z, yaw, col) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.9, .5, 2.2), toon(col)), 0, .55, 0), PO(new THREE.Mesh(new THREE.BoxGeometry(.7, .25, 1), toon('#1c1c1c')), 0, .9, -.4));
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.8, .45, .2), new THREE.MeshStandardMaterial({ color: '#9ab8d0', transparent: true, opacity: .5 })), 0, 1.05, .5));
-  for (const s of [-1, 1]) { const ski = PO(new THREE.Mesh(new THREE.BoxGeometry(.12, .06, 1.2), chrome()), s * .5, .08, .9); grp.add(ski); }
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.6, .3, 1.2), toon('#2a2a2a')), 0, .2, -.6));
+  grp.add(PO(new THREE.Mesh(new Box(.9, .5, 2.2), toon(col)), 0, .55, 0), PO(new THREE.Mesh(new Box(.7, .25, 1), toon('#1c1c1c')), 0, .9, -.4));
+  grp.add(PO(new THREE.Mesh(new Box(.8, .45, .2), new THREE.MeshStandardMaterial({ color: '#9ab8d0', transparent: true, opacity: .5 })), 0, 1.05, .5));
+  for (const s of [-1, 1]) { const ski = PO(new THREE.Mesh(new Box(.12, .06, 1.2), chrome()), s * .5, .08, .9); grp.add(ski); }
+  grp.add(PO(new THREE.Mesh(new Box(.6, .3, 1.2), toon('#2a2a2a')), 0, .2, -.6));
   grp.traverse(o => o.isMesh && (o.castShadow = true));
   return topple(g, grp, .45, .5, 1.1, { name: 'Snowmobile', points: 120, release: { mass: 180 } });
 }
 function pine(g, x, z, s) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const green = toon('#1e4a32'), snow = toon('#f0f4fa');
-  grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.2 * s, .3 * s, 2 * s, 6), toon('#4a3020')), 0, s, 0));
-  for (let k = 0; k < 3; k++) { grp.add(PO(new THREE.Mesh(new THREE.ConeGeometry((2 - k * .5) * s, 2.4 * s, 8), green), 0, (2.2 + k * 1.5) * s, 0)); grp.add(PO(new THREE.Mesh(new THREE.ConeGeometry((1.4 - k * .4) * s, 1 * s, 8), snow), 0, (2.9 + k * 1.5) * s, 0)); }
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const green = toon('#1e4a32', { vc: true }), snow = toon('#f0f4fa', { vc: true });
+  grp.add(PO(new THREE.Mesh(new Cyl(.2 * s, .3 * s, 2 * s, 6), toon('#4a3020')), 0, s, 0));
+  for (let k = 0; k < 3; k++) { grp.add(PO(new THREE.Mesh(pineTier((2 - k * .5) * s, 2.4 * s), green), 0, (2.2 + k * 1.5) * s, 0)); grp.add(PO(new THREE.Mesh(pineTier((1.4 - k * .4) * s, 1 * s), snow), 0, (2.9 + k * 1.5) * s, 0)); }
   grp.traverse(o => o.isMesh && (o.castShadow = true)); return grp;
 }
 
@@ -164,7 +165,7 @@ export const lake = {
     // the shoreline: a low ring of plowed snowbank with gaps so you can get on and off
     const bank = toon('#f4f8ff');
     for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (i % 5 === 0) continue; const x = LAKE.x + Math.cos(a) * (LAKE.rx + 3), z = LAKE.z + Math.sin(a) * (LAKE.rz + 3);
-      const m = PO(new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), bank), x, 0, z); m.scale.set(6.5, 1.2, 2.2); m.rotation.y = -a + Math.PI / 2; m.receiveShadow = true; g.add(m);
+      const m = PO(new THREE.Mesh(new Ball(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), bank), x, 0, z); m.scale.set(6.5, 1.2, 2.2); m.rotation.y = -a + Math.PI / 2; m.receiveShadow = true; g.add(m);
       g.solid(null, [[5.5, .6, 1.6, V(0, .6, 0)]], { pos: m.position, quat: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a + Math.PI / 2) }); }
 
     // ---------- on the ice: shacks in a loose village, the rink, the pressure ridge, snowmobiles ----------
@@ -183,22 +184,22 @@ export const lake = {
         c.fillStyle = 'rgba(196,22,28,.6)'; c.fillRect(w * .06, 0, 5, h); c.fillRect(w * .94, 0, 5, h); });
       decal(g, W, D, rinkT, rx, rz, 0, .03, { transparent: true });
       for (const s of [-1, 1]) { const net = new THREE.Group(); net.position.set(rx + s * 12, 0, rz); net.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
-        const red = toon('#c4161c'); net.add(PO(new THREE.Mesh(new THREE.BoxGeometry(1.8, .08, .08), red), 0, 1.2, 0)); for (const x of [-.9, .9]) net.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.08, 1.2, .08), red), x, .6, 0));
-        net.add(PO(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1), new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: .6 })), 0, .6, -.5));
+        const red = toon('#c4161c'); net.add(PO(new THREE.Mesh(new Box(1.8, .08, .08), red), 0, 1.2, 0)); for (const x of [-.9, .9]) net.add(PO(new THREE.Mesh(new Box(.08, 1.2, .08), red), x, .6, 0));
+        net.add(PO(new THREE.Mesh(new Box(1.8, 1.2, 1), new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: .6 })), 0, .6, -.5));
         topple(g, net, .9, .6, .5, { name: 'Hockey net', points: 200, release: { mass: 40 }, onRelease() { g.say('He shoots, he... is a food truck.'); } }); }
     }
     // the pressure ridge: a buckled seam of ice slabs across the lake, with two clean launch ramps
     {
       const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .38, metalness: .05, transparent: true, opacity: .9 });
       for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (i === 4 || i === 12) continue;
-        const m = PO(new THREE.Mesh(new THREE.BoxGeometry(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
+        const m = PO(new THREE.Mesh(new Box(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
         g.solid(m, [[1.1, .5, .4]]); }
       for (const x of [-10.4, 8.8]) { rampAt(g, x, 0, 22, 0, 4, 3.6, 1.3, slab); rampAt(g, x, 0, 30.5, Math.PI, 4, 3.6, 1.3, slab); }
     }
     // a skating oval of cones, a "THIN ICE" warning nobody heeds, kids' sled jump
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; P.cone(g, -30 + Math.cos(a) * 9, 34 + Math.sin(a) * 5); }
     { const sg = paint(256, 160, (c, w, h) => { c.fillStyle = '#ffd84a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); words(c, 'THIN ICE', w / 2, h * .38, 44, '#111'); c.font = '700 20px Rubik'; c.fillStyle = '#111'; c.textAlign = 'center'; c.fillText('(PROBABLY FINE)', w / 2, h * .75); });
-      const grp = new THREE.Group(); grp.position.set(30, 0, 52); grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), toon('#fff', { map: sg, side: THREE.DoubleSide })), 0, 1.6, 0), PO(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.2, .1), toon('#5a4030')), 0, .6, 0));
+      const grp = new THREE.Group(); grp.position.set(30, 0, 52); grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), toon('#fff', { map: sg, side: THREE.DoubleSide })), 0, 1.6, 0), PO(new THREE.Mesh(new Box(.1, 1.2, .1), toon('#5a4030')), 0, .6, 0));
       topple(g, grp, .3, .8, .1, { name: 'Thin ice sign', points: 50, release: { mass: 12 } }); }
 
     // ---------- the shore (south): fish-fry tent, the Walleye Lodge, a parking lot of pickups ----------
@@ -207,7 +208,7 @@ export const lake = {
       const tx = -30, tz = -64;
       const stripe = paint(256, 64, (c, w, h) => { for (let x = 0; x < w; x += 32) { c.fillStyle = (x / 32) % 2 ? '#f4f4f0' : '#2f6fb0'; c.fillRect(x, 0, 32, h); } });
       stripe.wrapS = THREE.RepeatWrapping; stripe.repeat.set(4, 1);
-      const roof = PO(new THREE.Mesh(new THREE.ConeGeometry(11, 3, 4, 1, true).rotateY(Math.PI / 4).scale(1.4, 1, .8), toon('#fff', { map: stripe, side: THREE.DoubleSide })), tx, 5, tz); addOutline(roof, .03); g.add(roof);
+      const roof = PO(new THREE.Mesh(new Cone(11, 3, 4, 1, true).rotateY(Math.PI / 4).scale(1.4, 1, .8), toon('#fff', { map: stripe, side: THREE.DoubleSide })), tx, 5, tz); addOutline(roof, .03); g.add(roof);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, .2, 3.5, .2, toon('#ddd'), tx + sx * 10, 0, tz + sz * 5.5, 0, { outline: 0 });
       const ban = paint(1024, 160, (c, w, h) => { c.fillStyle = '#f4ecd2'; c.fillRect(0, 0, w, h); words(c, 'ST. OLAF\'S FRIDAY FISH FRY', w / 2, h * .38, 58, '#1c2f55', '#ffd84a'); c.font = '700 26px Rubik'; c.fillStyle = '#c4161c'; c.textAlign = 'center'; c.fillText('ALL YOU CAN EAT $12 · LUTEFISK BY REQUEST ONLY · PLEASE DO NOT RAM THE TENT', w / 2, h * .82); });
       g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(16, 2.5), toon('#fff', { map: ban, side: THREE.DoubleSide })), tx, 4.3, tz + 5.6));
@@ -218,13 +219,13 @@ export const lake = {
       const logT = paint(512, 256, (c, w, h) => { for (let y = 0; y < h; y += 20) { c.fillStyle = ['#7a4a2a', '#6a3e22', '#83542e'][(y / 20) % 3]; c.fillRect(0, y, w, 19); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, y + 18, w, 2); }
         for (let i = 0; i < 4; i++) { c.fillStyle = '#ffd88a'; c.fillRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); c.strokeStyle = '#3a2412'; c.lineWidth = 4; c.strokeRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); } grime(c, w, h, 400, .15); });
       void logT; building(g, { x: 40, z: -72, w: 24, d: 12, floors: 1, gh: 4.4, fh: 2.6, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#f0f4fa', parapet: false, cornice: false, rooftop: false, lit: .7, sideWindows: true, shops: [{ name: 'BAIT & TACKLE', sub: 'LEECHES · MINNOWS · WAXIES', col: '#ffd84a', theme: 'bait', band: '#3a2412' }, { name: 'FISH FRY', sub: 'FRIDAYS · BROASTED CHICKEN', col: '#f4ecd2', theme: 'diner', band: '#3a2412' }] });
-      const roofL = PO(new THREE.Mesh(new THREE.CylinderGeometry(.01, 9.5, 4, 4, 1).rotateY(Math.PI / 4).scale(1.8, 1, .95), toon('#f0f4fa')), 40, 9, -72); addOutline(roofL, .04); g.add(roofL);
+      const roofL = PO(new THREE.Mesh(new Cyl(.01, 9.5, 4, 4, 1).rotateY(Math.PI / 4).scale(1.8, 1, .95), toon('#f0f4fa')), 40, 9, -72); addOutline(roofL, .04); g.add(roofL);
       const ls = paint(1024, 200, (c, w, h) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, w, h); words(c, 'THE WALLEYE LODGE', w / 2, h * .42, 70, '#f4ecd2'); c.font = '700 26px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('BAIT · BEER · BROASTED CHICKEN · WEIGH-IN HERE', w / 2, h * .82); });
       g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(14, 2.7), toon('#fff', { map: ls })), 40, 8.2, -65.9));
       // derby leaderboard
       const lb = paint(512, 384, (c, w, h) => { c.fillStyle = '#1e4a32'; c.fillRect(0, 0, w, h); words(c, 'DERBY LEADERS', w / 2, 40, 34, '#ffd84a'); c.font = '700 26px "Courier New", monospace'; c.fillStyle = '#f4ecd2'; c.textAlign = 'left';
         [['1. B. LINDQVIST', '7.2 LB'], ['2. "BIG" ARNE', '6.9 LB'], ['3. FATHER TIM', '6.1 LB'], ['4. A BOOT', '4.0 LB'], ['5. FOOD TRUCK?', '---']].forEach(([n, wgt], i) => { c.fillText(n, 24, 110 + i * 52); c.textAlign = 'right'; c.fillText(wgt, w - 24, 110 + i * 52); c.textAlign = 'left'; }); });
-      const lbm = new THREE.Group(); lbm.position.set(20, 0, -60); lbm.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(4, 3), toon('#fff', { map: lb, side: THREE.DoubleSide })), 0, 2.6, 0)); for (const s of [-1, 1]) lbm.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.15, 4, .15), toon('#5a4030')), s * 1.8, 2, -.05));
+      const lbm = new THREE.Group(); lbm.position.set(20, 0, -60); lbm.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(4, 3), toon('#fff', { map: lb, side: THREE.DoubleSide })), 0, 2.6, 0)); for (const s of [-1, 1]) lbm.add(PO(new THREE.Mesh(new Box(.15, 4, .15), toon('#5a4030')), s * 1.8, 2, -.05));
       lbm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, lbm, 2, 1.8, .2, { name: 'Derby leaderboard', points: 180, release: { mass: 60 } });
       // pickups parked on the shore, a plow pile, a snowman
       const cols = ['#c4161c', '#2f6fb0', '#3a3a3a', '#6a8a4a', '#c9b05a', '#e8e0cc'];
@@ -232,7 +233,7 @@ export const lake = {
       for (let k = 0; k < 6; k++) P.lampPost(g, -80 + k * 30, -54, Math.PI, 7);
       P.hydrant(g, 10, -58); P.hydrant(g, 70, -50);
       for (let i = 0; i < 4; i++) P.trashCan(g, tx + 12 + i * 2, tz + 6);
-      { const sm = new THREE.Group(); sm.position.set(-6, 0, -56); const wh = toon('#f8faff'); sm.add(PO(new THREE.Mesh(new THREE.SphereGeometry(.9, 12, 10), wh), 0, .8, 0), PO(new THREE.Mesh(new THREE.SphereGeometry(.65, 12, 10), wh), 0, 2, 0), PO(new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 10), wh), 0, 2.9, 0), PO(new THREE.Mesh(new THREE.ConeGeometry(.08, .5, 6).rotateX(Math.PI / 2), toon('#ff7a1a')), 0, 2.9, .6));
+      { const sm = new THREE.Group(); sm.position.set(-6, 0, -56); const wh = toon('#f8faff'); sm.add(PO(new THREE.Mesh(new Ball(.9, 12, 10), wh), 0, .8, 0), PO(new THREE.Mesh(new Ball(.65, 12, 10), wh), 0, 2, 0), PO(new THREE.Mesh(new Ball(.45, 12, 10), wh), 0, 2.9, 0), PO(new THREE.Mesh(new Cone(.08, .5, 6).rotateX(Math.PI / 2), toon('#ff7a1a')), 0, 2.9, .6));
         sm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, sm, .7, 1.5, .7, { name: 'Snowman', points: 75, release: { mass: 30 }, onRelease() { for (let i = 0; i < 20; i++) g.fx.emit('dust', sm.position.clone().setY(1.5), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: .5, grow: 2, life: 1.2, tint: '#ffffff' }); } }); }
     }
     // ---------- pines all round; snow falling ----------

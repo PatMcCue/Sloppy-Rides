@@ -2,6 +2,7 @@
 // A football field ringed by a running track, bleachers you can drive up, a three-level school
 // (cafeteria roof, then the main roof by the loading ramps), a courtyard, the student lot, and the auto shop.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
 import * as P from '../props.js';
@@ -58,9 +59,9 @@ function schoolBus(g, x, z, yaw, n) {
   const top = toon('#f2b51c'), sm = toon('#fff', { map: side }), fm = toon('#fff', { map: front });
   const grp = new THREE.Group(); grp.position.set(x, 1.55, z); grp.rotation.y = yaw; g.add(grp);
   const body = panelBox(2.5, 2.4, 10, [4, 6, 18], [sm, sm, top, top, fm, top]); body.position.y = .25; grp.add(body);
-  for (const [wx, wz] of [[-1.15, 3.4], [1.15, 3.4], [-1.15, -3], [1.15, -3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .4, 16).rotateZ(Math.PI / 2), toon('#151515')); w.position.set(wx, -1, wz); grp.add(w); }
-  const bump = new THREE.Mesh(new THREE.BoxGeometry(2.6, .3, .2), toon('#1a1a1a')); bump.position.set(0, -.85, 5.1); grp.add(bump);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(.05, .55, .55), toon('#c4161c')); arm.position.set(-1.3, .4, 3.6); grp.add(arm);
+  for (const [wx, wz] of [[-1.15, 3.4], [1.15, 3.4], [-1.15, -3], [1.15, -3]]) { const w = new THREE.Mesh(new Cyl(.55, .55, .4, 16).rotateZ(Math.PI / 2), toon('#151515')); w.position.set(wx, -1, wz); grp.add(w); }
+  const bump = new THREE.Mesh(new Box(2.6, .3, .2), toon('#1a1a1a')); bump.position.set(0, -.85, 5.1); grp.add(bump);
+  const arm = new THREE.Mesh(new Box(.05, .55, .55), toon('#c4161c')); arm.position.set(-1.3, .4, 3.6); grp.add(arm);
   const b = new CANNON.Body({ mass: 7000, material: g.mats.prop, angularDamping: .4 }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.25, 1.3, 5)), new CANNON.Vec3(0, .1, 0));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 420, name: 'School bus', points: 500, size: 3.5, burn: true, explosive: 1.1, linger: 30, fireSize: 1.8, fireOff: V(0, 1.2, 3), toughness: 2, dentScale: 1.3 });
@@ -68,30 +69,30 @@ function schoolBus(g, x, z, yaw, n) {
 export function dumpster(g, x, z, yaw, label = 'FRYCOOK FOOD SERVICE') {
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#2f6b3a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(i * 32, 0, 4, h); } words(c, label, w / 2, h * .4, 14, '#fff', null, 'Rubik, Arial', 800); words(c, 'NO GREASE · NO TIRES · NO MASCOTS', w / 2, h * .62, 9, '#ffd84a', null, 'Rubik, Arial', 700); grime(c, w, h, 500, .3); });
   const grp = new THREE.Group(); grp.position.set(x, .75, z); grp.rotation.y = yaw;
-  const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(3, 1.5, 1.8, 8, 4, 5), toon('#fff', { map: t, vc: true }))); grp.add(box);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(3.05, .08, 1.9), toon('#1a1a1a')); lid.position.set(0, .8, 0); lid.rotation.x = -.12; grp.add(lid);
+  const box = deformable(new THREE.Mesh(new Box(3, 1.5, 1.8, 8, 4, 5), toon('#fff', { map: t, vc: true }))); grp.add(box);
+  const lid = new THREE.Mesh(new Box(3.05, .08, 1.9), toon('#1a1a1a')); lid.position.set(0, .8, 0); lid.rotation.x = -.12; grp.add(lid);
   const b = new CANNON.Body({ mass: 600, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.5, .75, .9))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 1e9, name: 'Dumpster', size: 1.6, dentScale: 1.3 });
 }
 export function picnicTable(g, x, z, yaw) {
   const wood = toon('#9a6a3e'), grp = new THREE.Group(); grp.position.set(x, .4, z); grp.rotation.y = yaw;
-  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .2), wood); p.position.set(0, .38, -.33 + i * .22); grp.add(p); }
-  for (const s of [-1, 1]) { const seat = new THREE.Mesh(new THREE.BoxGeometry(2, .06, .28), wood); seat.position.set(0, .05, s * .72); grp.add(seat);
-    for (const lx of [-.75, .75]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.08, .9, .08), wood); leg.position.set(lx, -.05, s * .35); leg.rotation.x = s * .45; grp.add(leg); } }
+  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new Box(2, .06, .2), wood); p.position.set(0, .38, -.33 + i * .22); grp.add(p); }
+  for (const s of [-1, 1]) { const seat = new THREE.Mesh(new Box(2, .06, .28), wood); seat.position.set(0, .05, s * .72); grp.add(seat);
+    for (const lx of [-.75, .75]) { const leg = new THREE.Mesh(new Box(.08, .9, .08), wood); leg.position.set(lx, -.05, s * .35); leg.rotation.x = s * .45; grp.add(leg); } }
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 60, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .35, .85))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 30, name: 'Picnic table', points: 25, size: 1 });
 }
 function hurdle(g, x, z, yaw = 0) {
-  const grp = new THREE.Group(); const bar = new THREE.Mesh(new THREE.BoxGeometry(1.2, .14, .03), toon('#fff')); bar.position.y = .45;
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(.4, .145, .035), toon('#111')); stripe.position.y = .45; grp.add(bar, stripe);
-  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.04, .9, .04), toon('#888')); leg.position.set(s * .58, 0, 0); const foot = new THREE.Mesh(new THREE.BoxGeometry(.05, .04, .6), toon('#888')); foot.position.set(s * .58, -.43, -.2); grp.add(leg, foot); }
+  const grp = new THREE.Group(); const bar = new THREE.Mesh(new Box(1.2, .14, .03), toon('#fff')); bar.position.y = .45;
+  const stripe = new THREE.Mesh(new Box(.4, .145, .035), toon('#111')); stripe.position.y = .45; grp.add(bar, stripe);
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new Box(.04, .9, .04), toon('#888')); leg.position.set(s * .58, 0, 0); const foot = new THREE.Mesh(new Box(.05, .04, .6), toon('#888')); foot.position.set(s * .58, -.43, -.2); grp.add(leg, foot); }
   grp.rotation.y = yaw; grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 6, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .45, .3))); b.position.set(x, .45, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b);
 }
 function dummy(g, x, z) {
-  const grp = new THREE.Group(); const pad = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.6, 14), toon(MAROON)); pad.position.y = .2; addOutline(pad, .015);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .2, 14), toon(GOLD)); band.position.y = .6; const base = new THREE.Mesh(new THREE.CylinderGeometry(.42, .45, .2, 14), toon('#222')); base.position.y = -.68; grp.add(pad, band, base);
+  const grp = new THREE.Group(); const pad = new THREE.Mesh(new Cyl(.32, .32, 1.6, 14), toon(MAROON)); pad.position.y = .2; addOutline(pad, .015);
+  const band = new THREE.Mesh(new Cyl(.33, .33, .2, 14), toon(GOLD)); band.position.y = .6; const base = new THREE.Mesh(new Cyl(.42, .45, .2, 14), toon('#222')); base.position.y = -.68; grp.add(pad, band, base);
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 25, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.33, .44, 1.8, 10)); b.position.set(x, .9, z); b.allowSleep = true; g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Tackling dummy', points: 15, size: .6 });
@@ -99,8 +100,8 @@ function dummy(g, x, z) {
 function cooler(g, x, z) {
   const t = paint(128, 128, (c, w, h) => { c.fillStyle = '#ff7a1a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(0, h * .35, w, h * .3); words(c, 'FRY-ADE', w / 2, h * .5, 20, '#ff7a1a'); });
   const grp = new THREE.Group(); grp.position.set(x, .95, z);
-  const can = new THREE.Mesh(new THREE.CylinderGeometry(.35, .32, .8, 18), toon('#fff', { map: t })); can.castShadow = true; addOutline(can, .015);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .1, 18), toon('#fff')); lid.position.y = .45; const table = new THREE.Mesh(new THREE.BoxGeometry(1, .5, .6), toon('#556')); table.position.y = -.65; grp.add(can, lid, table);
+  const can = new THREE.Mesh(new Cyl(.35, .32, .8, 18), toon('#fff', { map: t })); can.castShadow = true; addOutline(can, .015);
+  const lid = new THREE.Mesh(new Cyl(.37, .37, .1, 18), toon('#fff')); lid.position.y = .45; const table = new THREE.Mesh(new Box(1, .5, .6), toon('#556')); table.position.y = -.65; grp.add(can, lid, table);
   const b = new CANNON.Body({ mass: 30, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.5, .7, .35))); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, hp: 8, name: 'Fry-Ade cooler', points: 60, size: .6,
     onBreak() { g.geyser(grp.position.clone().setY(.2), 3); for (let i = 0; i < 30; i++) g.fx.emit('water', grp.position.clone(), { vel: V(rnd(-4, 4), rnd(2, 7), rnd(-4, 4)), size: .35, grow: 1, life: 1, tint: '#ff9a3a' }); g.say('Fry-Ade shower!'); } });
@@ -112,20 +113,20 @@ export function topple(g, grp, hx, hy, hz, o) {
 }
 function goalpost(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const y = toon('#ffd21a');
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 3, 10), y); post.position.y = 1.5;
-  const cross = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 5.6, 10).rotateX(Math.PI / 2), y); cross.position.y = 3;
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.8, 12), toon(MAROON)); pad.position.y = .9; grp.add(post, cross, pad);
-  for (const s of [-1, 1]) { const u = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 6, 8), y); u.position.set(0, 6, s * 2.8); grp.add(u); const fl = new THREE.Mesh(new THREE.PlaneGeometry(.3, .6), new THREE.MeshBasicMaterial({ color: '#ff3a1a', side: THREE.DoubleSide })); fl.position.set(.16, 8.7, s * 2.8); grp.add(fl); }
+  const post = new THREE.Mesh(new Cyl(.12, .12, 3, 10), y); post.position.y = 1.5;
+  const cross = new THREE.Mesh(new Cyl(.08, .08, 5.6, 10).rotateX(Math.PI / 2), y); cross.position.y = 3;
+  const pad = new THREE.Mesh(new Cyl(.3, .3, 1.8, 12), toon(MAROON)); pad.position.y = .9; grp.add(post, cross, pad);
+  for (const s of [-1, 1]) { const u = new THREE.Mesh(new Cyl(.06, .06, 6, 8), y); u.position.set(0, 6, s * 2.8); grp.add(u); const fl = new THREE.Mesh(new THREE.PlaneGeometry(.3, .6), new THREE.MeshBasicMaterial({ color: '#ff3a1a', side: THREE.DoubleSide })); fl.position.set(.16, 8.7, s * 2.8); grp.add(fl); }
   grp.traverse(m => m.isMesh && (m.castShadow = true));
   return topple(g, grp, .35, 1.6, .35, { name: 'Goal post', points: 300, release: { mass: 160 }, onRelease() { g.say('THE GOAL POSTS ARE COMING DOWN!'); sfx.crunch(1.2, grp.position); } });
 }
 function flagpole(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .1, 12, 10), chrome()); pole.position.y = 6; const ball = new THREE.Mesh(new THREE.SphereGeometry(.15, 10, 8), toon(GOLD)); ball.position.y = 12.1;
+  const pole = new THREE.Mesh(new Cyl(.06, .1, 12, 10), chrome()); pole.position.y = 6; const ball = new THREE.Mesh(new Ball(.15, 10, 8), toon(GOLD)); ball.position.y = 12.1;
   const flag = paint(256, 160, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.fillStyle = GOLD; c.fillRect(0, 0, w, 16); c.fillRect(0, h - 16, w, 16); words(c, 'FRYCOOKS', w / 2, h / 2, 40, GOLD, '#fff'); });
   const fm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5, 8, 1), new THREE.MeshToonMaterial({ map: flag, side: THREE.DoubleSide })); fm.position.set(0, 11, 1.25); fm.rotation.y = Math.PI / 2; fm.userData.noBake = true;
   const p = fm.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 2) * .15);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, .4, 16), toon('#9a948a')); base.position.y = .2; grp.add(pole, ball, fm, base);
+  const base = new THREE.Mesh(new Cyl(.6, .7, .4, 16), toon('#9a948a')); base.position.y = .2; grp.add(pole, ball, fm, base);
   return topple(g, grp, .15, 6, .15, { name: 'Flagpole', points: 120, release: { mass: 80 } });
 }
 function mascot(g, x, z, yaw) { // Spuddy: twelve feet of fiberglass french fry
@@ -139,11 +140,11 @@ function mascot(g, x, z, yaw) { // Spuddy: twelve feet of fiberglass french fry
     c.fillStyle = MAROON; c.fillRect(0, h * .72, w, h * .28); words(c, '#1', w / 2, h * .85, 70, GOLD, '#fff');
   });
   const fryM = toon('#fff', { map: face }), plain = toon('#f5c542');
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6, 1.6), [plain, plain, plain, plain, fryM, plain]); body.position.y = 4.4; body.castShadow = true; addOutline(body, .05);
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(1, .9, 1.4, 16), toon('#fff')); hat.position.y = 8.1; const puff = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 10), toon('#fff')); puff.position.y = 9; puff.scale.y = .6;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(.35, 2.2, .35), plain); arm.position.set(1.1, 6.6, 0); arm.rotation.z = -.5;
-  const spat = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.2, .08), chrome()); spat.position.set(1.9, 8.1, 0); spat.rotation.z = -.3;
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 2.6), toon('#9a948a')); ped.position.y = .7;
+  const body = new THREE.Mesh(new Box(1.6, 6, 1.6), [plain, plain, plain, plain, fryM, plain]); body.position.y = 4.4; body.castShadow = true; addOutline(body, .05);
+  const hat = new THREE.Mesh(new Cyl(1, .9, 1.4, 16), toon('#fff')); hat.position.y = 8.1; const puff = new THREE.Mesh(new Ball(1.15, 16, 10), toon('#fff')); puff.position.y = 9; puff.scale.y = .6;
+  const arm = new THREE.Mesh(new Box(.35, 2.2, .35), plain); arm.position.set(1.1, 6.6, 0); arm.rotation.z = -.5;
+  const spat = new THREE.Mesh(new Box(.9, 1.2, .08), chrome()); spat.position.set(1.9, 8.1, 0); spat.rotation.z = -.3;
+  const ped = new THREE.Mesh(new Box(2.6, 1.4, 2.6), toon('#9a948a')); ped.position.y = .7;
   const plaque = paint(512, 128, (c, w, h) => { c.fillStyle = '#6a5a3a'; c.fillRect(0, 0, w, h); words(c, 'SPUDDY', w / 2, h * .38, 44, GOLD); words(c, 'CLASS OF ’04 · DO NOT CLIMB', w / 2, h * .76, 20, '#e8d8a8', null, 'Rubik, Arial', 700); });
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(2, .5), toon('#fff', { map: plaque })); pl.position.set(0, .8, 1.31);
   grp.add(body, hat, puff, arm, spat, ped, pl); grp.traverse(m => m.isMesh && (m.castShadow = true));
@@ -158,44 +159,44 @@ function marquee(g, x, z, yaw) {
     lines.forEach((t, i) => words(c, t, w / 2, h * .44 + i * h * .19, 46, '#111', null, 'Rubik, Arial', 800));
   });
   const brick = facade(6, 2, { floors: 1, win: false, base: '#8a4a3a' });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(6, 2.3, .3), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: sign }), toon('#fff', { map: sign })]); board.position.y = 2.9; addOutline(board, .03);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.6, .7), toon('#fff', { map: brick })); base.position.y = .8; addOutline(base, .03);
+  const board = new THREE.Mesh(new Box(6, 2.3, .3), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: sign }), toon('#fff', { map: sign })]); board.position.y = 2.9; addOutline(board, .03);
+  const base = new THREE.Mesh(new Box(6.4, 1.6, .7), toon('#fff', { map: brick })); base.position.y = .8; addOutline(base, .03);
   grp.add(board, base); grp.traverse(m => m.isMesh && (m.castShadow = true));
   return topple(g, grp, 3.2, 2, .4, { name: 'School marquee', points: 250, release: { mass: 700 } });
 }
 function hvac(g, x, y, z) {
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#b8bcbe'; c.fillRect(0, 0, w, h); for (let i = 0; i < 20; i++) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(20 + i * 11, 20, 4, h - 40); } words(c, 'COOL-O-MATIC', w / 2, 12, 12, '#333', null, 'Rubik, Arial', 800); grime(c, w, h, 300, .25); });
   const grp = new THREE.Group(); grp.position.set(x, y + .8, z);
-  const box = deformable(new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 1.6, 6, 4, 4), toon('#fff', { map: t, vc: true }))); grp.add(box);
-  const fan = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .1, 16), toon('#444')); fan.position.y = .85; fan.name = 'spin'; grp.add(fan);
+  const box = deformable(new THREE.Mesh(new Box(2.4, 1.6, 1.6, 6, 4, 4), toon('#fff', { map: t, vc: true }))); grp.add(box);
+  const fan = new THREE.Mesh(new Cyl(.55, .55, .1, 16), toon('#444')); fan.position.y = .85; fan.name = 'spin'; grp.add(fan);
   const b = new CANNON.Body({ mass: 300, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, .8, .8))); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, deform: [box], hp: 90, name: 'HVAC unit', points: 80, size: 1.2, keep: [fan], onBreak() { g.fx.sparks(grp.position.clone().add(V(0, 1, 0)), 30); g.fx.emit('steam', grp.position.clone().add(V(0, 1, 0)), { vel: V(0, 3, 0), size: 1, grow: 3, life: 2 }); } });
 }
 function hoop(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 3.4, 10), toon('#2b4a6b')); pole.position.y = 1.7;
+  const pole = new THREE.Mesh(new Cyl(.1, .12, 3.4, 10), toon('#2b4a6b')); pole.position.y = 1.7;
   const bb = paint(256, 160, (c, w, h) => { c.fillStyle = '#f8f8f4'; c.fillRect(0, 0, w, h); c.strokeStyle = MAROON; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); c.strokeRect(w * .35, h * .45, w * .3, h * .4); });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, .06), toon('#fff', { map: bb })); board.position.set(0, 3.6, .3);
+  const board = new THREE.Mesh(new Box(1.8, 1.1, .06), toon('#fff', { map: bb })); board.position.set(0, 3.6, .3);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(.23, .02, 6, 18).rotateX(Math.PI / 2), toon('#ff5a1a')); rim.position.set(0, 3.15, .6); grp.add(pole, board, rim); grp.traverse(m => m.isMesh && (m.castShadow = true));
   return topple(g, grp, .15, 1.7, .15, { name: 'Basketball hoop', points: 90, release: { mass: 90 } });
 }
 function bikeRack(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, .4, z); grp.rotation.y = yaw; const m = toon('#3a6ab0');
   for (let i = 0; i < 6; i++) { const u = new THREE.Mesh(new THREE.TorusGeometry(.35, .03, 6, 12, Math.PI), m); u.position.set(-1.25 + i * .5, 0, 0); grp.add(u); }
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(3, .05, .05), m); rail.position.y = -.38; grp.add(rail);
+  const rail = new THREE.Mesh(new Box(3, .05, .05), m); rail.position.y = -.38; grp.add(rail);
   for (let i = 0; i < 3; i++) { // forgotten bikes
     const bike = new THREE.Group(); bike.position.set(-1 + i * 1.1, 0, .25); const col = toon(pick(['#c4161c', '#2f6fb0', '#57e08a', '#ffd84a']));
     for (const s of [-.45, .45]) { const w = new THREE.Mesh(new THREE.TorusGeometry(.3, .03, 6, 16).rotateY(Math.PI / 2), toon('#111')); w.position.set(0, -.08, s); bike.add(w); }
-    const f = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .9), col); f.position.y = .15; bike.add(f); grp.add(bike);
+    const f = new THREE.Mesh(new Box(.04, .04, .9), col); f.position.y = .15; bike.add(f); grp.add(bike);
   }
   const b = new CANNON.Body({ mass: 40, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.5, .4, .4))); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Bike rack', points: 30, size: 1 });
 }
 function lightTower(g, x, z, face) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp); const steel = toon('#8a8f96');
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.35, .6, 24, 10), steel); pole.position.y = 12; pole.castShadow = true; grp.add(pole);
+  const pole = new THREE.Mesh(new Cyl(.35, .6, 24, 10), steel); pole.position.y = 12; pole.castShadow = true; grp.add(pole);
   const bank = new THREE.Group(); bank.position.y = 24; bank.rotation.y = face; grp.add(bank);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, .4), toon('#3a3d42')); bank.add(frame);
+  const frame = new THREE.Mesh(new Box(6, 3.2, .4), toon('#3a3d42')); bank.add(frame);
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4d8').multiplyScalar(4) });
   for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.CircleGeometry(.38, 12), lamp); l.position.set(-2.5 + k, -1 + r, .21); bank.add(l); }
   bank.rotation.x = .3; g.solid(null, [[.6, 12, .6, V(0, 12, 0)]], { pos: grp.position, quat: grp.quaternion });
@@ -204,13 +205,13 @@ function bleachers(g, x, z, yaw, len, rows, label) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; g.add(grp);
   const rise = .55, run = 1.1, alu = toon('#c8ccd2'), dark = toon('#4a4f56'), H = rows * rise, D = rows * run;
   for (let i = 0; i < rows; i++) {
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(len, .08, .5), alu); seat.position.set(0, (i + 1) * rise, -D / 2 + i * run + .5); seat.castShadow = true; grp.add(seat);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(len, .05, .5), dark); foot.position.set(0, i * rise + .3, -D / 2 + i * run + .05); grp.add(foot);
+    const seat = new THREE.Mesh(new Box(len, .08, .5), alu); seat.position.set(0, (i + 1) * rise, -D / 2 + i * run + .5); seat.castShadow = true; grp.add(seat);
+    const foot = new THREE.Mesh(new Box(len, .05, .5), dark); foot.position.set(0, i * rise + .3, -D / 2 + i * run + .05); grp.add(foot);
   }
-  for (let k = 0; k <= len / 4; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.12, H, .12), dark); st.position.set(-len / 2 + k * 4, H / 2, D / 2); grp.add(st); }
+  for (let k = 0; k <= len / 4; k++) { const st = new THREE.Mesh(new Box(.12, H, .12), dark); st.position.set(-len / 2 + k * 4, H / 2, D / 2); grp.add(st); }
   // the back rail and the team banner on it
   const ban = paint(1024, 96, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); words(c, label, w / 2, h / 2, 54, GOLD, '#fff'); });
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 1.1, .1), [dark, dark, dark, dark, toon('#fff', { map: ban }), toon('#fff', { map: ban })]); rail.position.set(0, H + .55, D / 2 + .05); grp.add(rail);
+  const rail = new THREE.Mesh(new Box(len, 1.1, .1), [dark, dark, dark, dark, toon('#fff', { map: ban }), toon('#fff', { map: ban })]); rail.position.set(0, H + .55, D / 2 + .05); grp.add(rail);
   // drive up it: one ramp under all the seats
   const w = grp.localToWorld(V(0, 0, 0)); rampAt(g, w.x, 0, w.z, yaw, D, len, H, dark, { sides: dark });
   g.solid(null, [[len / 2, .55, .1, V(0, H + .55, D / 2 + .05)]], { pos: grp.position, quat: grp.quaternion });
@@ -219,7 +220,7 @@ function bleachers(g, x, z, yaw, len, rows, label) {
 function portable(g, x, z, yaw, n) {
   const face = facade(12, 3.2, { floors: 1, base: '#c9c2a8', block: true, lit: .5, trim: '#7a6a4a', door: 6, sign: `PORTABLE ${n}`, signCol: '#5a4a2a' });
   const m = block(g, 12, 3.2, 7, [toon('#c9c2a8'), toon('#c9c2a8'), toon('#8a8478'), toon('#555'), toon('#fff', { map: face }), toon('#fff', { map: face })], x, .5, z, yaw);
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(12, .5, 7), toon('#6a6458')); skirt.position.set(x, .25, z); skirt.rotation.y = yaw; g.add(skirt);
+  const skirt = new THREE.Mesh(new Box(12, .5, 7), toon('#6a6458')); skirt.position.set(x, .25, z); skirt.rotation.y = yaw; g.add(skirt);
   return m;
 }
 
@@ -281,7 +282,7 @@ export const school = {
     for (const pz of [-14, -6]) block(g, .4, 4, .4, toon('#4a4f56'), -107, 0, pz, 0, { outline: 0 });
     // the field: dummies, a sled, coolers on the sideline, benches, hurdles on the track, a ball cart
     for (let i = 0; i < 6; i++) dummy(g, -60 + (i % 3) * 3, -14 + Math.floor(i / 3) * 4);
-    const sled = new THREE.Group(); sled.position.set(-38, .5, -6); { const base = new THREE.Mesh(new THREE.BoxGeometry(5, .2, 1.4), toon('#333')); sled.add(base); for (let k = 0; k < 4; k++) { const pad = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.4, .5), toon(k % 2 ? MAROON : GOLD)); pad.position.set(-1.8 + k * 1.2, .8, .6); addOutline(pad, .015); sled.add(pad); } sled.traverse(m => m.isMesh && (m.castShadow = true)); }
+    const sled = new THREE.Group(); sled.position.set(-38, .5, -6); { const base = new THREE.Mesh(new Box(5, .2, 1.4), toon('#333')); sled.add(base); for (let k = 0; k < 4; k++) { const pad = new THREE.Mesh(new Box(.9, 1.4, .5), toon(k % 2 ? MAROON : GOLD)); pad.position.set(-1.8 + k * 1.2, .8, .6); addOutline(pad, .015); sled.add(pad); } sled.traverse(m => m.isMesh && (m.castShadow = true)); }
     { const b = new CANNON.Body({ mass: 380, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(2.5, .8, .7)), new CANNON.Vec3(0, .6, 0)); b.position.copy(sled.position); b.allowSleep = true; g.dynamic(sled, b); new Breakable(g, { obj: sled, body: b, hp: 1e9, name: 'Blocking sled', points: 40, size: 1.5 }); }
     for (const [x, z] of [[-56, 5.6], [-44, 5.6], [-50, -25.6]]) cooler(g, x, z);
     for (let k = 0; k < 4; k++) { P.bench(g, -62 + k * 5, 5.8, Math.PI); P.bench(g, -58 + k * 5, -25.8, 0); }
@@ -326,7 +327,7 @@ export const school = {
     block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
     { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls
       const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide });
-      const vault = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
+      const vault = new THREE.Mesh(new Cyl(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
       vault.position.set(79, y0, -21.5); vault.castShadow = true; g.add(vault);
       const sh = new THREE.Shape(); sh.moveTo(-R * Math.sin(half), 11 - y0); for (let k = 0; k <= 16; k++) { const a = -half + k / 16 * half * 2; sh.lineTo(R * Math.sin(a), R * Math.cos(a)); }
       for (const ex of [62, 96]) { const end = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon('#c9b48a', { side: THREE.DoubleSide })); end.rotation.y = Math.PI / 2; end.position.set(ex, y0, -21.5); g.add(end); }
@@ -346,8 +347,8 @@ export const school = {
     g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '1>2': up2, '2>0': down2, '2>1': down2, '1>0': down1 };
     // things on the roofs
     for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
-    for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1, 4), new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 })); sk.rotation.y = Math.PI / 4; sk.position.set(52 + k * 0, 9.5, -42 - k * 5.5); g.add(sk); g.solid(null, [[1.1, .5, 1.1]], { pos: sk.position, quat: new THREE.Quaternion() }); }
-    for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
+    for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new Cone(1.6, 1, 4), new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 })); sk.rotation.y = Math.PI / 4; sk.position.set(52 + k * 0, 9.5, -42 - k * 5.5); g.add(sk); g.solid(null, [[1.1, .5, 1.1]], { pos: sk.position, quat: new THREE.Quaternion() }); }
+    for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
     { const car = P.junkCar(g, 90, -38, .4, '#c4161c'); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
       const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(68, 8.4, -64.4); bm.rotation.y = Math.PI; g.add(bm); }
     for (let i = 0; i < 4; i++) P.crate(g, 22 + i * 1.3, -26, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
@@ -355,7 +356,7 @@ export const school = {
     // courtyard between the wings
     mascot(g, 52, -24, Math.PI * .1); flagpole(g, 58, -14);
     for (const [x, z, y] of [[46, -28, .3], [46, -20, -.2], [48, -16, 1.2]]) picnicTable(g, x, z, y);
-    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon('#2f5a26')); tr.position.set(x, 3, z); tr.castShadow = true; g.add(tr); const tk = new THREE.Mesh(new THREE.CylinderGeometry(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
+    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02 }); const tr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon('#2f5a26')); tr.position.set(x, 3, z); tr.castShadow = true; g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
     bikeRack(g, 40, -14, 0); P.vendingMachine(g, 43, -36, 0); P.trashCan(g, 50, -34); P.trashCan(g, 61, -20);
     // kitchen yard behind the cafeteria: dumpsters, used fry oil, propane cage, tot pallets
     dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');
@@ -393,17 +394,17 @@ export const school = {
     // driver's ed slalom, with a sign nobody reads
     for (let k = 0; k < 12; k++) P.cone(g, -90 + k * 6, 40 + (k % 2 ? 2.5 : -2.5));
     const de = paint(256, 160, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8); words(c, "DRIVER'S ED", w / 2, h * .32, 30, '#111'); words(c, 'COURSE CLOSED', w / 2, h * .62, 24, '#c4161c', null, 'Rubik, Arial', 800); words(c, '(FOREVER)', w / 2, h * .82, 16, '#111', null, 'Rubik, Arial', 700); });
-    { const grp = new THREE.Group(); grp.position.set(-96, 0, 34); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6), toon('#888')); pole.position.y = 1.3; const s = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1, .05), toon('#fff', { map: de })); s.position.y = 2.6; grp.add(pole, s); topple(g, grp, .1, 1.3, .1, { name: "Driver's ed sign", points: 40, release: { mass: 20 } }); }
+    { const grp = new THREE.Group(); grp.position.set(-96, 0, 34); const pole = new THREE.Mesh(new Cyl(.06, .06, 2.6), toon('#888')); pole.position.y = 1.3; const s = new THREE.Mesh(new Box(1.6, 1, .05), toon('#fff', { map: de })); s.position.y = 2.6; grp.add(pole, s); topple(g, grp, .1, 1.3, .1, { name: "Driver's ed sign", points: 40, release: { mass: 20 } }); }
     for (let i = 0; i < 10; i++) P.crate(g, rnd(-95, -20), rnd(30, 78), { size: pick([.9, 1.1, 1.3]) });
     for (let i = 0; i < 4; i++) P.crate(g, -28 + i * 1.2, 76, { kind: 'soda', size: 1 });
 
     boundsFence(g, g.bounds, '#9aa');
     // the town glowing past the fence
     const winT = paint(128, 128, (c, w, h) => { c.fillStyle = '#1a1a2a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = Math.random() < .45 ? '#ffd98a' : '#2a2a3a'; c.fillRect((i % 8) * 16 + 4, Math.floor(i / 8) * 24 + 6, 8, 12); } });
-    for (let i = 0; i < 30; i++) { const a = rnd(0, Math.PI * 2), r = rnd(160, 240), w = rnd(10, 24), h = rnd(6, 18); const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, rnd(10, 20)), new THREE.MeshBasicMaterial({ map: winT, color: '#6a6a8a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); g.add(m); }
+    for (let i = 0; i < 30; i++) { const a = rnd(0, Math.PI * 2), r = rnd(160, 240), w = rnd(10, 24), h = rnd(6, 18); const m = new THREE.Mesh(new Box(w, h, rnd(10, 20)), new THREE.MeshBasicMaterial({ map: winT, color: '#6a6a8a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); g.add(m); }
     // a water tower on the horizon with the town's name on it
     const wt = paint(512, 128, (c, w, h) => { c.fillStyle = '#c8ccd2'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK', w / 2, h / 2, 64, MAROON); });
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 8, 24), new THREE.MeshBasicMaterial({ map: wt })); tank.position.set(-170, 34, 140); g.add(tank);
+    const tank = new THREE.Mesh(new Cyl(9, 9, 8, 24), new THREE.MeshBasicMaterial({ map: wt })); tank.position.set(-170, 34, 140); g.add(tank);
     sprinklers(g, { x0: ST.cx - 28, x1: ST.cx + 28, z0: ST.cz - 14, z1: ST.cz + 14 }); // Friday night: the field's on a timer
   },
   update(g, dt) { followLight(g); },

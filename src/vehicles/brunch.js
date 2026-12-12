@@ -2,6 +2,7 @@
 // gold-leaf script, chrome landau bars, lace in the back windows, a wreath on the grille, a candelabra on
 // the dash, and on the roof a waffle the size of a coffin lid with a butter pat and a syrup drip.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -46,26 +47,26 @@ export function buildBrunch({ spots = true } = {}) {
   // ---------- the waffle on the roof ----------
   const wf = new THREE.Group(); wf.position.set(0, 1.45, -.9);
   const grid = paint(256, 256, (g, w, h) => { g.fillStyle = WAF; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let k = 0; k < 6; k++) { g.fillStyle = '#a8681a'; g.fillRect(8 + i * 41, 8 + k * 41, 32, 32); g.fillStyle = 'rgba(255,220,150,.35)'; g.fillRect(8 + i * 41, 8 + k * 41, 32, 6); } g.fillStyle = 'rgba(122,58,10,.75)'; g.beginPath(); g.ellipse(w * .55, h * .5, 80, 60, .5, 0, 7); g.fill(); }); // syrup pooled in the middle
-  wf.add(om(new THREE.BoxGeometry(1.7, .28, 1.7), [toon(WAF), toon(WAF), toon('#fff', { map: grid }), toon(WAF), toon(WAF), toon(WAF)], 0, .16, 0, .03));
-  wf.add(om(new THREE.BoxGeometry(.34, .14, .28), toon('#ffe89a'), .15, .37, .05, .015)); // butter pat
+  wf.add(om(new Box(1.7, .28, 1.7), [toon(WAF), toon(WAF), toon('#fff', { map: grid }), toon(WAF), toon(WAF), toon(WAF)], 0, .16, 0, .03));
+  wf.add(om(new Box(.34, .14, .28), toon('#ffe89a'), .15, .37, .05, .015)); // butter pat
   const drip = []; for (let k = 0; k <= 10; k++) drip.push(V(.86, .3 - k * .06, -.3 + Math.sin(k) * .04));
   wf.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(drip), 20, .05, 6), toon(SYRUP)));
-  wf.add(om(new THREE.SphereGeometry(.08, 8, 6), toon(SYRUP), .86, -.32, -.3, 0));
+  wf.add(om(new Ball(.08, 8, 6), toon(SYRUP), .86, -.32, -.3, 0));
   posts(wf, [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]], .1, chrome());
   part('waffle', 'Giant waffle', wf, { hp: 30, mass: 18, pivot: V(0, 1.45, -1.8), swing: { axis: 'x', angle: -.3 } });
   // ---------- the wreath on the grille, the hood ornament, the candelabra on the dash ----------
   const wr = new THREE.Group(); wr.position.set(0, .3, 3.04);
   wr.add(om(new THREE.TorusGeometry(.3, .08, 8, 18), toon('#2a5a2a'), 0, 0, 0, .01));
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; wr.add(om(new THREE.SphereGeometry(.05, 6, 4), toon(k % 2 ? '#f4ecd8' : '#c41a3a'), Math.cos(a) * .3, Math.sin(a) * .3, .06, 0)); }
-  wr.add(om(new THREE.BoxGeometry(.18, .3, .02), toon(PLUM), 0, -.36, .02, 0)); // ribbon
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; wr.add(om(new Ball(.05, 6, 4), toon(k % 2 ? '#f4ecd8' : '#c41a3a'), Math.cos(a) * .3, Math.sin(a) * .3, .06, 0)); }
+  wr.add(om(new Box(.18, .3, .02), toon(PLUM), 0, -.36, .02, 0)); // ribbon
   part('wreath', 'Wreath', wr, { hp: 6, mass: 2, swing: { axis: 'x', angle: .6 } });
   const orn = new THREE.Group(); orn.position.set(0, .66, 2.7);
-  orn.add(om(new THREE.ConeGeometry(.06, .2, 6), chrome(), 0, .1, 0, 0), om(new THREE.TorusGeometry(.08, .02, 6, 12), chrome(), 0, .25, 0, 0));
+  orn.add(om(new Cone(.06, .2, 6), chrome(), 0, .1, 0, 0), om(new THREE.TorusGeometry(.08, .02, 6, 12), chrome(), 0, .25, 0, 0));
   part('ornament', 'Hood ornament', orn, { hp: 4, mass: 1 });
   const cand = new THREE.Group(); cand.position.set(-.4, 1.0, 1.3);
   const brass = new THREE.MeshStandardMaterial({ color: GOLD, metalness: .9, roughness: .3 }), flame = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb84a').multiplyScalar(3) });
-  cand.add(om(new THREE.CylinderGeometry(.02, .06, .3, 8), brass, 0, .15, 0, 0), om(new THREE.BoxGeometry(.4, .02, .02), brass, 0, .3, 0, 0));
-  for (const x of [-.2, 0, .2]) cand.add(om(new THREE.CylinderGeometry(.02, .02, .14, 6), toon(CREAM), x, .38, 0, 0), om(new THREE.SphereGeometry(.025, 6, 4), flame, x, .47, 0, 0));
+  cand.add(om(new Cyl(.02, .06, .3, 8), brass, 0, .15, 0, 0), om(new Box(.4, .02, .02), brass, 0, .3, 0, 0));
+  for (const x of [-.2, 0, .2]) cand.add(om(new Cyl(.02, .02, .14, 6), toon(CREAM), x, .38, 0, 0), om(new Ball(.025, 6, 4), flame, x, .47, 0, 0));
   part('candelabra', 'Candelabra', cand, { hp: 5, mass: 2 });
 
   windshield(v, 1.74, .58, V(0, 1.06, 1.68), -.22);

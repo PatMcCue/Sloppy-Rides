@@ -2,6 +2,7 @@
 // with a glass popper cabinet on the roof that has not stopped popping since the owner quit IT.
 // Fender skirts, whitewalls, a marquee arrow full of bulbs. Medium everything, loud about it.
 import * as THREE from 'three';
+import { Box, Cyl, Ball } from '../shape.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -61,15 +62,15 @@ export function buildKernel({ spots = true } = {}) {
   const hoodT = paint(256, 128, (g, w, h) => { paintJob(g, w, h, 23, false); g.fillStyle = RED; g.fillRect(w * .45, 0, w * .1, h); });
   const hood = panelBox(1.9, .8, .75, [10, 5, 5], toon('#fff', { map: hoodT, vc: true })); hood.position.set(0, -.08, 2.62); v.panel(hood);
   // the rounded '50s nose: half a fat cylinder across the front
-  const snout = om(new THREE.CylinderGeometry(.42, .42, 1.88, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), toon(WHITE), 0, -.08, 2.99, .02);
+  const snout = om(new Cyl(.42, .42, 1.88, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), toon(WHITE), 0, -.08, 2.99, .02);
   part('nose', 'Nose cone', snout, { hp: 50, mass: 25 });
   // chrome grin: a wide grille with vertical teeth
   const grille = new THREE.Group(); grille.position.set(0, -.18, 3.36);
   grille.add(om(new THREE.TorusGeometry(.55, .05, 6, 20, Math.PI).rotateZ(Math.PI), chrome(), 0, .2, 0, 0));
-  for (let i = -5; i <= 5; i++) grille.add(om(new THREE.BoxGeometry(.04, .26 - Math.abs(i) * .015, .04), chrome(), i * .09, .02, 0, 0));
+  for (let i = -5; i <= 5; i++) grille.add(om(new Box(.04, .26 - Math.abs(i) * .015, .04), chrome(), i * .09, .02, 0, 0));
   part('grille', 'Grille', grille, { hp: 30, mass: 8 });
   // fender skirts over the rear wheels (pop off first)
-  for (const s of [1, -1]) { const sk = om(new THREE.BoxGeometry(.06, .5, 1.05), toon(NAVY), s * 1.08, -.18, WR, .015); part(s > 0 ? 'skirtL' : 'skirtR', s > 0 ? 'Left fender skirt' : 'Right fender skirt', sk, { hp: 12, mass: 5 }); }
+  for (const s of [1, -1]) { const sk = om(new Box(.06, .5, 1.05), toon(NAVY), s * 1.08, -.18, WR, .015); part(s > 0 ? 'skirtL' : 'skirtR', s > 0 ? 'Left fender skirt' : 'Right fender skirt', sk, { hp: 12, mass: 5 }); }
 
   windshield(v, 1.8, .55, V(0, .72, 2.27), -.3);
   doors(v, { x: 1.025, y: .3, z: 1.75, len: .9, h: 1.05, tex: doorTex((g, w, h, s) => paintJob(g, w, h, s, false), { decal: (g, w, h) => logo(g, w / 2, h * .72, .34) }) });
@@ -85,14 +86,14 @@ export function buildKernel({ spots = true } = {}) {
   const pop = new THREE.Group(); pop.position.set(0, 2.45, -.95);
   const glass = new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: .28, roughness: .05, metalness: .2, depthWrite: false });
   glass.userData.noBake = true;
-  pop.add(om(new THREE.BoxGeometry(1.5, .12, 1.4), toon(RED), 0, -.68, 0, .015));
-  pop.add(om(new THREE.BoxGeometry(1.56, .2, 1.46), toon(RED), 0, .7, 0, .015));
+  pop.add(om(new Box(1.5, .12, 1.4), toon(RED), 0, -.68, 0, .015));
+  pop.add(om(new Box(1.56, .2, 1.46), toon(RED), 0, .7, 0, .015));
   const crown = paint(512, 128, (g, w, h) => { g.fillStyle = RED; g.fillRect(0, 0, w, h); letter(g, 'FRESH · HOT · POPPED', w / 2, h / 2, 40, BUTTER, NAVY); });
-  pop.add(om(new THREE.BoxGeometry(1.6, .3, .05), toon('#fff', { map: crown }), 0, .95, .74, .01)); pop.add(om(new THREE.BoxGeometry(1.6, .3, .05), toon('#fff', { map: crown }), 0, .95, -.74, .01));
-  for (const [x, z] of [[-.72, -.67], [.72, -.67], [-.72, .67], [.72, .67]]) pop.add(om(new THREE.BoxGeometry(.06, 1.3, .06), toon(RED), x, 0, z, 0));
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(1.44, 1.28, 1.34), glass); pop.add(pane);
-  const kettle = om(new THREE.CylinderGeometry(.28, .22, .3, 16), chrome(), .25, .35, 0, .015); pop.add(kettle);
-  pop.add(om(new THREE.CylinderGeometry(.02, .02, .5), chrome(), .25, .6, 0, 0));
+  pop.add(om(new Box(1.6, .3, .05), toon('#fff', { map: crown }), 0, .95, .74, .01)); pop.add(om(new Box(1.6, .3, .05), toon('#fff', { map: crown }), 0, .95, -.74, .01));
+  for (const [x, z] of [[-.72, -.67], [.72, -.67], [-.72, .67], [.72, .67]]) pop.add(om(new Box(.06, 1.3, .06), toon(RED), x, 0, z, 0));
+  const pane = new THREE.Mesh(new Box(1.44, 1.28, 1.34), glass); pop.add(pane);
+  const kettle = om(new Cyl(.28, .22, .3, 16), chrome(), .25, .35, 0, .015); pop.add(kettle);
+  pop.add(om(new Cyl(.02, .02, .5), chrome(), .25, .6, 0, 0));
   const kern = [toon('#fff8dc'), toon('#ffeeb0'), toon('#fff3c4')], geo = new THREE.DodecahedronGeometry(.07);
   for (let i = 0; i < 160; i++) { const x = (Math.random() - .5) * 1.3, z = (Math.random() - .5) * 1.25, y = -.6 + Math.random() ** 2 * .7 + (.55 - Math.hypot(x, z) * .5) * .4; const k = new THREE.Mesh(geo, kern[i % 3]); k.position.set(x, y, z); k.rotation.set(i, i * 2, 0); k.scale.setScalar(.7 + Math.random() * .7); pop.add(k); }
   for (let i = 0; i < 40; i++) { const a = Math.random() * 7, r = .2 + Math.random() * .5; const k = new THREE.Mesh(geo, kern[i % 3]); k.position.set(Math.cos(a) * r, 1.06 + Math.random() * .18, Math.sin(a) * r); k.scale.setScalar(1 + Math.random() * .5); pop.add(k); } // overflowing the top
@@ -105,11 +106,11 @@ export function buildKernel({ spots = true } = {}) {
   arT.repeat.set(-1 / 1.85, -1 / .76); arT.offset.set(.95 / 1.85, .38 / .76); // flipped so it reads right from outside
   const am = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .06, bevelEnabled: false }), toon('#fff', { map: arT })); am.rotation.y = -Math.PI / 2; arrow.add(am);
   const bulbM = new THREE.MeshStandardMaterial({ color: '#fff3c0', emissive: '#ffd060', emissiveIntensity: 2.4 }); bulbM.userData.noBake = true;
-  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), bulbM); b.position.set(-.07, i % 2 ? .24 : -.24, -.8 + Math.floor(i / 2) * .32); arrow.add(b); }
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new Ball(.045, 8, 6), bulbM); b.position.set(-.07, i % 2 ? .24 : -.24, -.8 + Math.floor(i / 2) * .32); arrow.add(b); }
   part('arrow', 'Marquee arrow', arrow, { hp: 18, mass: 8, swing: { axis: 'x', angle: .8 } });
   // butter tank: the good stuff, and also extremely flammable
   const tank = new THREE.Group(); tank.position.set(1.12, .15, -2.0);
-  tank.add(om(new THREE.CylinderGeometry(.2, .2, .7, 16).rotateX(Math.PI / 2), toon(BUTTER))); tank.add(om(new THREE.BoxGeometry(.3, .12, .5), toon('#fff'), 0, .2, 0, 0));
+  tank.add(om(new Cyl(.2, .2, .7, 16).rotateX(Math.PI / 2), toon(BUTTER))); tank.add(om(new Box(.3, .12, .5), toon('#fff'), 0, .2, 0, 0));
   part('propaneL', 'Butter tank', tank, { hp: 25, mass: 20, explosive: true });
 
   wheelSet(v, [[WX, WF], [-WX, WF], [WX, WR], [-WX, WR]], .44, .34, { style: 'white', rim: RED });

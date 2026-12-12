@@ -7,6 +7,7 @@
 // They all follow the same pattern: a state machine in g.tickers, telegraphing first (message, sound,
 // red target rings on the ground), and g.danger extended while they're live so rivals steer clear.
 import * as THREE from 'three';
+import { Box, Cyl, Ball, Cone } from '../shape.js';
 import { toon, paint, addOutline } from '../kit.js';
 import { sfx } from '../fx.js';
 import { Engine, audioReady } from '../audio.js';
@@ -50,10 +51,10 @@ export function sprinklers(g, F) { // F = { x0, x1, z0, z1 } the field
   const bodyM = toon('#1c1e20'), capM = toon('#c89a3a'), nozM = toon('#8a6a2a');
   for (const fx of [.12, .37, .63, .88]) for (const fz of [.25, .75]) {
     const grp = new THREE.Group(), x = F.x0 + w * fx, z = F.z0 + d * fz;
-    const can = PO(new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .7, 10), bodyM), 0, .35, 0);
-    const cap = PO(new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .08, 10), capM), 0, .72, 0);
-    const arm = new THREE.Group(); arm.position.y = .76; const noz = PO(new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 6).rotateZ(Math.PI / 2 - .5), nozM), .2, .1, 0); arm.add(noz);
-    const pad = PO(new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .02, 12), toon('#2a4a1e')), 0, .02, 0);
+    const can = PO(new THREE.Mesh(new Cyl(.16, .16, .7, 10), bodyM), 0, .35, 0);
+    const cap = PO(new THREE.Mesh(new Cyl(.2, .2, .08, 10), capM), 0, .72, 0);
+    const arm = new THREE.Group(); arm.position.y = .76; const noz = PO(new THREE.Mesh(new Cyl(.04, .05, .5, 6).rotateZ(Math.PI / 2 - .5), nozM), .2, .1, 0); arm.add(noz);
+    const pad = PO(new THREE.Mesh(new Cyl(.34, .34, .02, 12), toon('#2a4a1e')), 0, .02, 0);
     grp.add(can, cap, arm); grp.position.set(x, -.75, z); g.add(grp); g.add(PO(pad, x, 0, z)); keep(g, grp); keep(g, pad);
     heads.push({ grp, arm, x, z, a: rnd(0, 6.28), dir: Math.random() < .5 ? 1 : -1, tickT: 0, sweep: [rnd(0, 6.28), 0] });
   }
@@ -104,29 +105,29 @@ function planeModel() {
   const side = paint(512, 96, (c, w, h) => { c.fillStyle = '#f2c21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#c42a1c'; c.fillRect(0, h - 18, w, 10); words(c, 'DUST-O-MATIC', w * .55, h * .42, 46, '#2a2622'); words(c, 'MUDLICK AG SERVICE · EST 1961', w * .55, h * .78, 14, '#5a3a12'); grime(c, w, h, 140, .12); });
   const wingT = paint(512, 96, (c, w, h) => { c.fillStyle = '#f2c21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#c42a1c'; for (const x of [0, w - 40]) c.fillRect(x, 0, 40, h); words(c, 'N4H-77', w / 2, h / 2, 54, '#2a2622'); grime(c, w, h, 160, .12); });
   const sideM = toon('#fff', { map: side });
-  const fus = new THREE.Mesh(new THREE.CylinderGeometry(.42, .62, 6.2, 10).rotateX(Math.PI / 2), [sideM, yel, yel]); fus.position.z = -.2; body.add(fus);
-  const cowl = PO(new THREE.Mesh(new THREE.CylinderGeometry(.72, .66, 1.1, 12).rotateX(Math.PI / 2), dark), 0, 0, 3.2); body.add(cowl);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .4, 6).rotateX(Math.PI / 2), metal), Math.cos(a) * .55, Math.sin(a) * .55, 3.78)); } // radial cylinders
-  const prop = new THREE.Group(); prop.position.z = 3.95; prop.add(new THREE.Mesh(new THREE.BoxGeometry(3.2, .22, .05), dark), PO(new THREE.Mesh(new THREE.ConeGeometry(.22, .4, 8).rotateX(Math.PI / 2), red), 0, 0, .1)); body.add(prop);
+  const fus = new THREE.Mesh(new Cyl(.42, .62, 6.2, 10).rotateX(Math.PI / 2), [sideM, yel, yel]); fus.position.z = -.2; body.add(fus);
+  const cowl = PO(new THREE.Mesh(new Cyl(.72, .66, 1.1, 12).rotateX(Math.PI / 2), dark), 0, 0, 3.2); body.add(cowl);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; body.add(PO(new THREE.Mesh(new Cyl(.11, .11, .4, 6).rotateX(Math.PI / 2), metal), Math.cos(a) * .55, Math.sin(a) * .55, 3.78)); } // radial cylinders
+  const prop = new THREE.Group(); prop.position.z = 3.95; prop.add(new THREE.Mesh(new Box(3.2, .22, .05), dark), PO(new THREE.Mesh(new Cone(.22, .4, 8).rotateX(Math.PI / 2), red), 0, 0, .1)); body.add(prop);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: '#222', transparent: true, opacity: .16, depthWrite: false })); disc.position.z = 3.98; body.add(disc);
   const wingM = [yel, yel, toon('#fff', { map: wingT }), yel, yel, yel];
-  const upper = PO(new THREE.Mesh(new THREE.BoxGeometry(10.4, .12, 1.5), wingM), 0, 1.35, 1.1), lower = PO(new THREE.Mesh(new THREE.BoxGeometry(9.4, .12, 1.4), yel), 0, -.35, 1.2);
+  const upper = PO(new THREE.Mesh(new Box(10.4, .12, 1.5), wingM), 0, 1.35, 1.1), lower = PO(new THREE.Mesh(new Box(9.4, .12, 1.4), yel), 0, -.35, 1.2);
   body.add(upper, lower);
-  for (const s of [-1, 1]) for (const dz of [.6, 1.6]) body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.7, 5), dark), s * 3.6, .5, dz));
-  for (const s of [-1, 1]) body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.1, 5).rotateZ(s * .5), dark), s * .55, .85, 1.6)); // cabane struts
-  body.add(PO(new THREE.Mesh(new THREE.BoxGeometry(3.6, .1, 1), yel), 0, .1, -3.1), PO(new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, 1.2), red), 0, .8, -3.2));
-  body.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.8, .5, 1), cream), 0, .55, -.2)); // the open cockpit coaming
-  const pilot = PO(new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), toon('#6a4a2a')), 0, .85, -.4); body.add(pilot);
-  body.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.5, .08, .2), toon('#3a5a6a')), 0, .92, -.18)); // goggles
-  body.add(PO(new THREE.Mesh(new THREE.BoxGeometry(1, .9, 1.3), toon('#d8d0c0')), 0, .5, 1.3)); // the hopper
-  for (const s of [-1, 1]) { body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.2, 5).rotateZ(s * .35), dark), s * .9, -.9, 1.8)); body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .16, 12).rotateZ(Math.PI / 2), dark), s * 1.1, -1.45, 1.8)); }
-  body.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 8.6, 5).rotateZ(Math.PI / 2), metal), 0, -.5, .45)); // spray boom
+  for (const s of [-1, 1]) for (const dz of [.6, 1.6]) body.add(PO(new THREE.Mesh(new Cyl(.04, .04, 1.7, 5), dark), s * 3.6, .5, dz));
+  for (const s of [-1, 1]) body.add(PO(new THREE.Mesh(new Cyl(.05, .05, 1.1, 5).rotateZ(s * .5), dark), s * .55, .85, 1.6)); // cabane struts
+  body.add(PO(new THREE.Mesh(new Box(3.6, .1, 1), yel), 0, .1, -3.1), PO(new THREE.Mesh(new Box(.1, 1.5, 1.2), red), 0, .8, -3.2));
+  body.add(PO(new THREE.Mesh(new Box(.8, .5, 1), cream), 0, .55, -.2)); // the open cockpit coaming
+  const pilot = PO(new THREE.Mesh(new Ball(.28, 10, 8), toon('#6a4a2a')), 0, .85, -.4); body.add(pilot);
+  body.add(PO(new THREE.Mesh(new Box(.5, .08, .2), toon('#3a5a6a')), 0, .92, -.18)); // goggles
+  body.add(PO(new THREE.Mesh(new Box(1, .9, 1.3), toon('#d8d0c0')), 0, .5, 1.3)); // the hopper
+  for (const s of [-1, 1]) { body.add(PO(new THREE.Mesh(new Cyl(.05, .05, 1.2, 5).rotateZ(s * .35), dark), s * .9, -.9, 1.8)); body.add(PO(new THREE.Mesh(new Cyl(.32, .32, .16, 12).rotateZ(Math.PI / 2), dark), s * 1.1, -1.45, 1.8)); }
+  body.add(PO(new THREE.Mesh(new Cyl(.04, .04, 8.6, 5).rotateZ(Math.PI / 2), metal), 0, -.5, .45)); // spray boom
   const ms = []; body.traverse(m => m.isMesh && m !== disc && ms.push(m)); for (const m of ms) { m.castShadow = true; if (m !== pilot) addOutline(m, .03); }
   return { grp, body, prop };
 }
 function sackModel() {
   const t = paint(128, 128, (c, w, h) => { c.fillStyle = '#e8dcc0'; c.fillRect(0, 0, w, h); words(c, 'FEED', w / 2, 30, 26, '#2a6a2a'); words(c, '& SEED', w / 2, 56, 18, '#2a6a2a'); words(c, '34-0-0', w / 2, 90, 24, '#c42a1c'); grime(c, w, h, 60, .15); });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.7, .35, 1.1), toon('#fff', { map: t })); m.castShadow = true; return m;
+  const m = new THREE.Mesh(new Box(.7, .35, 1.1), toon('#fff', { map: t })); m.castShadow = true; return m;
 }
 export function cropDuster(g) {
   const { grp, body, prop } = planeModel(); grp.visible = false; g.add(grp); keep(g, grp);
@@ -225,7 +226,7 @@ const SHELL_COLS = [['#ff3a2a', '#ffd21a'], ['#3ac8ff', '#ffffff'], ['#a8ff3a', 
 export function fireworks(g, { x = 0, z = -82, spread = 40 } = {}) {
   const R = rings(g, 5), shells = [];
   const emberM = new THREE.MeshBasicMaterial({ color: '#ffe8b0', fog: false });
-  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), emberM); m.visible = false; g.add(m); keep(g, m); shells.push({ m, on: false }); }
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new Ball(.28, 8, 6), emberM); m.visible = false; g.add(m); keep(g, m); shells.push({ m, on: false }); }
   const F = g.fireworks = { state: 'off', t: 18, left: 0, gap: 0, duds: 0, warned: false };
   addDanger(g, (px, pz) => R.near(px, pz, 2));
   const burst = (p, cols, big = 1) => {
@@ -280,25 +281,25 @@ function boatModel() {
   const grp = new THREE.Group(), red = toon('#c8261e'), white = toon('#f2efe6'), black = toon('#1c1c1e'), brass = toon('#c8a040');
   const hullT = paint(1024, 96, (c, w, h) => { c.fillStyle = '#c8261e'; c.fillRect(0, 0, w, h); c.fillStyle = '#f2efe6'; c.fillRect(0, 0, w, 10); c.fillStyle = '#1c1c1e'; c.fillRect(0, h - 16, w, 16); words(c, 'PORT FRYDAY FIRE DEPT  ·  FIREBOAT No. 2  “THE DOUSER”', w / 2, h * .48, 34, '#f2efe6', '#5a0a0a'); grime(c, w, h, 200, .12); });
   const hullM = toon('#fff', { map: hullT });
-  const hull = PO(new THREE.Mesh(new THREE.BoxGeometry(15, 2.2, 5.2), [red, red, red, black, hullM, hullM]), 0, 1.1, 0); grp.add(hull);
+  const hull = PO(new THREE.Mesh(new Box(15, 2.2, 5.2), [red, red, red, black, hullM, hullM]), 0, 1.1, 0); grp.add(hull);
   // hull is built along x; the side textures sit on the ±z faces
-  const bow = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 2.2, 3, 1, false, 0, Math.PI).rotateY(-Math.PI / 2), red); bow.scale.set(1.2, 1, 1); bow.position.set(7.5, 1.1, 0); grp.add(bow);
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(6, 2.4, 3.8), white), -1, 3.4, 0));
+  const bow = new THREE.Mesh(new Cyl(2.6, 2.6, 2.2, 3, 1, false, 0, Math.PI).rotateY(-Math.PI / 2), red); bow.scale.set(1.2, 1, 1); bow.position.set(7.5, 1.1, 0); grp.add(bow);
+  grp.add(PO(new THREE.Mesh(new Box(6, 2.4, 3.8), white), -1, 3.4, 0));
   const glass = toon('#2a3a48', { emissive: '#ffd890', emissiveIntensity: .35 });
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.9, .6, .05), glass), -3.2 + i * 1.5, 3.7, s * 1.93));
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(3, 1.8, 3.2), white), -.6, 5.5, 0), PO(new THREE.Mesh(new THREE.BoxGeometry(.05, .8, 2.6), glass), .92, 5.6, 0));
-  grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 4, 6), black), -1.4, 8, 0));
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) grp.add(PO(new THREE.Mesh(new Box(.9, .6, .05), glass), -3.2 + i * 1.5, 3.7, s * 1.93));
+  grp.add(PO(new THREE.Mesh(new Box(3, 1.8, 3.2), white), -.6, 5.5, 0), PO(new THREE.Mesh(new Box(.05, .8, 2.6), glass), .92, 5.6, 0));
+  grp.add(PO(new THREE.Mesh(new Cyl(.09, .09, 4, 6), black), -1.4, 8, 0));
   const lightR = toon('#ff2a1a', { emissive: '#ff2a1a', emissiveIntensity: 0 }), lightB = toon('#2a5aff', { emissive: '#2a5aff', emissiveIntensity: 0 });
-  grp.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .3), lightR), -1.4, 9.9, -.25), PO(new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .3), lightB), -1.4, 9.9, .25));
+  grp.add(PO(new THREE.Mesh(new Box(.4, .3, .3), lightR), -1.4, 9.9, -.25), PO(new THREE.Mesh(new Box(.4, .3, .3), lightB), -1.4, 9.9, .25));
   // the monitors: a big one up top that does the work, two little ones that do the salute
   const turret = new THREE.Group(); turret.position.set(-.6, 6.6, 0); grp.add(turret);
-  turret.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.3, .4, .5, 10), brass), 0, 0, 0));
+  turret.add(PO(new THREE.Mesh(new Cyl(.3, .4, .5, 10), brass), 0, 0, 0));
   const barrel = new THREE.Group(); barrel.position.y = .3; turret.add(barrel);
-  barrel.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, 1.8, 10).rotateX(Math.PI / 2), brass), 0, 0, .9));
+  barrel.add(PO(new THREE.Mesh(new Cyl(.14, .22, 1.8, 10).rotateX(Math.PI / 2), brass), 0, 0, .9));
   const small = [];
-  for (const sx of [4.6, -6.2]) { const m = PO(new THREE.Mesh(new THREE.CylinderGeometry(.1, .16, .9, 8), brass), sx, 2.7, 0); m.rotation.z = sx > 0 ? -.5 : .5; grp.add(m); small.push(m); }
+  for (const sx of [4.6, -6.2]) { const m = PO(new THREE.Mesh(new Cyl(.1, .16, .9, 8), brass), sx, 2.7, 0); m.rotation.z = sx > 0 ? -.5 : .5; grp.add(m); small.push(m); }
   grp.add(PO(new THREE.Mesh(new THREE.TorusGeometry(.5, .12, 6, 14), toon('#ff8a1a')), 1.6, 3.2, 1.95)); // life ring
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) grp.add(PO(new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .5, 8).rotateX(Math.PI / 2), black), -6 + i * 2.4, 1.2, s * 2.72)); // tire fenders
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) grp.add(PO(new THREE.Mesh(new Cyl(.25, .25, .5, 8).rotateX(Math.PI / 2), black), -6 + i * 2.4, 1.2, s * 2.72)); // tire fenders
   const ms = []; grp.traverse(m => m.isMesh && ms.push(m)); for (const m of ms) { m.castShadow = true; m.geometry.computeBoundingSphere(); if (m.geometry.boundingSphere.radius > .6) addOutline(m, .04); }
   return { grp, turret, barrel, small, lightR, lightB };
 }
