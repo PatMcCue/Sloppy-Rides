@@ -1,6 +1,7 @@
 // MUDLICK HOLLOW: a dirt rally stage through rolling farm country at golden hour.
 // The loop has crest jumps, a creek ford that sprays everyone, a kicker by the start, hay chicanes,
 // a picnic ground with a pavilion and the Bait & Ice, a farm with a barn and a windmill, and pine forest.
+import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -215,7 +216,7 @@ export const rally = {
       for (let i = 0; i < 4; i++) portaJohn(g, PICNIC.x - 18 + i * 1.5, PICNIC.z - 14, Math.PI / 2, i);
       // the Bait & Ice: a shack, a cooler of nightcrawlers, propane out back
       const bait = paint(1024, 256, (c, w, h) => { c.fillStyle = '#6a8a9a'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 24) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(x, 0, 3, h); } c.fillStyle = '#f4ecd8'; c.fillRect(w * .05, h * .08, w * .9, h * .34); words(c, 'BAIT · ICE · PROPANE · BOILED PEANUTS', w / 2, h * .25, 44, '#c4161c'); c.fillStyle = '#2a2420'; c.fillRect(w * .42, h * .5, w * .16, h * .5); c.fillStyle = '#ffe7a8'; c.fillRect(w * .1, h * .55, w * .22, h * .25); c.fillRect(w * .68, h * .55, w * .22, h * .25); words(c, 'OPEN', w * .21, h * .68, 30, '#c4161c'); words(c, 'LIVE WORMS', w * .79, h * .68, 26, '#2a4a2a'); grime(c, w, h, 1200, .2); });
-      block(g, 12, 4, 6, [toon('#6a8a9a'), toon('#6a8a9a'), toon('#5a3a2a'), toon('#333'), toon('#fff', { map: bait }), toon('#6a8a9a')], PICNIC.x + 4, 0, PICNIC.z + 26, 0);
+      dressBlock(block(g, 12, 4, 6, [toon('#6a8a9a'), toon('#6a8a9a'), toon('#5a3a2a'), toon('#333'), toon('#fff', { map: bait }), toon('#6a8a9a')], PICNIC.x + 4, 0, PICNIC.z + 26, 0), { w: 12, h: 4, d: 6, wall: '#6a8a9a', trim: '#e8e0cc' });
       for (let i = 0; i < 5; i++) P.propaneTank(g, PICNIC.x - 3 + i * .8, PICNIC.z + 22.5);
       P.vendingMachine(g, PICNIC.x + 11, PICNIC.z + 23, 0); P.hydrant(g, PICNIC.x + 14, PICNIC.z + 19);
       P.junkCar(g, PICNIC.x + 14, PICNIC.z + 14, .2, '#6a8a4a'); P.junkCar(g, PICNIC.x - 2, PICNIC.z + 15, -.1, '#9aa0a8');
@@ -223,7 +224,7 @@ export const rally = {
       const barnF = paint(1024, 640, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } c.strokeStyle = '#f4ecd8'; c.lineWidth = 14; c.strokeRect(w * .3, h * .4, w * .4, h * .6); c.beginPath(); c.moveTo(w * .3, h * .4); c.lineTo(w * .7, h); c.moveTo(w * .7, h * .4); c.lineTo(w * .3, h); c.stroke(); words(c, 'MUDLICK FEED & TIRE', w / 2, h * .2, 64, '#f4ecd8'); words(c, 'SINCE 1948 · WE FIX FLATS', w / 2, h * .31, 30, '#f4ecd8', null, 'Rubik, Arial', 800); grime(c, w, h, 2000, .2); });
       const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
       const bm = toon('#fff', { map: barnS });
-      block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4);
+      dressBlock(block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4), { w: 14, h: 7, d: 20, wall: '#f0e8d8', trim: '#f0e8d8', base: '#6a6a6a', cornice: false, parapet: false, units: false, faces: ['+x', '-x'], pil: [.25, .5, .75] });
       { const r = new THREE.Mesh(new Cyl(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
       const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
       const dome = new THREE.Mesh(new Ball(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);

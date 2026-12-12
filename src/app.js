@@ -36,7 +36,8 @@ import { ENDINGS } from './endings.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { initModels } from './models.js';
-import './foliage.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
+import './foliage.js';
+import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -672,7 +673,7 @@ function newGame() {
   input.split = !!c.player2;
   game.rumble = (s, ms) => input.rumble(s, ms);
   game.S.environment = envTex; game.S.environmentIntensity = .3;
-  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S);
+  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   applySettings();
   rp.scene = rp2.scene = game.S; rp.camera = gameCam; paused = false; camStates = [null, null]; bloom.threshold = bloom2.threshold = c.level.bloom || 1.05; layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
@@ -922,6 +923,7 @@ function frame(ts) {
     if (fin) finaleCam(Math.min(rawDt, .1));
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); if (game.player2) chaseCam(paused ? 0 : dt, input.p2 || {}, 1); }
+    const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const two = !!game.player2 && intro?.phase !== 'fly' && !fin; if (two !== splitOn) layout(two);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
     if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }

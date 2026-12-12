@@ -1,6 +1,7 @@
 // VINEGAR PIER: a seaside boardwalk at sunset. A row of shops facing the sea, a wooden roller coaster,
 // a carousel that's closed for the season, bumper cars, and a long pier on stilts with wooden rails
 // you can smash through. The ocean is not a wall: drive (or get shoved) off the edge and you go swimming.
+import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -51,7 +52,7 @@ function shop(g, x, z, i) {
   const [name, sub, base, trim, accent] = SHOPS[i], wdt = 14, dep = 8, ht = 6 + (i % 3) * .9;
   const side = paint(256, 128, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 6) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(0, y, w, 1); } grime(c, w, h, 200, .2); });
   const front = storefront(name, sub, base, trim, accent, i), roof = toon('#4a4040');
-  block(g, wdt, ht, dep, [toon('#fff', { map: side }), toon('#fff', { map: side }), roof, roof, toon('#fff', { map: front }), toon('#fff', { map: side })], x, 0, z, 0, { outline: .04 });
+  dressBlock(block(g, wdt, ht, dep, [toon('#fff', { map: side }), toon('#fff', { map: side }), roof, roof, toon('#fff', { map: front }), toon('#fff', { map: side })], x, 0, z, 0, { outline: .04 }), { w: wdt, h: ht, d: dep, wall: base, trim, parapet: false, faces: ['+x', '-x'], pil: [.5] });
   // false-front parapet with a scalloped top, like every boardwalk building ever
   const pp = new THREE.Shape(); pp.moveTo(-wdt / 2, 0); for (let k = 0; k <= 6; k++) pp.lineTo(-wdt / 2 + k * wdt / 6, k % 2 ? 1.6 : 1.1); pp.lineTo(wdt / 2, 0);
   const par = new THREE.Mesh(new THREE.ShapeGeometry(pp), toon(trim, { side: THREE.DoubleSide })); par.position.set(x, ht, z + dep / 2 + .02); g.add(par);

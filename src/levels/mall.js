@@ -2,6 +2,7 @@
 // closing, the fountain still runs, the holiday tree is up anyway. A huge wet parking lot with light
 // poles to knock down and carts to send flying, a two-level parking garage to drive up onto, a
 // Christmas-tree lot, an inflatable snowman, a bus stop, and rain.
+import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -130,7 +131,7 @@ export const mall = {
       const t = paint(1024, 512, (c, w, h) => { c.fillStyle = '#e8dcc8'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(0, h * .78, w, h * .22);
         words(c, name, w / 2, h * .28, 110, col, '#fff'); c.font = '700 34px Rubik, Arial'; c.fillStyle = '#3a3238'; c.textAlign = 'center'; c.fillText(sub, w / 2, h * .48);
         c.fillStyle = '#2a2428'; for (let k = 0; k < 3; k++) c.fillRect(w * (.32 + k * .13), h * .6, w * .1, h * .4); grime(c, w, h, 1500, .14); });
-      block(g, 36, 15, 34, [wallM, wallM, roofM, roofM, toon('#fff', { map: t }), backM], x, 0, FRONT - 15, 0, { outline: .06 });
+      dressBlock(block(g, 36, 15, 34, [wallM, wallM, roofM, roofM, toon('#fff', { map: t }), backM], x, 0, FRONT - 15, 0, { outline: .06 }), { w: 36, h: 15, d: 34, wall: '#d8ccb6', trim: col, faces: ['+x', '-x'], pil: [.25, .5, .75], canopy: { u0: .29, u1: .71, y: 6.3, depth: 3.2, color: col } });
     };
     anchor(-81, "FRYER'S", 'DEPARTMENT STORE · EST. 1979 · 70% OFF EVERYTHING', '#1c2f55');
     anchor(81, 'SPUDPLEX 8', 'NOW SHOWING: ATTACK OF THE 50 FT FRY (STILL)', '#c4161c');

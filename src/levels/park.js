@@ -18,6 +18,7 @@ import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
 import { building } from './buildings.js';
+import { dressTower, dressBlock } from '../architecture.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const shadows = o => { o.traverse(m => m.isMesh && (m.castShadow = true)); return o; };
@@ -55,20 +56,50 @@ const ZONES = [
   (x, z) => Math.hypot(x - CAR.x, z - CAR.z) < 20,
   (x, z) => Math.hypot(x - PLZ.x, z - PLZ.z) < 17,
   (x, z) => Math.abs(x - WC.x) < 11 && Math.abs(z - WC.z) < 8,
+  (x, z) => Math.hypot(x - NUTS.x, z - NUTS.z) < 4,
 ];
 
 // ---------- textures ----------
-function grassTex() {
-  return paint(256, 256, (c, w, h) => {
-    c.fillStyle = '#5f8a34'; c.fillRect(0, 0, w, h); speckle(c, w, h, 14000, ['#6a9a3a', '#54802e', '#7aa444', '#4a7428', '#8aa848'], 2);
-    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(${pick(['200,150,60', '180,90,40', '220,180,80'])},${rnd(.25, .55)})`; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(1.5, 3), rnd(1, 2), rnd(0, 3), 0, 7); c.fill(); } // fallen leaves
+function grassTex() { // turf up close: a dense mat of short blade strokes in a dozen greens, clover, a few bare specks
+  return paint(512, 512, (c, w, h) => {
+    c.fillStyle = '#58832f'; c.fillRect(0, 0, w, h);
+    speckle(c, w, h, 9000, ['#4a7428', '#5f8a34', '#6a9a3a'], 3);
+    const greens = ['#3e6a22', '#4a7a2a', '#5a8c32', '#6a9c3a', '#7aac44', '#86b44c', '#507e2c', '#94bc58', '#44702a'];
+    for (let i = 0; i < 26000; i++) { // blades: short tapered strokes, mostly upright-ish in texture space so the lawn has a nap
+      const x = Math.random() * w, y = Math.random() * h, a = -1.57 + (Math.random() - .5) * 1.4, L = 3 + Math.random() * 6;
+      c.strokeStyle = greens[(Math.random() * greens.length) | 0]; c.globalAlpha = .55 + Math.random() * .45; c.lineWidth = .8 + Math.random() * 1.1;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a + .3) * L * .5, y + Math.sin(a + .3) * L * .5, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke();
+      for (const dx of [-w, w]) if ((x + dx) > -10 && (x + dx) < w + 10) { c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 70; i++) { // clover clumps: little trefoils, a shade bluer
+      const cx = Math.random() * w, cy = Math.random() * h;
+      for (let k = 0; k < 9; k++) { const x = cx + (Math.random() - .5) * 22, y = cy + (Math.random() - .5) * 22; c.fillStyle = pick(['#4e8a3a', '#5a9a44', '#3e7a30']);
+        for (let l = 0; l < 3; l++) { const a = l * 2.1 + Math.random(); c.beginPath(); c.arc(x + Math.cos(a) * 2, y + Math.sin(a) * 2, 2, 0, 7); c.fill(); } }
+    }
+    for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(${pick(['120,95,60', '90,70,45'])},${rnd(.25, .5)})`; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(1, 2.5), rnd(.8, 1.6), rnd(0, 3), 0, 7); c.fill(); } // soil specks
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${pick(['200,150,60', '180,90,40', '220,180,80'])},${rnd(.3, .6)})`; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(2.5, 4.5), rnd(1.4, 2.6), rnd(0, 3), 0, 7); c.fill(); } // fallen leaves
+    for (let i = 0; i < 12; i++) { c.fillStyle = pick(['#f4f0e0', '#f8e040']); const x = rnd(0, w), y = rnd(0, h); for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.26) * 1.6, y + Math.sin(k * 1.26) * 1.6, 1.3, 0, 7); c.fill(); } c.fillStyle = '#e8b020'; c.beginPath(); c.arc(x, y, 1, 0, 7); c.fill(); } // daisies and buttercups
   });
+}
+// lawn-scale light and shade, so the tile never reads as a repeat: soft blobs of lush and of tired grass (used as an aoMap at repeat 1)
+function lawnMacro() {
+  const t = paint(256, 256, (c, w, h) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.filter = 'blur(10px)';
+    for (let i = 0; i < 70; i++) { const v = Math.round(rnd(110, 235)); c.fillStyle = `rgba(${v},${v},${v},${rnd(.3, .7)})`; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(8, 30), rnd(6, 22), rnd(0, 3), 0, 7); c.fill(); }
+    c.filter = 'none';
+  });
+  t.colorSpace = THREE.NoColorSpace; return t;
 }
 // one big transparent sheet over the lawn: every path, the wood chips, worn grass, the lawn stripes
 function parkSheet() {
   const W = 2048, ppm = W / (WALL_X * 2), H = Math.round(WALL_Z * 2 * ppm), X = x => (x + WALL_X) * ppm, Z = z => (z + WALL_Z) * ppm;
   return paint(W, H, (c) => {
     c.clearRect(0, 0, W, H);
+    // lawn-scale colour: lush dark patches under where the sprinklers overlap, tired yellow-green where they don't
+    c.filter = 'blur(18px)';
+    for (let i = 0; i < 140; i++) { c.fillStyle = pick(['rgba(40,80,20,.28)', 'rgba(30,60,18,.24)', 'rgba(170,170,70,.22)', 'rgba(150,140,60,.2)', 'rgba(110,160,50,.22)']); c.beginPath(); c.ellipse(rnd(0, W), rnd(0, H), rnd(3, 12) * ppm, rnd(2, 8) * ppm, rnd(0, 3), 0, 7); c.fill(); }
+    c.filter = 'none';
     // the Great Lawn: mowing stripes
     c.save(); c.beginPath(); c.ellipse(X(0), Z(-62), 34 * ppm, 20 * ppm, 0, 0, 7); c.clip();
     for (let k = -40; k < 40; k += 4) { c.fillStyle = k % 8 ? 'rgba(120,170,60,.22)' : 'rgba(40,70,20,.16)'; c.fillRect(X(k), Z(-90), 4 * ppm, 60 * ppm); } c.restore();
@@ -181,8 +212,12 @@ function tower(g, x, z, w, d, h, kind, o = {}) {
   const t = towerTex(kind).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, Math.round(w / 14)), Math.max(1, Math.round(h / 40))); t.needsUpdate = true;
   const roofM = toon('#5a5a60'), m = toon('#fff', { map: t });
   const b = PO(new THREE.Mesh(new Box(w, h, d), [m, m, roofM, roofM, m, m]), x, h / 2, z); b.rotation.y = o.yaw || 0; g.add(b);
+  const TW = { glass: ['#4a6a88', '#c8d0d8'], brick: ['#a8745a', '#d8cdb4'], lime: ['#d8cdb4', '#f0e8d4'], dark: ['#3a3c44', '#8a8c94'] }[kind];
+  const cpr = kind === 'glass' ? 8 : 6, rx = t.repeat.x, ry = t.repeat.y;
+  dressTower(b, { w, h, d, colsW: rx * cpr, colsD: rx * cpr, floors: ry * 16, kind, wall: TW[0], trim: TW[1], crown: !o.setback });
   let top = h;
   if (o.setback) { const h2 = h * .25; const t2 = PO(new THREE.Mesh(new Box(w * .7, h2, d * .7), [m, m, roofM, roofM, m, m]), x, h + h2 / 2, z); t2.rotation.y = b.rotation.y; g.add(t2); top += h2;
+    dressTower(t2, { w: w * .7, h: h2, d: d * .7, colsW: rx * cpr, colsD: rx * cpr, floors: Math.max(2, Math.round(ry * 4)), kind, wall: TW[0], trim: TW[1], base: false });
     const h3 = h * .1; g.add(PO(new THREE.Mesh(new Box(w * .42, h3, d * .42), toon('#d8cdb4')), x, top + h3 / 2, z)); top += h3; }
   if (o.spire) { g.add(PO(new THREE.Mesh(new Cone(w * .12, o.spire, 8), toon('#c8ccd0')), x, top + o.spire / 2, z)); const bl = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3a2a').multiplyScalar(3) }); bl.userData.noBake = true; g.add(PO(new THREE.Mesh(new Ball(.6, 8, 6), bl), x, top + o.spire, z)); (g.beacons || (g.beacons = [])).push(bl); }
   if (o.tank) { const tg = new THREE.Group(); tg.position.set(x + w * .2, top, z - d * .15); for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tg.add(PO(new THREE.Mesh(new Box(.3, 3, .3), toon('#4a3a2a')), a * 1.4, 1.5, c * 1.4)); tg.add(PO(new THREE.Mesh(new Cyl(2.2, 2.2, 3.6, 14), toon('#7a5a3a')), 0, 4.8, 0), PO(new THREE.Mesh(new Cone(2.4, 1.4, 14), toon('#4a3a2a')), 0, 7.3, 0)); g.add(tg); }
@@ -319,6 +354,119 @@ function crushBushes(g, dt) {
     }
   }
   for (const b of g.bushes) if (b.flat && b.flat < 1) { b.flat = Math.min(1, b.flat + dt * 5); setBush(b); }
+}
+// ---------- the squirrels' nut pile: a winter fund, guarded, badly ----------
+// A heap of acorns and walnuts under a hand-lettered sign. Drive through it and the nuts go everywhere and the
+// squirrels scatter up the nearest tree, chattering; give them a while and they come back down and pile it all up again.
+const NUTS = { x: 28, z: 22 };
+function squirrel(col = '#8a6a50') {
+  const s = new THREE.Group(), fur = toon(col), belly = toon('#d8c4a8'), black = toon('#1a1210');
+  const body = PO(new THREE.Mesh(new Ball(.16, 12, 9), fur), 0, .17, 0); body.scale.set(1, 1.25, 1.35); body.rotation.x = -.5;
+  const chest = PO(new THREE.Mesh(new Ball(.1, 10, 8), belly), 0, .2, .1); chest.scale.set(1, 1.4, .8);
+  const head = PO(new THREE.Mesh(new Ball(.1, 12, 9), fur), 0, .38, .12); head.scale.set(1, .95, 1.15);
+  s.add(body, chest, head);
+  for (const sx of [-1, 1]) {
+    const ear = PO(new THREE.Mesh(new Cone(.035, .08, 6), fur), sx * .055, .48, .1); ear.rotation.z = -sx * .25; s.add(ear);
+    s.add(PO(new THREE.Mesh(new Ball(.022, 8, 6), black), sx * .052, .4, .21));
+    const paw = PO(new THREE.Mesh(new Ball(.035, 8, 6), fur), sx * .05, .24, .2); s.add(paw);
+  }
+  s.add(PO(new THREE.Mesh(new Ball(.018, 6, 5), black), 0, .37, .245)); // nose
+  // the tail: a fat S-curve, the best part of any squirrel
+  const curve = new THREE.CatmullRomCurve3([V(0, .1, -.18), V(0, .2, -.36), V(0, .45, -.38), V(0, .62, -.26), V(0, .66, -.12)]);
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, .085, 8, false), fur); s.add(tail);
+  const tip = PO(new THREE.Mesh(new Ball(.085, 8, 6), fur), 0, .66, -.12); s.add(tip);
+  s.traverse(m => { if (m.isMesh) { m.castShadow = true; } }); addOutline(body, .012); addOutline(head, .012); addOutline(tail, .012);
+  return s;
+}
+function nutPile(g, x, z) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
+  // one acorn = a nut with a knobbly cap; walnuts are rounder and paler. Vertex-coloured so a single instanced mesh does both.
+  const colour = (geo, c) => { const col = new THREE.Color(c), a = new Float32Array(geo.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([col.r, col.g, col.b], i); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+  const strip = geo => { for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'color'].includes(k)) geo.deleteAttribute(k); return geo.index ? geo.toNonIndexed() : geo; };
+  const acorn = mergeGeometries([strip(colour(new Ball(.07, 10, 8).scale(1, 1.3, 1), '#b07a3a')), strip(colour(new Ball(.074, 10, 6, 0, Math.PI * 2, 0, Math.PI * .5).translate(0, .045, 0), '#5a3c22')), strip(colour(new Cyl(.008, .012, .04, 5).translate(0, .1, 0), '#4a3018'))]);
+  const N = 240, im = new THREE.InstancedMesh(acorn, toon('#fff', { vc: true }), N); im.castShadow = true; im.receiveShadow = true; grp.add(im);
+  const tint = new THREE.Color(), nuts = [];
+  for (let i = 0; i < N; i++) { // a heap: denser and higher in the middle
+    const r = 1.25 * Math.sqrt(Math.random()), a = Math.random() * 6.283, h = .75 * (1 - r / 1.25) ** 1.3 + Math.random() * .05;
+    const n = { home: V(Math.cos(a) * r, .06 + h, Math.sin(a) * r), p: V(), v: V(), rot: V(rnd(0, 6), rnd(0, 6), rnd(0, 6)), s: rnd(.8, 1.25) * (Math.random() < .25 ? 1.35 : 1) };
+    n.p.copy(n.home); nuts.push(n);
+    im.setColorAt(i, tint.setHSL(rnd(.06, .1), rnd(.35, .6), rnd(.55, 1)));
+  }
+  // the sign: a paint-stirrer post and a board, lettered by someone with paws
+  const st = paint(256, 160, (c, w, h) => {
+    c.fillStyle = '#c8a070'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 7) { c.fillStyle = 'rgba(90,60,30,.12)'; c.fillRect(0, y, w, 2); }
+    words(c, 'NUT RESERVE', w / 2, 30, 28, '#5a2a14', null, '"Permanent Marker", "Comic Sans MS", cursive', 700);
+    c.font = '700 17px "Comic Sans MS", cursive'; c.fillStyle = '#3a2010'; c.textAlign = 'center';
+    c.fillText('PROPERTY OF THE SQUIRRELS', w / 2, 66); c.fillText('NO TRUCKS. NO TAKESIES.', w / 2, 90); c.fillText('WINTER FUND: 4,207', w / 2, 114);
+    c.font = '700 13px "Comic Sans MS", cursive'; c.fillStyle = '#7a2a14'; c.fillText('(we counted)', w / 2, 138);
+    grime(c, w, h, 160, .14);
+  });
+  const sign = new THREE.Group(); sign.position.set(-1.7, 0, .6); sign.rotation.y = .5; grp.add(sign);
+  sign.add(PO(new THREE.Mesh(new Box(.08, 1.1, .06), toon('#7a5a3a')), 0, .55, 0));
+  const board = PO(new THREE.Mesh(new Box(.9, .56, .04), [toon('#a07a50'), toon('#a07a50'), toon('#a07a50'), toon('#a07a50'), toon('#fff', { map: st }), toon('#a07a50')]), 0, 1.05, .04); board.rotation.z = .06; sign.add(board); addOutline(board, .015);
+  shadows(sign);
+  // three squirrels on duty: one on top of the heap with a nut, two on the lookout
+  const sq = [[0, .8, 0, 2.6, '#8a6a50'], [1.3, 0, .5, -1.2, '#7a7a78'], [-.9, 0, -1.1, .4, '#9a6a44']].map(([sx, sy, sz, yaw, col]) => {
+    const m = squirrel(col); m.position.set(sx, sy, sz); m.rotation.y = yaw; grp.add(m);
+    return { m, home: V(sx, sy, sz), yaw, t: rnd(0, 6), run: null };
+  });
+  const nutInPaws = PO(new THREE.Mesh(acorn, toon('#fff', { vc: true })), 0, .26, .25); nutInPaws.scale.setScalar(.8); sq[0].m.add(nutInPaws);
+  g.nutPile = { grp, im, nuts, sq, state: 'piled', t: 0, centre: V(x, 0, z) };
+  setNuts(g.nutPile);
+}
+const _nm = new THREE.Matrix4(), _nq = new THREE.Quaternion(), _ne = new THREE.Euler(), _ns = new THREE.Vector3();
+function setNuts(P) {
+  P.nuts.forEach((n, i) => { _nm.compose(n.p, _nq.setFromEuler(_ne.set(n.rot.x, n.rot.y, n.rot.z)), _ns.setScalar(n.s)); P.im.setMatrixAt(i, _nm); });
+  P.im.instanceMatrix.needsUpdate = true;
+}
+function updateNuts(g, dt) {
+  const P = g.nutPile; if (!P) return; P.t += dt;
+  if (P.state === 'piled') {
+    for (const t of g.trucks) {
+      if (t.dead) continue; const p = t.body.position, v = t.body.velocity, dx = p.x - P.centre.x, dz = p.z - P.centre.z;
+      if (dx * dx + dz * dz > 2.6 * 2.6 || p.y > 3) continue;
+      P.state = 'flying'; P.t = 0; const sp = Math.hypot(v.x, v.z);
+      for (const n of P.nuts) { // spray outward from the truck, carried along by it
+        const ox = n.p.x - dx * .3, oz = n.p.z - dz * .3, d = Math.hypot(ox, oz) || 1;
+        n.v.set(ox / d * rnd(1.5, 4) + v.x * rnd(.3, .7), rnd(2, 5 + sp * .15), oz / d * rnd(1.5, 4) + v.z * rnd(.3, .7)); n.spin = rnd(4, 14);
+      }
+      for (const s of P.sq) { const a = Math.atan2(s.home.x, s.home.z) + rnd(-.6, .6); s.run = { dir: V(Math.sin(a), 0, Math.cos(a)), hop: 0 }; }
+      sfx.crunch(.6, V(P.centre.x, .5, P.centre.z));
+      for (let i = 0; i < 10; i++) g.fx.emit('dust', V(P.centre.x + rnd(-1, 1), .4, P.centre.z + rnd(-1, 1)), { vel: V(rnd(-2, 2), rnd(1, 3), rnd(-2, 2)), size: .25, grow: .4, life: 1, tint: '#8a6a40' });
+      const f = g.fighters.find(ff => ff.truck === t); if (f?.human) g.addScore(15, 'NUT HEIST', V(P.centre.x, 1.5, P.centre.z), f);
+      break;
+    }
+  }
+  if (P.state === 'flying') {
+    let moving = 0;
+    for (const n of P.nuts) {
+      if (n.v.lengthSq() < .01 && n.p.y <= .07) continue; moving++;
+      n.v.y -= 18 * dt; n.p.addScaledVector(n.v, dt); n.rot.x += n.spin * dt; n.rot.z += n.spin * .7 * dt;
+      if (n.p.y < .06) { n.p.y = .06; n.v.y *= -.35; n.v.x *= .6; n.v.z *= .6; n.spin *= .6; if (Math.abs(n.v.y) < .6) { n.v.set(0, 0, 0); n.rot.x = 1.57 * Math.round(n.rot.x / 1.57); } }
+    }
+    setNuts(P);
+    if (P.t > 9) { P.state = 'regather'; P.t = 0; for (const n of P.nuts) n.from = n.p.clone(); }
+  }
+  if (P.state === 'regather') { // the squirrels put it all back, a nut at a time (in practice: all at once, slowly)
+    const k = Math.min(1, P.t / 14), e = k * k * (3 - 2 * k);
+    for (const n of P.nuts) { n.p.lerpVectors(n.from, n.home, e); n.p.y += Math.sin(e * Math.PI) * .3; }
+    setNuts(P); if (k >= 1) { P.state = 'piled'; }
+  }
+  // squirrels: twitch and look around when idle; bolt in hops when the pile goes up, then come home
+  for (const s of P.sq) {
+    s.t += dt; const m = s.m;
+    if (s.run && P.state === 'flying') {
+      s.run.hop += dt * 9; const sp = P.t < 2.5 ? 5 : 0; m.position.addScaledVector(s.run.dir, sp * dt); m.position.y = s.home.y * Math.max(0, 1 - P.t * 3) + Math.abs(Math.sin(s.run.hop)) * .25 * (sp ? 1 : 0);
+      m.rotation.y = Math.atan2(s.run.dir.x, s.run.dir.z); if (!sp) m.rotation.y += Math.sin(s.t * 7) * .4;
+    } else if (s.run && P.state !== 'flying') {
+      const to = s.home.clone().sub(m.position); to.y = 0; const d = to.length();
+      if (d < .1) { s.run = null; m.position.copy(s.home); m.rotation.y = s.yaw; }
+      else { to.normalize(); m.position.addScaledVector(to, Math.min(d, 2.2 * dt)); m.position.y = Math.abs(Math.sin(s.t * 9)) * .15 + (d < .6 ? s.home.y * (1 - d / .6) : 0); m.rotation.y = Math.atan2(to.x, to.z); }
+    } else { // idle: the head-flick, tail-twitch business
+      m.rotation.y = s.yaw + (Math.sin(s.t * 1.3) > .7 ? Math.sin(s.t * 13) * .25 : 0);
+      m.position.y = s.home.y + (Math.sin(s.t * 2.1) > .93 ? .06 : 0);
+    }
+  }
 }
 // park lamp: a black iron post with an acorn globe. Knock it and it goes over, and the globe shatters
 function parkLamp(g, x, z) {
@@ -736,7 +884,7 @@ function comfortStation(g) {
     c.fillStyle = '#d8d0bc'; c.fillRect(0, hh * .96, ww, hh * .04);
   });
   const wallM = toon('#fff', { map: brick }), roofM = toon('#3a4a3a');
-  block(g, w, H, d, [wallM, wallM, roofM, roofM, wallM, toon('#fff', { map: front })], x, 0, z, 0, { outline: .04 });
+  dressBlock(block(g, w, H, d, [wallM, wallM, roofM, roofM, wallM, toon('#fff', { map: front })], x, 0, z, 0, { outline: .04 }), { w, h: H, d, wall: '#9a5a44', trim: '#d8d0bc', cornice: false, parapet: false, units: false });
   const roof = PO(new THREE.Mesh(new Cone(1, 1, 4), roofM), x, H + .9, z); roof.rotation.y = Math.PI / 4; roof.scale.set((w / 2 + .7) / .7071, 1.8, (d / 2 + .7) / .7071); roof.castShadow = true; addOutline(roof, .02); g.add(roof);
   g.add(PO(new THREE.Mesh(new Box(w + 1.2, .25, d + 1.2), toon('#d8d0bc')), x, H + .05, z)); // eaves
   for (const s of [-1, 1]) { const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff0c0').multiplyScalar(1.6) }); lm.userData.noBake = true; g.add(PO(new THREE.Mesh(new Cyl(.12, .16, .25, 10), lm), x + s * w * .28, 2.9, F - .2)); }
@@ -817,14 +965,14 @@ export const park = {
 
     // ---------- the ground ----------
     cityGround(g);
-    const grass = grassTex(); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set(54, 46);
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), toon('#fff', { map: grass })); lawn.rotation.x = -Math.PI / 2; lawn.position.y = .005; lawn.receiveShadow = true; g.add(lawn);
+    const grass = grassTex(); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set(36, 31); grass.anisotropy = 8;
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), Object.assign(toon('#fff', { map: grass }), { aoMap: lawnMacro(), aoMapIntensity: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.y = .005; lawn.receiveShadow = true; g.add(lawn);
     wear(g, WALL_X * 2, WALL_Z * 2, { dark: '#3a3a1a', light: '#c8d890', patches: 80, tracks: 14, stains: 10, strength: 1.1 });
     decal(g, WALL_X * 2, WALL_Z * 2, parkSheet(), 0, 0, 0, .02, { transparent: true });
     parkWall(g); avenueRow(g); skyline(g); curbCars(g);
 
     // ---------- the attractions ----------
-    playground(g); tennis(g); basketball(g); carousel(g); sculptures(g); comfortStation(g); plaza(g);
+    playground(g); tennis(g); basketball(g); carousel(g); sculptures(g); comfortStation(g); plaza(g); nutPile(g, NUTS.x, NUTS.z);
 
     // ---------- along the paths: lamps, benches, bins, a hedge down the Mustard Mile ----------
     const taken = [];
@@ -873,7 +1021,7 @@ export const park = {
   },
   update(g, dt) {
     followLight(g);
-    updateCarousel(g, dt); updateChips(g, dt); crushBushes(g, dt);
+    updateCarousel(g, dt); updateChips(g, dt); crushBushes(g, dt); updateNuts(g, dt);
     // swings and the glider: pendulums that a passing truck sets going
     const wp = new THREE.Vector3();
     for (const s of g.swings || []) {
