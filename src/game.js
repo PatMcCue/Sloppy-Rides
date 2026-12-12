@@ -56,6 +56,7 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
   _slickTex = new THREE.CanvasTexture(c); _slickTex.colorSpace = THREE.SRGBColorSpace; return _slickTex;
 }
 const DEBRIS = 8; // collision group for anything that fell off something
+export const LIGHT = 32; // collision group for light props a truck shoves aside (see squeezeProps)
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 // what a rival yells after boosting into you
@@ -73,6 +74,7 @@ export class Game {
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.debris, { friction: .55, restitution: .3 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.prop, { friction: .5, restitution: .15 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.chassis, { friction: .2, restitution: .2 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.prop, { friction: .12, restitution: .1 })); // a truck's belly slides off loose junk rather than gripping it
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
@@ -94,6 +96,12 @@ export class Game {
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
     for (const b of this.liteProps) b.collisionFilterMask = ~16;
+    // light props (drums, crates, benches, picnic tables, split-rail fence: under 200 kg) are things a truck shoves,
+    // smashes or rolls over, never something it perches on. They get their own group: the wheels' rays don't climb
+    // them, and one that ends up under the chassis is squeezed out the side (squeezeProps). Heavy stuff (junk cars,
+    // round bales, containers) stays a real obstacle.
+    for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.mass > 0 && b.mass < 200 && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
+    W.addEventListener('postStep', () => this.squeezeProps());
 
     const humans = player2 ? 2 : 1;
     this.fighters = [player, ...(player2 ? [player2] : []), ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
@@ -371,6 +379,26 @@ export class Game {
     };
     if (t.contacts >= 3 && free(0) > 4.5) return 0; // nothing in the way: just slow to get going, leave it be
     const L = free(1), R = free(-1); return Math.abs(L - R) < .5 ? (Math.random() < .5 ? -1 : 1) : L > R ? 1 : -1;
+  }
+  // a light prop pressing up on a truck from underneath (it tipped over in front and got driven onto, or rolled under):
+  // it spits out the side and lets the truck pass for a moment, taking a knock as it goes. No high-centring on a barrel.
+  squeezeProps() {
+    for (const c of this.W.contacts) {
+      const bi = c.bi, bj = c.bj, ti = bi.collisionFilterGroup === 4;
+      if (!(ti ? bj.collisionFilterGroup === LIGHT : bi.collisionFilterGroup === LIGHT && bj.collisionFilterGroup === 4)) continue;
+      const tb = ti ? bi : bj, pb = ti ? bj : bi, t = tb.userData?.truck; if (!t || t.dead) continue;
+      const upN = ti ? -c.ni.y : c.ni.y; // how much the contact pushes the truck upward
+      const r = ti ? c.ri : c.rj, q = tb.quaternion, u = t.up();
+      const ly = r.x * u.x + r.y * u.y + r.z * u.z; // contact height in the truck's own frame
+      if (!(upN > .5 || (ly < t.bottom + .3 && upN > .15))) continue;
+      if ((pb.squeezeT || 0) > this.time) continue; pb.squeezeT = this.time + .7;
+      pb.collisionFilterMask &= ~4; this.after(.7, () => { pb.collisionFilterMask |= 4; });
+      const rt = q.vmult(new CANNON.Vec3(1, 0, 0)), side = Math.sign((pb.position.x - tb.position.x) * rt.x + (pb.position.z - tb.position.z) * rt.z) || 1;
+      pb.velocity.set(tb.velocity.x * .5 + rt.x * side * 3.5, Math.max(pb.velocity.y, 1.2), tb.velocity.z * .5 + rt.z * side * 3.5);
+      pb.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 4, (Math.random() - .5) * 8); pb.wakeUp();
+      const br = pb.userData?.breakable, at = new THREE.Vector3(pb.position.x, pb.position.y, pb.position.z);
+      if (br && !br.broken) br.hit(at, new THREE.Vector3(0, -1, 0), 22 / (br.toughness || 1), .8, 'crash');
+    }
   }
   after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there

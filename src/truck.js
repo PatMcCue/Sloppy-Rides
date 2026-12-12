@@ -75,6 +75,9 @@ export class Truck {
         customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
     });
     v.addToWorld(world);
+    // the wheels feel the ground, kerbs, ramps and heavy things, but not loose junk (debris 8, light props 32): a real
+    // wheel crushes or flicks a trash can, it doesn't climb it and perch the truck on top
+    v.world = Object.create(world, { rayTest: { value: (from, to, res) => world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~(8 | 32) }, res) } });
     this.wheelHp = m.wheels.map(() => WHP); this.wheelLost = m.wheels.map(() => false); this.wheelBodies = [];
     this.wheelDefaults = v.wheelInfos.map(w => ({ radius: w.radius, rest: w.suspensionRestLength, travel: w.maxSuspensionTravel, slip: w.frictionSlip }));
     // hubcaps are parts too: they pop off first
@@ -476,8 +479,8 @@ export class Truck {
     } }
     if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
     // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
-    if (!this.dead && this.contacts <= 1 && this.up().y > .7 && vel.length() < 1.2) {
-      if ((this.beachedT = (this.beachedT || 0) + dt) > 1.4) {
+    if (!this.dead && (this.contacts <= 1 || (this.contacts <= 2 && Math.abs(this.throttle || 0) > .3)) && this.up().y > .7 && vel.length() < 1.5) {
+      if ((this.beachedT = (this.beachedT || 0) + dt) > .8) {
         this.beachedT = 0; const f = new CANNON.Vec3(0, 0, 1); this.body.quaternion.vmult(f, f); const s = (this.throttle || 1) >= 0 ? 1 : -1;
         this.body.applyImpulse(new CANNON.Vec3(f.x * s * this.body.mass * 3, this.body.mass * 4.5, f.z * s * this.body.mass * 3));
         this.body.angularVelocity.y += (Math.random() - .5) * 2;
@@ -579,6 +582,7 @@ export class Truck {
     });
     for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; if ((e.t -= dt) <= 0) { this.pending.splice(i, 1); e.fn(); } }
   }
+  get bottom() { return this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy)); }
   get noseZ() { return this._noseZ ??= Math.max(...this.m.physics.boxes.map(([, , hz, c]) => c.z + hz)); }
   dispose() {
     this.vehicle.removeFromWorld(this.world);

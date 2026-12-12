@@ -24,7 +24,7 @@ export class Bot {
     for (let k = 0; k < 8; k++) {
       const d = fwd.clone().applyAxisAngle(V(0, 1, 0), k / 8 * Math.PI * 2 + Math.random() * .3), to = new CANNON.Vec3(me.x + d.x * 30, me.y + .4, me.z + d.z * 30);
       _rr.reset(); g.W.raycastClosest(from, to, { collisionFilterMask: 1, skipBackfaces: true }, _rr);
-      const free = (_rr.hasHit && !_rr.body.userData?.ramp ? _rr.distance : 30) + (k === 4 ? 3 : 0) + Math.random() * 2; // slight preference for straight back
+      const free = (_rr.hasHit && !(_rr.body.userData?.ramp && _rr.hitNormalWorld.y > .3) ? _rr.distance : 30) + (k === 4 ? 3 : 0) + Math.random() * 2; // slight preference for straight back
       if (free > bestD) { bestD = free; best = d; }
     }
     return me.clone().addScaledVector(best, Math.max(8, bestD - 3));
@@ -90,7 +90,7 @@ export class Bot {
       for (const s of [-1, 1]) {
         const d = f.clone().applyAxisAngle(V(0, 1, 0), s * .38), to = from.clone().addScaledVector(d, reach);
         _rr.reset(); g.W.raycastClosest(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), { collisionFilterMask: 1, skipBackfaces: true }, _rr);
-        const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !hb.userData?.ramp && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
+        const hb = _rr.body; if (_rr.hasHit && !hb.userData?.isFloor && !(hb.userData?.ramp && _rr.hitNormalWorld.y > .3) && !hb.userData?.breakable?.release && (hb.type === CANNON.Body.STATIC || hb.mass > 300) && hb !== tgt?.body) this.avoid -= s * (1 - _rr.distance / reach);
       }
     }
     // levels with drops (the pier): look ahead, and turn away from open water before it's too late
