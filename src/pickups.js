@@ -103,6 +103,7 @@ export class Pickups {
     spots = spots.map(s => ({ ...s })); const am = spots.filter(s => s.kind === 'ammo').sort(() => Math.random() - .5);
     if (am.length >= 3) { am[0].kind = 'java'; am[1].kind = 'foil'; }
     if (am.length >= 4) am[2].kind = 'spare'; // just the one, and it takes a while to come back
+    if (g.rules?.weapons === 'ram') for (const s of spots) if (s.kind === 'ammo') s.kind = 'oil'; // nothing to restock in a ramming match: fry oil instead
     for (const { kind, pos } of spots) {
       const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
       const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);

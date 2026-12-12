@@ -87,6 +87,7 @@ function reboot(reason) {
   for (const e of engines) e.alive = false; engines.clear();
   if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
   if (amb) { clearInterval(amb.timer); amb = null; }
+  wx = null;
   skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1;
   const old = AC; AC = null; bus = null; meter = null; try { old.onstatechange = null; old.close(); } catch (e) { /* already gone */ }
   unlockAudio();
@@ -855,6 +856,48 @@ export const ambience = {
     if (!amb) return; const a = amb; amb = null; clearInterval(a.timer);
     const t = AC.currentTime; a.out.gain.cancelScheduledValues(t); a.out.gain.setValueAtTime(a.out.gain.value, t); a.out.gain.linearRampToValueAtTime(0, t + fade);
     setTimeout(() => { for (const n of a.nodes) try { n.stop(); } catch (e) { /* done */ } a.out.disconnect(); }, fade * 1000 + 200);
+  },
+};
+
+// ---------- weather: a storm's own bed (rain hiss, gusting wind) and thunder, on top of the level's ambience ----------
+let wx = null;
+export const weatherAudio = {
+  get kind() { return wx?.kind; },
+  // kind: 'rain' | 'snow' | 'dust' | 'indoor' (the Dome: just the roof drumming and far-off thunder)
+  start(kind) {
+    this.stop(.1); if (!ok()) return;
+    const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 3); out.connect(bus.sfx);
+    const nodes = [], bed = (type, f, q, g) => {
+      const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = NB; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4;
+      fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = g; s.connect(fl).connect(gn).connect(out); s.start(t, Math.random()); nodes.push(s); return { fl, gn };
+    };
+    const hiss = kind === 'rain' ? bed('highpass', 3000, .4, .05) : kind === 'indoor' ? bed('bandpass', 1500, .6, .02) : null; // rain on everything; on the Dome, rain on the roof
+    const patter = kind === 'rain' ? bed('bandpass', 900, .7, .025) : null;
+    const wind = kind === 'indoor' ? null : bed('bandpass', kind === 'dust' ? 520 : 380, 1.6, 0);
+    const sand = kind === 'dust' ? bed('highpass', 5200, .6, 0) : null;
+    wx = { kind, out, nodes, hiss, patter, wind, sand };
+  },
+  // gust 0..1: the wind swells and whistles; rain gets louder when it blows sideways
+  gust(v) {
+    if (!wx || !ok()) return; const t = AC.currentTime;
+    if (wx.wind) { wx.wind.gn.gain.setTargetAtTime(.012 + v * .06, t, .3); wx.wind.fl.frequency.setTargetAtTime((wx.kind === 'dust' ? 420 : 300) + v * 520, t, .4); }
+    if (wx.sand) wx.sand.gn.gain.setTargetAtTime(.004 + v * .02, t, .3);
+    if (wx.hiss) wx.hiss.gn.gain.setTargetAtTime((wx.kind === 'indoor' ? .015 : .04) + v * .025, t, .5);
+  },
+  // a lightning strike's thunder: near is a crack then a slam; far is a long low roll
+  thunder(near = .5) {
+    if (!ok()) return; const t = AC.currentTime, d = AC.createGain(); d.gain.value = wx?.kind === 'indoor' ? .5 : 1; d.connect(bus.sfx);
+    const send = AC.createGain(); send.gain.value = .35; d.connect(send).connect(bus.verb);
+    if (near > .7) { nz(d, t, .25, .5, 9000, 1800, 'lowpass', .7, { att: .001 }); osc(d, t, 'sine', 90, 30, 1.4, .5, { att: .004 }); nz(d, t + .05, 1.4, .3, 1400, 200, 'lowpass', .8, { att: .01 }); }
+    const roll = 3 + Math.random() * 3 + (1 - near) * 2;
+    nz(d, t + .1, roll, .09 + near * .1, 300 + near * 300, 50, 'lowpass', .7, { att: .25 + (1 - near) * .5 });
+    for (let i = 0; i < 4; i++) nz(d, t + .3 + Math.random() * roll * .6, 1.2 + Math.random(), .03 + near * .04, 500, 90, 'lowpass', .8, { att: .15 });
+    setTimeout(() => d.disconnect(), (roll + 2) * 1000);
+  },
+  stop(fade = 1.5) {
+    if (!wx) return; const w = wx; wx = null; if (!AC) return;
+    const t = AC.currentTime; w.out.gain.cancelScheduledValues(t); w.out.gain.setValueAtTime(w.out.gain.value, t); w.out.gain.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => { for (const n of w.nodes) try { n.stop(); } catch (e) { /* done */ } w.out.disconnect(); }, fade * 1000 + 200);
   },
 };
 

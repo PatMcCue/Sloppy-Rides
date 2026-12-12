@@ -13,10 +13,11 @@ addEventListener('gamepadconnected', e => { padName = e.gamepad.id; });
 addEventListener('gamepaddisconnected', () => { padName = ''; });
 const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
-// Split screen: who drives with what.
-//   two or more pads: P1 pad 1 (and the keyboard), P2 pad 2
-//   one pad: P1 the keyboard, P2 the pad
-//   no pads: P1 WASD + Space/E/F/R/LShift/Tab, P2 arrows + , . / and RShift
+// Split screen (2 to 4 players): who drives with what.
+//   a pad for everyone: player N gets pad N, and player 1 has the keyboard too
+//   one pad short: player 1 takes the whole keyboard, everyone else a pad
+//   two or more short: player 1 WASD + Space/E/F/R/LShift/Tab, player 2 arrows + , . / and RShift, the rest pads
+//   (anyone still without a controller sits idle until one is plugged in)
 const nin = q => /nintendo|057e|pro controller|joy-con|switch/i.test(q?.id || '');
 const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'] };
 const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'] };
@@ -45,22 +46,26 @@ let prevAll = [];
 export const input = {
   get padName() { return padName || (sw2.live ? sw2.pad.id : ''); },
   get usingPad() { return !!lastPad; },
-  split: false, // set by the game for two-player matches
-  p2: null,     // player two's controls, read in the same poll
+  players: 1,   // set by the game for split-screen matches (2 to 4)
+  get split() { return this.players > 1; }, set split(v) { this.players = v ? Math.max(2, this.players) : 1; },
+  ps: [],       // every player's controls, read in the same poll (ps[0] is the same object poll() returns)
+  get p2() { return this.ps[1] || null; },
   // the Switch 2 Pro Controller over USB-C comes from switch2.js; while it's live, hide the browser's raw view of the same pad
   get pads() { const n = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; return sw2.live ? [...n.filter(q => !/057e.*2069|2069.*057e/i.test(q.id)), sw2.pad] : n; },
   // read once per frame
   poll() {
     const pads = this.pads;
-    let p1pad = pads[0] || null, p1kb = KB_ALL, p2pad = null, p2kb = null;
-    if (this.split) {
-      if (pads.length >= 2) { p2pad = pads[1]; }
-      else if (pads.length === 1) { p1pad = null; p1kb = KB_ALL; p2pad = pads[0]; }
-      else { p1kb = KB_P1; p2kb = KB_P2; }
+    const n = this.players, seat = [{ pad: pads[0] || null, kb: KB_ALL }];
+    if (n > 1) {
+      const short = Math.max(0, n - pads.length);
+      seat[0] = short === 0 ? { pad: pads[0], kb: KB_ALL } : short === 1 ? { pad: null, kb: KB_ALL } : { pad: null, kb: KB_P1 };
+      let next = short === 0 ? 1 : 0;
+      for (let i = 1; i < n; i++) seat[i] = i === 1 && short >= 2 ? { pad: null, kb: KB_P2 } : { pad: pads[next++] || null, kb: null };
     }
-    lastPad = p1pad || p2pad; this.devs = [p1pad ? p1pad.id : 'kb', p2pad ? p2pad.id : 'kb2']; // what each player is holding, for the button labels
-    const out = drive(p1pad, p1kb);
-    this.p2 = this.split ? drive(p2pad, p2kb) : null;
+    this.seats = seat; lastPad = seat.find(s => s.pad)?.pad || null;
+    this.devs = seat.map(s => s.pad ? s.pad.id : s.kb === KB_P2 ? 'kb2' : s.kb ? 'kb' : 'none'); // what each player is holding, for the button labels
+    this.ps = seat.map(s => drive(s.pad, s.kb));
+    const out = this.ps[0];
     // menu edges: true only on the frame a button goes down, on any pad
     const p = pads[0] || null;
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
@@ -74,8 +79,8 @@ export const input = {
     prevAll = pads.map(q => q.buttons.map(b => b.pressed)); prevBtn = p ? p.buttons.map(b => b.pressed) : [];
     return out;
   },
-  rumble(strength = .5, ms = 150) {
-    const a = lastPad?.vibrationActuator; if (!a || strength < .05) return;
+  rumble(strength = .5, ms = 150, k = -1) {
+    const a = (k >= 0 ? this.seats?.[k]?.pad : lastPad)?.vibrationActuator; if (!a || strength < .05) return;
     try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * .7) }); } catch (e) { /* not supported */ }
   },
 };
