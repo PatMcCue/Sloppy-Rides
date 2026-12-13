@@ -4,6 +4,7 @@
 // turn into blobs of paint and edges stay crisp. Pass 2 lays brush-stroke texture along that same direction,
 // draws loose dark contour lines, pushes the palette (cobalt skies, warm light, violet shadows) and adds canvas weave.
 import * as THREE from 'three';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const COMMON = `
@@ -58,19 +59,17 @@ export const PAINT_KUWA = {
 };
 
 export const PAINT_FINISH = {
-  uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1280, 720) }, rad: { value: 5 }, ink: { value: .45 }, seed: { value: 0 }, stroke: { value: 1. }, satK: { value: 1.35 } },
+  uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1280, 720) }, pan: { value: new THREE.Vector2() }, rad: { value: 5 }, ink: { value: .45 }, seed: { value: 0 }, stroke: { value: 1. }, satK: { value: 1.35 } },
   vertexShader: VS,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float rad, ink, seed, stroke, satK; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float rad, ink, seed, stroke, satK; uniform vec2 pan; varying vec2 vUv;
     ${COMMON}
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     vec3 sat(vec3 c, float k){ float l = L(c); return mix(vec3(l), c, k); }
     void main(){
-      vec2 px = 1. / res, P = vUv * res;
+      vec2 px = 1. / res, P = vUv * res + pan; // pan: the strokes turn with the camera, so they stick to the view
       vec3 c = texture2D(tDiffuse, vUv).rgb;
-      vec3 o = orient(tDiffuse, vUv, px);
-      vec2 t = o.xy, n = vec2(-t.y, t.x);
       // brush dabs: the frame is re-laid as overlapping stroke-shaped dabs. Every tile of a jittered grid (two
       // staggered layers) owns one dab: a ragged ellipse turned along a slow flow field, filled with the colour
       // found at its centre plus a little value / temperature wander, painted in random order. A pixel looks at
@@ -92,9 +91,7 @@ export const PAINT_FINISH = {
           lp.y += sin(lp.x * 2.2 + r1 * 6.) * .06;              // a slight bend in the stroke
           float e = pow(abs(lp.x) / len, 3.) + pow(abs(lp.y) / wid, 2.) + (vn(vec2(lp.x * 14., r1 * 9.)) - .5) * .3;
           if (e < 1. && pr > best) { best = pr; rimK = e; bestL = lp; bestId = id;
-            vec2 cu = ctr / res, sp2 = px * T * .22;   // the brush loads a mix from round its centre, not one speck
-            vec3 cc = (texture2D(tDiffuse, cu).rgb * 2. + texture2D(tDiffuse, cu + d * sp2).rgb + texture2D(tDiffuse, cu - d * sp2).rgb
-                     + texture2D(tDiffuse, cu + n2 * sp2 * .5).rgb + texture2D(tDiffuse, cu - n2 * sp2 * .5).rgb) / 6.;
+            vec3 cc = texture2D(tDiffuse, (ctr - pan) / res).rgb; // the half-res filtered frame is already smooth: one tap
             cc = mix(cc, c, smoothstep(.015, .055, length(cc - c))); // don't drag colour across an object's edge
             dab = cc; got = 1.; }
         }
@@ -114,10 +111,10 @@ export const PAINT_FINISH = {
       c += bx * .12 * stroke * smoothstep(.05, .5, lum);
       // loose contour lines: luminance edges of the painted image, drawn in a dark ultramarine, broken up by the brush
       float e = 0.;
-      { float l1 = L(texture2D(tDiffuse, vUv + vec2(px.x, 0) * 1.5).rgb), l2 = L(texture2D(tDiffuse, vUv - vec2(px.x, 0) * 1.5).rgb);
-        float l3 = L(texture2D(tDiffuse, vUv + vec2(0, px.y) * 1.5).rgb), l4 = L(texture2D(tDiffuse, vUv - vec2(0, px.y) * 1.5).rgb);
+      { float l1 = L(texture2D(tDiffuse, vUv + vec2(px.x, 0) * 2.).rgb), l2 = L(texture2D(tDiffuse, vUv - vec2(px.x, 0) * 2.).rgb);
+        float l3 = L(texture2D(tDiffuse, vUv + vec2(0, px.y) * 2.).rgb), l4 = L(texture2D(tDiffuse, vUv - vec2(0, px.y) * 2.).rgb);
         e = length(vec2(l1 - l2, l3 - l4)); }
-      float line = smoothstep(.16, .42, e) * smoothstep(.25, .6, vn(vec2(dot(P, t) / 30., dot(P, n) / 3.) + 5.)) * ink;
+      float line = smoothstep(.16, .42, e) * smoothstep(.25, .6, vn(vec2(P.x / 30., P.y / 3.) + 5.)) * ink;
       c = mix(c, vec3(.07, .06, .16) + c * .25, line);
       // palette: richer colour, violet-blue shadows, warm creamy lights, cobalt pushed in blues
       c = sat(c, satK);
@@ -131,3 +128,42 @@ export const PAINT_FINISH = {
       gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
     }`,
 };
+
+// The two passes as one composer pass. The Kuwahara filter (the expensive part) runs at half resolution into its own
+// target; the brush pass reads that and draws at full resolution with ~25 texture reads a pixel.
+const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
+export class PaintPass extends Pass {
+  constructor(cam) {
+    super(); this.cam = cam; this.needsSwap = true; this.prev = null;
+    this.kMat = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(PAINT_KUWA.uniforms), vertexShader: PAINT_KUWA.vertexShader, fragmentShader: PAINT_KUWA.fragmentShader, depthTest: false, depthWrite: false });
+    this.fMat = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(PAINT_FINISH.uniforms), vertexShader: PAINT_FINISH.vertexShader, fragmentShader: PAINT_FINISH.fragmentShader, depthTest: false, depthWrite: false });
+    this.kQuad = new FullScreenQuad(this.kMat); this.fQuad = new FullScreenQuad(this.fMat);
+    this.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.fMat.uniforms.tDiffuse.value = this.rt.texture;
+  }
+  setSize(w, h) {
+    const hw = Math.max(2, Math.round(w / 2)), hh = Math.max(2, Math.round(h / 2));
+    this.rt.setSize(hw, hh);
+    this.kMat.uniforms.res.value.set(hw, hh); this.kMat.uniforms.rad.value = Math.max(2, hh / 150);
+    this.fMat.uniforms.res.value.set(w, h); this.fMat.uniforms.rad.value = Math.max(2.5, h / 150);
+  }
+  track() { // turn camera rotation since last frame into a pan of the stroke pattern (small-angle, in pixels)
+    const c = this.cam; if (!c) return; c.getWorldDirection(_f);
+    if (this.prev) {
+      _r.setFromMatrixColumn(c.matrixWorld, 0); _u.setFromMatrixColumn(c.matrixWorld, 1);
+      const H = this.fMat.uniforms.res.value.y, foc = (H / 2) / Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
+      const dx = this.prev.dot(_r), dy = this.prev.dot(_u), pan = this.fMat.uniforms.pan.value;
+      if (Math.abs(dx) < .5 && Math.abs(dy) < .5) { pan.x -= dx * foc; pan.y -= dy * foc; }
+      pan.x %= 100000; pan.y %= 100000;
+    } else this.prev = new THREE.Vector3();
+    this.prev.copy(_f);
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    this.track();
+    this.kMat.uniforms.tDiffuse.value = readBuffer.texture;
+    renderer.setRenderTarget(this.rt); this.kQuad.render(renderer);
+    if (this.renderToScreen) renderer.setRenderTarget(null); else { renderer.setRenderTarget(writeBuffer); if (this.clear) renderer.clear(); }
+    this.fQuad.render(renderer);
+  }
+  dispose() { this.rt.dispose(); this.kMat.dispose(); this.fMat.dispose(); this.kQuad.dispose(); this.fQuad.dispose(); }
+}
