@@ -32,9 +32,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   detail.js (ground grain + surface wear shaders). Night gives rivals fake headlight beams. `NATIVE_TOD` lists each lot's own look.
 - Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
-- Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork).
+- Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
+- Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
+  below the lawn; `g.isWater` = the stream (wading drag + spray). Bridges have culvert blocks under them. The capitol,
+  hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
+  55-85 s; `g.danger` marks only the stretch near the train.
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.

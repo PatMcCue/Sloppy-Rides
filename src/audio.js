@@ -816,6 +816,10 @@ export const SONGS = {
   park: { bpm: 128, swing: .28, prog: [[48, 'M'], [45, 'm7'], [50, 'm7'], [55, '7'], [52, 'm7'], [57, '7'], [50, 'm7'], [55, '7']],
     calm: { k: 'x.......x.......', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', bass: 'x.x.x.x.x.x.x.x.', bassWalk: true, pad: 'brass', mel: 'x..x..x.....x...', melOct: 74, melType: 'triangle' },
     heat: { k: 'x..x..x.x..x..x.', s: '....x..x....x..x', c: 'x...............', stab: 'x.....x...x.....', mel: 'x.xx.x.xx.x.xx..', melOct: 77, melType: 'sawtooth' } },
+  // "Finals Week Jangle": college-radio indie pop, a chiming guitar over a driving beat, for the campus
+  campus: { bpm: 138, swing: 0, prog: [[50, 'M'], [57, 'M'], [59, 'm'], [55, 'M'], [50, 'M'], [57, 'M'], [55, 'M'], [57, '7']],
+    calm: { k: 'x.......x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', gtr: 'x.xxx.x.x.xxx.x.', pad: null },
+    heat: { k: 'x...x...x.x.x...', s: '....x..x....x..x', c: 'x...............', mel: 'x.x.x..xx.x.x...', melOct: 78, melType: 'square' } },
   // "Gravel In My Teeth": bluegrass-ish banjo roll for the dirt track
   rally: { bpm: 136, swing: .05, prog: [[55, 'M'], [55, 'M'], [60, 'M'], [55, 'M'], [62, 'M'], [60, 'M'], [55, 'M'], [62, '7']],
     calm: { k: 'x.......x.......', w: '....x.......x...', bass: 'x...x...x...x...', bassAlt: true, banjo: 'xxxxxxxxxxxxxxxx', pad: null },
@@ -900,6 +904,7 @@ const AMB = (() => {
     camp: { beds: [['lowpass', 420, .7, .04, .12, .7]], ev: [[.04, loon], [.5, lap], [.3, bird], [.35, crickets]] },
     stadium: { beds: [['bandpass', 520, .55, .06, .07, .35], ['bandpass', 1350, .9, .018, .13, .5], ['lowpass', 120, .7, .03, .05, .3]], ev: [[.18, crowdBit], [.05, fanHorn], [.08, whistle], [.03, cowbell]] },
     park: { beds: [['lowpass', 300, .7, .045, .04, .25], ['bandpass', 1400, .6, .01, .1, .5]], ev: [[.45, bird], [.03, farHorn], [.04, dog], [.02, siren], [.05, honk]] },
+    campus: { beds: [['lowpass', 320, .7, .04, .05, .3], ['bandpass', 1600, .6, .008, .12, .5], ['highpass', 2400, .5, .006, .09, .7]], ev: [[.55, bird], [.02, farHorn], [.03, dog], [.03, honk], [.015, siren]] },
     desert: { beds: [['bandpass', 340, .8, .04, .08, .7], ['highpass', 6500, 3, .004, .5, .6]], ev: [[.025, hawk], [.05, bird]] },
   };
 })();

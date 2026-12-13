@@ -63,6 +63,7 @@ const BUSH = {
   sage: { cols: ['#8a9a7a', '#7a8a6a', '#9aa88a', '#6a7a5a'], under: '#3a4030', leaf: '#8a9a7a' }, // desert sagebrush
   snowy: { cols: ['#2e5a36', '#386a40', '#284e30', '#f4f8ff'], under: '#1a2e1e', leaf: '#ffffff' },
   boxwood: { cols: ['#2f5a26', '#365f2a', '#2a5022', '#3a6a2e'], under: '#14280e', leaf: '#3a6a2e' }, // clipped hedges in a planter
+  rhodo: { cols: ['#2f5a26', '#c8508e', '#3a6a2e', '#d878aa', '#2a5022', '#b84a7a'], under: '#14280e', leaf: '#d878aa' }, // an Oregon rhododendron in bloom
 };
 const BUSH_GEO = {};
 function bushGeo(kind, seed) {

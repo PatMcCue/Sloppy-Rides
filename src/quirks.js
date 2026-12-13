@@ -47,6 +47,8 @@ const PLAN = {
   desert: [['tubeMan', 2, -28, -9, 9], ['cow', 3, 50, 72, 14], ['mattress', 1, -62, -54, 8]],
   // a birthday party on the Great Lawn, bounce house and all. The ONLY bounce house in the game (Pat's call).
   park: [['castle', 1, 0, -64, 10]],
+  // the campus: nothing from the quirk box; it has its own (bike racks, the Quad's chairs, the freight)
+  campus: [],
 };
 
 export function placeQuirks(g) {
