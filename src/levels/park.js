@@ -897,7 +897,7 @@ function comfortStation(g) {
   top.add(PO(new THREE.Mesh(new Cyl(.32, .24, .14, 16), steelM), 0, .87, 0), PO(new THREE.Mesh(new Cyl(.03, .03, .12, 6), chrome()), 0, 1, .05), PO(new THREE.Mesh(new Box(.08, .06, .06), chrome()), .22, .86, .26));
   grp.add(top); shadows(grp);
   const fb = g.solid(null, [[.3, .5, .3]], { pos: V(fx, .5, fz), quat: new THREE.Quaternion() });
-  new Breakable(g, { obj: grp, body: fb, keep: [top], hp: 10, name: 'Drinking fountain', mat: 'metal', points: 120, size: .4, centerOff: V(0, .6, 0),
+  new Breakable(g, { obj: grp, body: fb, keep: [top], hp: 10, fragile: 2.5, name: 'Drinking fountain', mat: 'metal', points: 120, size: .4, centerOff: V(0, .6, 0),
     onBreak() { grp.remove(top); top.position.set(fx, .2, fz); const tb = new CANNON.Body({ mass: 8, material: g.mats.debris }); tb.addShape(new CANNON.Box(new CANNON.Vec3(.3, .1, .3)), new CANNON.Vec3(0, .87, 0)); tb.position.set(fx, .2, fz); tb.velocity.set(rnd(-3, 3), 9, rnd(-4, -1)); tb.angularVelocity.set(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); g.onDebris(top, tb);
       g.geyser(V(fx, .9, fz), 22); g.wetScreen?.(V(fx, 1, fz), .7); g.say('The drinking fountain finally has some pressure.'); } });
   // round it off: a bike rack, the bins, a bench, and a hedge either side

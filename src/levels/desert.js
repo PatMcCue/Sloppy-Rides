@@ -157,7 +157,7 @@ export const desert = {
         grp.add(PO(new THREE.Mesh(new Box(1.2, .2, .9), toon('#8a8480')), 0, .1, 0), PO(new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 12, Math.PI), toon('#111')), .5, 1, 0));
         grp.traverse(o => o.isMesh && (o.castShadow = true)); g.add(grp);
         const b = g.solid(null, [[.45, 1, .3, V(0, 1, 0)]], { pos: grp.position, quat: grp.quaternion });
-        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, burn: true, centerOff: V(0, 1, 0) });
+        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, burn: true, centerOff: V(0, 1, 0), release: { mass: 250 } }); // shears off its island (and, this being the movies, goes up)
       }
       // the store: a stucco box, a "COLD BEER" neon, ice chest, propane cage
       const st = paint(1024, 320, (c, w, h) => { c.fillStyle = '#e8d8b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .2); words(c, 'TRADING POST & MART', w / 2, h * .1, 40, '#fff');
@@ -248,7 +248,7 @@ export const desert = {
     for (let i = 0; i < 30; i++) {
       const rr = rnd(.5, 1.6), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
       const road = Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9;
-      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); g.W.addBody(b); }
+      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); b.userData = { mat: 'stone' }; g.W.addBody(b); }
       else crushable(g, x, z, rr * .8, (t, sp, dir) => {
         const tb = t.body; tb.velocity.y = Math.max(tb.velocity.y, Math.min(3.2, 1 + rr * 1.6)); tb.velocity.x *= .93; tb.velocity.z *= .93;
         const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);

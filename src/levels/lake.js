@@ -207,7 +207,20 @@ export const lake = {
       const ban = paint(1024, 160, (c, w, h) => { c.fillStyle = '#f4ecd2'; c.fillRect(0, 0, w, h); words(c, 'ST. OLAF\'S FRIDAY FISH FRY', w / 2, h * .38, 58, '#1c2f55', '#ffd84a'); c.font = '700 26px Rubik'; c.fillStyle = '#c4161c'; c.textAlign = 'center'; c.fillText('ALL YOU CAN EAT $12 · LUTEFISK BY REQUEST ONLY · PLEASE DO NOT RAM THE TENT', w / 2, h * .82); });
       g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(16, 2.5), toon('#fff', { map: ban, side: THREE.DoubleSide })), tx, 4.3, tz + 5.6));
       for (const z of [-2, 2]) for (const x of [-5, 0, 5]) picnicTable(g, tx + x, tz + z, Math.PI / 2);
-      for (const x of [-7, -5.6, -4.2]) block(g, 1.1, 1, 1.1, chrome(), tx + x, 0, tz - 4.2, 0, { outline: .02 }); // fryers
+      for (const x of [-7, -5.6, -4.2]) { // the fryers: steel boxes on legs, full of hot oil. Hit one and it goes over in a sizzling wave
+        const grp = new THREE.Group(); grp.position.set(tx + x, .5, tz - 4.2); const st = chrome();
+        const tub = PO(new THREE.Mesh(new Box(1.1, .55, 1.1), st), 0, .22, 0); addOutline(tub, .02); grp.add(tub);
+        grp.add(PO(new THREE.Mesh(new Box(.95, .02, .95), toon('#c89a30')), 0, .5, 0)); // the oil
+        for (const [lx, lz] of [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]]) grp.add(PO(new THREE.Mesh(new Cyl(.03, .03, .5, 5), st), lx, -.25, lz));
+        const basket = PO(new THREE.Mesh(new Box(.4, .2, .5), toon('#5a5a60')), .2, .58, 0); grp.add(basket);
+        const b = new CANNON.Body({ mass: 90, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.55, .5, .55))); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b);
+        new P.Breakable(g, { obj: grp, body: b, keep: [basket], hp: 1e9, name: 'Fryer', mat: 'metal', points: 60, size: .8,
+          onHit(sev, at, dir) { if (grp.userData.spilt || sev < .4) return; grp.userData.spilt = true; const c = grp.position.clone().add(V(0, .6, 0));
+            for (let i = 0; i < 40; i++) g.fx.emit('water', c.clone(), { vel: V(dir.x * 4 + rnd(-3, 3), rnd(1, 4), dir.z * 4 + rnd(-3, 3)), size: .3, grow: .7, life: 1, tint: '#e0b040' });
+            for (let i = 0; i < 10; i++) g.fx.emit('smoke', c.clone(), { vel: V(rnd(-1, 1), rnd(1, 2), rnd(-1, 1)), size: .5, grow: 2, life: 1.6, shade: .8 });
+            sfx.hiss?.(c); sfx.splash?.(c, .6);
+            const t = g.trucks.find(t => t.body.position.distanceTo(b.position) < 4); if (t && Math.random() < .4) t.ignite?.(); } });
+      }
       for (let k = 0; k < 6; k++) P.propaneTank(g, tx + 6 + (k % 3) * .8, tz - 4 + Math.floor(k / 3) * .8);
       // the lodge: log walls, a deer-antler sign, a porch
       const logT = paint(512, 256, (c, w, h) => { for (let y = 0; y < h; y += 20) { c.fillStyle = ['#7a4a2a', '#6a3e22', '#83542e'][(y / 20) % 3]; c.fillRect(0, y, w, 19); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, y + 18, w, 2); }
@@ -231,8 +244,8 @@ export const lake = {
         sm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, sm, .7, 1.5, .7, { name: 'Snowman', points: 75, release: { mass: 30 }, onRelease() { for (let i = 0; i < 20; i++) g.fx.emit('dust', sm.position.clone().setY(1.5), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: .5, grow: 2, life: 1.2, tint: '#ffffff' }); } }); }
     }
     // ---------- pines all round; snow falling ----------
-    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); }
-    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion }); } // inside the fence: solid trunks
+    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; const s = rnd(1.2, 2.4), p = pine(g, x, z, s, .3); g.add(p); if (Math.abs(x) < g.bounds.x && Math.abs(z) < g.bounds.z) g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'tree' } }); }
+    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'tree' } }); } // inside the fence: solid trunks
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 

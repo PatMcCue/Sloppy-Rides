@@ -8,6 +8,7 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { wear, fenceMat } from './lkit.js';
+import { crushable } from '../dressing.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -363,14 +364,30 @@ function mound(g, x, z, yaw, w, h, top, mat, junk) {
   g.ramp(x + d.x * (top / 2 + len / 2), z + d.z * (top / 2 + len / 2), yaw + Math.PI, len, w, h, mat);
   const t = new THREE.Mesh(new Box(w, .4, top), mat); t.position.set(x, h - .2, z); t.rotation.y = yaw; t.castShadow = t.receiveShadow = true; g.add(t);
   g.solid(t, [[w / 2, .2, top / 2]]);
-  // clutter piled on the sides so it reads as a heap, not a ramp
+  // clutter piled on the sides so it reads as a heap, not a ramp. Each piece is loose: drive through and it's kicked
+  // away (tyres bounce, drums and panels clang, rocks clatter). One instanced mesh per shape keeps it cheap.
+  const shapes = junk ? [[new Box(1, .4, 1.3), [.5, .2, .65]], [new Cyl(.4, .4, .3, 10), [.4, .15, .4]], [new THREE.TorusGeometry(.35, .12, 6, 12), [.45, .45, .12]]] : [[new THREE.DodecahedronGeometry(.8), [.55, .55, .55]]];
+  const cols = ['#5a4a3a', '#3a4a55', '#7a3a2a', '#444444', '#8a7a5a', '#1c1c1c'].map(c => new THREE.Color(c));
+  const pieces = [];
   for (let i = 0; i < (junk ? 40 : 18); i++) {
-    const s = rnd(.4, 1.4), m = new THREE.Mesh(junk ? pick([new Box(s, s * .4, s * 1.3), new Cyl(s * .4, s * .4, s * .3, 10), new THREE.TorusGeometry(s * .35, s * .12, 6, 12)]) : new THREE.DodecahedronGeometry(s * .8), junk ? toon(pick(['#5a4a3a', '#3a4a55', '#7a3a2a', '#444', '#8a7a5a', '#1c1c1c'])) : mat);
+    const sz = rnd(.4, 1.4), k = Math.floor(Math.random() * shapes.length);
     const side = Math.random() < .5 ? -1 : 1, along = rnd(-1, 1) * (top / 2 + len * .9);
     const px = x + d.z * side * (w / 2 + rnd(-.2, .8)) + d.x * along, pz = z - d.x * side * (w / 2 + rnd(-.2, .8)) + d.z * along;
     const hy = Math.max(.2, h * (1 - Math.max(0, Math.abs(along) - top / 2) / len)) * rnd(.4, 1);
-    m.position.set(px, hy * .6, pz); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.castShadow = true; g.add(m);
+    pieces.push({ k, sz, pos: V(px, hy * .6, pz), rot: new THREE.Euler(rnd(0, 3), rnd(0, 3), rnd(0, 3)), col: junk ? pick(cols) : null });
   }
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+  const ims = shapes.map(([geo], k) => { const list = pieces.filter(p => p.k === k); const im = new THREE.InstancedMesh(geo, junk ? toon('#fff') : mat, Math.max(1, list.length)); im.count = list.length;
+    list.forEach((p, i) => { p.i = i; M4.compose(p.pos, Q.setFromEuler(p.rot), V(p.sz, p.sz, p.sz)); im.setMatrixAt(i, M4); if (p.col) im.setColorAt(i, p.col); });
+    im.castShadow = im.receiveShadow = true; g.add(im); return im; });
+  for (const p of pieces) crushable(g, p.pos.x, p.pos.z, Math.max(.35, p.sz * .5), (t, sp, dir) => {
+    const im = ims[p.k]; M4.makeScale(0, 0, 0); im.setMatrixAt(p.i, M4); im.instanceMatrix.needsUpdate = true;
+    const [geo, he] = shapes[p.k], m = new THREE.Mesh(geo, junk ? toon('#' + p.col.getHexString()) : mat); m.scale.setScalar(p.sz); m.position.copy(p.pos); m.rotation.copy(p.rot);
+    const b = new CANNON.Body({ mass: junk ? 6 * p.sz : 20 * p.sz, material: g.mats.debris }); b.addShape(new CANNON.Box(new CANNON.Vec3(he[0] * p.sz, he[1] * p.sz, he[2] * p.sz)));
+    b.position.copy(p.pos); b.quaternion.copy(m.quaternion); b.velocity.set(dir.x * sp * rnd(.4, .8) + rnd(-2, 2), rnd(2, 5), dir.z * sp * rnd(.4, .8) + rnd(-2, 2)); b.angularVelocity.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.userData = { ignoreDamage: true };
+    g.onDebris(m, b);
+    if (!junk) sfx.impact('stone', .7, p.pos); else if (p.k === 2) sfx.impact('rubber', .8, p.pos); else sfx.metalHit(.5 + p.sz * .3, p.pos, { against: 'metal', heavy: .3, key: 'mh-junk' });
+  }, { min: 2.5 });
 }
 function track(g, z, x0 = -130, x1 = 130) {
   const len = x1 - x0, cx = (x0 + x1) / 2;

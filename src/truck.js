@@ -246,7 +246,9 @@ export class Truck {
     let snd = null;
     if (!other.userData?.isFloor) {
       const rel = V3(this.body.velocity).sub(V3(other.velocity)), vn = Math.abs(rel.dot(n)), vt = rel.addScaledVector(n, -rel.dot(n)).length();
-      const br = other.userData?.breakable, mat = ot ? 'truck' : br ? (br.mat === 'metal' ? 'metal' : br.tree ? 'tree' : br.mat) : 'wall';
+      const br = other.userData?.breakable, mat = ot ? 'truck' : br ? (br.mat === 'metal' ? 'metal' : br.tree ? 'tree' : br.mat) : other.userData?.mat || 'wall';
+      if (mat === 'tree' && !br && sev > .25) sfx.treeHit(pW, Math.min(1.2, sev * .7), 1); // a plain trunk collider: thud and shiver like a tree
+      else if (mat === 'stone' && !br && sev > .25) sfx.impact('stone', Math.min(1.2, sev * .7), pW); // a boulder: crunch of rock under the clang
       const glance = Math.min(1, vt / (vt + vn + 2)), heavy = om === 0 ? 2 : Math.min(2, om / 400);
       const soft = { soft: 0, hay: 0, rubber: 0, tree: .3, plastic: .5, wood: .6, glass: .6, ice: .6 }[mat];
       if (soft === undefined) snd = { s: sev, opt: { against: mat === 'truck' || mat === 'metal' ? mat : 'wall', glance, heavy, key: ot ? 'mh-truck' : 'mh-' + this.body.id } };
