@@ -32,6 +32,7 @@ import { desert } from './levels/desert.js';
 import { camp } from './levels/camp.js';
 import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
+import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
 import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _poisonForTest, sampleGroups } from './audio.js';
 import { ENDINGS } from './endings.js';
@@ -61,6 +62,7 @@ const LEVELS = [
   { ...camp, art: paintCamp, ready: true },
   { ...stadium, art: paintStadium, ready: true },
   { ...park, art: paintPark, ready: true },
+  { ...campus, art: paintCampus, ready: true },
 ];
 
 // ---------- renderer and post ----------
@@ -466,6 +468,22 @@ function paintPark(g, w, h) {
   g.strokeStyle = '#878079'; g.lineWidth = 14; g.beginPath(); g.moveTo(0, h * .95); g.bezierCurveTo(w * .3, h * .8, w * .5, h, w, h * .84); g.stroke();
   postcardTitle(g, w, h, 'CENTRAL SPORK', 'A stroll through', '#fff6e6', '#1e4a2e');
 }
+function paintCampus(g, w, h) {
+  sky(g, w, h, [[0, '#3a72c0'], [.5, '#b4d0e8'], [.6, '#eef0e8'], [.6, '#5f8a3a'], [1, '#4a7a2e']]);
+  // the Capitol's drum and the gold Pioneer, far off over the trees
+  g.fillStyle = '#e4e2da'; g.fillRect(w * .62, h * .3, w * .14, h * .3); g.fillRect(w * .5, h * .46, w * .38, h * .14); g.fillStyle = '#d4d2ca'; for (let k = 0; k < 8; k++) g.fillRect(w * .625 + k * w * .017, h * .31, 3, h * .29);
+  g.fillStyle = '#d8b048'; g.fillRect(w * .685, h * .2, 8, h * .1); g.beginPath(); g.arc(w * .69, h * .19, 6, 0, 7); g.fill();
+  // a brick hall with a tower
+  g.fillStyle = '#8a4232'; g.fillRect(w * .04, h * .42, w * .44, h * .24); g.fillRect(w * .22, h * .24, w * .08, h * .2); g.fillStyle = '#4a4e56'; g.beginPath(); g.moveTo(w * .21, h * .24); g.lineTo(w * .26, h * .13); g.lineTo(w * .31, h * .24); g.fill();
+  g.fillStyle = '#f4efe0'; g.beginPath(); g.arc(w * .26, h * .3, 9, 0, 7); g.fill();
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 9; k++) { g.fillStyle = (k + r) % 4 ? '#2a3a4c' : '#ffd890'; g.fillRect(w * .06 + k * w * .046, h * (.46 + r * .09), 10, 16); g.fillStyle = '#e4d8be'; g.fillRect(w * .06 + k * w * .046 - 2, h * (.46 + r * .09) + 16, 14, 3); }
+  // cherry trees in bloom
+  for (const [x, y, r] of [[.86, .62, 40], [.55, .66, 30], [.02, .68, 34]]) { g.fillStyle = '#4a3428'; g.fillRect(w * x - 4, h * y, 8, 36); g.fillStyle = '#f0b0c8'; g.beginPath(); g.arc(w * x, h * y - 6, r, 0, 7); g.arc(w * x - r * .6, h * y + 4, r * .7, 0, 7); g.arc(w * x + r * .6, h * y + 4, r * .7, 0, 7); g.fill(); }
+  // the Mill Stream and a footbridge
+  g.strokeStyle = '#3e6458'; g.lineWidth = 26; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, h * .86); g.bezierCurveTo(w * .25, h * .7, w * .5, h * 1.02, w + 10, h * .8); g.stroke();
+  g.strokeStyle = '#8a6a48'; g.lineWidth = 10; g.beginPath(); g.moveTo(w * .4, h * .74); g.quadraticCurveTo(w * .45, h * .8, w * .5, h * .95); g.stroke();
+  postcardTitle(g, w, h, 'WILLAMETTE U', 'Greetings from', '#f4ecd2', '#8a1a20');
+}
 function paintPier(g, w, h) {
   sky(g, w, h, [[0, '#3a2a6a'], [.45, '#e86a6a'], [.62, '#ffc080'], [.62, '#2a7a92'], [1, '#1c4a62']]);
   g.fillStyle = '#ffd890'; g.beginPath(); g.arc(w * .3, h * .6, 40, Math.PI, 0); g.fill();
@@ -596,7 +614,7 @@ function paintBattle() {
 }
 $('bGo').onclick = () => { if (st.mode === 'tour') startTour(); else go('levels'); };
 // ---------- tournament: one driver, every lot in a row, the newspaper ending at the end ----------
-const TOUR = [0, 1, 2, 4, 5, 3, 10, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, summer camp, frozen lake, the Tater Dome, then the desert for the final
+const TOUR = [0, 1, 2, 4, 5, 3, 10, 11, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, the college campus, summer camp, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
 const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
 // win any Tournament and the Health Inspector joins the roster

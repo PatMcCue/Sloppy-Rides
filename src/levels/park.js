@@ -61,7 +61,7 @@ const ZONES = [
 ];
 
 // ---------- textures ----------
-function grassTex() { // turf up close: a dense mat of short blade strokes in a dozen greens, clover, a few bare specks
+export function grassTex() { // turf up close: a dense mat of short blade strokes in a dozen greens, clover, a few bare specks
   return paint(512, 512, (c, w, h) => {
     c.fillStyle = '#58832f'; c.fillRect(0, 0, w, h);
     speckle(c, w, h, 9000, ['#4a7428', '#5f8a34', '#6a9a3a'], 3);
@@ -84,7 +84,7 @@ function grassTex() { // turf up close: a dense mat of short blade strokes in a 
   });
 }
 // lawn-scale light and shade, so the tile never reads as a repeat: soft blobs of lush and of tired grass (used as an aoMap at repeat 1)
-function lawnMacro() {
+export function lawnMacro() {
   const t = paint(256, 256, (c, w, h) => {
     c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.filter = 'blur(10px)';
     for (let i = 0; i < 70; i++) { const v = Math.round(rnd(110, 235)); c.fillStyle = `rgba(${v},${v},${v},${rnd(.3, .7)})`; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(8, 30), rnd(6, 22), rnd(0, 3), 0, 7); c.fill(); }
@@ -303,15 +303,15 @@ function canopyGeo(s, base) {
   const m = mergeVertices(mergeGeometries(parts), .001); m.computeVertexNormals();
   return withLeaves(m, { count: Math.round(700 * s), size: .3 * s, up: .6, seed: Math.floor(rnd(0, 1e4)) });
 }
-function tree(g, x, z, s = 1) {
+export function tree(g, x, z, s = 1, leaf = pick(LEAF)) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = rnd(0, 6.3);
   const hT = rnd(3, 4) * s;
   grp.add(PO(new THREE.Mesh(new Cyl(.2 * s, .34 * s, hT, 8), barkM), 0, hT / 2, 0));
   for (const a of [0, 2.2, 4.1]) { const br = PO(new THREE.Mesh(new Cyl(.07 * s, .13 * s, 1.8 * s, 6), barkM), Math.cos(a) * .45 * s, hT * .85, Math.sin(a) * .45 * s); br.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); grp.add(br); }
-  const crown = PO(new THREE.Mesh(canopyGeo(s, pick(LEAF)), leafM), 0, hT + 1.2 * s, 0); addOutline(crown, .035); grp.add(crown);
+  const crown = PO(new THREE.Mesh(canopyGeo(s, leaf), leafM), 0, hT + 1.2 * s, 0); addOutline(crown, .035); grp.add(crown);
   shadows(grp);
   return topple(g, grp, .35 * s, 2.2 * s, .35 * s, { name: 'Park tree', mat: 'wood', points: 60, release: { mass: 380 * s },
-    onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: pick(LEAF) }); } });
+    onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: leaf }); } });
 }
 // bushes: no collider at all. A truck flattens them (leaves fly, they stay squashed) instead of being stopped
 function bushGeos() {
@@ -470,7 +470,7 @@ function updateNuts(g, dt) {
   }
 }
 // park lamp: a black iron post with an acorn globe. Knock it and it goes over, and the globe shatters
-function parkLamp(g, x, z) {
+export function parkLamp(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const iron = toon('#1c1e1c');
   grp.add(PO(new THREE.Mesh(new Cyl(.2, .26, .6, 10), iron), 0, .3, 0), PO(new THREE.Mesh(new Cyl(.07, .1, 3.6, 8), iron), 0, 2.3, 0), PO(new THREE.Mesh(new Cyl(.16, .1, .25, 10), iron), 0, 4.1, 0));
   const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff0c8').multiplyScalar(1.5) }); gm.userData.noBake = true;

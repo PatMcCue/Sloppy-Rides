@@ -16,7 +16,7 @@ import { weatherAudio } from './audio.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
 // how each lot was built
-export const NATIVE_TOD = { railyard: 'sunset', school: 'night', rally: 'sunset', pier: 'sunset', drivein: 'night', mall: 'night', lake: 'day', desert: 'day', camp: 'day', stadium: 'indoor', park: 'day' };
+export const NATIVE_TOD = { railyard: 'sunset', school: 'night', rally: 'sunset', pier: 'sunset', drivein: 'night', mall: 'night', lake: 'day', desert: 'day', camp: 'day', stadium: 'indoor', park: 'day', campus: 'day' };
 
 const TOD = {
   day: { bg: '#a4c8ea', fog: '#cfdfec', hemi: ['#d8e8ff', 1.4], sun: ['#fff0d6', 2.6], elev: [.55, 1], env: .3,
