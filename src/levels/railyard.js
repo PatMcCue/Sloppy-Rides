@@ -64,7 +64,7 @@ function boxcar(g, x, z, i) {
     const walk = new THREE.Mesh(new Box(.6, .06, 13), toon('#2a2a2a')); walk.position.y = 4.55; grp.add(walk);
     for (const s of [-1, 1]) { const lad = new THREE.Mesh(new Box(.05, 2.6, .5), toon('#ddd')); lad.position.set(s * 1.53, 2.6, 6.2); grp.add(lad); }
   });
-  const b = g.solid(null, [[1.5, 2.25, 6.6, V(0, 2.25, 0)]], { pos: grp.position, quat: grp.quaternion });
+  const b = g.solid(null, [[1.5, 2.25, 6.6, V(0, 2.25, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
   new P.Breakable(g, { obj: grp, body: b, deform: [body], hp: 1e9, name: 'Boxcar', size: 6, dentScale: 1.3 });
 }
 function tanker(g, x, z) {
@@ -84,7 +84,7 @@ function tanker(g, x, z) {
     const walk = new THREE.Mesh(new Box(1.6, .06, 2.2), toon('#555')); walk.position.y = 4.32; grp.add(walk);
     const sill = new THREE.Mesh(new Box(1, .5, 12.5), toon('#222')); sill.position.y = 1.2; grp.add(sill);
   });
-  const b = g.solid(null, [[1.5, 2.2, 6.6, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion });
+  const b = g.solid(null, [[1.5, 2.2, 6.6, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
   new P.Breakable(g, { obj: grp, body: b, deform: [tank], hp: 240, name: 'Gasoline tanker', points: 600, size: 6, explosive: 2.4, burn: true, linger: 45, fireSize: 2.4, fireOff: V(0, 4, 0), centerOff: V(0, 2.8, 0) });
 }
 function flatcar(g, x, z, load) {
@@ -93,7 +93,7 @@ function flatcar(g, x, z, load) {
     const side = new THREE.Mesh(new Box(3.1, .3, 13.1), toon('#3a3a3a')); side.position.y = 1.0; grp.add(side);
     if (load) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const st = new THREE.Mesh(new Box(.12, 1.2, .12), toon('#4a3a2a')); st.position.set(s * 1.45, 2, -5 + i * 2.5); grp.add(st); }
   });
-  g.solid(null, [[1.5, .71, 6.5, V(0, .71, 0)]], { pos: grp.position, quat: grp.quaternion });
+  g.solid(null, [[1.5, .71, 6.5, V(0, .71, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
   if (load === 'pipes') {
     const pm = toon('#7d8a92'), geo = new Cyl(.36, .36, 11, 16, 1, true).rotateZ(Math.PI / 2);
     const rows = [[-.78, 0], [0, 0], [.78, 0], [-.39, .68], [.39, .68], [0, 1.36]];
@@ -122,7 +122,7 @@ function hopper(g, x, z) {
     const coal = new THREE.Mesh(new Cyl(1.3, 1.45, 10.6, 8, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), toon('#151517')); coal.position.y = 4.15; coal.scale.y = .35; grp.add(coal);
     for (const s of [-1, 1]) { const chute = new THREE.Mesh(new Cone(.9, 1, 4), toon('#3a3a40')); chute.rotation.x = Math.PI; chute.position.set(0, 1.4, s * 2.5); grp.add(chute); }
   });
-  g.solid(null, [[1.5, 2.15, 5.6, V(0, 2.15, 0)]], { pos: grp.position, quat: grp.quaternion });
+  g.solid(null, [[1.5, 2.15, 5.6, V(0, 2.15, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
 }
 function locomotive(g, x, z) {
   let hood;
@@ -150,7 +150,7 @@ function locomotive(g, x, z) {
     for (const zz of [-6, -3]) { const st = new THREE.Mesh(new Cyl(.22, .25, .6, 12), toon('#222')); st.position.set(0, 4.35, zz); grp.add(st); }
     const horn = new THREE.Mesh(new Cone(.12, .5, 10).rotateX(-Math.PI / 2), chrome()); horn.position.set(.4, 4.85, 4.6); grp.add(horn);
   });
-  const b = g.solid(null, [[1.6, 2.4, 9, V(0, 2.4, 0)]], { pos: grp.position, quat: grp.quaternion });
+  const b = g.solid(null, [[1.6, 2.4, 9, V(0, 2.4, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
   new P.Breakable(g, { obj: grp, body: b, deform: [hood], hp: 1e9, name: 'Locomotive', size: 8, dentScale: 1.2 });
   return grp;
 }

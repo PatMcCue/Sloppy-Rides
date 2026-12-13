@@ -231,7 +231,7 @@ export const desert = {
       rig.add(PO(new THREE.Mesh(new Box(2.6, 3, 3.6), toon('#c4161c')), 0, 2.2, 8.6), PO(new THREE.Mesh(new Box(2.3, 1.1, .1), new THREE.MeshStandardMaterial({ color: '#1a2a38', metalness: .7, roughness: .1 })), 0, 3.1, 10.42));
       for (const z of [-5, -3.6, 4, 9]) for (const s of [-1, 1]) rig.add(PO(new THREE.Mesh(new Cyl(.55, .55, .4, 14).rotateZ(Math.PI / 2), toon('#1c1c1c')), s * 1.2, .55, z));
       rig.traverse(o => o.isMesh && (o.castShadow = true)); g.add(rig);
-      g.solid(null, [[1.3, 1.7, 6.5, V(0, 2.6, 0)], [1.3, 1.5, 1.8, V(0, 2.2, 8.6)]], { pos: rig.position, quat: rig.quaternion });
+      g.solid(null, [[1.3, 1.7, 6.5, V(0, 2.6, 0)], [1.3, 1.5, 1.8, V(0, 2.2, 8.6)]], { pos: rig.position, quat: rig.quaternion, userData: { mat: 'metal' } });
       const bills = [['PIE', 'NEXT EXIT · MOM\'S SKILLET', '#ffd84a', '#c4161c'], ['SEE THE CORN DOG', 'YOU WILL NOT BE DISAPPOINTED', '#c4161c', '#fff'], ['REPENT', 'AND TRY THE CHILI', '#1c2f55', '#fff']];
       bills.forEach(([a, b2, bg, fg], i) => { const t = paint(512, 256, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); words(c, a, w / 2, h * .4, a.length > 6 ? 48 : 96, fg); c.font = '700 24px Rubik'; c.fillStyle = fg; c.textAlign = 'center'; c.fillText(b2, w / 2, h * .82); grime(c, w, h, 600, .2); });
         const x = -80 + i * 70, z = HWY_Z + (i % 2 ? -24 : 22); const bb = PO(new THREE.Mesh(new Box(10, 5, .3), [toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#fff', { map: t }), toon('#8a8480')]), x, 7, z); bb.rotation.y = i % 2 ? 0 : Math.PI; addOutline(bb, .03); g.add(bb);
@@ -254,7 +254,7 @@ export const desert = {
         const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);
         const at = V(x, .4 * rr, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
         sfx.impact?.('stone', Math.min(1, .4 + rr * .4), at); g.fx.sparks?.(at, 4);
-      }, { once: false, min: 3 });
+      }, { once: false, min: 3, mat: 'stone', tall: rr });
     }
     const mesa = toon('#b86a40');
     for (let i = 0; i < 9; i++) { const a = -.6 + i * .15 + rnd(-.04, .04), d = rnd(250, 300), w = rnd(30, 70), h = rnd(25, 55); const m = PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d * 1.1, h / 2 - 2, Math.cos(a) * d); g.add(m); }

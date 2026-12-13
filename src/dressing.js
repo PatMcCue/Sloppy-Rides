@@ -36,7 +36,7 @@ const noBake = (g, o) => (g.noBake || (g.noBake = [])).push(o);
 export function crushable(g, x, z, r, fn, o = {}) {
   const list = g.crushables || (g.crushables = []);
   if (!g.crushTick) { g.crushTick = true; (g.tickers || (g.tickers = [])).push(dt => crushTick(g, dt)); }
-  const c = { x, z, y: o.y ?? groundY(g, x, z), r, fn, min: o.min ?? 2.2, once: o.once ?? true, cool: new Map(), done: false, update: o.update };
+  const c = { x, z, y: o.y ?? groundY(g, x, z), r, fn, min: o.min ?? 2.2, once: o.once ?? true, cool: new Map(), done: false, update: o.update, mat: o.mat, tall: o.tall }; // mat: what the saw throws when it cuts in
   list.push(c); return c;
 }
 function crushTick(g, dt) {
@@ -104,7 +104,7 @@ export function bush(g, x, z, s = 1, kind = 'green') {
     if (kind === 'snowy') for (let i = 0; i < 10; i++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-3, 3), rnd(1, 3), rnd(-3, 3)), size: .5, grow: 1.5, life: 1, tint: '#ffffff' });
     sfx.rustle?.(at, Math.min(1.2, sp / 12));
     if (first) score(g, t, 5, 'Hedge trimmed', at);
-  }, { once: false, min: 1.5, update(dt) {
+  }, { once: false, min: 1.5, mat: kind === 'snowy' ? 'snow' : 'leaves', update(dt) {
     if (st.want > 0) st.want = Math.max(.55, st.want - dt * .02); // springs back a little, never all the way
     st.flat += (st.want - st.flat) * Math.min(1, dt * (st.want > st.flat ? 14 : 1.2));
     st.tilt.lerp(st.wantTilt, Math.min(1, dt * 10));
@@ -215,7 +215,7 @@ export function tent(g, x, z, yaw = 0, o = {}) {
     const bb = new CANNON.Body({ mass: 4, material: g.mats.debris, linearDamping: .2 }); bb.addShape(new CANNON.Box(new CANNON.Vec3(.22, .2, .8))); bb.position.copy(at);
     bb.velocity.set(dir.x * sp * .7 + rnd(-1, 1), rnd(5, 8), dir.z * sp * .7 + rnd(-1, 1)); bb.angularVelocity.set(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)); bb.userData = { ignoreDamage: true }; g.add(bag); g.onDebris(bag, bb);
     if (Math.random() < .3 && human(g, t)) g.say(pick(['Somebody was napping in that.', 'Check-out time is 11.', 'That one had a rainfly. Had.']));
-  }, { update(dt) {
+  }, { mat: 'cloth', update(dt) {
     if (!st.on || st.k >= 1) return; st.k = Math.min(1, st.k + dt * 4);
     const e = 1 - (1 - st.k) ** 3; body.scale.set(1 + e * .25, 1 - e * .85, 1 + e * .15);
     const local = st.dir.clone().applyAxisAngle(V(0, 1, 0), -root.rotation.y); body.rotation.set(local.z * e * .25, 0, -local.x * e * .25);
@@ -252,7 +252,7 @@ export function campfire(g, x, z, o = {}) {
     sfx.crackle?.(top, 1.2); sfx.woodBurst?.(top, .6);
     if (st.lit && Math.random() < .35) t.ignite?.();
     st.lit = false; st.smoulder = 25; glowM.color.set('#ff5a1a').multiplyScalar(.9); score(g, t, 40, 'Campfire kicked', top);
-  }, { update(dt) {
+  }, { mat: 'wood', update(dt) {
     if (st.lit) { if ((st.fireT -= dt) <= 0) { st.fireT = 1 / 30; g.fx.fireAt(top, .5, 1 / 30, .07, .22); } if (Math.random() < dt * .8) g.fx.emit('ember', top.clone().add(V(0, .4, 0)), { vel: V(rnd(-.3, .3), rnd(1.5, 2.5), rnd(-.3, .3)), size: .07, grow: .01, life: 1.4 }); }
     else if (st.smoulder > 0) { st.smoulder -= dt; if (Math.random() < dt * 3) g.fx.emit('smoke', top.clone(), { vel: V(rnd(-.2, .2), 1.2, rnd(-.2, .2)), size: .4, grow: 2, life: 3, shade: .45 }); if (st.smoulder <= 0) glowM.color.set('#3a2a22'); }
   } });
@@ -403,7 +403,7 @@ export function lanternPost(g, x, z) {
   let k = 0, on = false, dir = V(1, 0, 0);
   crushable(g, x, z, .4, (t, sp, d) => {
     on = true; dir.copy(d); lm.color.set('#332'); glassBurst(g, V(x + .36, y + 1.6, z), 8, .5, d); score(g, t, 15, 'Lantern', grp.position);
-  }, { min: 1.5, update(dt) { if (!on || k >= 1) return; k = Math.min(1, k + dt * 2.5); const e = k * k; grp.rotation.set(dir.z * e * 1.45, 0, -dir.x * e * 1.45); } });
+  }, { min: 1.5, mat: 'metal', update(dt) { if (!on || k >= 1) return; k = Math.min(1, k + dt * 2.5); const e = k * k; grp.rotation.set(dir.z * e * 1.45, 0, -dir.x * e * 1.45); } });
   return grp;
 }
 // a clothesline strung between two T-posts with the week's laundry on it. Drive through: the line snaps, laundry flies.
@@ -423,7 +423,7 @@ export function clothesline(g, x0, z0, x1, z1) {
       const lb = new CANNON.Body({ mass: .4, material: g.mats.debris, linearDamping: .6, angularDamping: .3 }); lb.addShape(new CANNON.Box(new CANNON.Vec3(.2, .2, .02))); lb.position.copy(wp); lb.quaternion.copy(wq);
       lb.velocity.set(dir.x * sp * .6 + rnd(-2, 2), rnd(3, 7), dir.z * sp * .6 + rnd(-2, 2)); lb.angularVelocity.set(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); lb.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, lb); }
     sfx.rustle?.(V(x0, y0 + 2, z0), .8); t0 = 1;
-  });
+  }, { mat: 'cloth' });
   return root;
 }
 // a wooden routed sign on two posts; knocked over like any other sign post

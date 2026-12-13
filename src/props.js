@@ -625,5 +625,5 @@ export function snapOff(g, parts, { x, z, r = .8, y, min = 3, mat = 'wood', name
     else sfx.impact?.(mat, .8, at);
     const f = g.fighters?.find(f => f.truck === t && f.human); if (points && f) g.addScore(points, name || 'Smashed', at, f);
     onSnap?.(t, sp, dir);
-  }, { y, min });
+  }, { y, min, mat });
 }

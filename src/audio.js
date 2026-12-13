@@ -708,6 +708,57 @@ export class Engine {
   }
 }
 
+// The Tortilla Saw: one continuous voice per truck that carries one. The blade's own whine while it spins (it bogs
+// down when it bites), and a grind layer whose colour follows what the teeth are in: steel screeches, wood rasps
+// and chatters as each tooth takes a bite, brush swishes, concrete and rock grit, glass shrieks.
+//          band-pass Hz, Q, chatter Hz, chatter depth, screech Hz (0 = none), screech level, noise level, bog (blade pitch under load), low thump level
+const GRIND = {
+  metal: [3300, 6, 60, .3, 2350, .09, .55, .85, .15], wood: [1250, 1.5, 24, .85, 0, 0, .85, .62, .5], tree: [1050, 1.3, 20, .9, 0, 0, .85, .58, .6],
+  leaves: [3600, .7, 13, .65, 0, 0, .55, .93, .1], stone: [950, 1.1, 40, .55, 1650, .025, .9, .7, .45], plastic: [2000, 3, 30, .5, 1150, .04, .6, .78, .2],
+  glass: [5200, 4, 46, .4, 3900, .05, .5, .85, .1], soft: [700, 1, 17, .7, 0, 0, .6, .7, .4], hay: [2600, .8, 15, .6, 0, 0, .6, .86, .15],
+  cloth: [1800, .9, 21, .65, 0, 0, .45, .88, .1], snow: [2300, .8, 14, .5, 0, 0, .5, .9, .2],
+};
+export class SawVoice {
+  constructor() {
+    this.alive = !!ok(); if (!this.alive) return;
+    const t = AC.currentTime, mk = (type, f) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; o.start(t); return o; }, G = v => { const g = AC.createGain(); g.gain.value = v; return g; };
+    const out = G(0), lp = AC.createBiquadFilter(), pan = AC.createStereoPanner(); lp.type = 'lowpass'; lp.frequency.value = 18000;
+    out.connect(lp).connect(pan).connect(bus.sfx); const send = G(.12); pan.connect(send).connect(bus.verb);
+    // the blade: a tooth-rate buzz and its ring, through a band-pass so it whines rather than honks
+    this.wh = mk('sawtooth', 520); this.wh2 = mk('sine', 1560); const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 1800; wf.Q.value = 1.6;
+    this.whG = G(0); this.wh.connect(wf); this.wh2.connect(wf); wf.connect(this.whG).connect(out);
+    // the grind: looped noise through a band-pass, gated by a square wave at the bite rate (each tooth taking a chunk)
+    this.nz = AC.createBufferSource(); this.nz.buffer = NB; this.nz.loop = true; this.nz.start(t);
+    this.bp = AC.createBiquadFilter(); this.bp.type = 'bandpass'; this.gate = G(1); this.chat = mk('square', 25); this.chatG = G(0); this.chat.connect(this.chatG).connect(this.gate.gain);
+    this.nzG = G(0); this.nz.connect(this.bp).connect(this.gate).connect(this.nzG).connect(out);
+    this.lo = AC.createBiquadFilter(); this.lo.type = 'lowpass'; this.lo.frequency.value = 260; this.loG = G(0); this.nz.connect(this.lo).connect(this.loG).connect(this.gate);
+    // the screech: steel on steel, two partials that waver against each other
+    this.sc = mk('sawtooth', 2300); this.sc2 = mk('sine', 3420); const sf = AC.createBiquadFilter(); sf.type = 'bandpass'; sf.Q.value = 5; sf.frequency.value = 2800; this.scF = sf;
+    this.vib = mk('sine', 9); const vg = G(70); this.vib.connect(vg); vg.connect(this.sc.frequency); vg.connect(this.sc2.frequency);
+    this.scG = G(0); this.sc.connect(sf); this.sc2.connect(sf); sf.connect(this.scG).connect(out);
+    Object.assign(this, { out, pan, lp }); this.load = 0; this.mat = 'metal'; engines.add(this);
+  }
+  // pos: the blade; spin: blade turning; mat: what it's in (null = air); k: how hard it's in it, 0..1
+  update(dt, pos, spin, mat, k) {
+    if (!this.alive) return; const t = AC.currentTime, P = GRIND[mat] || GRIND.stone, on = spin ? 1 : 0, bite = mat && spin ? Math.min(1, Math.max(0, k)) : 0;
+    if (mat) this.mat = mat; this.load += (bite - this.load) * Math.min(1, dt * (bite > this.load ? 12 : 4));
+    const L = this.load, Q = GRIND[this.mat] || P, jit = .94 + Math.random() * .12;
+    const bladeF = 520 * (1 - (1 - Q[7]) * L) * (spin ? 1 : .2);
+    this.wh.frequency.setTargetAtTime(bladeF, t, spin ? .08 : .4); this.wh2.frequency.setTargetAtTime(bladeF * 3.01, t, spin ? .08 : .4);
+    this.whG.gain.setTargetAtTime(on * (.09 + L * .04), t, .08);
+    this.bp.frequency.setTargetAtTime(Q[0] * jit, t, .03); this.bp.Q.setTargetAtTime(Q[1], t, .1);
+    this.chat.frequency.setTargetAtTime(Q[2] * jit, t, .05); this.chatG.gain.setTargetAtTime(Q[3] * .5, t, .05); this.gate.gain.setTargetAtTime(1 - Q[3] * .5, t, .05);
+    this.nzG.gain.setTargetAtTime(L * Q[6] * (1 + Math.min(1, Q[1] / 3)), t, .03); this.loG.gain.setTargetAtTime(L * Q[8] * 1.6, t, .04);
+    if (Q[4]) { this.sc.frequency.setTargetAtTime(Q[4] * jit, t, .06); this.sc2.frequency.setTargetAtTime(Q[4] * 1.487 * jit, t, .06); this.scF.frequency.setTargetAtTime(Q[4] * 1.2, t, .1); }
+    this.scG.gain.setTargetAtTime(L * Q[5] * (.7 + Math.random() * .6), t, .03);
+    const p = place(pos, 1.3); this.out.gain.setTargetAtTime(p.g * 1.25, t, .05); this.pan.pan.setTargetAtTime(p.pan, t, .05); this.lp.frequency.setTargetAtTime(p.cut, t, .1);
+  }
+  stop() {
+    engines.delete(this); if (!this.alive) return; this.alive = false; this.out.gain.setTargetAtTime(0, AC.currentTime, .08);
+    setTimeout(() => { for (const n of [this.wh, this.wh2, this.nz, this.chat, this.sc, this.sc2, this.vib]) try { n.stop(); } catch (e) { /* already stopped */ } this.out.disconnect(); }, 500);
+  }
+}
+
 // Tyres: one continuous squeal for the player, driven by how sideways the truck is
 let skid = null;
 export function tyres(amount, surface = 'asphalt') {

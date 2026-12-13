@@ -232,7 +232,7 @@ export const lake = {
     }
     // ---------- pines all round; snow falling ----------
     for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); }
-    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion }); } // inside the fence: solid trunks
+    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 
