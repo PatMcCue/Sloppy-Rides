@@ -14,10 +14,12 @@
 import * as THREE from 'three';
 import { wetK } from './detail.js';
 import { sfx } from './fx.js';
+import { touch } from './touch.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
-const gfx = () => { try { return JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx || 'high'; } catch (e) { return 'high'; } };
+// same default as app.js: phones start on Low unless they've saved a choice
+const gfx = () => { const d = touch.on ? 'low' : 'high'; try { return JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx || d; } catch (e) { return d; } };
 
 // ---------- shared state: one clock and one ring pool for every water material in the match ----------
 export const NRIP_MAX = 24;
@@ -233,6 +235,7 @@ export function splash(g, pos, power = 1, { sound = true, ring = true } = {}) {
 export function captureWaterEnv(g, R) {
   const mats = []; g.S.traverse(o => { if (o.isMesh && o.material?.userData?.water) mats.push(o); });
   if (!mats.length) return null;
+  if (gfx() === 'low' || touch.on) return null; // phones: keep the stock reflections; the capture's extra targets and shaders aren't worth the memory there
   const at = g.waters.find(w => w.envAt)?.envAt || mats[0].getWorldPosition(V()).add(V(0, 2, 0));
   const size = gfx() === 'low' ? 64 : 128;
   // 8-bit sRGB on purpose: reflections are clamped below white anyway, and a half-float capture can hold an Inf (the
