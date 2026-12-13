@@ -51,10 +51,16 @@ function outlineMaterial(w) {
 export function addOutline(mesh, w = .025) {
   const g = mesh.geometry.userData.outlineGeo || mesh.geometry; if (!g.attributes.outlineNormal) {
     if (!g.attributes.normal) g.computeVertexNormals();
-    const pos = g.attributes.position, nor = g.attributes.normal, sum = new Map(), key = i => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
-    for (let i = 0; i < pos.count; i++) { const k = key(i), v = sum.get(k) || [0, 0, 0]; v[0] += nor.getX(i); v[1] += nor.getY(i); v[2] += nor.getZ(i); sum.set(k, v); }
-    const on = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) { const v = sum.get(key(i)), l = Math.hypot(...v) || 1; on[i * 3] = v[0] / l; on[i * 3 + 1] = v[1] / l; on[i * 3 + 2] = v[2] / l; }
+    // average the normals of every vertex at the same spot (to the millimetre). Keyed once per vertex with integer
+    // strings: the old toFixed() keys, built twice per vertex, were a third of a respawn's build time
+    const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, ids = new Map(), grp = new Int32Array(n), sum = [];
+    for (let i = 0; i < n; i++) {
+      const k = Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000);
+      let id = ids.get(k); if (id === undefined) { id = sum.length; ids.set(k, id); sum.push(0, 0, 0); }
+      grp[i] = id; sum[id] += nor.getX(i); sum[id + 1] += nor.getY(i); sum[id + 2] += nor.getZ(i);
+    }
+    const on = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const j = grp[i], x = sum[j], y = sum[j + 1], z = sum[j + 2], l = Math.hypot(x, y, z) || 1; on[i * 3] = x / l; on[i * 3 + 1] = y / l; on[i * 3 + 2] = z / l; }
     g.setAttribute('outlineNormal', new THREE.BufferAttribute(on, 3));
   }
   const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; mesh.add(o); return o;

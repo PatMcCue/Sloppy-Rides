@@ -318,6 +318,7 @@ export class Game {
     };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
     f.truck = t; f.loadout = new Loadout(this, t, this.rules.weapons === 'ram' ? [] : f.loadoutIds, c); f.loadout.noSig = this.rules.weapons === 'ram'; f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
+    if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
@@ -726,6 +727,13 @@ export class Game {
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
     // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory
     this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
-      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose(); x.emissiveMap?.dispose(); x.alphaMap?.dispose(); x.dispose(); }); });
+      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.dispose(); }); }); // one bad entry used to throw here and leave the old match half torn down
+    // cannon keeps its last step/collide event objects in module scope with event.target = the world, so the world,
+    // every body, their userData (breakables, trucks) and through them this whole match stayed alive until the next
+    // match's first step: ~100 MB of JS heap held for nothing while the menus ran
+    const W = this.W; for (let i = W.constraints.length - 1; i >= 0; i--) W.removeConstraint(W.constraints[i]);
+    for (let i = W.bodies.length - 1; i >= 0; i--) { const b = W.bodies[i]; W.removeBody(b); b.userData = null; b._listeners = {}; } W._listeners = {};
+    try { W.step(1 / 60); } catch (e) { /* an empty step clears cannon's module-level pair and contact lists */ }
+    this.S.clear();
   }
 }

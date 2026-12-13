@@ -95,14 +95,17 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
 // give a truck its own mud uniform on every surface it owns (surface.js draws the mud)
 // which truck a shared material's mud belongs to. Not in userData: three copies userData through JSON when a
 // material is cloned (a windshield cracking), and a truck in there is a circular structure that throws.
+// Held weakly, and only while that truck is still on the field: shared materials outlive the match, and a strong
+// truck here kept the whole finished match (level, physics, every fighter) in memory through the menus.
 const mudOwner = new WeakMap();
+const ownerOf = m => { const t = mudOwner.get(m)?.deref(); return t && t.m?.root?.parent ? t : null; };
 function mudUp(t) {
   if (t.mudRoot === t.m.root) return; t.mudRoot = t.m.root;
   t.mud = 0; t.mudWet = 0; t.mudUs = [];
   t.m.root.traverse(o => { if (!o.isMesh || o.userData.outline) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-    if (!m || (mudOwner.get(m) && mudOwner.get(m) !== t)) continue; // shared with another truck: leave it clean rather than muddy both
-    if (!m.userData.wear) wear(m); if (!m.userData.mudU || mudOwner.get(m) === t) continue;
-    mudOwner.set(m, t); t.mudUs.push(m.userData.mudU.value);
+    if (!m || (ownerOf(m) && ownerOf(m) !== t)) continue; // shared with another truck: leave it clean rather than muddy both
+    if (!m.userData.wear) wear(m); if (!m.userData.mudU || ownerOf(m) === t) continue;
+    mudOwner.set(m, new WeakRef(t)); t.mudUs.push(m.userData.mudU.value);
   } });
 }
 

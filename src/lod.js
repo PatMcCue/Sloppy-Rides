@@ -114,15 +114,29 @@ function farFor(g, scale) {
 const _s = new THREE.Vector3();
 const worldScale = o => { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), _s); return Math.max(1e-3, Math.abs(_s.x), Math.abs(_s.y), Math.abs(_s.z)); };
 
+// Same shape, same stand-ins: every respawn builds its truck from scratch (new geometry objects with the same
+// numbers), and simplifying them all again was the biggest single cost of a respawn. A cheap fingerprint of the
+// positions and indices finds the earlier result.
+const byShape = new Map();
+export function forgetShapes() { byShape.clear(); } // at match end: the level's shapes shouldn't outlive it
+function shapeKey(g) {
+  const P = g.attributes.position, I = g.index, dr = g.drawRange; if (!P || P.itemSize !== 3) return null;
+  let a = 0, b = 0, c = 0; const n = P.count;
+  for (let i = 0; i < n; i++) { const w = 1 + (i % 89) * .013; a += P.getX(i) * w; b += P.getY(i) * w; c += P.getZ(i) * w; }
+  let h = 0; if (I) { const A = I.array; for (let i = 0; i < A.length; i++) h = (h * 31 + A[i]) | 0; }
+  return `${n}|${I ? I.count : -1}|${dr.start},${dr.count}|${a.toPrecision(10)},${b.toPrecision(10)},${c.toPrecision(10)}|${h}|${g.userData.outlineGeo ? shapeKey(g.userData.outlineGeo) : ''}`;
+}
 function forGeometry(g, scale) {
   let c = cache.get(g); if (c && c.scale <= scale * 1.5 && c.scale >= scale / 1.5) return c;
+  const sk = shapeKey(g), hit = sk && byShape.get(sk);
+  if (hit && hit.scale <= scale * 1.5 && hit.scale >= scale / 1.5) { cache.set(g, hit); return hit; }
   c = { scale, shadow: null, outline: null };
   try {
     const crown = g.userData.outlineGeo; // foliage: the crown without its leaves (foliage.js)
     c.shadow = build(crown || g, .02 / scale, .02, .15 / scale) || crown || null; // 2 cm: well under a shadow-map texel
     c.outline = build(crown || g, .006 / scale, .02); // 6 mm: the hull's edge is on screen, so keep its silhouette honest
   } catch (e) { c.shadow = c.outline = null; }
-  cache.set(g, c); return c;
+  cache.set(g, c); if (sk) { if (byShape.size > 1500) byShape.clear(); byShape.set(sk, c); } return c;
 }
 
 // the ink hull's push-out direction: the averaged normal at each welded corner, as kit.js addOutline does
@@ -139,6 +153,7 @@ export function enableShadowLayer(scene) {
 // skipOutline: meshes whose hull must keep following the real shape (a truck's dentable panels)
 // far: also give level meshes a far copy for the picture (not trucks: their panels dent). bounds: the arena's
 // half-size, so an instanced forest that sits wholly outside the arena can use its far copy all the time.
+const noRay = () => {}; // module level: an arrow made inside lighten() kept its whole job list (every mesh of the level) alive
 export function lighten(root, { skipOutline = null, far = false, bounds = null } = {}) {
   if (!ready) return;
   const t0 = performance.now(), jobs = [], list = root.userData.lodList || (root.userData.lodList = []);
@@ -179,7 +194,7 @@ export function lighten(root, { skipOutline = null, far = false, bounds = null }
       p.frustumCulled = false;
     } else p = new THREE.Mesh(c.shadow, mat);
     if (o.customDepthMaterial) p.customDepthMaterial = o.customDepthMaterial;
-    p.castShadow = true; p.receiveShadow = false; p.layers.set(SHADOW_LAYER); p.raycast = () => {};
+    p.castShadow = true; p.receiveShadow = false; p.layers.set(SHADOW_LAYER); p.raycast = noRay;
     p.userData.lodProxy = true; p.userData.noBake = true; p.matrixAutoUpdate = false; // sits exactly on its host
     o.add(p); o.castShadow = false;
     lodStats.meshes++; lodStats.shadowIn += triCount(g) * (o.isInstancedMesh ? o.count : 1); lodStats.shadowOut += triCount(c.shadow) * (o.isInstancedMesh ? o.count : 1);
@@ -203,13 +218,17 @@ function allOutside(im, B) {
 const _w = new THREE.Vector3();
 export function tickLod(root, cams) {
   const list = root.userData.lodList; if (!list?.length || !cams.length) return;
+  let w = 0;
   for (const e of list) {
-    const o = e.o; if (!o.parent) continue;
+    const o = e.o; let top = o; while (top.parent) top = top.parent;
+    if (top !== root) { o.geometry = e.near; continue; } // gone from the level (smashed, towed): drop it, or the list holds it forever
+    list[w++] = e;
     _w.setFromMatrixPosition(o.matrixWorld); let d = Infinity;
     for (const c of cams) d = Math.min(d, c.position.distanceTo(_w));
     const far = o.geometry === e.far, want = d - e.r > (far ? FAR : FAR + 3) ? e.far : e.near; // a little hysteresis: no flicker on the line
     if (o.geometry !== want) { o.geometry = want; lodStats.swaps++; }
   }
+  list.length = w;
 }
 
 // ---------- one draw call for the shadow map ----------
@@ -242,8 +261,8 @@ export class ShadowBatch {
     let B = this.batches.get(side); if (B) return B;
     const mesh = new THREE.BatchedMesh(256, 65536, 131072, new THREE.MeshBasicMaterial({ side }));
     mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(SHADOW_LAYER); mesh.frustumCulled = false; mesh.sortObjects = false;
-    mesh.userData.lodProxy = true; mesh.userData.noBake = true; mesh.raycast = () => {};
-    B = { mesh, geos: new Map(), verts: 0, idx: 0 }; this.batches.set(side, B);
+    mesh.userData.lodProxy = true; mesh.userData.noBake = true; mesh.raycast = noRay;
+    B = { mesh, geos: new Map(), uses: new Map(), verts: 0, idx: 0, holes: 0 }; this.batches.set(side, B);
     // follow the hosts once per frame, inside the shadow pass: world matrices are fresh by then, and when shadows are
     // off (Low graphics) none of this runs
     const own = mesh.onBeforeShadow.bind(mesh);
@@ -259,21 +278,25 @@ export class ShadowBatch {
       let gid = B.geos.get(g);
       if (gid === undefined) {
         const nv = g.attributes.position.count, ni = g.index ? g.index.count : nv;
-        const mv = B.mesh._maxVertexCount ?? B.mesh.maxVertexCount, mi = B.mesh._maxIndexCount ?? B.mesh.maxIndexCount;
+        let mv = B.mesh._maxVertexCount ?? B.mesh.maxVertexCount, mi = B.mesh._maxIndexCount ?? B.mesh.maxIndexCount;
+        if ((B.verts + nv > mv || B.idx + ni > mi) && B.holes) { B.mesh.optimize(); B.verts = B.mesh._nextVertexStart; B.idx = B.mesh._nextIndexStart; B.holes = 0; } // close the gaps towed trucks left first
         if (B.verts + nv > mv || B.idx + ni > mi) B.mesh.setGeometrySize(Math.max(mv * 2, B.verts + nv), Math.max(mi * 2, B.idx + ni));
         try { gid = B.mesh.addGeometry(g); } catch (e) { return; }
         B.geos.set(g, gid); B.verts += nv; B.idx += ni;
       }
       if (B.mesh.instanceCount + 1 > B.mesh.maxInstanceCount) B.mesh.setInstanceCount(B.mesh.maxInstanceCount * 2);
-      const id = B.mesh.addInstance(gid);
+      const id = B.mesh.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       p.castShadow = false; // the batch casts for it now
-      this.byProxy.set(p, { p, B, id, m: new Float32Array(16).fill(NaN), vis: null }); this.stats.adopted++;
+      this.byProxy.set(p, { p, B, id, g, gid, m: new Float32Array(16).fill(NaN), vis: null }); this.stats.adopted++;
     });
     this.stats.slots = this.byProxy.size;
   }
   release(root) {
     if (!root) return;
-    root.traverse(p => { const e = this.byProxy.get(p); if (!e) return; e.B.mesh.deleteInstance(e.id); this.byProxy.delete(p); p.castShadow = true; });
+    root.traverse(p => { const e = this.byProxy.get(p); if (!e) return; e.B.mesh.deleteInstance(e.id); this.byProxy.delete(p); p.castShadow = true;
+      // last user of that shape gone (a towed wreck's panels): give its room back, or every respawn's truck stayed in the batch
+      const B = e.B, n = B.uses.get(e.gid) - 1; if (n > 0) { B.uses.set(e.gid, n); return; }
+      B.uses.delete(e.gid); B.geos.delete(e.g); B.mesh.deleteGeometry(e.gid); B.holes++; });
     this.stats.slots = this.byProxy.size;
   }
   // after the scene's world matrices are up to date (just before rendering)

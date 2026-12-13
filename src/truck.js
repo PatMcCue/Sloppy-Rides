@@ -611,6 +611,7 @@ export class Truck {
   get bottom() { return this._bottom ??= Math.min(...this.m.physics.boxes.map(([, hy, , c]) => c.y - hy)); }
   get noseZ() { return this._noseZ ??= Math.max(...this.m.physics.boxes.map(([, , hz, c]) => c.z + hz)); }
   dispose() {
+    this.lastHit = null; // live trucks point at their last attacker: without this every towed wreck kept the one before it alive, a chain through the whole match
     this.vehicle.removeFromWorld(this.world);
     this.scene.remove(this.m.root); this.m.wheels.forEach((w, i) => !this.wheelLost[i] && this.scene.remove(w.group));
   }

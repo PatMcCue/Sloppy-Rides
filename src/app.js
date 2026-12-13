@@ -4,7 +4,7 @@ import { portraitURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
-import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch } from './lod.js';
+import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -796,11 +796,54 @@ function sharpen(scene) {
       for (const k of ['map', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); if (t.anisotropy < MAXANI) { t.anisotropy = Math.min(16, MAXANI); t.needsUpdate = true; } } }
     } });
 }
+// Everything the renderer drew for a match is freed with it. Plenty of things leave the scene before the match ends
+// (wrecks towed away, parts knocked off, broken props, debris, decals), and game.dispose() only reaches what is still
+// in it: each match left ~250 geometries and ~50 textures on the GPU, and a long fight piled up ~2,000 more (every
+// respawn's old truck: doors, flaps, licence plates, each with its own canvas texture). Each draw stamps its geometry
+// and material; sweepDrawn() frees what has left the scene and not been drawn for a while, freeDrawn() the rest.
+const drawn = { scene: null, geo: new Map(), mat: new Map(), now: 0, next: 0 };
+{ const rbd = R.renderBufferDirect.bind(R);
+  R.renderBufferDirect = (cam, scene, geo, mat, obj, grp) => {
+    if (drawn.scene && (scene === drawn.scene || (scene === null && obj.parent))) { drawn.geo.set(geo, drawn.now); if (scene) drawn.mat.set(mat, drawn.now); }
+    return rbd(cam, scene, geo, mat, obj, grp);
+  }; }
+function texturesOf(m, out) {
+  for (const k in m) { const v = m[k]; if (v?.isTexture) out.add(v); }
+  if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) out.add(v); else if (Array.isArray(v)) for (const x of v) if (x?.isTexture) out.add(x); }
+  return out;
+}
+function freeMaterials(mats, liveTex) {
+  const tex = new Set(); for (const m of mats) texturesOf(m, tex);
+  for (const t of tex) if (t !== envTex && !t.isRenderTargetTexture && !liveTex?.has(t)) t.dispose();
+  for (const m of mats) m.dispose();
+}
+function sweepDrawn() {
+  const S = drawn.scene; if (!S) return; const old = drawn.now - 10000; // unseen for 10 s
+  const geo = new Set(), mat = new Set(), tex = new Set(), keep = x => { if (x?.isBufferGeometry) geo.add(x); else if (x?.isMaterial) mat.add(x); };
+  S.traverse(o => { keep(o.geometry); const m = o.material; if (Array.isArray(m)) m.forEach(keep); else keep(m); for (const k in o.userData) keep(o.userData[k]); });
+  for (const e of S.userData.lodList || []) { keep(e.near); keep(e.far); } // LOD swaps geometry in place: the idle copy isn't in the tree
+  const deadG = [], deadM = [];
+  for (const [g, f] of drawn.geo) if (f < old && !geo.has(g)) deadG.push(g);
+  for (const [m, f] of drawn.mat) if (f < old && !mat.has(m)) deadM.push(m);
+  if (!deadG.length && !deadM.length) return;
+  for (const m of mat) texturesOf(m, tex);
+  freeMaterials(deadM, tex); for (const m of deadM) drawn.mat.delete(m);
+  for (const g of deadG) { g.dispose(); drawn.geo.delete(g); }
+  sweepDrawn.freed = (sweepDrawn.freed || 0) + deadG.length + deadM.length;
+}
+function freeDrawn() {
+  freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
+  drawn.geo.clear(); drawn.mat.clear(); drawn.scene = null;
+}
+function endGame() { if (!game) return; try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 function newGame() {
-  if (game) game.dispose();
+  endGame();
   const c = st.config;
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; game.wetScreen = wetScreen; lens.forEach(W => W.reset());
+  // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
+  // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
+  game.onTruckBuilt = t => { sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { input.rumble(s, ms, k); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
@@ -830,7 +873,7 @@ function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); if (game) { game.dispose(); game = null; } input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -1067,6 +1110,7 @@ let hudT = 0, menuT = 0;
 const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
 function frame(ts) {
   requestAnimationFrame(frame);
+  drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
@@ -1156,4 +1200,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
