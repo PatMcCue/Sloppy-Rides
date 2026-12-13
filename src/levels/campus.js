@@ -24,6 +24,7 @@ import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, on
 import { topple, picnicTable } from './school.js';
 import { grassTex, lawnMacro, tree, parkLamp } from './park.js';
 import { bush, crushable, groundY } from '../dressing.js';
+import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 
 const PI = Math.PI;
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -342,12 +343,6 @@ function campusSheet() {
     stamp('SLOW · STUDENTS', TWELFTH.x + 2.5, 0, -PI / 2, 'rgba(255,255,255,.7)'); stamp('NO PARKING · FIRE LANE', -64, -50, PI / 2, 'rgba(230,60,40,.7)');
     grime(c, W, H, 6000, .05);
   });
-}
-function rippleTex() { // a tileable normal map of a few soft waves, scrolled in update
-  const N = 128, d = new Uint8Array(N * N * 4), TAU = PI * 2, Wv = [[3, 1, .5, 0], [1, 4, .4, 1.3], [5, -2, .25, 2.1], [-2, 6, .2, .7], [7, 3, .12, 4.2], [-6, -5, .1, 3.3]];
-  const hgt = (x, y) => Wv.reduce((s, [a, b, amp, ph]) => s + amp * Math.sin(TAU * (a * x + b * y) / N + ph), 0);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), l = Math.hypot(dx * 1.6, dy * 1.6, 1), i = (y * N + x) * 4; d[i] = (-dx * 1.6 / l * .5 + .5) * 255; d[i + 1] = (-dy * 1.6 / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255; }
-  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 // the town round the campus: grass, the streets carrying on past the edge, houses on Winter Street
 function town(g) {
@@ -784,9 +779,12 @@ function plazaAndQuad(g) {
 
 // ---------- the Mill Stream: water, bridges, the culverts it comes and goes by, and the ducks ----------
 function millStream(g) {
-  const rip = rippleTex(); rip.repeat.set(70, 56);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(GX1 - GX0, GZ1 - GZ0), new THREE.MeshStandardMaterial({ color: '#3e6458', roughness: .42, metalness: 0, normalMap: rip, normalScale: new THREE.Vector2(.28, .28), transparent: true, opacity: .84, depthWrite: false }));
-  water.rotation.x = -PI / 2; water.position.set((GX0 + GX1) / 2, WY, (GZ0 + GZ1) / 2); water.renderOrder = 1; water.material.userData.noBake = true; g.add(water); (g.noBake || (g.noBake = [])).push(water); g.waterMesh = water;
+  // the water (waterkit.js): one sheet at the waterline, hidden under the lawn everywhere but the channel. Clear and
+  // knee-deep over the stones, running west, foam along the rip-rap, the halls and trees in it
+  const depth = bedTexture({ bed: heightFn, y: WY, rect: [-126, -28, 60, 22], res: 384, max: 1.2 });
+  const water = waterSheet(GX1 - GX0, GZ1 - GZ0, waterMaterial({ deep: '#1d3c34', shallow: '#5e7a5a', depth, scale: 1.5, strength: 1, flow: [-.7, 0], foam: .22, alpha: [.25, .9], clarity: 1.6 }));
+  water.position.set((GX0 + GX1) / 2, WY, (GZ0 + GZ1) / 2); g.add(water); g.waterMesh = water;
+  g.addWater({ mesh: water, y: WY, test: (x, z) => isStream(x, z) && heightFn(x, z) < WY, envAt: V(-4, WY + 2.5, -6) }); g.waterFlow = [-.7, 0];
   // culvert headwalls where it comes in under 12th Street and leaves under Winter
   for (const [u, s] of [[0, 1], [1, -1]]) {
     const p = STREAM.getPointAt(u), t = STREAM.getTangentAt(u), yaw = Math.atan2(t.x, t.z), hg = new THREE.Group(); hg.position.set(p.x, 0, p.z); hg.rotation.y = yaw + (s > 0 ? 0 : PI); g.add(hg);
@@ -985,7 +983,6 @@ export const campus = {
   },
   update(g, dt) {
     followLight(g);
-    const rip = g.waterMesh.material.normalMap; rip.offset.x -= dt * .02; rip.offset.y += dt * .006; // the stream runs west
     // the clocks keep match time: an hour a minute
     const m = g.time / 60 * PI * 2; for (const c of g.clocks || []) { c.min.rotation.z = -m; c.hour.rotation.z = -m / 12 - 1.2; }
     if (g.fountain && Math.random() < .7) g.fx.emit('water', g.fountain.clone(), { vel: V(rnd(-1.4, 1.4), rnd(3, 4.5), rnd(-1.4, 1.4)), size: .2, grow: .5, life: 1.1 });
