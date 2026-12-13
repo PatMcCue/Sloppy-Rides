@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { PALETTE } from './palette.js';
 // one bad pixel (NaN/Inf) fed into the bloom blur smears across the whole screen and blacks it out: scrub them first
 const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
@@ -143,6 +144,17 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
 comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
+// the painting palette (palette.js): a last colour-grade pass, plus warmer sun, violet shadow fill and thinner haze in
+// paletteScene(). Lighter at sunset and night, which are already warm / blue. ?nopalette turns it off for comparison.
+const palPasses = comps.map(c => { const p = new ShaderPass(PALETTE); c.addPass(p); return p; });
+const palOn = !/[?&]nopalette/.test(location.search); palPasses.forEach(p => { p.enabled = palOn; });
+function paletteScene() { const S = game?.S; if (!S || !palOn) return;
+  const tod = game.atmo?.tod || 'day'; palPasses.forEach(p => { p.uniforms.k.value = { sunset: .4, night: .6 }[tod] ?? 1; });
+  for (const o of S.children) {
+    if (o.isHemisphereLight) { o.groundColor.lerp(new THREE.Color('#5a4c86'), .55); o.color.lerp(new THREE.Color('#bcd2ff'), .3); }
+    else if (o.isDirectionalLight && tod === 'day') o.color.lerp(new THREE.Color('#ffe2b8'), .45);
+  }
+  if (S.fog && S.fog.far) { S.fog.near *= 1.5; S.fog.far *= 1.6; } }
 function wetGlass() {
   const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false };
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
@@ -798,7 +810,7 @@ function newGame() {
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   applySettings();
-  rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
+  paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
