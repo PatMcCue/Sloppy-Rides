@@ -11,7 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { PaintPass } from './paint.js';
+import { PALETTE } from './paint.js';
 // one bad pixel (NaN/Inf) fed into the bloom blur smears across the whole screen and blacks it out: scrub them first
 const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
@@ -144,17 +144,24 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
 comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
-// art-style experiment (painted demo build): painterly pass at the very end of each chain, ON unless ?nopaint.
-// O flips between the painted look and the normal one. Painted mode also drops the cartoon ink outlines and most of the bloom.
-const paintPasses = comps.map((c, k) => { const p = new PaintPass(cams[k]); c.addPass(p); return p; });
-let paintOn = false, bloomK = [];
-function paintScene() { const S = game?.S; if (!S) return; S.traverse(o => { if (o.userData?.outline) for (const m of [].concat(o.material)) if (m) m.visible = !paintOn; }); }
-function setPaint(on) { paintOn = !!on; paintPasses.forEach(p => { p.enabled = paintOn; });
-  blooms.forEach((b, i) => { if (bloomK[i] == null) bloomK[i] = b.strength; b.strength = paintOn ? bloomK[i] * .45 : bloomK[i]; }); paintScene();
-  const el = document.getElementById('paintTag'); if (el) el.textContent = paintOn ? 'Painted test · O = normal look' : 'Normal look · O = painted'; }
+// art-style experiment (palette demo build): the paintings' colours on the normal renderer, detail kept.
+// ON unless ?nopalette; O flips between the new palette and the normal look. The grade is one cheap full-res pass;
+// with it the sun goes warmer, shadow fill goes violet and the haze thins so the sky can go cobalt.
+const palPasses = comps.map(c => { const p = new ShaderPass(PALETTE); c.addPass(p); return p; });
+let paintOn = false; const atmoSave = new WeakMap();
+function paintScene() { const S = game?.S; if (!S) return;
+  for (const o of S.children) {
+    if (!atmoSave.has(o)) { if (o.isHemisphereLight) atmoSave.set(o, { g: o.groundColor.clone(), c: o.color.clone() }); else if (o.isDirectionalLight) atmoSave.set(o, { c: o.color.clone() }); }
+    const sv = atmoSave.get(o); if (!sv) continue;
+    if (o.isHemisphereLight) { o.groundColor.copy(sv.g); o.color.copy(sv.c); if (paintOn) { o.groundColor.lerp(new THREE.Color('#5a4c86'), .55); o.color.lerp(new THREE.Color('#bcd2ff'), .3); } }
+    else { o.color.copy(sv.c); if (paintOn) o.color.lerp(new THREE.Color('#ffe2b8'), .45); }
+  }
+  if (S.fog) { if (!atmoSave.has(S.fog)) atmoSave.set(S.fog, { near: S.fog.near, far: S.fog.far }); const f = atmoSave.get(S.fog); S.fog.near = f.near * (paintOn ? 1.5 : 1); S.fog.far = f.far * (paintOn ? 1.6 : 1); } }
+function setPaint(on) { paintOn = !!on; palPasses.forEach(p => { p.enabled = paintOn; }); paintScene();
+  const el = document.getElementById('paintTag'); if (el) el.textContent = paintOn ? 'Painting palette · O = normal look' : 'Normal look · O = painting palette'; }
 addEventListener('keydown', e => { if (e.code === 'KeyO' && !e.repeat) setPaint(!paintOn); });
 { const t = document.createElement('div'); t.id = 'paintTag'; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:50;font:600 12px system-ui,sans-serif;color:#fff;background:rgba(20,20,40,.55);padding:4px 8px;border-radius:6px;pointer-events:none'; document.body.appendChild(t); }
-setPaint(!/[?&]nopaint/.test(location.search));
+setPaint(!/[?&]nopalette/.test(location.search));
 function wetGlass() {
   const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false };
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
@@ -1156,4 +1163,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { paint: setPaint, paintPasses, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { paint: setPaint, palPasses, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
