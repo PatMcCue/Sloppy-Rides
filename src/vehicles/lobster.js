@@ -55,7 +55,7 @@ export function buildLobster({ spots = true } = {}) {
   const whT = paint(256, 128, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3; i++) { g.fillStyle = '#1a2a38'; g.fillRect(16 + i * 80, 20, 64, 54); } g.fillStyle = RED; g.fillRect(0, h - 18, w, 18); });
   wh.add(om(new Box(1.2, .95, 1), [toon('#fff', { map: whT }), toon('#fff', { map: whT }), toon(CREAM), toon(CREAM), toon('#fff', { map: whT }), toon('#fff', { map: whT })], 0, .47, 0, .02));
   wh.add(om(new Box(1.35, .08, 1.2), toon(NAVY), 0, 1, 0, .015));
-  wh.add(om(new Cyl(.025, .025, 1.3, 6), toon('#ddd'), .4, 1.65, -.2, 0), om(new Box(.5, .06, .06), toon('#ddd'), .4, 2.1, -.2, 0)); // antenna
+  wh.add(om(new Cyl(.02, .012, 1.3, 6), toon('#ddd'), .4, 1.65, -.2, 0), om(new Ball(.07, 8, 6), toon('#c8323a'), .4, 2.3, -.2, 0)); // whip antenna (a crossbar here read as a cross)
   boat.add(wh);
   part('boat', 'Lobster boat', boat, { hp: 90, mass: 60, pivot: V(0, .35, -3.2), swing: { axis: 'x', angle: -.25 } });
   // ---------- traps on the stern and buoys off the rails ----------

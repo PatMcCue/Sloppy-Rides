@@ -230,7 +230,8 @@ export function building(g, o) {
       for (const yy of [-.9, 0, .9]) cyl(grp, 1.74, .1, T('#3a3a3a'), tx, H + 4.4 + yy, tz, 16);
       const top = new THREE.Mesh(new Cone(1.85, 1.1, 16), T('#5a4a3a')); top.position.set(tx, H + 6.35, tz); top.castShadow = true; grp.add(top);
     }
-    if (o.antenna !== false && Math.random() < .7) { const ax = rnd(-w / 2 + 1, w / 2 - 1), az = rnd(-F + 1, 0); box(grp, .06, 3.5, .06, T('#888'), ax, H + 1.75, az, { ol: 0 }); for (let k = 0; k < 4; k++) box(grp, 1.2 - k * .2, .04, .04, T('#888'), ax, H + 2 + k * .4, az, { ol: 0 }); }
+    if (o.antenna !== false && Math.random() < .7) { const ax = rnd(-w / 2 + 1, w / 2 - 1), az = rnd(-F + 1, 0); box(grp, .08, .9, .08, T('#888'), ax, H + .45, az, { ol: 0 }); // a satellite dish (the old fishbone aerial read as a cross)
+      const dish = cyl(grp, .48, .07, T('#d8d8d4'), ax, H + 1.05, az + .12, 14); dish.rotation.x = 1.05; box(grp, .04, .04, .4, T('#888'), ax, H + 1.1, az + .3, { ol: 0, rx: -.5 }); }
   }
   // ---------- drainpipes, a fire escape, a ghost sign on the side ----------
   for (const s of [-1, 1]) { cyl(grp, .09, H, T('#6a6a68'), s * (w / 2 - .3), H / 2, F + .1, 8); box(grp, .3, .3, .3, T('#6a6a68'), s * (w / 2 - .3), H - .1, F + .1, { ol: 0 }); }
