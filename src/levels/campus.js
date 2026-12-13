@@ -355,13 +355,16 @@ function town(g) {
   for (const [x0, z0, x1, z1] of [[-700, -700, 700, GZ0], [-700, GZ1, 700, 700], [-700, GZ0, GX0, GZ1], [GX1, GZ0, 700, GZ1]]) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), T('#5f8a3a')); ground.rotation.x = -PI / 2; ground.position.set((x0 + x1) / 2, Y0 - .04, (z0 + z1) / 2); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
   }
-  const asph = M('asph', () => toon('#47484c')), walkM = M('walkM', () => toon('#c4bfb4'));
-  const road = (x, z, w, d, m = asph) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); r.rotation.x = -PI / 2; r.position.set(x, Y0 - .015, z); r.receiveShadow = true; r.userData.ground = true; g.add(r); };
+  // the streets beyond the lot are flat planes stacked over the grass: far from the camera, a centimetre between them
+  // is below depth precision and they flicker, so each layer gets its own polygon offset (road over walk over grass)
+  const off = (m, k) => { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -k; return m; };
+  const asph = M('townAsph', () => off(toon('#47484c'), 4)), walkM = M('townWalk', () => off(toon('#c4bfb4'), 2)), ballast = M('ballast', () => off(toon('#7a7268'), 6));
+  const road = (x, z, w, d, m = asph) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); r.rotation.x = -PI / 2; r.position.set(x, Y0 - (m === walkM ? .03 : .01), z); r.receiveShadow = true; r.userData.ground = true; g.add(r); };
   for (const s of [-1, 1]) { road(s * (128 + 186), STATE.z, 372, STATE.w); road(s * (128 + 186), STATE.z, 372, STATE.w + 6, walkM); } // State Street, both ways
   road(0, 111, 900, 14); road(0, 111, 900, 20, walkM);                                // Mission Street
   road(-130, 0, 12, 700); road(-130, 0, 18, 700, walkM);                              // Winter Street
   road(TWELFTH.x, -180, TWELFTH.w, 190); road(TWELFTH.x, 300, TWELFTH.w, 400);       // 12th, north and south
-  road(RX, -300, 8.4, 400, M('ballast', () => toon('#7a7268'))); road(RX, 400, 8.4, 600, M('ballast', () => toon('#7a7268')));
+  road(RX, -300, 8.4, 400, ballast); road(RX, 400, 8.4, 600, ballast);
   // old houses along Winter Street and 13th: porches, gables, a paint colour each
   const cols = ['#d8c8a0', '#8aa8b8', '#c8846a', '#e8e0cc', '#9ab48a', '#b8a0c0', '#e0b070'];
   const house = (x, z, yaw, col) => {
