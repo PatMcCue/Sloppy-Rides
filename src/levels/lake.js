@@ -10,6 +10,7 @@ import { sfx } from '../fx.js';
 import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, bank as hump, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
+import { waterMaterial } from '../waterkit.js';
 import { topple, picnicTable } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -19,20 +20,8 @@ const HOLE_LIFE = 32, OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color
 const HOLE_GEO = (() => { const sh = new THREE.Shape(); for (let k = 0; k <= 18; k++) { const a = k / 18 * Math.PI * 2, r = .9 + Math.sin(k * 2.7) * .08 + Math.sin(k * 5.1) * .05; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } return new THREE.ShapeGeometry(sh); })();
 const RIM_GEO = new THREE.PlaneGeometry(4.6, 4.6), SLAB_GEO = new Box(.42, .07, .3), SLAB_MAT = toon('#a8cce4');
 // ---------- open water: what's under a hole ----------
-// Ripples: a tileable height field of a few integer-frequency waves, turned into a normal map and scrolled.
-let _rip = null;
-function rippleTex() {
-  if (_rip) return _rip;
-  const N = 128, d = new Uint8Array(N * N * 4), TAU = Math.PI * 2;
-  const W = [[3, 1, .5, 0], [1, 4, .4, 1.3], [5, -2, .25, 2.1], [-2, 6, .2, .7], [7, 3, .12, 4.2], [-6, -5, .1, 3.3]];
-  const hgt = (x, y) => W.reduce((s, [a, b, amp, ph]) => s + amp * Math.sin(TAU * (a * x + b * y) / N + ph), 0);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), l = Math.hypot(dx * 1.6, dy * 1.6, 1), i = (y * N + x) * 4;
-    d[i] = (-dx * 1.6 / l * .5 + .5) * 255; d[i + 1] = (-dy * 1.6 / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255;
-  }
-  _rip = new THREE.DataTexture(d, N, N); _rip.wrapS = _rip.wrapT = THREE.RepeatWrapping; _rip.repeat.set(.7, .7); _rip.magFilter = THREE.LinearFilter; _rip.minFilter = THREE.LinearMipmapLinearFilter; _rip.generateMipmaps = true; _rip.needsUpdate = true;
-  return _rip;
-}
+// the surface of a hole: dark, glassy, rippling (waterkit.js). Each hole has its own so it can skin over on its own.
+const holeWater = () => { const m = waterMaterial({ deep: OPEN, constDepth: 8, alpha: [1, 1], scale: 1.4, strength: .7, env: .8 }); m.opacity = .7; return m; };
 // a vertical gradient (v = 0 at the bottom, 1 at the top) used for the shaft of water under a hole and the light shafts
 const vgrad = (stops) => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 256, 0, 0); stops.forEach(([o, col]) => gr.addColorStop(o, col)); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 let _deep = null;
@@ -115,6 +104,8 @@ export const lake = {
     g.add(new THREE.HemisphereLight('#dfe8ff', '#8a9ab0', 1.5));
     keyLight(g, '#fff6e8', 1.4, V(.2, .55, -.8), 50);
     g.bounds = { x: 112, z: 86 };
+    g.addWater({ y: .02, test: (x, z) => g.holes.some(h => h.t > 4 && Math.hypot(h.x - x, h.z - z) < h.r * .82), envAt: V(0, 3, 0) });
+    { const w = new THREE.Mesh(HOLE_GEO, holeWater()); w.position.y = -500; w.rotation.x = -Math.PI / 2; g.add(w); } // so the hole water's shader is built (and gets the reflections) before the match, not at the first hole
     g.holes = []; g.danger = (x, z) => g.holes.some(h => h.t > 4 && Math.hypot(h.x - x, h.z - z) < h.r + 1.5); // rivals steer round open water
 
     // ---------- snow everywhere, the lake's ice on top: blue-white, scratched, with snow drifts ----------
@@ -260,7 +251,7 @@ export const lake = {
     const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); grp.rotation.y = rnd(0, 6.3); grp.scale.setScalar(r); g.add(grp);
     // the surface: dark, glassy, rippling water you can see a little way down into
     const K = deepKit();
-    const water = new THREE.Mesh(HOLE_GEO, new THREE.MeshStandardMaterial({ color: OPEN, roughness: .16, metalness: 0, normalMap: rippleTex(), normalScale: new THREE.Vector2(.22, .22), envMapIntensity: .55, transparent: true, opacity: .7, depthWrite: false })); water.position.y = .02; water.rotation.x = -Math.PI / 2; grp.add(water);
+    const water = new THREE.Mesh(HOLE_GEO, holeWater()); if (g.waterEnv) water.material.envMap = g.waterEnv; water.position.y = .02; water.rotation.x = -Math.PI / 2; grp.add(water);
     const mask = new THREE.Mesh(HOLE_GEO, K.maskMat); mask.position.y = .05; mask.rotation.x = -Math.PI / 2; mask.renderOrder = -10; grp.add(mask); // cuts the ice out of the picture here
     const glow = new THREE.Mesh(HOLE_GEO, K.glowMat); glow.position.y = -.1; glow.rotation.x = Math.PI / 2; grp.add(glow); // from below: the daylight hole
     // the water column under the hole (seen from above), and the light shaft (seen from below); not scaled in y with the hole
@@ -271,7 +262,7 @@ export const lake = {
     const rim = new THREE.Mesh(RIM_GEO, new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); rim.position.y = .035; rim.rotation.x = -Math.PI / 2; grp.add(rim);
     // broken slabs tipped up around the edge
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + rnd(-.15, .15), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * 1.0, .06, Math.sin(a) * 1.0); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.7, 1.3), 1, rnd(.7, 1.2)); addOutline(s, .02); grp.add(s); } // broken slabs tipped up round the edge
-    const at = V(p.x, .2, p.z); sfx.splash(at); sfx.crunch(1.2, at); g.wetScreen?.(at, .9);
+    const at = V(p.x, .2, p.z); sfx.splash(at); sfx.crunch(1.2, at); g.wetScreen?.(at, .9); g.ripple(p.x, p.z, 1.4); g.timers.push({ t: g.time + .4, fn: () => g.ripple(p.x, p.z, .9) });
     for (let k = 0; k < 40; k++) g.fx.emit('water', at.clone().add(V(rnd(-r, r) * .5, 0, rnd(-r, r) * .5)), { vel: V(rnd(-4, 4), rnd(5, 13), rnd(-4, 4)), size: .45, grow: 1.4, life: 1.3 });
     for (let k = 0; k < 14; k++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-7, 7), rnd(3, 8), rnd(-7, 7)), size: .5, grow: 1.6, life: 1, shade: 1, opacity: .8 });
     g.holes.push({ x: p.x, z: p.z, r, t: HOLE_LIFE, grp, water, deep, shaft, chunks });
@@ -293,12 +284,12 @@ export const lake = {
       if (!h || c.y > 2.5) continue;
       // through the ice: a splash, the truck tips in and goes under
       const at = V(c.x, .2, c.z); sfx.splash(at); sfx.thud(.8, at); g.wetScreen?.(at, 1); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .6 : .15);
-      for (let k = 0; k < 60; k++) g.fx.emit('water', at.clone().add(V(rnd(-1.5, 1.5), .2, rnd(-1.5, 1.5))), { vel: V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), size: .5, grow: 1.6, life: 1.4 });
+      g.splash(at, 2.2, { sound: false });
       t.burnT = 0; if (!t.dead) t.damage(999, 'Went through the ice');
       if (t.dead) { t.sunk = { d: 0, t: 0, hole: h }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, 12); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
     }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
-    updateBubbles(g, dt); updateFish(g, dt); rippleTex().offset.set(g.time * .03, g.time * .021);
+    updateBubbles(g, dt); updateFish(g, dt);
     // ice-shack stovepipes smoke; trucks on the ice throw up a little snow spray when they slide
     if (Math.random() < .25) { const s = pick(g.smokers); if (s) g.fx.emit('smoke', s.grp.localToWorld(s.off.clone()), { vel: V(rnd(.3, .8), 1.4, rnd(-.2, .2)), size: .6, grow: 2.5, life: 3, shade: .7 }); }
     for (const t of g.trucks) if (t.onIce && !t.dead) { const v = t.body.velocity, sp = Math.hypot(v.x, v.z), side = Math.abs(t.speed()) < sp * .85; if (sp > 6 && side && Math.random() < .6) g.fx.emit('dust', V(t.body.position.x, .3, t.body.position.z), { vel: V(-v.x * .2 + rnd(-1, 1), 1.2, -v.z * .2 + rnd(-1, 1)), size: .6, grow: 2.4, life: .9, tint: '#ffffff' }); }

@@ -19,6 +19,7 @@ import { V, rnd, pick, words, grime, speckle, block, decal, keyLight, followLigh
 import { topple } from './school.js';
 import { building } from './buildings.js';
 import { vendorCart } from '../vendor.js';
+import { waterMaterial, bedTexture } from '../waterkit.js';
 import { dressTower, dressBlock } from '../architecture.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -921,7 +922,15 @@ function plaza(g) {
   const rim = PO(new THREE.Mesh(new Cyl(4.4, 4.7, .7, 28, 1, true), toon('#b8ac98')), x, .35, z); addOutline(rim, .03); g.add(rim);
   g.add(PO(new THREE.Mesh(new THREE.RingGeometry(4.2, 4.55, 28).rotateX(-Math.PI / 2), toon('#d8ccb8')), x, .71, z));
   g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.35, .35, 1.25, V(Math.cos(a) * 4.45, .35, Math.sin(a) * 4.45), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(x, 0, z), quat: new THREE.Quaternion() });
-  const water = PO(new THREE.Mesh(new THREE.CircleGeometry(4.35, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3a7a9a', metalness: .5, roughness: .08, emissive: '#1a4a6a', emissiveIntensity: .3 })), x, .5, z); g.add(water);
+  // the basin water (waterkit.js): knee-deep and clear down to the tiles, foam round the rim and the pedestal, and
+  // the spray landing in it keeps it ringing
+  const bed = (bx, bz) => { const r = Math.hypot(bx - x, bz - z); return r > 4.3 || r < 1.05 ? 1 : .05; };
+  const water = PO(new THREE.Mesh(new THREE.CircleGeometry(4.4, 40).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1f5a6e', shallow: '#4f98a0', depth: bedTexture({ bed, y: .5, rect: [x - 4.6, z - 4.6, x + 4.6, z + 4.6], res: 96, max: 1 }), scale: 2.2, strength: .7, foam: .12, alpha: [.55, .9], clarity: 2.2 })), x, .5, z);
+  water.renderOrder = 1; g.add(water);
+  g.addWater({ mesh: water, y: .5, test: (px, pz) => { const r = Math.hypot(px - x, pz - z); return r < 4.3 && r > 1.05; }, envAt: V(x, 2.2, z + 6) });
+  // a floor under it, so you see tiles through the water rather than the plaza
+  { const tiles = paint(128, 128, (c, w, h) => { c.fillStyle = '#5f8f98'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(20,50,60,.45)'; c.lineWidth = 2; for (let i = 0; i <= w; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); } });
+    tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(4, 4); g.add(PO(new THREE.Mesh(new THREE.CircleGeometry(4.4, 40).rotateX(-Math.PI / 2), toon('#fff', { map: tiles })), x, .08, z)); }
   // the centrepiece: a fork and a spoon crossed, spouting from the tips
   const grp = new THREE.Group(); grp.position.set(x, 0, z); const cm = new THREE.MeshStandardMaterial({ color: '#c8a050', metalness: .8, roughness: .3 });
   grp.add(PO(new THREE.Mesh(new Cyl(.9, 1.1, 1.2, 16), toon('#b8ac98')), 0, .6, 0));
@@ -1024,6 +1033,7 @@ export const park = {
       r.v += (-40 * r.a - 2 * r.v) * dt; r.a += r.v * dt; r.top.rotation.z = r.a; r.top.rotation.x = r.a * .5;
     }
     // the fountain sprays from the fork and the spoon
+    if (g.fountain && Math.random() < dt * 5) { const s = Math.random() < .5 ? -1 : 1; g.ripple(PLZ.x + s * rnd(2, 3.6), PLZ.z + rnd(-1.2, 1.2), rnd(.25, .45), true); }
     if (g.fountain && Math.random() < .8) for (const f of g.fountain) g.fx.emit('water', f.clone(), { vel: V(rnd(-1, 1) + (f.x - PLZ.x) * .8, rnd(3, 4.5), rnd(-1, 1)), size: .2, grow: .5, life: 1.2 });
     // leaves come down out of the trees near you
     if (Math.random() < dt * 3 && g.truck) { const p = g.truck.body.position; g.fx.emit('dust', V(p.x + rnd(-18, 18), rnd(6, 10), p.z + rnd(-18, 18)), { vel: V(rnd(-.6, .6) + .6, -.9, rnd(-.6, .6)), size: .16, grow: .16, life: 7, tint: pick(LEAF), opacity: .9 }); }

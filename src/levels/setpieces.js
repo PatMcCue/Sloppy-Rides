@@ -334,6 +334,7 @@ export function fireboat(g, { shore = 30, waterY = -1.6, onDeck }) {
     }
     // float
     const bob = Math.sin(g.time * 1.3) * .18;
+    if (Math.random() < dt * 4) g.ripple?.(F.pos.x - Math.sin(F.head) * 4, F.pos.z + Math.cos(F.head) * 4, .7, true);
     B.grp.position.set(F.pos.x, waterY - .9 + bob, F.pos.z); B.grp.rotation.set(Math.sin(g.time * .9) * .03, -F.head, Math.sin(g.time * 1.1) * .025);
     const flash = F.state === 'warn' || F.state === 'spray' || F.state === 'approach'; const on = Math.sin(F.blink * 14) > 0;
     B.lightR.emissiveIntensity = flash && on ? 3 : 0; B.lightB.emissiveIntensity = flash && !on ? 3 : 0;

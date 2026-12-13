@@ -75,6 +75,7 @@ function surfer(g, x0, x1, zOut, zIn, wy) {
       const carve = Math.sin(st.t * 1.6) * .35;
       root.position.set(st.x, wy + .1 + Math.abs(swell), st.z); root.rotation.set(0, Math.atan2(st.dir * 3.5, -3.2) + carve * .5, carve * .4);
       P.root.position.set(0, .05, 0); P.root.rotation.set(0, Math.PI / 2 * st.dir, 0); P.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * 1.2; a.rotation.x = 0; }); P.legs.forEach((l, i) => l.rotation.z = (i ? -1 : 1) * .25);
+      if (Math.random() < dt * 3) g.ripple?.(st.x, st.z, .4, true);
       if (Math.random() < .6) g.fx.emit('water', V(st.x - Math.sin(root.rotation.y) * .9, wy + .1, st.z - Math.cos(root.rotation.y) * .9), { vel: V(rnd(-1, 1), rnd(1, 2.5), rnd(-1, 1)), size: .25, grow: .7, life: .6 });
       if (st.z < zIn) { st.phase = 'paddle'; if (Math.random() < .3) { st.phase = 'paddle'; g.fx.emit('water', V(st.x, wy, st.z), { vel: V(0, 3, 0), size: .6, grow: 1.6, life: .8 }); } } // kicked out (or wiped out)
     }
@@ -87,6 +88,7 @@ function swimmer(g, cx, cz, wy) {
   return dt => {
     st.t += dt; const bob = Math.sin(st.t * 2.2) * .05;
     if (st.crawl) { st.a += dt * .9 / st.r; const x = cx + Math.cos(st.a) * st.r, z = cz + Math.sin(st.a) * st.r; P.root.position.set(x, wy - .55 + bob, z); P.root.rotation.set(-1.25, Math.atan2(-Math.sin(st.a), Math.cos(st.a)), 0); P.arms.forEach((a, i) => a.rotation.x = st.t * 4 + i * Math.PI); P.legs.forEach((l, i) => l.rotation.x = Math.sin(st.t * 9 + i * Math.PI) * .3);
+      if (Math.random() < dt * 1.5) g.ripple?.(x, z, .3, true);
       if (Math.random() < .25) g.fx.emit('water', V(x, wy + .05, z), { vel: V(rnd(-.5, .5), rnd(.5, 1.5), rnd(-.5, .5)), size: .15, grow: .4, life: .4 }); }
     else { P.root.position.set(cx + Math.sin(st.t * .2) * 2, wy - .82 + bob, cz); P.root.rotation.set(0, st.t * .1, 0); P.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * (1.1 + Math.sin(st.t * 2.5) * .3); }); } // treading water
   };
@@ -143,6 +145,7 @@ function traffic(g, wy) {
     if (b.kind === 'jetski') { p.z = b.z + Math.sin(b.t * .45) * 18; b.root.rotation.y = b.dir * Math.PI / 2 - Math.cos(b.t * .45) * .5 * b.dir; p.y = wy + Math.max(0, Math.sin(b.t * 3.1)) * .35; b.root.rotation.z = Math.cos(b.t * .45) * .35 * b.dir; }
     else { p.y = wy + Math.sin(b.t * .9) * .15; b.root.rotation.z = (b.heel || 0) * b.dir + Math.sin(b.t * .7) * .03; b.root.rotation.x = Math.sin(b.t * 1.1) * .02; }
     // the wake: white water off the stern, a bow wave
+    if (Math.random() < dt * 5) g.ripple?.(p.x - b.dir * b.len * .5, p.z, .5 + .4 * b.wake, true);
     if (Math.random() < .9) { const back = V(-b.dir * b.len * .5, 0, 0); g.fx.emit('water', V(p.x + back.x + rnd(-.5, .5), wy + .1, p.z + rnd(-b.wake, b.wake)), { vel: V(rnd(-.5, .5), rnd(.5, 1.5) * b.wake, rnd(-1, 1)), size: .4 * b.wake, grow: 1.4 * b.wake, life: 1.1 }); }
     if (Math.abs(p.x) > 270) { g.S.remove(b.root); boat = null; next = rnd(18, 45); }
   };
