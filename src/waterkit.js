@@ -232,30 +232,56 @@ export function splash(g, pos, power = 1, { sound = true, ring = true } = {}) {
 }
 
 // ---------- reflections: the level itself, once, into a small cube map ----------
+// Set up at match start (before shaders compile) with the cube cleared to the sky colour, so the water's shader is
+// built with its final reflection map and never recompiles. The real capture is then drawn ONE FACE PER FRAME by
+// tickWaterEnv once the intro's shaders are ready: six full-scene renders in a single frame (and compiling every
+// shader synchronously to do it) is what crashed iPhones. Phones and Low graphics skip the capture entirely.
 export function captureWaterEnv(g, R) {
   const mats = []; g.S.traverse(o => { if (o.isMesh && o.material?.userData?.water) mats.push(o); });
   if (!mats.length) return null;
-  if (gfx() === 'low' || touch.on) return null; // phones: keep the stock reflections; the capture's extra targets and shaders aren't worth the memory there
+  if (gfx() === 'low' || touch.on) return null; // phones: keep the stock reflections; the capture isn't worth the memory there
   const at = g.waters.find(w => w.envAt)?.envAt || mats[0].getWorldPosition(V()).add(V(0, 2, 0));
-  const size = gfx() === 'low' ? 64 : 128;
+  const size = gfx() === 'medium' ? 64 : 128;
   // 8-bit sRGB on purpose: reflections are clamped below white anyway, and a half-float capture can hold an Inf (the
   // sun's disc, a hot emissive) that the blur behind rough foam smears into NaN, which shows up as black holes
   const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
-  const cc = new THREE.CubeCamera(.5, 700, rt); cc.position.copy(at);
-  const hidden = [];
-  const hide = o => { if (o && o.visible) { o.visible = false; hidden.push(o); } };
-  for (const o of mats) hide(o);
+  const cc = new THREE.CubeCamera(.5, 700, rt); cc.position.copy(at); cc.updateMatrixWorld(true);
+  const sky = (g.S.fog?.color || g.S.background?.isColor && g.S.background || new THREE.Color('#9ab8d0')).clone();
+  const prevRT = R.getRenderTarget(), prevC = R.getClearColor(new THREE.Color()), prevA = R.getClearAlpha();
+  R.setClearColor(sky, 1); for (let i = 0; i < 6; i++) { R.setRenderTarget(rt, i); R.clear(); } R.setRenderTarget(prevRT); R.setClearColor(prevC, prevA);
+  const pm = new THREE.PMREMGenerator(R), target = pm.fromCubemap(rt.texture), env = target.texture;
+  for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
+  g.waterEnv = env; g._envJob = { rt, cc, pm, target, mats, face: 0, wait: 2 };
+  (g.cleanups || (g.cleanups = [])).push(() => { const J = g._envJob; if (J) { J.rt.dispose(); J.pm.dispose(); } env.dispose(); });
+  return env;
+}
+// one cube face per call; then the blur into the reflection map (same render target, so no shader changes)
+export function tickWaterEnv(g, R) {
+  const J = g._envJob; if (!J) return;
+  if (J.wait-- > 0) return; J.wait = 1; // every other frame, so the extra work never lands on two frames running
+  const hidden = [], hide = o => { if (o && o.visible) { o.visible = false; hidden.push(o); } };
+  for (const o of J.mats) hide(o);
   for (const t of g.trucks) { hide(t.m?.root); for (const w of t.m?.wheels || []) hide(w.group); }
   // the sun's glow (the sun light makes its own glint), stars, particles, and glowing additive things like the pickup
   // beams: up close to the capture point one of those fills half the horizon
   g.S.traverse(o => { const m = o.material; if (o.isSprite || o.isPoints || (m && !Array.isArray(m) && m.blending === THREE.AdditiveBlending)) hide(o); });
-  const shadowsWere = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; // the reflection doesn't need fresh shadows six times over
-  const prevRT = R.getRenderTarget();
-  try { cc.update(R, g.S); } finally { R.shadowMap.autoUpdate = shadowsWere; R.setRenderTarget(prevRT); for (const o of hidden) o.visible = true; }
-  const pm = new THREE.PMREMGenerator(R); const env = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose();
-  for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
-  g.waterEnv = env; (g.cleanups || (g.cleanups = [])).push(() => env.dispose());
-  return env;
+  const shadowsWere = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; // no fresh shadows for the reflection
+  const prevRT = R.getRenderTarget(), xr = R.xr.enabled; R.xr.enabled = false;
+  try {
+    if (J.face < 6) { if (J.cc.coordinateSystem !== R.coordinateSystem) { J.cc.coordinateSystem = R.coordinateSystem; J.cc.updateCoordinateSystem(); }
+      R.setRenderTarget(J.rt, J.face); R.render(g.S, J.cc.children[J.face]); J.face++; }
+    else { J.pm.fromCubemap(J.rt.texture, J.target); J.rt.dispose(); J.pm.dispose(); g._envJob = null; }
+  } catch (e) { console.warn('water env', e); g._envJob = null; }
+  finally { R.setRenderTarget(prevRT); R.xr.enabled = xr; R.shadowMap.autoUpdate = shadowsWere; for (const o of hidden) o.visible = true; }
+}
+
+// If a device can't build the water shader, swap in plain see-through water instead of leaving a broken surface.
+export function waterFallback(g, R) {
+  const bad = new Set();
+  g.S.traverse(o => { const m = o.material; if (!o.isMesh || !m?.userData?.water || bad.has(m)) return; const pr = R.properties.get(m).currentProgram; if (pr && pr.diagnostics && pr.diagnostics.runnable === false) bad.add(m); });
+  if (!bad.size) return 0;
+  g.S.traverse(o => { if (o.isMesh && bad.has(o.material)) { const m = o.material; o.material = new THREE.MeshStandardMaterial({ color: m.color, roughness: .1, metalness: .1, transparent: true, opacity: .85, depthWrite: false }); o.material.userData.water = true; } });
+  console.warn('water shader failed; using plain water'); return bad.size;
 }
 
 // ---------- every frame ----------

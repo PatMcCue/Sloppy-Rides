@@ -59,8 +59,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `waterkit.js`: every level's water (pier ocean, camp lake, rally creek, ice holes, park fountain). One patched
   MeshStandardMaterial: scrolling wave normals, a baked depth map (`bedTexture`: shallows clear, shore/piling foam), up to
   24 ripple rings from one uniform array (`g.ripple`, wakes, splashes; scenery rings are `soft`), rain rings from `wetK`,
-  ocean swell. Reflections = the level captured once at match start into a 128 px 8-bit cube (`captureWaterEnv`; sprites
-  and additive beams hidden, values clamped, since a half-float capture made NaN black holes in foam). Levels register
+  ocean swell. Reflections = the level captured once into a 128 px 8-bit cube: `captureWaterEnv` sets it up at match start
+  (cleared to sky colour, so shaders never recompile), `tickWaterEnv` draws one face every other frame after the intro's
+  shaders are built (six faces in one frame crashed iPhones). Skipped on phones / Low. Sprites and additive beams hidden,
+  values clamped (a half-float capture made NaN black holes in foam). `waterFallback` swaps in plain water if the shader fails. Levels register
   with `g.addWater({ mesh, y, test, envAt })`; `g.waterAt(x, z)`, `g.splash(pos, power)`; `waterTick` does wakes,
   entry splashes, bobbing, `g.waterFlow` drift and floating debris (sinks after 25 s).
 - `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's

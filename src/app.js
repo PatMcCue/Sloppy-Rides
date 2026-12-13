@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { captureWaterEnv } from './waterkit.js';
+import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
 import { touch, fitUI } from './touch.js';
 import { sw2 } from './switch2.js';
@@ -808,6 +808,7 @@ function newGame() {
   game.S.remove(warm);
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
+  warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
@@ -1069,6 +1070,7 @@ function frame(ts) {
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
+    if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
       statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
