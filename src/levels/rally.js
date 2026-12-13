@@ -11,6 +11,7 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
+import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
@@ -172,9 +173,12 @@ export const rally = {
     g.bounds = { x: 118, z: 86 };
 
     // water in the creek, plus a wooden bridge to cut across
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(9, 320, 1, 80), new THREE.MeshToonMaterial({ color: '#3f7890', transparent: true, opacity: .82 }));
-    water.rotation.x = -Math.PI / 2; { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const z = -p.getY(i); p.setX(i, p.getX(i) + creekX(z)); } } water.position.y = .55; g.add(water);
-    g.creek = { y: .55 };
+    // (waterkit.js: clear over the stones, flowing south to north, foam where it runs shallow over the bed)
+    const cDepth = bedTexture({ bed: heightFn, y: .55, rect: [56, -162, 94, 162], res: 96, max: 2.5 });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 320, 1, 80).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1e4a4a', shallow: '#6a8a6a', depth: cDepth, scale: 1.6, strength: 1.2, flow: [0, .9], foam: .3, alpha: [.2, .9], clarity: .9 }));
+    { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + creekX(p.getZ(i))); } water.position.y = .55; water.renderOrder = 1; g.add(water);
+    g.creek = { y: .55 }; g.waterFlow = [0, .9];
+    g.addWater({ mesh: water, y: .55, test: (x, z) => Math.abs(x - creekX(z)) < 4.6 && heightFn(x, z) < .55, envAt: V(creekX(0), 2.5, 0) });
 
     // real puddles on the flatter stretches of road: brown water, a rooster tail off every tire
     for (let i = 0, made = 0; i < 80 && made < 12; i++) {

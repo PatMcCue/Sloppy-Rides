@@ -10,6 +10,7 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { fireboat } from './setpieces.js';
+import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
@@ -132,11 +133,13 @@ export const pier = {
     // the street behind the shops, with a crosswalk at the plaza
     const street = paint(1024, 128, (c, w, h) => { c.fillStyle = '#2f2f35'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#3a3a40', '#26262b'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 22, 4); c.fillStyle = '#eee'; for (let k = 0; k < 8; k++) c.fillRect(w / 2 - 50 + k * 13, 8, 7, h - 16); });
     decal(g, 220, 18, street, 0, -21, 0, .02);
-    // the water: a big sheet with lazy ripples, and the seawall face going down into it
-    const rip = paint(256, 256, (c, w, h) => { c.fillStyle = '#2a7a92'; c.fillRect(0, 0, w, h); for (let i = 0; i < 140; i++) { c.strokeStyle = `rgba(${200 + Math.random() * 55},${220 + Math.random() * 35},255,${.15 + Math.random() * .3})`; c.lineWidth = 1 + Math.random() * 2; const x = Math.random() * w, y = Math.random() * h, l = 8 + Math.random() * 26; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 3, x + l, y); c.stroke(); } });
-    rip.wrapS = rip.wrapT = THREE.RepeatWrapping; rip.repeat.set(40, 30);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(800, 600), new THREE.MeshStandardMaterial({ map: rip, color: '#9ad0e0', roughness: .12, metalness: .25, transparent: true, opacity: .93 }));
-    water.material.userData.noBake = true; water.rotation.x = -Math.PI / 2; water.position.set(0, WATER_Y, SHORE + 300); g.add(water); g.water = rip;
+    // the water: a big sheet that heaves on a slow swell, wavelets on top, the sunset in it, and foam slapping the
+    // seawall and wrapping round every piling (waterkit.js)
+    const pilings = []; for (let z = SHORE + 2; z <= 70; z += 5) pilings.push([-8.6, z], [8.6, z], [0, z]); for (let x = -23.5; x <= 23.5; x += 4.7) pilings.push([x, 70.6], [x, 83.6], [x, 77]);
+    const depth = bedTexture({ bed: (x, z) => z < SHORE ? 0 : SEABED, y: WATER_Y, rect: [-130, SHORE - 4, 130, 120], res: 512, max: 12, foam: pilings.map(([x, z]) => [x, z, 1.3]) });
+    const water = waterSheet(800, 600, waterMaterial({ deep: '#06202c', shallow: '#3c8a8c', depth, swell: .14, scale: .8, strength: 1.1, foam: 1.1, alpha: [.5, .95] }), 6);
+    water.position.set(0, WATER_Y, SHORE + 300); g.add(water);
+    g.addWater({ mesh: water, y: WATER_Y, test: (x, z) => !isLand(x, z), envAt: V(-60, WATER_Y + 4, SHORE + 90) });
     const seabed = new THREE.Mesh(new THREE.PlaneGeometry(800, 600), toon('#1a3a4a')); seabed.rotation.x = -Math.PI / 2; seabed.position.set(0, SEABED, SHORE + 300); g.add(seabed);
     const wallT = paint(512, 128, (c, w, h) => { c.fillStyle = '#a8a294'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 64) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 2, h); } c.fillStyle = '#4a6a4a'; c.fillRect(0, h * .55, w, h * .45); speckle(c, w, h, 1500, ['rgba(0,0,0,.2)', 'rgba(255,255,255,.1)'], 3); });
     wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(30, 1);
@@ -316,14 +319,13 @@ export const pier = {
   },
   update(g, dt) {
     followLight(g);
-    g.water.offset.x += dt * .004; g.water.offset.y += dt * .007;
     for (const q of g.gulls) { q.t += dt * q.sp; q.b.position.set(q.c.x + Math.cos(q.t) * q.r, q.c.y + Math.sin(q.t * 3) * .8, q.c.z + Math.sin(q.t) * q.r); q.b.rotation.y = -q.t + (q.sp > 0 ? 0 : Math.PI); const f = Math.sin(g.time * 9 + q.r) * .5; q.w1.rotation.z = f; q.w2.rotation.z = -f; }
     // the ocean: anything that ends up in it is done
     for (const t of g.trucks) {
       const p = t.body.position;
       if (p.y < WATER_Y + .5 && !isLand(p.x, p.z) || p.y < -3) {
         if (!t.wet) { t.wet = true; const at = V(p.x, WATER_Y, p.z); sfx.splash(at); sfx.thud(.8, at); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .5 : .1);
-          for (let k = 0; k < 60; k++) g.fx.emit('water', at.clone().add(V(rnd(-1.5, 1.5), .2, rnd(-1.5, 1.5))), { vel: V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), size: .5, grow: 1.6, life: 1.4 }); }
+          g.splash(at, 2.2, { sound: false }); }
         t.body.linearDamping = .9; t.body.angularDamping = .9; t.burnT = 0;
         if (!t.dead) { t.damage(999, 'Went swimming'); if (t === g.truck) g.say('You went swimming.', 3); }
       } else if (t.wet && !t.dead) { t.wet = false; t.body.linearDamping = .04; t.body.angularDamping = .35; }

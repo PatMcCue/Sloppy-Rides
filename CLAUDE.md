@@ -52,6 +52,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
+- `waterkit.js`: every level's water (pier ocean, camp lake, rally creek, ice holes, park fountain). One patched
+  MeshStandardMaterial: scrolling wave normals, a baked depth map (`bedTexture`: shallows clear, shore/piling foam), up to
+  24 ripple rings from one uniform array (`g.ripple`, wakes, splashes; scenery rings are `soft`), rain rings from `wetK`,
+  ocean swell. Reflections = the level captured once at match start into a 128 px 8-bit cube (`captureWaterEnv`; sprites
+  and additive beams hidden, values clamped, since a half-float capture made NaN black holes in foam). Levels register
+  with `g.addWater({ mesh, y, test, envAt })`; `g.waterAt(x, z)`, `g.splash(pos, power)`; `waterTick` does wakes,
+  entry splashes, bobbing, `g.waterFlow` drift and floating debris (sinks after 25 s).
 - `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's
   cola jet mesh is `colaJetMesh()` in `water.js`; the shake → pop → jet sequence runs in `Loadout.tickJets`.
 - `touch.js`: phones/tablets. On-screen kit (floating drive stick, Fire/Fire 2/Special/Boost/Drift/Flip, pause) merged

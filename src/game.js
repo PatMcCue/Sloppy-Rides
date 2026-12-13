@@ -14,6 +14,7 @@ import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles, puddle } from './props.js';
+import { initWater, waterTick } from './waterkit.js';
 import { geyserMesh } from './water.js';
 import { updateMud } from './mud.js';
 import { Sauce } from './sauce.js';
@@ -87,6 +88,7 @@ export class Game {
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
+    initWater(this); // levels register their water with this.addWater (waterkit.js)
     level.build(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
@@ -349,6 +351,7 @@ export class Game {
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
     this.level.onBlast?.(this, p, power); // levels can react: the lake's ice breaks
+    { const wy = this.waterAt?.(p.x, p.z); if (wy != null && p.y < wy + 2.5) this.splash(p, 1 + power, { sound: false }); } // a blast on the water throws up a column
     for (const t of this.trucks) if (t !== spare) t.blast(p, power, 6, by);
     for (const w of this.wrecks) w.truck.blast(p, power, 6);
     const R = 8 * power, P = new CANNON.Vec3(p.x, p.y, p.z);
@@ -450,7 +453,7 @@ export class Game {
     for (const d of this.debris) syncBody(d.obj, d.body);
     updateShots(this, dt); updateMines(this, dt);
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
-    this.updateFires(dt); this.fx.camPos = this.cam.position;
+    this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
     this.pickups.update(dt);
     this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }

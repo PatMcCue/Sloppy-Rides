@@ -13,6 +13,7 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
+import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { building } from './buildings.js';
@@ -122,21 +123,6 @@ function groundTex() {
     for (let i = 0; i < 400; i++) { const x = rnd(-150, 150), z = shoreZ(x) + rnd(3, 30); c.fillStyle = 'rgba(50,70,40,.35)'; c.beginPath(); c.ellipse(X(x), Z(z), rnd(3, 12), rnd(2, 8), rnd(0, 3), 0, 7); c.fill(); }
     grime(c, W, H, 4000, .08);
   });
-}
-
-// ---------- water ----------
-let _rip = null;
-function rippleTex() { // a tileable normal map of a few soft waves, scrolled in update
-  if (_rip) return _rip;
-  const N = 128, d = new Uint8Array(N * N * 4), TAU = Math.PI * 2;
-  const W = [[3, 1, .5, 0], [1, 4, .4, 1.3], [5, -2, .25, 2.1], [-2, 6, .2, .7], [7, 3, .12, 4.2], [-6, -5, .1, 3.3], [11, 2, .06, 1.1]];
-  const hgt = (x, y) => W.reduce((s, [a, b, amp, ph]) => s + amp * Math.sin(TAU * (a * x + b * y) / N + ph), 0);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), l = Math.hypot(dx * 1.6, dy * 1.6, 1), i = (y * N + x) * 4;
-    d[i] = (-dx * 1.6 / l * .5 + .5) * 255; d[i + 1] = (-dy * 1.6 / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255;
-  }
-  _rip = new THREE.DataTexture(d, N, N); _rip.wrapS = _rip.wrapT = THREE.RepeatWrapping; _rip.magFilter = THREE.LinearFilter; _rip.minFilter = THREE.LinearMipmapLinearFilter; _rip.generateMipmaps = true; _rip.needsUpdate = true;
-  return _rip;
 }
 
 // ---------- trees ----------
@@ -545,16 +531,12 @@ export const camp = {
     g.isWater = (x, z) => isLake(x, z);
     g.danger = (x, z) => isLake(x, z) && g.heightAt(x, z) < WY - 1.1; // rivals stay out of their depth
 
-    // ---------- the lake: one big sheet at the waterline, rippled, a little see-through so the shallows show ----------
-    const rip = rippleTex(), water = new THREE.Mesh(new THREE.PlaneGeometry(900, 700), new THREE.MeshStandardMaterial({ color: '#2f6a7c', roughness: .08, metalness: .1, normalMap: rip, normalScale: new THREE.Vector2(.35, .35), envMapIntensity: .9, transparent: true, opacity: .82, depthWrite: false }));
-    rip.repeat.set(120, 90); water.rotation.x = -Math.PI / 2; water.position.set(0, WY, 150); water.material.userData.noBake = true; water.renderOrder = 1; g.add(water); g.noBake.push(water); g.waterMesh = water;
-    // a pale wet edge where the water meets the shore
-    const foamT = paint(256, 32, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(240,248,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-    { const pts = []; for (let x = -200; x <= 200; x += 2) { let z = shoreZ(x); for (let k = 0; k < 12 && heightFn(x, z) > WY; k++) z += .4; for (let k = 0; k < 12 && heightFn(x, z - .4) < WY; k++) z -= .4; pts.push([x, z]); }
-      const pos = [], uv = []; pts.forEach(([x, z], i) => { pos.push(x, WY + .015, z - .9, x, WY + .015, z + .9); uv.push(i * .1, 0, i * .1, 1); });
-      const idx = []; for (let i = 0; i < pts.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-      const foam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: foamT, transparent: true, depthWrite: false, side: THREE.DoubleSide })); foam.renderOrder = 2; g.add(foam); g.noBake.push(foam); g.foam = foam; }
+    // ---------- the lake: one sheet at the waterline (waterkit.js). Clear over the sand so the swim area shows, dark
+    // and mirror-like out deep with the mountain in it, a lapping foam line all round the shore ----------
+    const depth = bedTexture({ bed: heightFn, y: WY, rect: [-200, -6, 200, 220], res: 512, max: 10 });
+    const water = waterSheet(900, 700, waterMaterial({ deep: '#082830', shallow: '#5a9a86', depth, scale: 1.1, strength: .8, foam: .55, alpha: [.18, .93], clarity: .4 }));
+    water.position.set(0, WY, 150); g.add(water); g.waterMesh = water;
+    g.addWater({ mesh: water, y: WY, test: isLake, envAt: V(10, WY + 2.5, 70) });
 
     // ---------- waterfront ----------
     dock(g); pontoon(g); swimArea(g); lilyPads(g); loons(g);
@@ -625,7 +607,6 @@ export const camp = {
   },
   update(g, dt) {
     followLight(g);
-    const rip = g.waterMesh.material.normalMap; rip.offset.x += dt * .006; rip.offset.y += dt * .011;
     if (g.flag) { const p = g.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 2.4 + g.time * 5) * .14 * (p.getX(i) + 1.2) / 2.4); p.needsUpdate = true; }
     if (g.vane) g.vane.rotation.y = Math.sin(g.time * .3) * .6 + .4;
     if (g.raft) { g.raft.position.y = WY + Math.sin(g.time * 1.1) * .04; g.raft.rotation.z = Math.sin(g.time * .8) * .015; }
@@ -660,7 +641,7 @@ export const camp = {
       }
       const deep = p.y < WY - .25 && isLake(p.x, p.z);
       if (deep) {
-        if (!t.wet) { t.wet = true; sfx.splash(t.center()); sfx.thud(.7, t.center()); for (let k = 0; k < 40; k++) g.fx.emit('water', V(p.x, WY, p.z), { vel: V(rnd(-4, 4), rnd(4, 11), rnd(-4, 4)), size: .5, grow: 1.6, life: 1.3 }); if (t === g.truck) g.wetScreen?.(t.center(), 1); }
+        if (!t.wet) { t.wet = true; sfx.splash(t.center()); sfx.thud(.7, t.center()); g.splash(V(p.x, WY, p.z), 1.6, { sound: false }); if (t === g.truck) g.wetScreen?.(t.center(), 1); }
         t.body.linearDamping = .5; t.damage(dt * 7, 'Went swimming');
         v.z -= dt * 9; v.y += dt * 6; // the lake shoves you back toward the beach, half floating
         if (t === g.truck && (!g.lifeT || g.time - g.lifeT > 6)) { g.lifeT = g.time; sfx.lifeguard(t.center()); g.say(pick(['LIFEGUARD: "OUT OF THE DEEP END!"', 'LIFEGUARD: "BUDDY CHECK! Where is your buddy?"', 'LIFEGUARD: "Trucks need a swim test first!"']), 2.4); }
