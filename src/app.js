@@ -150,11 +150,13 @@ comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
 const palPasses = comps.map(c => { const p = new ShaderPass(PALETTE); c.addPass(p); return p; });
 let paintOn = false; const atmoSave = new WeakMap();
 function paintScene() { const S = game?.S; if (!S) return;
+  // sunsets are already warm and saturated, nights already blue: the grade goes lighter there so it doesn't double up
+  const tod = game.atmo?.tod || 'day'; palPasses.forEach(p => { p.uniforms.k.value = { sunset: .4, night: .6 }[tod] ?? 1; });
   for (const o of S.children) {
     if (!atmoSave.has(o)) { if (o.isHemisphereLight) atmoSave.set(o, { g: o.groundColor.clone(), c: o.color.clone() }); else if (o.isDirectionalLight) atmoSave.set(o, { c: o.color.clone() }); }
     const sv = atmoSave.get(o); if (!sv) continue;
     if (o.isHemisphereLight) { o.groundColor.copy(sv.g); o.color.copy(sv.c); if (paintOn) { o.groundColor.lerp(new THREE.Color('#5a4c86'), .55); o.color.lerp(new THREE.Color('#bcd2ff'), .3); } }
-    else { o.color.copy(sv.c); if (paintOn) o.color.lerp(new THREE.Color('#ffe2b8'), .45); }
+    else { o.color.copy(sv.c); if (paintOn && tod === 'day') o.color.lerp(new THREE.Color('#ffe2b8'), .45); }
   }
   if (S.fog) { if (!atmoSave.has(S.fog)) atmoSave.set(S.fog, { near: S.fog.near, far: S.fog.far }); const f = atmoSave.get(S.fog); S.fog.near = f.near * (paintOn ? 1.5 : 1); S.fog.far = f.far * (paintOn ? 1.6 : 1); } }
 function setPaint(on) { paintOn = !!on; palPasses.forEach(p => { p.enabled = paintOn; }); paintScene();
