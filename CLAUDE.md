@@ -30,6 +30,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Weather/time of day: `src/weather.js` `applyAtmosphere()` after the level builds. Storm = `game.storm` (rain fields per
   camera, lightning strikes via `blastAt`, gusts push trucks); wet ground is the shared `wetK`/`wetSky` uniform in
   detail.js (ground grain + surface wear shaders). Night gives rivals fake headlight beams. `NATIVE_TOD` lists each lot's own look.
+- No ghosts: every prop at truck height needs a body, a crushable or a snapOff. Low light props under the belly line
+  (canoes, kayaks, coolers) are punted by `Game.puntProps`. A static `release` prop is weighed as its release mass in
+  truck damage, not as a wall. Audit idea: `__fh.preBake = g => ...` runs before the level is welded; list meshes
+  0.3-1.3 m above ground that no body AABB or crushable covers.
 - Test hooks on `window.__fh`: `battle` (the live settings object), `st`, `pickDriver(i)`, `go(screen)`, `togglePick(id)`, `startMatch()`,
   `skipIntro()`, `game`, `input`, `bloom`, `comp`, `res`.
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
@@ -64,7 +68,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
   `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
-  (Breakable: materials, fire, char, burn-down), `quirks.js` (tube men, cows, bouncy castles…),
+  (Breakable: materials, fire, char, burn-down; wooden signs with `release` + `mat: 'wood'` + a painted board splinter into
+  lettered slats above 5.5 m/s via `shatterWood`; `snapOff(g, meshes, {x, z, r})` knocks body-less decoration loose as debris), `quirks.js` (tube men, cows, bouncy castles…),
   `detail.js` (ground grain, clutter, contact shadows), `audio.js` / `fx.js`.
 - Audio (`audio.js`): all synthesised. A watchdog resumes a suspended context and, if any NaN/Infinity reaches the
   output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;

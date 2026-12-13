@@ -91,6 +91,7 @@ export class Game {
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
+    globalThis.__fh?.preBake?.(this); // test hook: look at the level before its scenery is welded together
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
     this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
@@ -109,7 +110,10 @@ export class Game {
     // drive up onto a hood and leave the truck perched there
     for (const b of W.bodies) if (b.userData?.car && b.collisionFilterGroup === 1) b.collisionFilterGroup = LIGHT;
     this.rams = [];
-    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); });
+    // low light props (an upturned canoe, a kayak, a cooler) sit under a truck's belly line: the chassis would sail
+    // over them and the wheels' rays ignore them, so they'd be ghosts. puntProps kicks them away instead.
+    this.punts = W.bodies.filter(b => b.collisionFilterGroup === LIGHT && !b.userData?.car);
+    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); this.puntProps(); });
 
     this.vetSpawns(); // every spawn faces open ground, not a wall a truck length away
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
@@ -528,6 +532,40 @@ export class Game {
       pb.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 4, (Math.random() - .5) * 8); pb.wakeUp();
       const br = pb.userData?.breakable, at = new THREE.Vector3(pb.position.x, pb.position.y, pb.position.z);
       if (br && !br.broken) br.hit(at, new THREE.Vector3(0, -1, 0), 22 / (br.toughness || 1), .8, 'crash');
+    }
+  }
+  // a truck driving over a low light prop punts it: up and ahead of the bumper, tumbling, dented or burst open.
+  // The truck barely notices (a few percent of its speed), so nothing here can stop or beach it.
+  puntProps() {
+    const P = this.punts; if (!P?.length) return;
+    const fw = this._pfw || (this._pfw = new CANNON.Vec3()), rt = this._prt || (this._prt = new CANNON.Vec3()), up = this._pup || (this._pup = new CANNON.Vec3());
+    for (const t of this.trucks) {
+      if (t.dead) continue; const tb = t.body, v = tb.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2.5) continue;
+      const ext = t._foot || (t._foot = t.m.physics.boxes.reduce((e, [hx, , hz, c]) => ({ x: Math.max(e.x, Math.abs(c.x) + hx), z: Math.max(e.z, Math.abs(c.z) + hz) }), { x: 0, z: 0 }));
+      tb.quaternion.vmult(new CANNON.Vec3(0, 0, 1), fw); tb.quaternion.vmult(new CANNON.Vec3(1, 0, 0), rt); tb.quaternion.vmult(new CANNON.Vec3(0, 1, 0), up);
+      if (up.y < .6) continue;
+      const belly = tb.position.y + t.bottom * up.y, reach = (ext.z + 3) ** 2;
+      for (const b of P) {
+        if (!b.world || (b.puntT || 0) > this.time) continue;
+        const dx = b.position.x - tb.position.x, dz = b.position.z - tb.position.z; if (dx * dx + dz * dz > reach) continue;
+        b.updateAABB(); const a = b.aabb;
+        if (a.upperBound.y > belly + .12 || a.upperBound.y < belly - 1.8) continue; // taller: the chassis hits it for real
+        // nearest point of the prop's box to the truck, in the truck's frame
+        const nx = Math.max(a.lowerBound.x, Math.min(tb.position.x, a.upperBound.x)) - tb.position.x, nz = Math.max(a.lowerBound.z, Math.min(tb.position.z, a.upperBound.z)) - tb.position.z;
+        const lx = nx * rt.x + nz * rt.z, lz = nx * fw.x + nz * fw.z;
+        if (Math.abs(lx) > ext.x + .05 || Math.abs(lz) > ext.z + .1) continue;
+        b.puntT = this.time + .6; b.wakeUp();
+        const side = Math.sign((dx * rt.x + dz * rt.z)) || 1, k = Math.min(1, 220 / Math.max(20, b.mass));
+        b.collisionFilterMask &= ~4; this.after(.45, () => { b.collisionFilterMask |= 4; });
+        b.velocity.set(v.x * (.9 + Math.random() * .3) + rt.x * side * (1 + Math.random() * 2.5), Math.min(8, 2.5 + sp * .22 * k + Math.random() * 1.5), v.z * (.9 + Math.random() * .3) + rt.z * side * (1 + Math.random() * 2.5));
+        b.angularVelocity.set(rt.x * (6 + Math.random() * 6) * (Math.random() < .5 ? 1 : -1), (Math.random() - .5) * 6, rt.z * (6 + Math.random() * 6) * (Math.random() < .5 ? 1 : -1));
+        const slow = 1 - Math.min(.06, b.mass / 1200); v.x *= slow; v.z *= slow;
+        const br = b.userData?.breakable, at = new THREE.Vector3(b.position.x, a.upperBound.y, b.position.z);
+        if (br && !br.broken) {
+          if (br.fragile) { br.fragileBy = tb; br.fragileV = v.clone(); br.hp = 0; queueMicrotask(() => br.smash()); }
+          else { br.hit(at, new THREE.Vector3(fw.x, -.4, fw.z), 6, Math.min(1.6, sp / 9), 'crash'); if (br.points && !br.scored) { br.scored = true; const f = this.fighters.find(f => f.truck === t && f.human); if (f) this.addScore(br.points, br.name, at, f); } }
+        }
+      }
     }
   }
   // after a step in which a truck rammed a parked car (Breakable.ram): the solver treated the car as a 520 kg wall

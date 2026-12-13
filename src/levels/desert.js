@@ -10,6 +10,7 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { tumbleweeds } from '../tumbleweed.js';
+import { crushable } from '../dressing.js';
 import { maybeScavenger } from '../critters.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
@@ -242,7 +243,19 @@ export const desert = {
     }
     // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
     for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
-    for (let i = 0; i < 30; i++) { const r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.5, 1.6), 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), rnd(-104, 104), 0, rnd(20, 84)); r.scale.y = .6; r.castShadow = true; g.add(r); }
+    // rocks: the big ones are solid (round, so you glance off rather than stop dead); the small ones jolt you as you
+    // bounce over them, with a crunch of gravel. None of them on the highway or in the wash.
+    for (let i = 0; i < 30; i++) {
+      const rr = rnd(.5, 1.6), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
+      const road = Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9;
+      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); g.W.addBody(b); }
+      else crushable(g, x, z, rr * .8, (t, sp, dir) => {
+        const tb = t.body; tb.velocity.y = Math.max(tb.velocity.y, Math.min(3.2, 1 + rr * 1.6)); tb.velocity.x *= .93; tb.velocity.z *= .93;
+        const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);
+        const at = V(x, .4 * rr, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
+        sfx.impact?.('stone', Math.min(1, .4 + rr * .4), at); g.fx.sparks?.(at, 4);
+      }, { once: false, min: 3 });
+    }
     const mesa = toon('#b86a40');
     for (let i = 0; i < 9; i++) { const a = -.6 + i * .15 + rnd(-.04, .04), d = rnd(250, 300), w = rnd(30, 70), h = rnd(25, 55); const m = PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d * 1.1, h / 2 - 2, Math.cos(a) * d); g.add(m); }
     for (let i = 0; i < 7; i++) { const a = Math.PI - .5 + i * .16, d = rnd(250, 300), w = rnd(30, 60), h = rnd(20, 40); g.add(PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d, h / 2 - 2, Math.cos(a) * d)); }

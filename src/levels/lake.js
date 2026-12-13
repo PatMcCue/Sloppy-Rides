@@ -203,7 +203,7 @@ export const lake = {
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; P.cone(g, -30 + Math.cos(a) * 9, 34 + Math.sin(a) * 5); }
     { const sg = paint(256, 160, (c, w, h) => { c.fillStyle = '#ffd84a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); words(c, 'THIN ICE', w / 2, h * .38, 44, '#111'); c.font = '700 20px Rubik'; c.fillStyle = '#111'; c.textAlign = 'center'; c.fillText('(PROBABLY FINE)', w / 2, h * .75); });
       const grp = new THREE.Group(); grp.position.set(30, 0, 52); grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), toon('#fff', { map: sg, side: THREE.DoubleSide })), 0, 1.6, 0), PO(new THREE.Mesh(new Box(.1, 1.2, .1), toon('#5a4030')), 0, .6, 0));
-      topple(g, grp, .3, .8, .1, { name: 'Thin ice sign', points: 50, release: { mass: 12 } }); }
+      topple(g, grp, .3, .8, .1, { name: 'Thin ice sign', points: 50, mat: 'wood', release: { mass: 12 } }); }
 
     // ---------- the shore (south): fish-fry tent, the Walleye Lodge, a parking lot of pickups ----------
     {
@@ -241,7 +241,7 @@ export const lake = {
     }
     // ---------- pines all round; snow falling ----------
     for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); }
-    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const p = pine(g, x, z, rnd(.9, 1.4)); g.add(p); }
+    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion }); } // inside the fence: solid trunks
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 

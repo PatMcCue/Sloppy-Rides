@@ -182,7 +182,7 @@ function signpost(g, x, z, yaw, lines, o = {}) {
   grp.add(PO(new THREE.Mesh(new Box(bw, bh, .1), [wood, wood, wood, wood, face, face]), 0, (o.y || 1.4) + bh / 2, 0));
   for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Box(.14, (o.y || 1.4) + bh, .14), wood), s * (bw / 2 - .15), ((o.y || 1.4) + bh) / 2, -.1));
   shadow(grp);
-  return topple(g, grp, bw / 2, .9, .15, { name: o.name || 'Camp sign', points: 40, release: { mass: 30 } });
+  return topple(g, grp, bw / 2, .9, .15, { name: o.name || 'Camp sign', points: 40, mat: 'wood', release: { mass: 30 } });
 }
 
 // ---------- buildings ----------
@@ -225,13 +225,17 @@ function cabin(g, x, z, yaw, name, line, trim, { w = 9, d = 6.4, h = 3.2, roof =
   for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(0, h * .6); tri.lineTo(d / 2, 0); const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), toon('#fff', { map: gableT, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * w / 2, h + .3, 0); grp.add(gm); }
   // porch: a low deck, posts, a rail, and the name on a carved board under the eave
   const deck = toon('#8a6a48'); grp.add(PO(new THREE.Mesh(new Box(w, .16, 2.2), deck), 0, .38, d / 2 + 1.1));
-  for (const px of [-w / 2 + .2, -1.2, 1.2, w / 2 - .2]) grp.add(PO(new THREE.Mesh(new Cyl(.1, .12, h, 8), lm), px, h / 2 + .4, d / 2 + 2.05));
-  for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Box(w / 2 - 1.6, .1, .1), deck), s * (w / 4 + .7), 1.25, d / 2 + 2.05));
+  const posts = [-w / 2 + .2, -1.2, 1.2, w / 2 - .2].map(px => { const p = PO(new THREE.Mesh(new Cyl(.1, .12, h, 8), lm), px, h / 2 + .4, d / 2 + 2.05); grp.add(p); return p; });
+  const rails = [-1, 1].map(s => { const r = PO(new THREE.Mesh(new Box(w / 2 - 1.6, .1, .1), deck), s * (w / 4 + .7), 1.25, d / 2 + 2.05); grp.add(r); return r; });
   const sign = paint(512, 128, (c, W, H) => { c.fillStyle = '#4a2e1a'; c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 30); c.fill(); c.strokeStyle = trim; c.lineWidth = 6; c.stroke(); words(c, name, W / 2, H / 2 + 4, name.length > 9 ? 58 : 70, '#f4e4b8', 'rgba(0,0,0,.5)', '"Permanent Marker", Bungee, cursive', 400); });
   grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(3.6, .9), toon('#fff', { map: sign })), 0, h + .5, d / 2 + 2.12));
   const chim = PO(new THREE.Mesh(new Box(.9, 2.4, .9), stone), w / 2 - 1.4, h + 1.4, -d / 4); addOutline(chim, .03); grp.add(chim); grp.updateMatrixWorld(true); g.smokers.push(grp.localToWorld(V(w / 2 - 1.4, h + 2.8, -d / 4)));
   shadow(grp);
   g.solid(null, [[w / 2 + .1, h / 2 + .3, d / 2 + .1, V(0, h / 2 + .3, 0)]], { pos: grp.position, quat: grp.quaternion });
+  // the porch posts and rails aren't load-bearing in this game: a truck clipping the porch knocks them flying
+  grp.updateMatrixWorld(true);
+  posts.forEach((p, i) => { const at = p.getWorldPosition(V(0, 0, 0)), rail = i === 0 ? rails[0] : i === 3 ? rails[1] : null;
+    P.snapOff(g, [p, rail], { x: at.x, z: at.z, r: .45, y: y0, name: 'Porch post', points: 15, mass: 6 }); });
   return grp;
 }
 // Goat's Nest: the waterfront cabin, two storeys of logs with a sleeping loft up under a steep roof, a goat weathervane,
@@ -246,9 +250,10 @@ function goatsNest(g) {
   for (const s of [-1, 1]) goat.add(PO(new THREE.Mesh(new Cone(.05, .35, 5), blk), .6, .75, s * .07)); for (const lx of [-.35, .35]) goat.add(PO(new THREE.Mesh(new Box(.08, .35, .2), blk), lx, -.15, 0));
   goat.add(PO(new THREE.Mesh(new Box(.6, .03, .03), blk), 0, -.45, 0)); grp.add(vane); g.vane = goat; g.noBake.push(vane);
   // paddles leaning on the porch, life jackets on hooks
-  for (let k = 0; k < 5; k++) { const p = new THREE.Group(); p.position.set(-4.4 + k * .35, 0, 4.4); p.rotation.set(.25, 0, rnd(-.1, .1)); p.add(PO(new THREE.Mesh(new Cyl(.03, .03, 1.7, 6), toon('#c8a070')), 0, 1.25, 0), PO(new THREE.Mesh(new Box(.2, .55, .03), toon(pick(['#c8a070', '#c4161c', '#2a2a2a']))), 0, .4, 0)); grp.add(p); }
+  const paddles = []; for (let k = 0; k < 5; k++) { const p = new THREE.Group(); paddles.push(p); p.position.set(-4.4 + k * .35, 0, 4.4); p.rotation.set(.25, 0, rnd(-.1, .1)); p.add(PO(new THREE.Mesh(new Cyl(.03, .03, 1.7, 6), toon('#c8a070')), 0, 1.25, 0), PO(new THREE.Mesh(new Box(.2, .55, .03), toon(pick(['#c8a070', '#c4161c', '#2a2a2a']))), 0, .4, 0)); grp.add(p); }
   for (let k = 0; k < 4; k++) grp.add(PO(new THREE.Mesh(new Box(.5, .6, .15), toon(pick(['#ff6a1a', '#ff8a1a', '#ffd21a']))), 2 + k * .6, 2, 3.65));
   shadow(grp);
+  grp.updateMatrixWorld(true); const pa = grp.localToWorld(V(-3.7, 0, 4.4)); P.snapOff(g, paddles, { x: pa.x, z: pa.z, r: .9, y: grp.position.y, name: 'Paddles', points: 15, mass: 2 }); // clatter everywhere
 }
 function messHall(g) {
   // the big log hall: crash in through the chow line or the canteen, the bell outside, the menu on the board
@@ -408,10 +413,15 @@ function updateLily(g, dt) {
 function firePit(g, x, z, { benches = 6, r = 4.2, faceYaw = null, name } = {}) {
   const y = g.heightAt(x, z), ring = new THREE.Group(); ring.position.set(x, y, z); const stone = ['#8a867c', '#6e6a62', '#9a948a'].map(c => toon(c));
   for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, s = new THREE.Mesh(new THREE.DodecahedronGeometry(.32, 0), pick(stone)); s.position.set(Math.cos(a) * 1.15, .15, Math.sin(a) * 1.15); s.rotation.set(rnd(0, 3), rnd(0, 3), 0); s.scale.set(1, .7, 1); ring.add(s); }
-  for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new Cyl(.1, .12, 1.3, 6).rotateZ(Math.PI / 2), toon('#3a2a1a')); l.rotation.y = k / 4 * Math.PI + rnd(-.2, .2); l.rotation.z = .5; l.position.y = .35; ring.add(l); }
+  const logs = []; for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new Cyl(.1, .12, 1.3, 6).rotateZ(Math.PI / 2), toon('#3a2a1a')); l.rotation.y = k / 4 * Math.PI + rnd(-.2, .2); l.rotation.z = .5; l.position.y = .35; ring.add(l); logs.push(l); }
   const coals = new THREE.Mesh(new THREE.CircleGeometry(.85, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff6a1a' })); coals.position.y = .06; ring.add(coals);
   g.add(shadow(ring));
   g.fires_ = g.fires_ || []; g.fires_.push({ pos: V(x, y + .5, z), coals });
+  // drive through the fire pit: the charred teepee goes everywhere in a shower of sparks
+  P.snapOff(g, logs, { x, z, r: 1, y, name: 'Fire pit', points: 30, mass: 5, onSnap(t, sp, dir) {
+    const at = V(x, y + .4, z); for (let i = 0; i < 40; i++) g.fx.emit('ember', at.clone(), { vel: V(dir.x * 3 + rnd(-3, 3), rnd(2, 7), dir.z * 3 + rnd(-3, 3)), size: .12, grow: .03, life: rnd(.8, 1.8) });
+    for (let i = 0; i < 8; i++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-1, 1), rnd(1, 2), rnd(-1, 1)), size: .6, grow: 2.5, life: 2.5, shade: .3 }); sfx.crackle?.(at, 1);
+  } });
   // log benches round it (or in rows facing one way, at the sundown circle); they're loose logs, so they roll and burn
   onGround(g, () => {
     if (faceYaw == null) for (let k = 0; k < benches; k++) { const a = k / benches * Math.PI * 2 + .3; logBench(g, x + Math.cos(a) * r, z + Math.sin(a) * r, -a); }

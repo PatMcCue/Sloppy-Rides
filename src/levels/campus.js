@@ -780,6 +780,7 @@ function plazaAndQuad(g) {
   }
   const pl = paint(512, 160, (c, w, h) => { c.fillStyle = '#3a4a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c8b070'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12); words(c, 'THE STAR TREES', w / 2, 50, 40, '#e8d088', null, 'Georgia, serif', 700); c.font = 'italic 21px Georgia'; c.fillStyle = '#e8e0c8'; c.textAlign = 'center'; c.fillText('Please do not hug at more than 30 mph.', w / 2, 104); c.fillText('Class of 1942 (approximately)', w / 2, 132); });
   const plg = new THREE.Group(); plg.position.set(STARS.x, Y0, STARS.z); g.add(plg); put(plg, bx(1.1, .7, .5), STONE(), 0, .35, 0, { ol: .02 }); put(plg, new THREE.PlaneGeometry(1, .32), toon('#fff', { map: pl }), 0, .75, .1, { rx: -.6, shadow: false });
+  P.snapOff(g, [plg], { x: STARS.x, z: STARS.z, r: .6, y: Y0, mat: 'stone', name: 'Plaque', points: 20, mass: 60, keep: .9 }); // a cast stone block, not bolted down
 }
 
 // ---------- the Mill Stream: water, bridges, the culverts it comes and goes by, and the ducks ----------
@@ -935,6 +936,7 @@ function campusProps(g) {
   // Kaneko's courtyard: string lights from wing to wing, a stone fire ring (cold), planters
   for (const x of [86, 93, 100]) stringLights(g, V(x, Y0 + 7.5, KAN.z0 + KAN.wing), V(x, Y0 + 7.5, KAN.z1 - KAN.wing), 22, 1.6);
   const ring = new THREE.Group(); ring.position.set(95, Y0, 0); g.add(ring); for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2; put(ring, new THREE.DodecahedronGeometry(.32, 0), T('#8a8478'), Math.cos(a) * 1.2, .2, Math.sin(a) * 1.2, { ry: a }); }
+  P.snapOff(g, [...ring.children], { x: 95, z: 0, r: 1.4, y: Y0, mat: 'stone', name: 'Fire ring', points: 15, mass: 12, keep: .95 }); // the stones scatter like bowling pins
   sandwichBoard(g, 74, -88, PI + .3, ["ADAM'S RIB", 'RIBS ARE READY', 'BRISKET TILL 2', 'HUSH PUPPIES', 'TRUCKS PARK AROUND BACK']);
   // Sparks Field goals, the lots' cars
   goal(g, FIELD.x0 + 1.6, (FIELD.z0 + FIELD.z1) / 2, PI / 2); goal(g, FIELD.x1 - 1.6, (FIELD.z0 + FIELD.z1) / 2, -PI / 2);

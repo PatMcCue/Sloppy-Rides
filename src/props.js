@@ -6,6 +6,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, panelBox } from './kit.js';
 import { sfx } from './fx.js';
 import { bake } from './bake.js';
+import { crushable } from './dressing.js'; // (a cycle, but only used at run time)
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TX = {}; // textures are made once and shared
@@ -40,6 +41,8 @@ export class Breakable {
     this.max = this.hp; this.broken = false; this.burning = false; this.cool = new Map(); this.mass = o.body?.mass || o.release?.mass || 0;
     this.mat = o.mat || matFor(this.name); this.tree = o.tree ?? /\btree\b|pine/i.test(this.name); this.flammable = !this.explosive && (o.flammable ?? (FLAM[this.mat] != null)); this.heat = 0; this.char = 0;
     if (this.flammable) this.burn = true;
+    // a wooden sign (a board with painted words on posts) splinters apart when a truck hits it at speed instead of tipping
+    if (this.splinters == null) { let face = false; this.obj.traverse(m => { if (m.isMesh && (Array.isArray(m.material) ? m.material.some(x => x.map) : m.material?.map && m.geometry.type === 'PlaneGeometry')) face = true; }); this.splinters = !!this.release && this.mat === 'wood' && !this.tree && face; }
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
     game.breakables.push(this);
@@ -108,6 +111,10 @@ export class Breakable {
   letGo(other, pre = null) {
     queueMicrotask(() => {
       const b = this.body; if (b.type !== CANNON.Body.STATIC) return;
+      if (this.splinters && pre && Math.hypot(pre.v.x, pre.v.z) > 5.5) { // fast enough to go through it: it bursts into planks
+        other.velocity.set(pre.v.x * .9, Math.min(pre.v.y, other.velocity.y), pre.v.z * .9); other.angularVelocity.copy(pre.w);
+        return shatterWood(this.game, this, pre.v);
+      }
       // the post was a wall for the frame it got hit in, which stopped the truck dead. Hand back most of the speed
       // the truck had going in: it ploughs on through, the post goes over in front of it.
       if (pre) { other.velocity.set(pre.v.x * .85, Math.min(pre.v.y, other.velocity.y), pre.v.z * .85); other.angularVelocity.copy(pre.w); }
@@ -544,4 +551,79 @@ export function container(g, x, y, z, yaw, color, label, heavy) {
   if (heavy) b = g.solid(m, [[1.2, 1.3, 3.05]]);
   else { b = new CANNON.Body({ mass: 2400, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, 1.3, 3.05))); b.position.copy(m.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(m, b); b.sleep(); }
   return new Breakable(g, { obj: m, body: b, deform: [m], hp: 1e9, name: 'Container', size: 3.2, dentScale: 1.2 });
+}
+
+// ---------- splintering wood ----------
+// A wooden sign a truck goes through at speed: the painted board breaks into slats (each keeps its slice of the
+// lettering), the posts snap in two, splinters and sawdust fly the way the truck was going.
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+export function shatterWood(g, br, vel = { x: 0, y: 0, z: 0 }) {
+  if (br.shattered) return; br.shattered = br.broken = true; br.hp = 0; br.burning = false;
+  const obj = br.obj; obj.updateMatrixWorld(true);
+  const push = V(vel.x, 0, vel.z), sp = push.length(), dir = sp > .1 ? push.clone().divideScalar(sp) : V(0, 0, 1), c = br.center();
+  let woodM = null;
+  const piece = (geo, mat, lp, m, hx, hy, hz, mass, k = 1) => { // lp: position in m's local space
+    const pm = new THREE.Mesh(geo, mat); m.matrixWorld.decompose(_p, _q, _s); pm.position.copy(lp).applyMatrix4(m.matrixWorld); pm.quaternion.copy(_q);
+    pm.rotateX(rnd(-.15, .15)); pm.rotateZ(rnd(-.2, .2));
+    const b = new CANNON.Body({ mass, material: g.mats.debris, linearDamping: .05, angularDamping: .1 }); b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    b.position.set(pm.position.x, pm.position.y, pm.position.z); b.quaternion.set(pm.quaternion.x, pm.quaternion.y, pm.quaternion.z, pm.quaternion.w);
+    const side = V(-dir.z, 0, dir.x).multiplyScalar(rnd(-2.5, 2.5));
+    b.velocity.set(push.x * rnd(.55, .95) * k + side.x, rnd(2.5, 5.5) + sp * .12, push.z * rnd(.55, .95) * k + side.z);
+    b.angularVelocity.set(rnd(-9, 9), rnd(-6, 6), rnd(-9, 9)); b.userData = { ignoreDamage: true }; g.add(pm); g.onDebris(pm, b);
+  };
+  const meshes = []; obj.traverse(m => { if (m.isMesh && !m.userData.outline && m.visible) meshes.push(m); });
+  for (const m of meshes) {
+    const geo = m.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox, sz = bb.getSize(V(0, 0, 0)), ct = bb.getCenter(V(0, 0, 0)), mats = Array.isArray(m.material) ? m.material : [m.material];
+    if (!woodM) woodM = mats.find(x => !x.map && x.color) || null;
+    const plank = mats.length >= 6 && mats.some(x => x.map), poster = mats.length === 1 && mats[0].map && sz.z < .05 && sz.x > .5 && sz.y > .3;
+    if (plank || poster) { // the board: slats with their slice of the words
+      const n = Math.max(2, Math.min(4, Math.round(sz.x / .75))), w = sz.x / n, front = plank ? mats[4] : mats[0], back = plank ? mats[5] : mats[0], edge = plank ? mats[0] : (woodM || toon('#6a4a2a'));
+      if (poster) sz.z = .06;
+      for (let i = 0; i < n; i++) {
+        const slice = (mt, off) => { if (!mt.map) return mt; const t = mt.map.clone(); t.repeat.set(1 / n, 1); t.offset.set(off, 0); t.needsUpdate = true; const nm = mt.clone(); nm.map = t; return nm; };
+        const sm = [edge, edge, edge, edge, slice(front, i / n), slice(back, 1 - (i + 1) / n)];
+        piece(new Box(w * rnd(.82, .97), sz.y * rnd(.85, 1), sz.z), sm, V(bb.min.x + (i + .5) * w, ct.y + rnd(-.05, .05), ct.z), m, w * .45, sz.y * .45, sz.z / 2, 5);
+      }
+    } else if (sz.y > Math.max(sz.x, sz.z) * 1.5 && sz.y > .6) { // posts (one mesh may hold both after the bake): snap each in two
+      const t = Math.min(.2, Math.min(sz.x, sz.z)), xs = sz.x > .6 ? [bb.min.x + t / 2, bb.max.x - t / 2] : [ct.x], zz = sz.x > .6 ? ct.z : ct.z;
+      for (const x of xs) for (const h of [.25, .72]) piece(new Box(t, sz.y * .46, t), mats[0], V(x, bb.min.y + sz.y * h, zz), m, t / 2, sz.y * .22, t / 2, 4, .7);
+    } else if (Math.max(sz.x, sz.y, sz.z) > .25) splinter(g, m.localToWorld(ct.clone()), 2, mats[0], Math.min(1, Math.max(sz.x, sz.z)), .8);
+  }
+  splinter(g, c, 5, woodM || toon('#6a4a2a'), .8, .7);
+  for (let i = 0; i < 10; i++) g.fx.emit('dust', c.clone().add(V(rnd(-.5, .5), rnd(-.3, .5), rnd(-.5, .5))), { vel: V(dir.x * sp * .25 + rnd(-2, 2), rnd(.5, 2.5), dir.z * sp * .25 + rnd(-2, 2)), size: .5, grow: 1.6, life: 1, tint: '#b8946a' });
+  obj.parent?.remove(obj); if (br.body?.world) g.W.removeBody(br.body); g.dyn = g.dyn.filter(d => d.obj !== obj);
+  sfx.woodBurst?.(c, 1.1);
+  if (br.points && !br.scored) { br.scored = true; g.addScore(br.points, br.name, c); }
+  br.onRelease?.(br); br.onBreak?.(br);
+}
+
+// ---------- snap-off scenery ----------
+// For decoration that has no body of its own (porch posts, a log teepee in a fire ring, a chopping stump, a fence
+// rail): a truck overlapping it at speed knocks the listed meshes loose as debris, flying the way it was going.
+// Nothing stops the truck. `parts` are meshes (or groups) already in the scene; they are kept out of the bake.
+export function snapOff(g, parts, { x, z, r = .8, y, min = 3, mat = 'wood', name, points = 0, mass = 4, keep = .97, onSnap } = {}) {
+  parts = parts.filter(Boolean); (g.noBake || (g.noBake = [])).push(...parts);
+  return crushable(g, x, z, r, (t, sp, dir) => {
+    const tb = t.body; tb.velocity.x *= keep; tb.velocity.z *= keep;
+    let at = null;
+    for (const o of parts) {
+      o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o); if (box.isEmpty()) continue;
+      const sz = box.getSize(V(0, 0, 0)), wp = o.getWorldPosition(V(0, 0, 0)), wq = o.getWorldQuaternion(new THREE.Quaternion());
+      const bc = box.getCenter(V(0, 0, 0)); at = at || bc.clone();
+      o.parent?.remove(o); o.position.copy(wp); o.quaternion.copy(wq);
+      const holder = new THREE.Group(); holder.position.copy(bc); g.add(holder); o.position.sub(bc); holder.add(o); // spin about its middle
+      const b = new CANNON.Body({ mass, material: g.mats.debris, linearDamping: .05 }); b.addShape(new CANNON.Box(new CANNON.Vec3(Math.max(.05, sz.x / 2 * .8), Math.max(.05, sz.y / 2 * .8), Math.max(.05, sz.z / 2 * .8))));
+      b.position.set(bc.x, bc.y + .05, bc.z);
+      const side = V(-dir.z, 0, dir.x).multiplyScalar(rnd(-2, 2));
+      b.velocity.set(dir.x * sp * rnd(.5, .85) + side.x, rnd(2, 5) + sp * .1, dir.z * sp * rnd(.5, .85) + side.z);
+      b.angularVelocity.set(rnd(-8, 8), rnd(-5, 5), rnd(-8, 8)); b.userData = { ignoreDamage: true }; g.onDebris(holder, b);
+    }
+    at = at || V(x, (y ?? 0) + .5, z);
+    if (mat === 'wood') { splinter(g, at, 2, toon('#6a4a2a'), .7, .6); sfx.woodBurst?.(at, .7); }
+    else if (mat === 'metal') { sfx.metalHit?.(.7, at, { against: 'metal', heavy: .4, key: 'mh-snap' }); g.fx.sparks?.(at, 10); }
+    else sfx.impact?.(mat, .8, at);
+    const f = g.fighters?.find(f => f.truck === t && f.human); if (points && f) g.addScore(points, name || 'Smashed', at, f);
+    onSnap?.(t, sp, dir);
+  }, { y, min });
 }

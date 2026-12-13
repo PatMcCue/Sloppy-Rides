@@ -94,7 +94,7 @@ function pine(g, x, z, s = 1, breakable = true) {
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
   for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(pineTier((2.2 - k * .55) * s, 2.6 * s), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
   trunk.castShadow = true;
-  if (!breakable) { g.add(grp); return grp; }
+  if (!breakable) { g.add(grp); g.solid(null, [[.22 * s, 1.5 * s, .22 * s, V(0, 1.5 * s, 0)]], { pos: grp.position, quat: grp.quaternion }); return grp; } // deep-forest trunk: welded scenery, but solid
   return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
 }
 function splitRail(g, x, z, yaw) {
@@ -128,7 +128,7 @@ function chevronSign(g, x, z, yaw, left) {
   for (const px of [-.8, .8]) { const p = new THREE.Mesh(new Box(.1, 1.3, .1), toon('#7a5a3a')); p.position.set(px, .65, -.05); grp.add(p); }
   grp.add(board); grp.traverse(m => m.isMesh && (m.castShadow = true));
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .9, .1)), new CANNON.Vec3(0, .9, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
-  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Corner sign', points: 20, size: .8, centerOff: V(0, 1, 0) });
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Corner sign', points: 20, size: .8, centerOff: V(0, 1, 0), mat: 'wood', fragile: 5, onBreak: br => P.shatterWood(g, br, br.fragileV) }); // a slow nudge shoves it; at speed it splinters
 }
 function canopy(g, x, z, yaw, col, label) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;

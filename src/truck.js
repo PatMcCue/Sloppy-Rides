@@ -216,7 +216,8 @@ export class Truck {
     const c = e.contact, other = e.body, now = this.time;
     if (other.userData?.ignoreDamage || other.collisionResponse === false || this.ghost > 0) return; // things you drive straight through (hydrants, outhouses) don't hurt
     const vel = Math.abs(c.getImpactVelocityAlongNormal());
-    const om = other.userData?.mass ?? other.mass, massF = om === 0 ? 1 : Math.min(1, om / 700);
+    // a post, sign or tree that gives way (Breakable.release) is static until it's hit: weigh it as what it is, not a wall
+    const brk = other.userData?.breakable, om = brk?.release && other.mass === 0 ? brk.release.mass : other.userData?.mass ?? other.mass, massF = om === 0 ? 1 : Math.min(1, om / 700);
     let sev = Math.min(2, Math.max(0, vel - 3) * massF / 7);
     if (sev < .06 || (this.cool.get(other.id) || 0) > now) return;
     this.cool.set(other.id, now + .15);
@@ -359,6 +360,8 @@ export class Truck {
     b.angularVelocity.set((Math.random() - .5) * 10, (Math.random() - .5) * 10, (Math.random() - .5) * 10);
     b.userData = { debris: true, ignoreDamage: pt.mass < 40 };
     this.onDebris(obj, b, pt);
+    // it starts inside the truck it came off: let it clear the bodywork before trucks can touch it (else it jams under the nose)
+    b.collisionFilterMask &= ~4; this.pending.push({ t: .4, fn: () => { b.collisionFilterMask |= 4; } });
     sfx.clank(_p); this.note(`${pt.label} ripped off`);
     if (pt.explosive) this.pending.push({ t: .35 + Math.random() * .3, fn: () => this.onPropane?.(V3(b.position)) });
   }
