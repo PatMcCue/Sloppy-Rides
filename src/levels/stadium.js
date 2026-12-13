@@ -183,7 +183,7 @@ function bus(g, x, z, yaw, k) {
   grp.add(PO(new THREE.Mesh(new Box(2.1, .3, .2), toon('#222')), 0, .5, 6.5));
   for (const [wx, wz] of [[-1.1, 4.2], [1.1, 4.2], [-1.1, -2.6], [1.1, -2.6], [-1.1, -3.8], [1.1, -3.8]]) { const w = PO(new THREE.Mesh(new Cyl(.5, .5, .32, 14).rotateZ(Math.PI / 2), toon('#161616')), wx, .38, wz); w.scale.y = .72; grp.add(w); } // flat tyres
   g.add(grp); grp.traverse(o => o.isMesh && (o.castShadow = true));
-  g.solid(null, [[1.25, 1.25, 5, V(0, 1.25, 0)], [1.1, .6, .75, V(0, .9, 5.7)]], { pos: grp.position, quat: grp.quaternion });
+  g.solid(null, [[1.25, 1.25, 5, V(0, 1.25, 0)], [1.1, .6, .75, V(0, .9, 5.7)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
 }
 // The parked monster trucks: 66-inch tyres, chrome shocks, a tube chassis and a body with a lot of personality.
 function monster(g, x, z, yaw, kind) {
@@ -230,7 +230,7 @@ function monster(g, x, z, yaw, kind) {
     g.gravySteam = grp.localToWorld(V(0, lift + 2, 1.5));
   }
   grp.traverse(o => o.isMesh && (o.castShadow = true));
-  g.solid(null, [[1.5, 1.1, 2.9, V(0, lift + .3, 0)], ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => [.5, TR, TR, V(sx * TW, TR, sz * AX)])], { pos: grp.position, quat: grp.quaternion });
+  g.solid(null, [[1.5, 1.1, 2.9, V(0, lift + .3, 0)], ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => [.5, TR, TR, V(sx * TW, TR, sz * AX)])], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
   // a nameplate stand and a velvet rope that nobody respects
   const plate = paint(256, 128, (c, w, h) => { c.fillStyle = '#111'; c.fillRect(0, 0, w, h); words(c, kind === 'dill' ? 'BIG DILL' : 'GRAVY TRAIN', w / 2, h * .36, 34, kind === 'dill' ? '#7ad84a' : GOLD); c.font = '700 15px Rubik'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(kind === 'dill' ? 'DRIVER: GHERKIN GARY · 1,500 HP' : 'DRIVER: CONDUCTOR CARL · ALL ABOARD', w / 2, h * .7); c.fillText('PLEASE DO NOT RAM THE EXHIBIT', w / 2, h * .88); });
   const st = new THREE.Group(); st.position.copy(grp.localToWorld(V(2.6, 0, 3.6))); st.rotation.y = yaw;

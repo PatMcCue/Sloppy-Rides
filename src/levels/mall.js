@@ -224,12 +224,19 @@ export const mall = {
       { // the lot's hand-painted sign on two 2x4s: plywood, so a truck goes straight through it in a shower of splinters
         const sg = new THREE.Group(); sg.position.set(lx - 2, 0, lz - 12.5); sg.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.9), toon('#fff', { map: sign, side: THREE.DoubleSide })), 0, 2.8, 0));
         for (const s of [-1, 1]) sg.add(PO(new THREE.Mesh(new Box(.2, 3.75, .2), toon('#5a4030')), s * 2.2, 1.875, -.12));
-        topple(g, sg, 2.5, 1.85, .15, { name: 'Tree lot sign', points: 40, mat: 'wood', release: { mass: 40 } });
+        topple(g, sg, 2.5, 1.85, .15, { name: 'Tree lot sign', points: 40, mat: 'wood', tree: false, release: { mass: 40 } });
       }
       block(g, 7, 3, 2.6, [toon('#d8d0c0'), toon('#d8d0c0'), toon('#aaa'), toon('#333'), toon('#c4161c'), toon('#d8d0c0')], lx + 10, .4, lz + 6, 0, { outline: .03 }); // the trailer
       const bulbs = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff'].map(cc => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(cc).multiplyScalar(2.6) }); m.userData.noBake = true; return m; });
-      for (let k = 0; k < 40; k++) { const t = k / 39, x = lx - 14 + t * 28, y = 3.4 - Math.sin(t * Math.PI * 4) ** 2 * .6; g.add(PO(new THREE.Mesh(new Ball(.1, 5, 4), bulbs[k % 4]), x, y, lz - 10.5)); }
-      for (const x of [lx - 14, lx, lx + 14]) block(g, .2, 3.6, .2, toon('#5a4030'), x, 0, lz - 10.5, 0, { outline: 0 });
+      const string = new THREE.Group(); g.add(string); (g.noBake || (g.noBake = [])).push(string);
+      for (let k = 0; k < 40; k++) { const t = k / 39, x = lx - 14 + t * 28, y = 3.4 - Math.sin(t * Math.PI * 4) ** 2 * .6; string.add(PO(new THREE.Mesh(new Ball(.1, 5, 4), bulbs[k % 4]), x, y, lz - 10.5)); }
+      // the string of lights hangs off three 2x4s: knock one out and the whole string comes down, popping as it goes
+      let down = false;
+      for (const x of [lx - 14, lx, lx + 14]) { const post = PO(new THREE.Mesh(new Box(.2, 3.6, .2), toon('#5a4030')), x, 1.8, lz - 10.5); g.add(post);
+        P.snapOff(g, [post], { x, z: lz - 10.5, r: .35, name: 'Light pole', points: 20, mass: 8, onSnap(t, sp, dir) {
+          if (down) return; down = true; string.visible = false;
+          for (let k = 0; k < 8; k++) P.glassBurst(g, V(lx - 14 + k * 4, 3.2, lz - 10.5), 4, .3, dir);
+        } }); }
     }
 
     // ---------- bus stop on the road, and the mall's pylon sign ----------

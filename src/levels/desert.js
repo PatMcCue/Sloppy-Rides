@@ -157,7 +157,7 @@ export const desert = {
         grp.add(PO(new THREE.Mesh(new Box(1.2, .2, .9), toon('#8a8480')), 0, .1, 0), PO(new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 12, Math.PI), toon('#111')), .5, 1, 0));
         grp.traverse(o => o.isMesh && (o.castShadow = true)); g.add(grp);
         const b = g.solid(null, [[.45, 1, .3, V(0, 1, 0)]], { pos: grp.position, quat: grp.quaternion });
-        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, burn: true, centerOff: V(0, 1, 0) });
+        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, burn: true, centerOff: V(0, 1, 0), release: { mass: 250 } }); // shears off its island (and, this being the movies, goes up)
       }
       // the store: a stucco box, a "COLD BEER" neon, ice chest, propane cage
       const st = paint(1024, 320, (c, w, h) => { c.fillStyle = '#e8d8b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .2); words(c, 'TRADING POST & MART', w / 2, h * .1, 40, '#fff');
@@ -231,7 +231,7 @@ export const desert = {
       rig.add(PO(new THREE.Mesh(new Box(2.6, 3, 3.6), toon('#c4161c')), 0, 2.2, 8.6), PO(new THREE.Mesh(new Box(2.3, 1.1, .1), new THREE.MeshStandardMaterial({ color: '#1a2a38', metalness: .7, roughness: .1 })), 0, 3.1, 10.42));
       for (const z of [-5, -3.6, 4, 9]) for (const s of [-1, 1]) rig.add(PO(new THREE.Mesh(new Cyl(.55, .55, .4, 14).rotateZ(Math.PI / 2), toon('#1c1c1c')), s * 1.2, .55, z));
       rig.traverse(o => o.isMesh && (o.castShadow = true)); g.add(rig);
-      g.solid(null, [[1.3, 1.7, 6.5, V(0, 2.6, 0)], [1.3, 1.5, 1.8, V(0, 2.2, 8.6)]], { pos: rig.position, quat: rig.quaternion });
+      g.solid(null, [[1.3, 1.7, 6.5, V(0, 2.6, 0)], [1.3, 1.5, 1.8, V(0, 2.2, 8.6)]], { pos: rig.position, quat: rig.quaternion, userData: { mat: 'metal' } });
       const bills = [['PIE', 'NEXT EXIT · MOM\'S SKILLET', '#ffd84a', '#c4161c'], ['SEE THE CORN DOG', 'YOU WILL NOT BE DISAPPOINTED', '#c4161c', '#fff'], ['REPENT', 'AND TRY THE CHILI', '#1c2f55', '#fff']];
       bills.forEach(([a, b2, bg, fg], i) => { const t = paint(512, 256, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); words(c, a, w / 2, h * .4, a.length > 6 ? 48 : 96, fg); c.font = '700 24px Rubik'; c.fillStyle = fg; c.textAlign = 'center'; c.fillText(b2, w / 2, h * .82); grime(c, w, h, 600, .2); });
         const x = -80 + i * 70, z = HWY_Z + (i % 2 ? -24 : 22); const bb = PO(new THREE.Mesh(new Box(10, 5, .3), [toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#fff', { map: t }), toon('#8a8480')]), x, 7, z); bb.rotation.y = i % 2 ? 0 : Math.PI; addOutline(bb, .03); g.add(bb);
@@ -248,13 +248,13 @@ export const desert = {
     for (let i = 0; i < 30; i++) {
       const rr = rnd(.5, 1.6), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
       const road = Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9;
-      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); g.W.addBody(b); }
+      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); b.userData = { mat: 'stone' }; g.W.addBody(b); }
       else crushable(g, x, z, rr * .8, (t, sp, dir) => {
         const tb = t.body; tb.velocity.y = Math.max(tb.velocity.y, Math.min(3.2, 1 + rr * 1.6)); tb.velocity.x *= .93; tb.velocity.z *= .93;
         const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);
         const at = V(x, .4 * rr, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
         sfx.impact?.('stone', Math.min(1, .4 + rr * .4), at); g.fx.sparks?.(at, 4);
-      }, { once: false, min: 3 });
+      }, { once: false, min: 3, mat: 'stone', tall: rr });
     }
     const mesa = toon('#b86a40');
     for (let i = 0; i < 9; i++) { const a = -.6 + i * .15 + rnd(-.04, .04), d = rnd(250, 300), w = rnd(30, 70), h = rnd(25, 55); const m = PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d * 1.1, h / 2 - 2, Math.cos(a) * d); g.add(m); }

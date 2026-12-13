@@ -42,7 +42,10 @@ export class Breakable {
     this.mat = o.mat || matFor(this.name); this.tree = o.tree ?? /\btree\b|pine/i.test(this.name); this.flammable = !this.explosive && (o.flammable ?? (FLAM[this.mat] != null)); this.heat = 0; this.char = 0;
     if (this.flammable) this.burn = true;
     // a wooden sign (a board with painted words on posts) splinters apart when a truck hits it at speed instead of tipping
-    if (this.splinters == null) { let face = false; this.obj.traverse(m => { if (m.isMesh && (Array.isArray(m.material) ? m.material.some(x => x.map) : m.material?.map && m.geometry.type === 'PlaneGeometry')) face = true; }); this.splinters = !!this.release && this.mat === 'wood' && !this.tree && face; }
+    if (this.splinters == null) { // signs and boards only: a board-sized face with a painted map (baked planes lose their type, so go by size)
+      let face = false; this.obj.traverse(m => { if (!m.isMesh || !m.material) return; const mm = Array.isArray(m.material) ? m.material : [m.material]; if (mm.some(x => x.map)) face = true; });
+      this.splinters = !!this.release && this.mat === 'wood' && !this.tree && face && /sign|board|menu/i.test(this.name);
+    }
     this.rayMeshes = []; this.obj.traverse(m => { if (m.isMesh && !m.userData.outline) { m.userData.breakable = this; this.rayMeshes.push(m); } });
     if (this.body) { this.body.userData = { ...(this.body.userData || {}), breakable: this }; this.body.addEventListener('collide', e => this.onCollide(e)); }
     game.breakables.push(this);
@@ -625,5 +628,5 @@ export function snapOff(g, parts, { x, z, r = .8, y, min = 3, mat = 'wood', name
     else sfx.impact?.(mat, .8, at);
     const f = g.fighters?.find(f => f.truck === t && f.human); if (points && f) g.addScore(points, name || 'Smashed', at, f);
     onSnap?.(t, sp, dir);
-  }, { y, min });
+  }, { y, min, mat });
 }

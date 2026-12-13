@@ -76,6 +76,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
   are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
   `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
+- Tortilla Saw (`weapons.js` `sawFind`/`sawTick`/`sawSpray`): finds what the blade is in (truck/prop by ray, welded scenery
+  by physics ray: static bodies carry `userData.mat` ('metal', 'pine'; default concrete 'stone'), crushables carry `mat`)
+  and sprays per material: streaked sparks (`streak` option on fx particles), `fx.chip` flakes/needles, dust, slats;
+  `SawVoice` in audio.js is its continuous whine + grind. Tag new static colliders and crushables with a material.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down; wooden signs with `release` + `mat: 'wood'` + a painted board splinter into
   lettered slats above 5.5 m/s via `shatterWood`; `snapOff(g, meshes, {x, z, r})` knocks body-less decoration loose as debris), `quirks.js` (tube men, cows, bouncy castles…),

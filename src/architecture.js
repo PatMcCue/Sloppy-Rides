@@ -74,7 +74,10 @@ export function dressTower(mesh, { w, h, d, colsW, colsD, floors, kind = 'brick'
     const pw = w * (.3 + rnd() * .2), pd = d * (.3 + rnd() * .2);
     K.box('#8a8a90', pw, 3.2, pd, (rnd() - .5) * (w - pw) * .6, top + 1.6, (rnd() - .5) * (d - pd) * .6);
     for (let i = 0; i < 3 + Math.floor(rnd() * 4); i++) K.box(pickC(rnd, ['#b8bcc0', '#9a9ea4', '#7a7e84']), 1.6, 1.1, 1.6, (rnd() - .5) * w * .7, top + .55, (rnd() - .5) * d * .7);
-    if (rnd() < .5) { K.box('#5a5a60', .25, 9, .25, w * .3, top + 4.5, -d * .25); K.box('#5a5a60', 2.4, .12, .12, w * .3, top + 7.5, -d * .25); }
+    if (rnd() < .5) { // a cell mast: panels hung off one side at staggered heights (no crossbar: it read as a cross on the skyline)
+      const mx = w * .3, mz = -d * .25; K.box('#5a5a60', .25, 9, .25, mx, top + 4.5, mz);
+      K.box('#d4d6da', .3, 1.3, .55, mx + .28, top + 7.2, mz); K.box('#d4d6da', .55, 1.3, .3, mx, top + 5.6, mz + .28); K.box('#c8323a', .3, .3, .3, mx, top + 9.1, mz);
+    }
   }
   K.build(mesh);
   return mesh;

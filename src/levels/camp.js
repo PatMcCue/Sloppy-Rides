@@ -321,7 +321,7 @@ function boatRack(g, x, z, yaw) { // a wooden rack with two kayaks up top: knock
   for (const s of [-1, 1]) { grp.add(PO(new THREE.Mesh(new Box(.14, 2, .14), wood), -.9, 1, s * 1.4), PO(new THREE.Mesh(new Box(.14, 2, .14), wood), .9, 1, s * 1.4), PO(new THREE.Mesh(new Box(2, .12, .14), wood), 0, 1.1, s * 1.4), PO(new THREE.Mesh(new Box(2, .12, .14), wood), 0, 1.95, s * 1.4)); }
   for (const [y, c] of [[1.25, '#ffd21a'], [2.1, '#2fb0d0']]) for (const px of [-.45, .45]) { const hg = new Ball(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hg.scale(.33, .28, 1.8); const k = new THREE.Mesh(hg, toon(px < 0 ? c : '#ff5a1a')); k.rotation.x = Math.PI; k.position.set(px, y + .25, 0); grp.add(k); }
   shadow(grp);
-  return topple(g, grp, 1, 1, 1.5, { name: 'Kayak rack', points: 80, release: { mass: 120 }, onRelease() { sfx.impact('plastic', 1, grp.position); } });
+  return topple(g, grp, 1, 1, 1.5, { name: 'Kayak rack', points: 80, mat: 'wood', release: { mass: 120 }, onRelease() { sfx.impact('plastic', 1, grp.position); } });
 }
 function lifeguardChair(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; const wood = toon('#f4f0e6');
@@ -333,7 +333,7 @@ function lifeguardChair(g, x, z, yaw) {
   const brd = paint(256, 96, (c, w, h) => { c.fillStyle = '#e8251a'; c.fillRect(0, 0, w, h); words(c, 'LIFEGUARD', w / 2, h * .4, 34, '#fff'); words(c, 'ON DUTY (ON BREAK)', w / 2, h * .78, 16, '#fff', null, 'Rubik, Arial', 800); });
   grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.2, .45), toon('#fff', { map: brd, side: THREE.DoubleSide })), 0, 3.5, -.44));
   shadow(grp);
-  return topple(g, grp, .7, 1.6, .6, { name: 'Lifeguard chair', points: 120, release: { mass: 70 }, onRelease() { g.say('Lifeguard is OFF duty now.'); } });
+  return topple(g, grp, .7, 1.6, .6, { name: 'Lifeguard chair', points: 120, mat: 'wood', release: { mass: 70 }, onRelease() { g.say('Lifeguard is OFF duty now.'); } });
 }
 // the swim area: three lines of floats roped out from the beach, a raft to swim to, and a buddy board
 function swimArea(g) {

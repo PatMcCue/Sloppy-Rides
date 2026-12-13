@@ -814,7 +814,7 @@ function millStream(g) {
           const sec = new THREE.Group(), a = -L / 2 + L / 6 + k * L / 3; bg.add(sec);
           put(sec, bx(.12, .12, L / 3), M('rail', () => toon('#a8845a')), s * (B.w / 2 - .1), .95, a); for (let q = 0; q < 3; q++) put(sec, bx(.12, .95, .12), M('rail', () => toon('#a8845a')), s * (B.w / 2 - .1), .48, a - L / 6 + .3 + q * (L / 3 - .6) / 2, { shadow: false });
           (g.noBake || (g.noBake = [])).push(sec); bg.updateMatrixWorld(true); const wp = bg.localToWorld(V(s * (B.w / 2 - .1), 0, a));
-          crushable(g, wp.x, wp.z, 1.6, (t, sp, dir) => { if (!sec.visible) return; sec.visible = false; P.splinter(g, wp.clone().setY(Y0 + .8), 10, 'wood', .8, 1); sfx.woodBurst?.(wp, Math.min(1.2, sp / 12)); }, { y: Y0 });
+          crushable(g, wp.x, wp.z, 1.6, (t, sp, dir) => { if (!sec.visible) return; sec.visible = false; P.splinter(g, wp.clone().setY(Y0 + .8), 10, 'wood', .8, 1); sfx.woodBurst?.(wp, Math.min(1.2, sp / 12)); }, { y: Y0, mat: 'wood' });
         }
       } else {
         const ph = B.kind === 'plaza' ? .9 : .7, pm = B.kind === 'plaza' ? STONE() : CONC();
@@ -883,7 +883,7 @@ function bikeRack(g, x, z, yaw) { // a hoop rack with a few bikes locked to it: 
   crushable(g, x, z, 1.9, (t, sp, dir) => {
     for (const b of bikes) { if (!b.visible) continue; b.visible = false; const at = b.getWorldPosition(V(0, 0, 0)).add(V(0, .5, 0)); for (let i = 0; i < 5; i++) g.fx.emit('dust', at.clone(), { vel: V(dir.x * sp * .4 + rnd(-3, 3), rnd(3, 7), dir.z * sp * .4 + rnd(-3, 3)), size: .22, grow: 0, life: 1.4, tint: pick(['#1a1a1a', '#5a5e64', '#c4161c', '#2a6ab0']), grav: 9.8 }); g.fx.sparks(at, 4); }
     sfx.clank(V(x, Y0, z)); const f = g.fighters.find(ff => ff.truck === t); if (f?.human) g.addScore(25, 'Bike rack', V(x, Y0 + 1, z), f);
-  }, { y: Y0 });
+  }, { y: Y0, mat: 'metal' });
 }
 function adirondack(g, x, z, yaw, col) { // the Quad's chairs: light, they get punted
   const grp = new THREE.Group(); grp.position.set(x, Y0 + .45, z); grp.rotation.y = yaw; const m = M('adk' + col, () => toon(col));
