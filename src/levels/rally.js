@@ -95,7 +95,7 @@ function pine(g, x, z, s = 1, breakable = true) {
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
   for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(pineTier((2.2 - k * .55) * s, 2.6 * s), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
   trunk.castShadow = true;
-  if (!breakable) { g.add(grp); g.solid(null, [[.22 * s, 1.5 * s, .22 * s, V(0, 1.5 * s, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'tree' } }); return grp; } // deep-forest trunk: welded scenery, but solid
+  if (!breakable) { g.add(grp); g.solid(null, [[.22 * s, 1.5 * s, .22 * s, V(0, 1.5 * s, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } }); return grp; } // deep-forest trunk: welded scenery, but solid
   return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
 }
 function splitRail(g, x, z, yaw) {
@@ -240,7 +240,7 @@ export const rally = {
       // windmill (its blades turn in update)
       { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); g.add(wm); const st = toon('#8a8f96');
         for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new Cyl(.07, .07, 12.4), st); leg.position.set(a * .9, 6, b * .9); leg.rotation.set(-b * .08, 0, a * .08); wm.add(leg); }
-        g.solid(null, [[1, 6, 1, V(0, 6, 0)]], { pos: wm.position, quat: new THREE.Quaternion() });
+        g.solid(null, [[1, 6, 1, V(0, 6, 0)]], { pos: wm.position, quat: new THREE.Quaternion(), userData: { mat: 'metal' } });
         const head = new THREE.Group(); head.position.y = 12.4; head.userData.noBake = true; wm.add(head); const hub = new THREE.Mesh(new Cyl(.25, .25, .4).rotateX(Math.PI / 2), st); head.add(hub);
         const rotor = new THREE.Group(); rotor.userData.noBake = true; head.add(rotor); for (let k = 0; k < 16; k++) { const bl = new THREE.Mesh(new Box(.3, 2.2, .03), toon('#c8ccd2')); bl.userData.noBake = true; const a = k / 16 * Math.PI * 2; bl.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, .25); bl.rotation.z = -a; bl.rotation.y = .4; rotor.add(bl); }
         const tail = new THREE.Mesh(new Box(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; }

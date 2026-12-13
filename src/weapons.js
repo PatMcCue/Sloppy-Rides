@@ -5,6 +5,7 @@ import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, addOutline } from './kit.js';
 import { sfx } from './fx.js';
+import { SawVoice, audioReady } from './audio.js';
 import { colaJetMesh } from './water.js';
 import { noodleMat, splatMat } from './sauce.js';
 
@@ -79,6 +80,80 @@ export function warmupGroup() {
   return g;
 }
 
+const tip = (bc, f) => bc.clone().addScaledVector(f, .62);
+const WOOD = ['#d9b47c', '#c89a5e', '#e8cf9c', '#b8864c'], BARK = ['#5a3a22', '#4a2e1a', '#6e4a2c'], LEAF = ['#3f6e2e', '#4b7a34', '#5a8a3a', '#355f28', '#6a9a40'],
+  NEEDLE = ['#2a4a2a', '#2f5230', '#3a5e30', '#5a6e2a'], PLAST = ['#f2f2ee', '#c4161c', '#2a6ab0', '#e8b020', '#2a8a4a'], CLOTH = ['#e8e0cc', '#c4161c', '#2f6fb0', '#e8b020', '#7a8a3a'],
+  STONE = ['#8a8680', '#a29c92', '#6e6a64'], SHAV = ['#c8ccd0', '#9aa0a6', '#e0d0b0'], HAY = ['#d8c070', '#c8a850', '#e8d890'];
+const pick = a => a[Math.random() * a.length | 0];
+let slatMat = null, slatGeo = null;
+// what comes out of the cut, by material. Rates are per second at full bite, thinned when the particle budget is low.
+function sawSpray(g, B, dt, tv, L) {
+  const { at, mat, k, f, side } = B, fx = g.fx, q = ((fx.budget || 5200) < 2000 ? .5 : 1) * k * dt, up = V(0, 1, 0);
+  const n = r => { const x = r * q; return (x | 0) + (Math.random() < x % 1 ? 1 : 0); };
+  // the blade's front edge runs toward one side of the truck: most of what it cuts leaves that way, kicked up and back
+  // (a quarter of it comes off the other side of the blade, so it reads from the chase camera whichever way you turn)
+  const spray = (sp, spread = .4, lift = .5) => side.clone().multiplyScalar(Math.random() < .25 ? -.8 : 1).addScaledVector(f, -.55).addScaledVector(up, lift + .35).add(V(rnd(-spread, spread), rnd(-spread * .5, spread), rnd(-spread, spread))).normalize().multiplyScalar(sp).addScaledVector(tv, .8);
+  const T = (L.sawT || (L.sawT = {})), every = (key, gap) => { if ((T[key] || 0) > g.time) return false; T[key] = g.time + gap * rnd(.7, 1.3); return true; };
+  const chips = (cols, r, o = {}) => { for (let j = n(r); j--;) fx.chip(at, spray(rnd(o.lo ?? 4, o.hi ?? 9), o.spread ?? .45, o.lift ?? .6), pick(cols), o); };
+  const dust = (tint, r, size = .35) => { for (let j = n(r); j--;) fx.emit('dust', at.clone().add(V(rnd(-.15, .15), rnd(-.1, .15), rnd(-.15, .15))), { vel: spray(rnd(1.5, 3.5), .6, .4), size, grow: size * 3.5, life: rnd(.7, 1.3), tint, opacity: .5, grav: .3 }); };
+  const sparks = (r, hot = 1) => { // streaks, stretched along the way they fly
+    for (let j = n(r); j--;) {
+      const v = spray(rnd(9, 22) * hot, .4, .6), life = rnd(.3, .8) * hot, sz = rnd(.12, .2) * (.7 + hot * .3);
+      fx.emit('spark', at, { vel: v, size: sz, grow: sz * .45, life, streak: .06 * hot, opacity: 1 });
+    }
+  };
+  const slat = (len, col) => { // a real splinter, a physics stick that clatters away
+    if ((g.debris?.length || 0) > 120) return; slatGeo = slatGeo || new Box(.08, .035, 1); slatMat = slatMat || toon('#c89a5e');
+    const m = new THREE.Mesh(slatGeo, slatMat); m.scale.z = len; m.position.copy(at); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.castShadow = true;
+    const b = new CANNON.Body({ mass: 1.5, material: g.mats.debris }); b.addShape(new CANNON.Box(new CANNON.Vec3(.04, .02, len * .45)));
+    b.position.set(at.x, at.y, at.z); b.quaternion.set(m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w); const v = spray(rnd(5, 9), .5, .9);
+    b.velocity.set(v.x, v.y, v.z); b.angularVelocity.set(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)); b.userData = { ignoreDamage: true }; g.add(m); g.onDebris(m, b);
+  };
+  switch (mat) {
+    case 'metal': // a rooster tail of sparks, white-hot at the cut, shavings, a wisp of hot smoke, and it lights up what's around it
+      sparks(260); chips(SHAV, 16, { needle: true, size: .5, lo: 3, hi: 7, life: 2 });
+      if (Math.random() < .7) fx.emit('flash', at, { size: rnd(.7, 1.1), grow: .3, life: .06, opacity: .9 });
+      if (every('light', .09)) fx.light(at, 0xffa040, 12 * k, .16, 9);
+      if (Math.random() < q * 5) fx.emit('smoke', at, { vel: V(0, 1.2, 0), size: .3, grow: 1.4, life: 1.2, shade: .35, rise: 1 });
+      if (every('clang', .32)) sfx.metalHit(.32 + k * .2, at, { against: 'metal', glance: 1, heavy: .4, key: 'mh-saw' });
+      if (every('ping', .11)) sfx.hitMat('metal', at);
+      break;
+    case 'wood': // chips and sawdust out of the cut; every so often a whole splinter cracks off
+      chips(WOOD, 100, { lo: 3, hi: 8, size: 1.5 }); chips(WOOD, 24, { needle: true, size: 1.4 }); dust('#dcc394', 30, .4);
+      if (every('slat', .5)) slat(rnd(.4, .9)); if (every('crack', .28)) sfx.impact('wood', rnd(.5, .9), at);
+      break;
+    case 'tree': case 'pine': { // bark and blond chips from the trunk, and the crown shakes loose needles or leaves from overhead
+      chips(BARK, 45, { lo: 3, hi: 7, size: 1.5 }); chips(WOOD, 60, { lo: 3, hi: 8, size: 1.4 }); dust('#d4b888', 22, .4);
+      const crown = at.clone().add(V(0, rnd(2, 4.5), 0));
+      for (let j = n(mat === 'pine' ? 70 : 45); j--;) fx.chip(crown.clone().add(V(rnd(-1.6, 1.6), rnd(-.6, .6), rnd(-1.6, 1.6))), V(rnd(-1, 1), rnd(-1, .5), rnd(-1, 1)), pick(mat === 'pine' ? NEEDLE : LEAF), mat === 'pine' ? { needle: true, flutter: .7, size: 1.3, life: 6 } : { flutter: 1, size: 1.3, life: 6 });
+      if (every('slat', .7)) slat(rnd(.3, .6)); if (every('crack', .4)) sfx.impact('wood', rnd(.5, .8), at);
+      if (every('tree', .7)) sfx.treeHit(at, .45, .8); if (every('rustle', .45)) sfx.rustle(crown, .6);
+      break;
+    }
+    case 'leaves': // a hedge trimmer from hell: shredded leaves and twigs
+      chips(LEAF, 150, { flutter: 1, size: 1.4, lo: 3, hi: 8, life: 5 }); chips(['#5a3a22', '#6e4a2c'], 20, { needle: true, size: 1.2 }); dust('#5a7a3a', 12, .25);
+      if (every('rustle', .22)) sfx.rustle(at, .9);
+      break;
+    case 'stone': // concrete or rock: a grey cloud, grit, chips and a few short orange sparks
+      dust(pick(['#a8a29a', '#b4ac9e']), 40, .5); sparks(50, .6); chips(STONE, 26, { lo: 3, hi: 7, size: 1.2 });
+      for (let j = n(3); j--;) fx.chunk(at.clone(), spray(rnd(3, 7), .5, .7));
+      if (every('grit', .13)) sfx.hitMat('stone', at); if (every('crack', .5)) sfx.impact('stone', .5, at);
+      break;
+    case 'plastic': chips(PLAST, 60, { lo: 3, hi: 8, size: 1.3 }); dust('#e8e4dc', 10, .25); if (every('tock', .18)) sfx.hitMat('plastic', at); break;
+    case 'glass': for (let j = n(16); j--;) fx.chunk(at.clone(), spray(rnd(3, 7), .5, .7), true); sparks(20, .5); if (every('glass', .2)) sfx.hitMat('glass', at); break;
+    case 'hay': chips(HAY, 60, { needle: true, flutter: .6, size: 1.4, life: 5 }); dust('#d8c890', 20); if (every('rustle', .3)) sfx.rustle(at, .6); break;
+    case 'cloth': chips(CLOTH, 50, { flutter: 1, size: 1.5, life: 5 }); if (every('rustle', .35)) sfx.rustle(at, .4); break;
+    case 'snow': for (let j = n(30); j--;) fx.emit('mist', at, { vel: spray(rnd(2, 5), .6, .6), size: .4, grow: 1.4, life: 1, tint: '#ffffff', opacity: .7 }); chips(['#ffffff', '#eef6ff'], 30, { flutter: .5, size: .6 }); break;
+    case 'soft': { // a saguaro gives green pulp; a gull gives feathers
+      const gull = /gull/i.test(B.what?.name || '');
+      chips(gull ? ['#ffffff', '#e8e8e8', '#9aa0a6'] : ['#5a8a3a', '#7aa04a', '#c8d890'], 50, gull ? { flutter: 1, size: .8, life: 6 } : { size: .8 });
+      if (!gull) for (let j = n(20); j--;) fx.emit('water', at, { vel: spray(rnd(3, 6), .5, .6), size: .14, grow: .3, life: .6, tint: '#7aa04a' });
+      if (every('thunk', .3)) sfx.impact('soft', .5, at); break;
+    }
+    default: sparks(40); dust('#9a948a', 10);
+  }
+}
+
 export class Loadout {
   constructor(game, truck, ids, character) {
     Object.assign(this, { game, truck, character });
@@ -96,7 +171,7 @@ export class Loadout {
 
   update(dt, inp) {
     const t = this.truck; this.sigCd -= dt;
-    const keys = ['fire1', 'fire2'];
+    const keys = ['fire1', 'fire2']; this.sawBite = null;
     this.slots.forEach((s, i) => {
       s.cd -= dt; const held = inp[keys[i]] && !t.dead, tap = held && !this.prev[keys[i]];
       s.on = false;
@@ -111,6 +186,7 @@ export class Loadout {
     if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { this.character.sig.fn(this); this.sigCd = this.sigMax; }
     this.prev = { ...inp };
     // spinning saw blade animation
+    this.sawTick(dt);
     this.slots.forEach((s, i) => { const m = this.mounts[i]?.getObjectByName('spin'); if (m) m.rotation.y += dt * (s.on ? 40 : 0); if (s.w.id === 'freeze' && this.mounts[i] && !t.dead) this.vapor(i, dt, s.on); });
     this.tickRopes(dt); this.tickJets(dt);
   }
@@ -145,12 +221,56 @@ export class Loadout {
       }
       case 'soda': this.jets.push({ i, t: 0, hits: new Set() }); sfx.fizz(from); break;
       case 'saw': {
-        const tip = this.mountPos(i).add(f.clone().multiplyScalar(.6)); if (Math.random() < dt * 14) sfx.scrape(tip);
-        this.cone(tip, f, 2.6, .2, br => { br.hit(tip, f, 70 * dt, .25, 'crash', this.truck); br.push(tip, f, 30); s.ammo = Math.max(0, s.ammo - 14 * dt); if (Math.random() < .5) g.fx.sparks(tip, 3, f.clone().negate()); if (Math.random() < dt * 10) sfx.scrape(); });
+        const tip = this.mountPos(i).add(f.clone().multiplyScalar(.6)); let near = null;
+        this.cone(tip, f, 2.6, .2, br => { br.hit(tip, f, 70 * dt, .25, 'crash', this.truck); br.push(tip, f, 30); s.ammo = Math.max(0, s.ammo - 14 * dt); near = br; });
+        this.sawFind(i, f, near, s, dt);
         break;
       }
       case 'ram': { const b = this.truck.body; sfx.launch(from); sfx.flame(from); b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
     }
+  }
+  // ---- the Tortilla Saw: find what the teeth are in, then make it look and sound like it ----
+  // What the blade is touching: a truck or a prop (the hittables, by ray), else the welded scenery (walls, trunks,
+  // boulders, by physics ray), plus any bush, tent or washing line it is ploughing through. Sets this.sawBite.
+  sawFind(i, f, near, s, dt) {
+    const g = this.game, me = this.truck, m = this.mounts[i]; if (!m) return;
+    const bc = m.localToWorld(V(0, .05, .55)), side = V(0, 1, 0).cross(f), o = bc.clone().addScaledVector(f, -.5);
+    let at = null, mat = null, k = 0, what = null;
+    for (const off of [0, .42, -.42]) {
+      const hit = g.castRay(off ? o.clone().addScaledVector(side, off) : o, f, 2.2, me); if (!hit) continue;
+      const ud = hit.object.userData; what = ud.truck || ud.breakable; if (!what) continue;
+      at = hit.point.clone(); k = Math.max(.35, Math.min(1, 1.25 - Math.max(0, hit.distance - .5) / 1.7)); break;
+    }
+    if (!at && near) { const c = near.isTruck ? near.center() : (near._c || near.center()), d = c.clone().sub(tip(bc, f)); at = bc.clone().addScaledVector(f, .62).addScaledVector(d.setY(0).normalize(), .2); what = near; k = .5; }
+    if (what) mat = what.isTruck ? 'metal' : what.tree ? (/pine|christmas|spruce|fir\b/i.test(what.name) ? 'pine' : 'tree') : (what.mat || 'metal');
+    if (!at) { // the level itself: a brick wall, a pine trunk, a boulder
+      const r = this._sawRay || (this._sawRay = new CANNON.RaycastResult()), A = new CANNON.Vec3(o.x, o.y, o.z), B = new CANNON.Vec3(o.x + f.x * 2, o.y + f.y * 2, o.z + f.z * 2);
+      r.reset(); g.W.raycastClosest(A, B, { collisionFilterMask: 1, skipBackfaces: true }, r);
+      if (r.hasHit && r.body.mass === 0 && !r.body.userData?.breakable && !r.body.userData?.ramp) {
+        at = V(r.hitPointWorld.x, r.hitPointWorld.y, r.hitPointWorld.z); mat = r.body.userData?.mat || 'stone'; k = Math.max(.4, Math.min(1, 1.2 - r.distance / 2));
+        s.ammo = Math.max(0, s.ammo - 10 * dt); // concrete eats blades
+        if (mat !== 'stone' && mat !== 'metal') me.body.velocity.x *= 1 - dt * 2, me.body.velocity.z *= 1 - dt * 2; // the teeth bite and hold you
+      }
+    }
+    // brush, tents, laundry: the blade trims what it reaches (and the bush, tent or line reacts as if driven through)
+    for (const c of g.crushables || []) {
+      if (c.done || !c.mat) continue; const dx = c.x - bc.x, dz = c.z - bc.z, rr = c.r + .7;
+      if (dx * dx + dz * dz > rr * rr || bc.y < c.y - .3 || bc.y > c.y + (c.tall || 1.8)) continue;
+      if (!at) { at = V(bc.x + f.x * .6, Math.max(bc.y, c.y + .3), bc.z + f.z * .6); mat = c.mat; k = .8; }
+      c.sawT = c.sawT || 0; if (g.time > c.sawT && c.mat !== 'stone') { c.sawT = g.time + .45; c.fn(me, 6, f.clone()); }
+    }
+    if (at) this.sawBite = { at, mat, k, f, side, bc, what };
+  }
+  // the show: sparks, chips, dust and needles out of the cut, the grind voice, and the odd crack, clang or rustle on top
+  sawTick(dt) {
+    const g = this.game, me = this.truck, si = this.slots.findIndex(s => s.w.id === 'saw'); if (si < 0) return;
+    const s = this.slots[si], B = this.sawBite, m = this.mounts[si];
+    if (audioReady() && (!this.sawVoice || !this.sawVoice.alive)) { this.sawVoice = new SawVoice(); (g.extraEngines || (g.extraEngines = [])).push(this.sawVoice); }
+    const bc = m ? m.localToWorld(V(0, .05, .55)) : me.center();
+    this.sawVoice?.update(dt, B ? B.at : bc, s.on && !me.dead, B?.mat === 'pine' ? 'tree' : B?.mat, B ? B.k : 0);
+    if (!B || !s.on) { this.sawGrind = 0; return; }
+    this.sawGrind = (this.sawGrind || 0) + dt;
+    sawSpray(g, B, dt, me.body.velocity, this);
   }
   // Cold air pours off the freezer chest: a slow sheet of fog that spills over the rim and sinks, heavier while it fires
   vapor(i, dt, on) {

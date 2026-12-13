@@ -46,14 +46,20 @@ const TEX = {
 // All particles of one blend mode draw in ONE call: an instanced quad that faces the camera in the
 // vertex shader. No per-particle objects, no per-particle materials, nothing allocated per puff.
 const VS = `
-attribute vec3 iPos; attribute vec2 iSR; attribute vec4 iCol;
+attribute vec3 iPos; attribute vec2 iSR; attribute vec4 iCol; attribute vec3 iVel;
 varying vec2 vUv; varying vec4 vCol; varying float vDepth;
 void main(){
   vUv = uv; vCol = iCol;
   vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
-  float c = cos(iSR.y), s = sin(iSR.y);
-  vec2 p = position.xy * iSR.x;
-  mv.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  vec2 sv = (modelViewMatrix * vec4(iVel, 0.0)).xy; float L = length(sv);
+  if (L > 0.0005) { // a streak: the quad stretched along the way it's flying (sparks)
+    vec2 d = sv / L, n = vec2(d.y, -d.x); // (n, d) keeps the quad's winding, so it isn't culled as a back face
+    mv.xy += n * position.x * iSR.x + d * position.y * (iSR.x + L) - d * L * 0.5;
+  } else {
+    float c = cos(iSR.y), s = sin(iSR.y);
+    vec2 p = position.xy * iSR.x;
+    mv.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  }
   vDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
@@ -77,6 +83,7 @@ class Layer {
     this.pos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.sr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage);
     this.col = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.vel = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iVel', this.vel);
     g.setAttribute('iPos', this.pos); g.setAttribute('iSR', this.sr); g.setAttribute('iCol', this.col); g.instanceCount = 0;
     this.u = { map: { value: tex }, fogColor: { value: new THREE.Color() }, fogNear: { value: 1e5 }, fogFar: { value: 2e5 }, additive: { value: additive ? 1 : 0 } };
     const m = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -104,6 +111,15 @@ export class FX {
     this.rock = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: .9 }), 400);
     this.ice = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: .1, metalness: .3, transparent: true, opacity: .8 }), 300);
     for (const m of [this.rock, this.ice]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    // chips: whatever the saw (or anything else) carves off, each piece its own colour. Flakes are flat (wood chips,
+    // leaves, paint, plastic, feathers); needles are thin slivers (pine needles, twigs, straw, metal shavings).
+    // Light ones (leaves, needles, feathers) flutter down; chips fall like gravel. Both lie on the ground a while.
+    this.bits = [];
+    const fm = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide });
+    this.flakes = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .018, .1), fm, 520);
+    this.needles = new THREE.InstancedMesh(new THREE.BoxGeometry(.02, .02, .2), fm, 360);
+    for (const m of [this.flakes, this.needles]) { m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3).setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     // scorch marks: one instanced mesh, oldest recycled
     this.decalMax = 60; this.decalN = 0;
     this.decals = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TEX.scorch, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.decalMax);
@@ -118,14 +134,22 @@ export class FX {
     this.fireLights = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xff7a2a, 0, 16, 1.6); l.position.set(0, -50, 0); scene.add(l); return l; });
     this.fires = []; this.camPos = null;
   }
-  get n() { return this.parts.length + this.chunks.length; }
+  get n() { return this.parts.length + this.chunks.length + this.bits.length; }
+  // one carved-off piece. o: { needle, size, life, flutter (0 falls like a stone, 1 drifts like a leaf), metal }
+  chip(pos, vel, color, o = {}) {
+    const list = this.bits; if (list.length > 860) return;
+    const c = TINTS[color] || (TINTS[color] = new THREE.Color(color)), fl = o.flutter ?? 0;
+    list.push({ M: o.needle ? this.needles : this.flakes, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, age: 0, life: (o.life ?? 3.5) * (.8 + Math.random() * .4),
+      s: (o.size ?? 1) * (.6 + Math.random() * .8), r: c.r, g: c.g, b: c.b, fl, ph: Math.random() * 6, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6,
+      sx: (Math.random() - .5) * 30, sy: (Math.random() - .5) * 30, rest: false });
+  }
   // kind: fire | smoke | spark | flash | dust | steam | water | mist
   emit(kind, pos, o = {}) {
     const additive = kind === 'fire' || kind === 'spark' || kind === 'flash' || kind === 'ember' || kind === 'tongue', L = kind === 'tongue' ? this.flame : additive ? this.glow : this.puff;
     const n = this.parts.length, cap = this.budget || 5200; if (n > cap || (n > cap * .6 && kind === 'smoke' && Math.random() < (n / cap - .6) * 2.5)) return null; // thin the smoke before hitting the cap
     const k = KIND[kind] || KIND.smoke, v = o.vel;
     const p = { L, kind, x: pos.x, y: pos.y, z: pos.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, age: 0, life: o.life ?? 1, s0: o.size ?? 1, s1: o.grow ?? (o.size ?? 1),
-      rot: kind === 'tongue' ? (Math.random() - .5) * .5 : Math.random() * 6, spin: kind === 'tongue' ? (Math.random() - .5) * .8 : (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' || kind === 'mud' || kind === 'sauce' };
+      rot: kind === 'tongue' ? (Math.random() - .5) * .5 : Math.random() * 6, spin: kind === 'tongue' ? (Math.random() - .5) * .8 : (Math.random() - .5) * 1.5, k, op: o.opacity ?? k[8], grav: k[6], drag: k[7], soft: k[9], bounce: kind === 'spark', splash: kind === 'water' || kind === 'mud' || kind === 'sauce', st: o.streak || 0 };
     if (o.grav != null) p.grav = o.grav; // leaves, popcorn: things that fall rather than drift
     if (o.tint) { const c = TINTS[o.tint] || (TINTS[o.tint] = new THREE.Color(o.tint)); p.c = [c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r * .85, c.g * .85, c.b * .85]; }
     else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
@@ -179,7 +203,7 @@ export class FX {
     const d = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       d.set(Math.random() - .5, Math.random() * .8, Math.random() - .5).normalize(); if (dir) d.addScaledVector(dir, 1.2).normalize();
-      this.emit('spark', pos, { vel: d.multiplyScalar(5 + Math.random() * 8), size: .18, grow: .04, life: .25 + Math.random() * .45 });
+      this.emit('spark', pos, { vel: d.multiplyScalar(5 + Math.random() * 8), size: .1, grow: .05, life: .25 + Math.random() * .45, streak: .03 });
     }
   }
   updateFireLights() {
@@ -215,11 +239,12 @@ export class FX {
       const c = p.c, m = Math.min(1, t * 1.4), fadeIn = Math.min(1, p.age / .08);
       L.pos.array[j * 3] = p.x; L.pos.array[j * 3 + 1] = p.y; L.pos.array[j * 3 + 2] = p.z;
       L.sr.array[j * 2] = sz; L.sr.array[j * 2 + 1] = p.rot;
+      L.vel.array[j * 3] = p.vx * p.st; L.vel.array[j * 3 + 1] = p.vy * p.st; L.vel.array[j * 3 + 2] = p.vz * p.st;
       L.col.array[j * 4] = c[0] + (c[3] - c[0]) * m; L.col.array[j * 4 + 1] = c[1] + (c[4] - c[1]) * m; L.col.array[j * 4 + 2] = c[2] + (c[5] - c[2]) * m;
       L.col.array[j * 4 + 3] = p.op * fadeIn * (p.soft ? (1 - t) ** 1.3 : 1 - t);
     }
     parts.length = w;
-    for (const L of this.layers) { L.g.instanceCount = L.n; for (const a of [L.pos, L.sr, L.col]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
+    for (const L of this.layers) { L.g.instanceCount = L.n; for (const a of [L.pos, L.sr, L.col, L.vel]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
     // chunks
     const ch = this.chunks; let cw = 0, nr = 0, ni = 0;
     for (let i = 0; i < ch.length; i++) {
@@ -234,6 +259,24 @@ export class FX {
       _q4.setFromEuler(_e.set(p.rx, p.ry, 0)); _m4.compose(_p3.set(p.x, p.y, p.z), _q4, _s3.setScalar(p.s * fade)); p.M.setMatrixAt(idx, _m4);
     }
     ch.length = cw; this.rock.count = Math.min(nr, 400); this.ice.count = Math.min(ni, 300);
+    // chips: chips arc and bounce; leaves and needles hit terminal velocity fast and sway on the way down
+    const bt = this.bits; let bw = 0, nf = 0, nn = 0;
+    for (let i = 0; i < bt.length; i++) {
+      const p = bt[i]; p.age += dt; if (p.age >= p.life) continue; bt[bw++] = p;
+      if (!p.rest) {
+        const dr = Math.max(0, 1 - (.4 + p.fl * 4.5) * dt); p.vy -= (14 - p.fl * 6) * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
+        if (p.fl) { p.ph += dt * 5; p.vx += Math.cos(p.ph) * p.fl * 3 * dt; p.vz += Math.sin(p.ph * .8) * p.fl * 3 * dt; }
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.sx * dt * (1 - p.fl * .6); p.ry += p.sy * dt;
+        const gy = (HA ? HA(p.x, p.z) : fy) + .02;
+        if (p.y < gy) { p.y = gy; if (p.fl > .3 || Math.abs(p.vy) < 1.5) { p.rest = true; p.rx = Math.PI * (Math.random() < .5 ? 0 : 1) + (Math.random() - .5) * .3; p.rz = (Math.random() - .5) * .3; } else { p.vy *= -.3; p.vx *= .5; p.vz *= .5; } }
+      }
+      const M = p.M, idx = M === this.flakes ? nf++ : nn++; if (idx >= M.instanceMatrix.count) continue;
+      const fade = Math.min(1, (p.life - p.age) * 1.5);
+      _q4.setFromEuler(_e.set(p.rx, p.ry, p.rest ? p.rz : 0)); _m4.compose(_p3.set(p.x, p.y, p.z), _q4, _s3.setScalar(p.s * fade)); M.setMatrixAt(idx, _m4);
+      M.instanceColor.array[idx * 3] = p.r; M.instanceColor.array[idx * 3 + 1] = p.g; M.instanceColor.array[idx * 3 + 2] = p.b;
+    }
+    bt.length = bw; this.flakes.count = Math.min(nf, this.flakes.instanceMatrix.count); this.needles.count = Math.min(nn, this.needles.instanceMatrix.count);
+    for (const M of [this.flakes, this.needles]) if (M.count || M._was) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; M._was = M.count; }
     this.rock.instanceMatrix.needsUpdate = true; this.ice.instanceMatrix.needsUpdate = true;
     for (const r of this.rings) { if (!r.m.visible) continue; r.age += dt; const t = r.age / r.life; if (t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(1 + t * r.size); r.m.material.opacity = .7 * (1 - t); }
     for (const L of this.lights) { if (L.age >= L.life) continue; L.age += dt; L.l.intensity = L.age >= L.life ? 0 : L.i0 * Math.max(0, 1 - L.age / L.life) ** 2; }
