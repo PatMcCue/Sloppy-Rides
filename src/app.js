@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { PAINT_KUWA, PAINT_FINISH } from './paint.js';
 // one bad pixel (NaN/Inf) fed into the bloom blur smears across the whole screen and blacks it out: scrub them first
 const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
@@ -143,6 +144,12 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
 comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
+// art-style experiment: painterly passes at the very end of each chain, off unless ?paint (toggle with __fh.paint(on))
+const paintPasses = comps.map(c => { const k = new ShaderPass(PAINT_KUWA), f = new ShaderPass(PAINT_FINISH);
+  for (const p of [k, f]) { p.setSize = (w, h) => { p.uniforms.res.value.set(w, h); p.uniforms.rad.value = Math.max(2.5, h / 150) * (window.__paintRad || 1); }; c.addPass(p); }
+  return [k, f]; });
+const setPaint = on => paintPasses.forEach(ps => ps.forEach(p => { p.enabled = !!on; }));
+setPaint(/[?&]paint/.test(location.search));
 function wetGlass() {
   const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false };
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
@@ -1144,4 +1151,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { paint: setPaint, paintPasses, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
