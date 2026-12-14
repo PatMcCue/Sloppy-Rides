@@ -531,6 +531,12 @@ export const sfx = {
     if (has('splash')) { layer(o.node, o.t, 'splash', .7); }
     nz(sy, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(sy, o.t, 1.2, 26, 900, 5000, .12, 4);
   },
+  snowBurst(s = 1, at) { // a truck into a snowbank: a soft heavy whumpf, the squeaky crunch of packed snow, powder sifting down
+    if (!ok() || busy('snow', .09, 1)) return; const v = Math.min(1.3, s), o = out(at, { wet: .12, dur: 1.8, room: .15 }); if (!o) return;
+    osc(o.node, o.t, 'sine', 105, 36, .32, .5 * v); nz(o.node, o.t, .4, .5 * v, 480, 110, 'lowpass', .8, { att: .006 });
+    sprinkle(o.node, o.t + .01, .35, 16, 900, 3400, .15 * v, 5);
+    nz(o.node, o.t + .1, 1.4, .12 * v, 5200, 1600, 'bandpass', .7, { att: .08 });
+  },
   fizz(at) { // a giant soda bottle being shaken: sloshing, rattling, a pressure hiss climbing toward the pop
     if (!ok() || busy('fizz', .3, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .4, .16, 400, 1400, 'bandpass', 2, { att: .05 }); sprinkle(o.node, o.t, .38, 14, 2500, 8000, .07, 6); nz(o.node, o.t + .1, .32, .1, 3000, 9000, 'highpass', 1, { att: .2 });

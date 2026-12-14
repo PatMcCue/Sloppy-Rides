@@ -12,6 +12,7 @@ import { V, rnd, pick, words, grime, speckle, block, rampAt, bank as hump, decal
 import { building } from './buildings.js';
 import { waterMaterial } from '../waterkit.js';
 import { topple, picnicTable } from './school.js';
+import { snowBanks } from './snowbank.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
@@ -153,11 +154,12 @@ export const lake = {
     // bubbles: one instanced mesh for every bubble in the lake
     const BUB = 220, bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: .6, depthWrite: false }), BUB);
     bubbles.frustumCulled = false; bubbles.count = 0; g.add(bubbles); g.bubbles = { mesh: bubbles, list: [] };
-    // the shoreline: a low ring of plowed snowbank with gaps so you can get on and off
-    const bank = toon('#f4f8ff');
-    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (i % 5 === 0) continue; const x = LAKE.x + Math.cos(a) * (LAKE.rx + 3), z = LAKE.z + Math.sin(a) * (LAKE.rz + 3);
-      const m = PO(new THREE.Mesh(new Ball(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), bank), x, 0, z); m.scale.set(6.5, 1.2, 2.2); m.rotation.y = -a + Math.PI / 2; m.receiveShadow = true; g.add(m);
-      g.solid(null, [[5.5, .6, 1.6, V(0, .6, 0)]], { pos: m.position, quat: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a + Math.PI / 2) }); }
+    // the shoreline: a ring of plowed snowbank with gaps so you can get on and off. Powder, not walls (snowbank.js):
+    // crash into one and it bursts and keeps a truck-shaped dent, and you back straight out
+    const banks = [];
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (i % 5 === 0) continue;
+      banks.push({ x: LAKE.x + Math.cos(a) * (LAKE.rx + 3.4), z: LAKE.z + Math.sin(a) * (LAKE.rz + 3.4), yaw: -a + Math.PI / 2, L: 6.6, D: 2.5, H: rnd(1.6, 1.95) }); }
+    g.bankTick = snowBanks(g, banks);
 
     // ---------- on the ice: shacks in a loose village, the rink, the pressure ridge, snowmobiles ----------
     const spots = [[-50, -8], [-40, 14], [-58, 26], [-28, -22], [36, 30], [52, 8], [62, 30], [44, -20], [-12, 44], [16, 46], [-70, 0], [70, 14]];
@@ -282,6 +284,7 @@ export const lake = {
   },
   update(g, dt) {
     followLight(g);
+    g.bankTick?.(dt);
     // holes: skin over (the water goes grey, then the hole is gone); anything that drives into open water goes through
     for (let i = g.holes.length - 1; i >= 0; i--) {
       const h = g.holes[i]; h.t -= dt;
