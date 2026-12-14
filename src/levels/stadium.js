@@ -10,7 +10,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -469,25 +469,40 @@ export const stadium = {
     // the bus row: five buses side by side across the middle, a steel ramp each end. Come up short and you land on them.
     for (let k = 0; k < 5; k++) bus(g, -5.4 + k * 2.7, 0, k % 2 ? Math.PI : 0, k);
     rampAt(g, -12.4, 0, 0, Math.PI / 2, 10, 11, 2.5, steelR, { sides: toon('#4a4a50') }); rampAt(g, 12.4, 0, 0, -Math.PI / 2, 10, 11, 2.5, steelR, { sides: toon('#4a4a50') });
-    g.solid(null, [[7, .1, 5.2]], { pos: V(0, 2.42, 0), quat: new THREE.Quaternion() }); // a smooth top over the crushed roofs so landings aren't a cheese grater
-    // two dirt tabletops at the ends, jumped the long way
+    g.solid(null, [[7.4, .1, 5.5]], { pos: V(0, 2.42, 0), quat: new THREE.Quaternion() }); // a smooth top over the crushed roofs so landings aren't a cheese grater
+    // the buses are dug into a dirt berm down both sides, ramp toe to ramp toe (Pat 2026-12-14: kept getting stuck here).
+    // Before, a truck that came off a ramp edge or a bus roof high-centred on a 2.5 m plank edge or dropped into the slot
+    // between bus noses and ramp sides. Now every side of the jump is a slope you roll down. One convex solid per side.
+    for (const s of [-1, 1]) {
+      const v = [[-17.4, 0, s * 5.5], [17.4, 0, s * 5.5], [-7.4, 2.44, s * 5.5], [7.4, 2.44, s * 5.5], [-7.4, 0, s * 10.5], [7.4, 0, s * 10.5]];
+      const faces = [[0, 1, 5, 4], [0, 2, 3, 1], [2, 3, 5, 4], [0, 4, 2], [1, 3, 5]];
+      g.convex(v, faces.map(f => [...f]), V(0, 0, 0), new THREE.Quaternion());
+      const pos = []; faces.forEach((f, i) => { if (i < 2) return; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+      const berm = new THREE.Mesh(geo, toon('#5e4129', { side: THREE.DoubleSide })); berm.castShadow = berm.receiveShadow = true; g.add(berm);
+      for (let k = 0; k < 7; k++) { const tire = new THREE.Mesh(new THREE.TorusGeometry(.42, .17, 8, 16), toon('#1c1c1e')); tire.rotation.set(Math.PI / 2 + rnd(-.5, .5), 0, rnd(0, 3)); tire.position.set(-6 + k * 2 + rnd(-.4, .4), 2.1 - .12, s * (6.3 + rnd(0, .4))); tire.position.y = 2.44 - (Math.abs(tire.position.z) - 5.5) * .49 + .05; g.add(tire); } // old tyres half-buried along the crest
+    }
+    // two dirt tabletops at the ends, in line with the bus jump (Pat 2026-12-14: they used to sit side-on, so a bus jump
+    // landed you straight into a 2 m dirt wall). Now: a flat-out bus jump (30 m/s) touches down ~26 m out, gets 8 m of
+    // floor to settle, then a long gentle run-up, a short top, a back slope, and 17 m to turn before the end wall.
+    // Sloped ends all round, so cross traffic rolls over a shoulder instead of a wall.
     for (const sx of [-1, 1]) {
-      const x = sx * 46; block(g, 10, 2.2, 10, [dirtSide, dirtSide, dirtM, dirtSide, dirtSide, dirtSide], x, 0, 0, 0, { outline: .03 });
-      rampAt(g, x, 0, -10, 0, 10, 10, 2.2, dirtM, { sides: dirtSide }); rampAt(g, x, 0, 10, Math.PI, 10, 10, 2.2, dirtM, { sides: dirtSide });
-      for (const sz of [-1, 1]) { const fl2 = new THREE.Group(); fl2.position.set(x + 5, 2.2, sz * 5); fl2.add(PO(new THREE.Mesh(new Cyl(.04, .04, 2, 6), toon('#ddd')), 0, 1, 0)); const ft = paint(64, 48, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(i * 8, j * 8, 8, 8); } }); fl2.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(.8, .6), toon('#fff', { map: ft, side: THREE.DoubleSide })), .4, 1.7, 0)); g.add(fl2); }
+      const x = sx * 46; bank(g, x, 0, sx * Math.PI / 2, { w: 10, d: 4, h: 2, front: 10, back: 7, ends: 5, mat: dirtM, sideMat: dirtSide });
+      for (const sz of [-1, 1]) { const fl2 = new THREE.Group(); fl2.position.set(x + sx * 1.8, 2, sz * 4.7); fl2.add(PO(new THREE.Mesh(new Cyl(.04, .04, 2, 6), toon('#ddd')), 0, 1, 0)); const ft = paint(64, 48, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(i * 8, j * 8, 8, 8); } }); fl2.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(.8, .6), toon('#fff', { map: ft, side: THREE.DoubleSide })), .4, 1.7, 0)); g.add(fl2); }
     }
     // whoops: a set of dirt rollers down the south straight
-    for (let k = 0; k < 6; k++) { const x = -20 + k * 8; rampAt(g, x - 1.5, 0, 32, Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); rampAt(g, x + 1.5, 0, 32, -Math.PI / 2, 3, 12, .9, dirtM, { sides: dirtSide }); }
+    // (rounded humps with sloped ends: the old sharp 0.9 m peaks beached slow trucks, and the 2 m slots between them trapped anyone crossing)
+    for (let k = 0; k < 6; k++) bank(g, -20 + k * 8, 32, Math.PI / 2, { w: 12, d: 1, h: .7, front: 2.2, back: 2.2, ends: 2, mat: dirtM, sideMat: dirtSide });
     // the car crush: six junkers nose to tail across the north straight, a little dirt kicker each side
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8', '#7a4ab0'];
     for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols));
-    rampAt(g, -9.5, 0, -32, Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide }); rampAt(g, 9.5, 0, -32, -Math.PI / 2, 4, 10, 1.1, dirtM, { sides: dirtSide });
+    for (const sx of [-1, 1]) bank(g, sx * 8.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide });
 
     // ---------- barrels: pyramids by the bus ramps, a slalom on each straight ----------
     const pyramid = (x, z) => { let k = 0; for (const [n, y] of [[3, 0], [2, 1.2], [1, 2.4]]) for (let i = 0; i < n; i++) { const d = P.oilDrum(g, x + (i - (n - 1) / 2) * .9, z, { kind: ['fuel', 'oil', 'water'][k++ % 3] }); d.body.position.y += y; d.obj.position.y += y; } };
     pyramid(-24, -11); pyramid(24, 11); pyramid(-24, 11); pyramid(24, -11);
-    for (let k = 0; k < 5; k++) { P.oilDrum(g, 22 + k * 7, -38, { kind: k % 2 ? 'water' : 'fuel' }); P.oilDrum(g, -22 - k * 7, 38, { kind: k % 2 ? 'water' : 'oil' }); }
-    for (let k = 0; k < 4; k++) { P.tireStack(g, -63 + k * 1.3, -7, 3); P.tireStack(g, 63 - k * 1.3, 7, 3); }
+    for (let k = 0; k < 5; k++) { P.oilDrum(g, 22 + k * 7, -38, { kind: k % 2 ? 'water' : 'fuel' }); P.oilDrum(g, -26 - k * 7, 38, { kind: k % 2 ? 'water' : 'oil' }); }
+    for (let k = 0; k < 4; k++) { P.tireStack(g, -64.5 - k * 1.3, -7, 3); P.tireStack(g, 64.5 + k * 1.3, 7, 3); }
 
     // ---------- the pits: two real monster trucks on display, their tents and tools ----------
     monster(g, -61, 18, Math.PI * .62, 'dill'); pitTent(g, -62, 31, .3, '#3a8a2a', 'TEAM BIG DILL');
@@ -509,7 +524,7 @@ export const stadium = {
     for (const s of g.spawns) s.yaw = Math.atan2(-s.pos.x, -s.pos.z);
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 2.6, 0) }, { kind: 'oil', pos: V(-46, 2.2, 0) }, { kind: 'oil', pos: V(46, 2.2, 0) }, { kind: 'oil', pos: V(0, 0, 39) },
-      { kind: 'ammo', pos: V(-36, 0, 0) }, { kind: 'ammo', pos: V(36, 0, 0) }, { kind: 'ammo', pos: V(0, 0, -23) }, { kind: 'ammo', pos: V(-55, 0, -29) }, { kind: 'ammo', pos: V(55, 0, 29) }, { kind: 'ammo', pos: V(0, 0, 23) }];
+      { kind: 'ammo', pos: V(-23, 0, 0) }, { kind: 'ammo', pos: V(23, 0, 0) }, { kind: 'ammo', pos: V(0, 0, -23) }, { kind: 'ammo', pos: V(-55, 0, -29) }, { kind: 'ammo', pos: V(55, 0, 29) }, { kind: 'ammo', pos: V(0, 0, 23) }];
   },
 
   onWreck(g, truck, f, killer) {
