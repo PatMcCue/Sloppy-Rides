@@ -45,6 +45,7 @@ const WHP = 160; // wheel toughness
 // Boost: every truck carries a little nitrous. A full tank is about three seconds of shove; it starts refilling a
 // moment after you let go and takes about twelve seconds to fill from empty. Run it dry and it has to refill to a
 // quarter before it lights again, so it comes in bursts, not a constant hum. Java (the espresso pickup) tops it up.
+export const DRIVE = { highCut: .105, from: 10 }; // the top-end ease-off (see Truck.drive)
 export const NITRO = { drain: 33, refill: 8.5, delay: 1.1, relight: 25, minStart: 12, thrust: 13, topSpeed: 36 };
 
 export class Truck {
@@ -98,7 +99,11 @@ export class Truck {
     this.throttle = throttle; this.handbrake = !!brake;
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
     const v = this.vehicle, sp = this.speed();
-    const force = 3800 * this.engine * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
+    // Pat (2026-12-14): every truck ~5% slower at the top end. Trucks have no hard cap (the arenas run out first), so the
+    // pull eases off above ~10 m/s instead: the launch off the line is unchanged, and the speed you reach down any
+    // straight is ~5% lower for everyone, keeping each truck's engine rating and the nitrous shove on top.
+    const cruise = sp * throttle > 0 ? 1 - DRIVE.highCut * Math.max(0, Math.min(1, (Math.abs(sp) - DRIVE.from) / 4)) : 1;
+    const force = 3800 * this.engine * cruise * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
     const nLost = this.wheelLost.filter(Boolean).length, limp = nLost ? 1.15 : 1; // enough to keep moving, not enough to make up the drag
     if (!nLost) { for (const i of [2, 3]) v.applyEngineForce(-force, i); for (const i of [0, 1]) v.applyEngineForce(-force * .35, i); }
     else { // a wheel down: the drive goes to whichever wheels are still on the ground (the truck sits on three, often lifting a fourth)
