@@ -1,6 +1,7 @@
 // Controller-first input. Xbox/PlayStation pads via the browser Gamepad API (standard mapping), keyboard as backup.
 //   RT gas · LT brake/reverse · left stick steer · right stick camera · RB weapon 1 · LB weapon 2
 //   Y signature · A handbrake · X flip over · B (or click the left stick) boost · Start pause · D-pad/stick + A/B in menus
+//   D-pad up horn · D-pad right cab view / chase view
 import { sw2 } from './switch2.js';
 import { touch } from './touch.js';
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -35,9 +36,9 @@ function standardise(q) {
   const a = q.axes; o.axes[0] = a[0] || 0; o.axes[1] = -(a[1] || 0); o.axes[2] = a[2] || 0; o.axes[3] = -(a[3] || 0);
   return Object.assign(o, { id: q.id, index: q.index, mapping: 'standard', connected: q.connected, timestamp: q.timestamp, vibrationActuator: q.vibrationActuator || null, raw: true });
 }
-const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'] };
-const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'] };
-const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'], honk: ['Numpad0'] };
+const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'], view: ['KeyV'] };
+const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'], view: ['KeyV'] };
+const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'], honk: ['Numpad0'], view: ['Semicolon'] };
 function drive(p, kb) {
   const btn = i => !!p?.buttons[i]?.pressed, val = i => p?.buttons[i]?.value || 0;
   const k = a => !!kb && kb[a].some(c => keys[c]);
@@ -53,7 +54,8 @@ function drive(p, kb) {
     special: btn(N ? B.A : B.Y) || k('special'),
     flip: btn(N ? B.RB : B.X) || k('flip'),
     boost: btn(B.B) || btn(B.LS) || k('boost'),
-    honk: btn(B.RIGHT) || k('honk'),
+    honk: btn(B.UP) || k('honk'),
+    view: btn(B.RIGHT) || k('view'), // cab view / chase view
     report: btn(B.BACK) || k('report'), // held: show the damage report
   };
 }
