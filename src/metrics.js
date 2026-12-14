@@ -13,6 +13,8 @@ import { METRICS } from './metrics-config.js';
 const ID_KEY = 'sloppy.stats.id';
 const MAX_PER_SESSION = 250, MAX_QUEUE = 60, FLUSH_MS = 45000;
 const rand = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+// PostHog groups events into sessions only when $session_id is a UUIDv7 (time first, then random)
+const uuid7 = () => { const b = crypto.getRandomValues(new Uint8Array(16)); let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); } b[6] = 0x70 | (b[6] & 15); b[8] = 0x80 | (b[8] & 63); const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
 // where this copy is running, so test plays in the artifact or a downloaded file can be told from itch players
@@ -21,6 +23,7 @@ function buildKind() {
   if (location.protocol === 'file:') return 'file';
   if (/itch\.zone$|itch\.io$|hwcdn\.net$/.test(h)) return 'itch';
   if (/claude|anthropic/.test(h)) return 'artifact';
+  if (/crazygames|1001juegos/.test(h) || /crazygames/.test(document.referrer)) return 'crazygames';
   if (h === 'localhost' || /^(127\.|192\.168\.|10\.)/.test(h) || h === '') return 'dev';
   return 'web';
 }
@@ -37,7 +40,7 @@ const blocked = !METRICS.key || (METRICS.skip?.dev && kind === 'dev' && !/[?&]st
 const privacySignal = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
 
 let enabled = false, id = null, sent = 0, queue = [], timer = 0, base = null;
-const session = { id: rand(), t0: performance.now(), screen: 'title', seen: new Set(), matches: 0, finished: 0, wins: 0 };
+const session = { id: uuid7(), t0: performance.now(), screen: 'title', seen: new Set(), matches: 0, finished: 0, wins: 0 };
 
 /** Default for the Share stats setting: on, unless the browser asks not to be tracked. */
 export const statsDefault = () => !privacySignal;
