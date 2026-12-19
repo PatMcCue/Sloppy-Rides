@@ -109,7 +109,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   don't count, so test it at a small viewport. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
-  (700-2,200 a frame; each truck ~90 because its ~30 detachable parts are separate roots). match_end carries
+  (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour
+  per instance; hosts move to `BATCH_LAYER` 29, Raycaster patched to see it). Pieces leave when their material, glow,
+  mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
+  `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or

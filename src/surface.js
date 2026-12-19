@@ -25,7 +25,7 @@ export function wear(mat) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWearP = transformed; vWearN = objectNormal; vWearY = (modelMatrix * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(modelMatrix) * objectNormal).y);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vWearY = (wearM * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU;
       float wearTri(vec3 p, vec3 w) { return texture2D(wearMap, p.yz).r * w.x + texture2D(wearMap, p.xz).r * w.y + texture2D(wearMap, p.xy).r * w.z; }`)

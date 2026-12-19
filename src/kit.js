@@ -39,7 +39,12 @@ export const outlinePx = { value: .0016 };
 outlineMat.onBeforeCompile = sh => {
   sh.uniforms.outlinePx = outlinePx;
   sh.vertexShader = 'attribute vec3 outlineNormal;\nuniform float outlinePx;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    float olDist = max(0.0, -(modelViewMatrix * vec4(transformed, 1.0)).z), olScale = max(1e-4, length(modelViewMatrix[0].xyz));
+    #ifdef USE_BATCHING
+      mat4 olMV = modelViewMatrix * batchingMatrix; // a batched truck piece (truckbatch.js): its own matrix is per instance
+    #else
+      mat4 olMV = modelViewMatrix;
+    #endif
+    float olDist = max(0.0, -(olMV * vec4(transformed, 1.0)).z), olScale = max(1e-4, length(olMV[0].xyz));
     transformed += outlineNormal * max(OUTLINE, olDist * outlinePx / olScale);`);
 };
 const outlineMats = {};

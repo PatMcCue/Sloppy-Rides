@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { Box, Cyl } from './shape.js';
 import { toon } from './kit.js';
+import { BATCH_LAYER } from './truckbatch.js';
 
 export const CAB = 20;
 const SWEEP = 2.35; // how far the wipers swing, radians
@@ -213,7 +214,7 @@ function build(t, k, char) {
   const targets = [[0, 0], [-.42, -.4], [.42, -.4], [-.42, .4], [.42, .4], [0, -.45]].map(([u, v]) => V(u * G.w, v * G.h, 0).applyAxisAngle(V(1, 0, 0), G.tilt).add(G.c));
   const lamps = new Set();
   root.traverse(o => {
-    if (!o.isMesh || o.layers.mask !== 1) return;
+    if (!o.isMesh || (o.layers.mask !== 1 && o.layers.mask !== 1 << BATCH_LAYER)) return; // drawn by itself or by the truck batch (truckbatch.js lets go of a piece whose layers change)
     const m = o.material, glow = m?.isMeshBasicMaterial && m.color.r + m.color.g + m.color.b > 1.5;
     let hide = G.panes.some(p => { let q = o; while (q) { if (q === p.root) return true; q = q.parent; } return false; });
     if (!hide) {
@@ -225,7 +226,7 @@ function build(t, k, char) {
     }
     if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); if (glow && o.parent !== root) lamps.add(o.parent); }
   });
-  for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && o.layers.mask === 1) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); } }); // and the housing it sits in
+  for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && (o.layers.mask === 1 || o.layers.mask === 1 << BATCH_LAYER)) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); } }); // and the housing it sits in
   return { t, k, G, eye, grp, glass, wipers, wheel, needle, dice, drawGauge, warn: false, hidden, q: root.quaternion.clone(), swing: 0, swingV: 0, lastV: null, wipeT: -1 };
 }
 
