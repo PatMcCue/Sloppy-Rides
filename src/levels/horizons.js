@@ -342,6 +342,8 @@ function campus(g) {
   B.roads(segs, { w: 9, lift: .12, clip: false });
   const near = (x, z) => !busy(x, z) && Math.max(Math.abs(x), Math.abs(z)) < 620;
   T.lots(segs, { style: 'western', mix: { house: 6, block: 2, apartments: 1.5 }, test: near, p: .85, w: 9, trees: true, treeK: .6, lights: lamps, max: 700 });
+  T.scatter(260, { rect: [-840, -600, 600, 600], test: (x, z) => near(x, z) && !T.onRoad(x, z, 12), style: 'western', mix: { house: 6, apartments: 1 }, yaw: () => Math.round(B.rnd() * 4) * Math.PI / 2 }); // back lots and alleys
+  for (const [x, z] of B.spots(500, { rect: [-840, -600, 600, 600], clear: -1, test: (x, z) => near(x, z) && T.free(x, z, 4) })) T.trees.push([x, z, B.rnd() * TAU, .8 + B.rnd() * .5]);
   const far = (x, z) => !busy(x, z) && Math.max(Math.abs(x), Math.abs(z)) > 600 && Math.hypot(x, z) < 1150;
   const seeds = []; for (const p of segs) { const [[ax, az], [bx, bz]] = p; if (Math.max(Math.abs(bx), Math.abs(bz)) >= 590) seeds.push([bx, bz, Math.atan2(bz, bx) + (B.rnd() - .5)]); }
   const streets = T.streets({ seeds, test: far, n: 110, len: [100, 300], gap: 44, branch: .16, fill: 20, rect: [-1150, -1150, 1150, 1150] });
