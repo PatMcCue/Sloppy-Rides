@@ -59,6 +59,8 @@ export function setStatsEnabled(on) {
 
 /** Things that ride along on every event. Called with a function so it reads current values. */
 export function setBase(fn) { base = fn; }
+let perfSource = null; // the app's frame-cost averages and quality ladder state, added to match_end
+export function setPerfSource(fn) { perfSource = fn; }
 
 /** Queue one event. Never throws. */
 export function track(event, props) {
@@ -121,7 +123,7 @@ export function matchEnd(outcome, extra) {
   if (outcome === 'win' || outcome === 'loss') session.finished++;
   if (outcome === 'win') session.wins++;
   track('match_end', {
-    ...m.props, ...extra, outcome,
+    ...m.props, ...extra, ...(perfSource ? (() => { try { return perfSource(); } catch (e) { return {}; } })() : {}), outcome,
     secs: Math.round((performance.now() - m.t0) / 1000),
     fps: perf.t > 0 ? Math.round(perf.n / perf.t) : null,
     slow_pct: perf.n ? Math.round(perf.slow / perf.n * 1000) / 10 : null, // share of frames slower than 30 fps
