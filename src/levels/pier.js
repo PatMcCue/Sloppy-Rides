@@ -15,6 +15,7 @@ import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
 import { backdrop, gridPlane, fbm } from './backdrop.js';
+import { townKit } from './townkit.js';
 
 const PO = (m, o) => { m.position.copy(o.position); return m; }; // place a mesh: PO(mesh, { position })
 const SHORE = 30, WATER_Y = -1.6, SEABED = -14;
@@ -98,70 +99,133 @@ function bumperCar(g, x, z, yaw, col) {
   return new Breakable(g, { obj: grp, body: b, deform: [shell], hp: 1e9, name: 'Bumper car', points: 30, size: 1.1, dentScale: 1.2 });
 }
 
-// ---------- past the fence: the rest of the coast ----------
-// The boardwalk is one stretch of a long sandy bay. Past the seawall the beach carries on, palms along the
-// promenade, hotels and beach houses behind, the town climbing the hills; the bay swings out to sea on both sides
-// into rocky headlands, the lighthouse on the west one. Sailboats, a container ship, two islands, all in the sunset.
-const coastZ = x => SHORE + 14 + Math.max(0, Math.abs(x) - 160) ** 2 / 330; // where the beach meets the water
+// ---------- past the fence: the rest of the bay ----------
+// Laid out like Monterey: the boardwalk sits where the harbour meets the beach. West of it the seawall carries on past
+// a waterfront of parking lots and tile-roofed hotels to the marina (rows of slips full of boats, a rock breakwater,
+// a wharf of fish shops on piles) and the wooded point with the lighthouse. East of it a long sandy beach sweeps out
+// in a crescent to the haze, dunes and palms behind it. The town climbs the hills on streets that wind with the slope.
+const BEACH0 = 160;
+const beachZ = x => SHORE + 14 + Math.max(0, x - BEACH0) ** 2 / 700;   // the crescent's waterline, east
+const pointZ = x => SHORE + Math.max(0, -420 - x) ** 2 / 200;           // the point's waterline, west
+const across = (z, cz, sl) => (z - cz) / Math.sqrt(1 + sl * sl);       // signed metres seaward of a waterline
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const beachS = (x, z) => across(z, beachZ(x), 2 * Math.max(0, x - BEACH0) / 700);
+const pointS = (x, z) => across(z, pointZ(x), 2 * Math.max(0, -420 - x) / 200);
 function coastY(x, z) {
-  const ax = Math.abs(x);
-  if (ax < 134 && z < SHORE && z > SHORE - 2) return 0;
-  const cz = coastZ(x), wall = Math.max(SEABED, -4.5 - (z - SHORE) * .2); // deep water off the seawall...
-  let sea = z < cz - 16 ? 0 : z < cz + 10 ? -(z - (cz - 16)) / 26 * 3.4 : Math.max(SEABED, -3.4 - (z - cz - 10) * .22); // ...a sandy beach past it
-  if (z > SHORE) sea = wall + (sea - wall) * smooth(128, 230, ax);
-  const hills = smooth(-140, -460, z) * (26 + 30 * fbm(x / 170, z / 170, 3, 4));                          // town climbing the hills
-  const head = smooth(270, 430, ax) * (22 + 16 * fbm(x / 70, z / 70, 3, 9)) * smooth(cz + 3, cz - 16, z);  // headland cliffs
-  return sea + hills + head;
+  if (Math.abs(x) < 134 && z < SHORE && z > SHORE - 2) return 0;
+  const bK = smooth(128, 230, x), rK = smooth(-400, -470, x), s = beachS(x, z), s2 = pointS(x, z);
+  const wall = z < SHORE ? 0 : Math.max(SEABED, -4.5 - (z - SHORE) * .12);                                       // seawall and harbour
+  let beach = s < -70 ? .4 : s < -8 ? .4 - (s + 70) / 62 * 1.6 : s < 0 ? -1.2 - (s + 8) / 8 * .4 : s < 70 ? -1.6 - s / 70 * 3.4 : Math.max(SEABED, -5 - (s - 70) * .12);
+  beach += smooth(-130, -95, s) * smooth(-40, -70, s) * 2.6 * fbm(x / 22, z / 22, 2, 6);                             // dunes
+  const rock = s2 < 0 ? Math.min(9, 2 - s2 * .35) + 3 * fbm(x / 30, z / 30, 2, 8) * smooth(0, -10, s2) : Math.max(SEABED, -2 - s2 * .25);
+  const sea = wall * (1 - bK - rK) + beach * bK + rock * rK;
+  const hills = smooth(-140, -460, z) * (26 + 30 * fbm(x / 170, z / 170, 3, 4)) + smooth(-420, -760, z) * 70 * fbm(x / 260, z / 260, 3, 5); // the town's hills
+  const point = rK * smooth(-10, -90, s2) * (8 + 16 * fbm(x / 90, z / 90, 3, 9));                                    // the wooded point
+  return sea + hills + point;
 }
-function pierBackdrop(g, landPlane) {
-  const B = backdrop(g, { seed: 31 });
+function boatGeo(L, B, c) { // a pointed hull, deck up
+  const s = new THREE.Shape(); s.moveTo(-L / 2, -B / 2); s.lineTo(L * .2, -B / 2); s.quadraticCurveTo(L * .45, -B * .4, L / 2, 0); s.quadraticCurveTo(L * .45, B * .4, L * .2, B / 2); s.lineTo(-L / 2, B / 2); s.lineTo(-L / 2, -B / 2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 1.1, bevelEnabled: false, curveSegments: 3 }); g.rotateX(-Math.PI / 2); return g;
+}
+function pierBackdrop(g) {
+  const B = backdrop(g, { seed: 31 }), T = townKit(B), WY = WATER_Y;
+  const C = c => new THREE.Color(c);
   const tint = (x, z) => {
-    const y = coastY(x, z), cz = coastZ(x), n = fbm(x / 90, z / 90, 3, 2), ax = Math.abs(x);
-    if (y < -.6) return new THREE.Color('#c8b488').lerp(new THREE.Color('#3a5a58'), Math.min(1, -y / 10));            // sand going down into the deep
-    if (z > cz - 22 && !(ax < 134 && z < SHORE)) return new THREE.Color(y < -.2 ? '#c8b080' : '#f0dcaa');                 // the beach
-    if (y > 12 && smooth(270, 430, ax) > .5) return new THREE.Color('#a08a72').lerp(new THREE.Color('#c8b088'), n);      // headland rock and dry grass
-    if (y > 6) return new THREE.Color('#b8a060').lerp(new THREE.Color('#6a8048'), n * 1.3);                               // golden hills, green in the gullies
-    return new THREE.Color('#8a8a7a').lerp(new THREE.Color('#6a8a58'), n);                                                // town: lawns and pavement
+    const y = coastY(x, z), n = fbm(x / 90, z / 90, 3, 2), bK = smooth(128, 230, x), rK = smooth(-400, -470, x), s = beachS(x, z), s2 = pointS(x, z);
+    if (y < WY + .1) return C('#d8c49a').lerp(C('#3a5a58'), Math.min(1, (WY + .1 - y) / 8));                                 // sand going down into the deep
+    if (bK > .5 && s > -72) return C(y < -1.2 ? '#c8b080' : '#f0dcae').multiplyScalar(.95 + .1 * n);                         // the beach
+    if (bK > .5 && s > -135) return C('#d8c8a0').lerp(C('#9a9a60'), n * 1.2);                                                // dunes, ice plant and grass
+    if (rK > .5 && s2 > -14) return C('#8a7c6c').lerp(C('#a89a84'), n);                                                     // the point's rocks
+    if (y > 10) return C('#b4a062').lerp(C('#56743c'), smooth(.35, .65, n) * .9 + smooth(20, 70, y) * .3);                // golden grass, dark oaks in the gullies
+    const m = fbm(x / 35, z / 35, 2, 14);                                                                                     // the town: lawns, dry lots, gardens, pavement
+    return C('#7c8a64').lerp(C('#5c7a48'), n).lerp(C('#a89c78'), smooth(.55, .75, m) * .7).lerp(C('#8a8a84'), smooth(.4, .2, m) * .5);
   };
-  B.land({ hole: [-120, -100, 120, SHORE], plane: null, R: 2000, base: coastY, tint, y: -.04 });
-  // the coast road behind the arena and along the bay, with cars on it
-  const roadZ = x => Math.abs(x) < 160 ? -113 : Math.min(-113 + (Math.abs(x) - 160) * .25, coastZ(x) - 60);
-  const road = []; for (let x = -900; x <= 900; x += 60) road.push([x, roadZ(x)]);
-  B.traffic(road, { n: 14, speed: 20 });
-  const streets = [road]; for (let x = -720; x <= 720; x += 120) if (Math.abs(x) > 130) streets.push([[x, roadZ(x)], [x, -560]]);
-  for (let z = -200; z >= -560; z -= 100) streets.push([[-760, z], [760, z]]);
-  B.roads(streets, { w: 9 });
-  // the beachfront: palms on the promenade, hotels and beach houses, jetty rocks where the seawall ends
-  const prom = []; for (let x = 150; x < 520; x += 22) for (const s of [-1, 1]) prom.push([s * (x + B.rnd() * 6), coastZ(x) - 19, B.rnd() * 6, .9 + B.rnd() * .3]);
+  B.land({ hole: [-120, -100, 120, SHORE], plane: null, R: 2000, base: coastY, tint, y: -.04, cell: 10, grow: 1.05 });
+
+  // ---- roads: the coast road behind the arena, along the waterfront and round the bay ----
+  const coast = [[-760, 300], [-660, 150], [-580, 40], [-500, -30], [-400, -70], [-290, -95], [-170, -113], [170, -113], [290, -100]];
+  for (let x = 380; x <= 1150; x += 55) coast.push([x, beachZ(x) - 150]);
+  const front = [[-470, 2], [-300, 4], [-140, 6]];                    // the waterfront street by the marina lots
+  const main = [[-262, 4], [-268, -50], [-280, -113], [-300, -190], [-330, -260]], main2 = [[-400, 0], [-420, -60], [-440, -100]];
+  const beachRd = []; for (let x = 140; x <= 1100; x += 40) beachRd.push([x, beachZ(x) - 112]);
+  for (const p of [coast, front, main, main2, beachRd]) { T.roads.push(p); T.mark(p, 10); }
+  B.roads([coast, main, main2], { w: 10 }); B.roads([front, beachRd], { w: 8, color: '#55525a' });
+  B.traffic(coast, { n: 18, speed: 18 }); B.traffic(beachRd, { n: 6, speed: 14 });
+
+  // ---- the waterfront: marina parking, hotels and shops between the harbour and the coast road ----
+  T.lot(-330, 17, 150, 22, 0, { fill: .8 }); T.lot(-200, 17, 70, 22, 0, { fill: .6 }); T.lot(-215, -60, 60, 50, 0, { fill: .75 });
+  T.one('garage', -330, -55, 0, { style: 'coastal' });
+  T.lots([front, main, main2], { style: 'coastal', mix: { block: 5, hotel: 1.2, apartments: 1 }, setback: [1, 4], gap: [1, 4], w: 10, p: .95, trees: true, treeK: .35, test: (x, z) => coastY(x, z) > -.3 && z < 4 && !(x > -140 && z > -125) });
+  // the big tile-roofed hotels on the beach east of the boardwalk, facing the water
+  T.one('hotel', 205, -50, 0, { style: 'coastal', scale: 1.1 }); T.one('hotel', 300, -30, -.12, { style: 'coastal' }); T.one('villa', 160, -6, 0, { style: 'coastal', scale: 1.2 });
+  T.lot(250, -85, 80, 24, 0, { fill: .6 });
+
+  // ---- the town: streets grown up the hills from the coast road, lined with houses, villas and apartments ----
+  const inTown = (x, z) => { const y = coastY(x, z); return y > -.2 && y < 75 && z > -760 && Math.abs(x) < 1150 && !(x > -140 && x < 140 && z > -125) && (x < 128 || beachS(x, z) < -150) && (x > -420 || pointS(x, z) < -40); };
+  const seeds = [];
+  for (let i = 0; i < coast.length - 1; i++) { const [ax, az] = coast[i], [bx, bz] = coast[i + 1], h = Math.atan2(bz - az, bx - ax); for (const f of [.3, .8]) { const x = ax + (bx - ax) * f, z = az + (bz - az) * f; if (B.rnd() < .8) seeds.push([x, z, h + (x < -500 ? Math.PI / 2 : -Math.PI / 2) + (B.rnd() - .5) * .5]); } }
+  for (const p of [main, main2]) { const [x, z] = p[p.length - 1]; seeds.push([x, z, -Math.PI / 2]); }
+  const streets = T.streets({ seeds, test: inTown, n: 150, step: 14, len: [120, 380], gap: 46, branch: .14, fill: 60, rect: [-900, -720, 1100, 400] });
+  B.roads(streets, { w: 8 });
+  T.lots([coast], { style: 'coastal', mix: { block: 3, hotel: .6, apartments: 1.5, villa: 1 }, setback: [2, 6], w: 10, p: .85, trees: true, treeK: .6, test: (x, z) => coastY(x, z) > -.2 && !(x > -140 && x < 140 && z > -125) && (x < 128 || beachS(x, z) < -150) && (x > -420 || pointS(x, z) < -30) });
+  const lamps = [];
+  T.lots(streets, { style: 'coastal', mix: { house: 6, villa: 3, apartments: .6, block: .3 }, test: (x, z) => inTown(x, z) && coastY(x, z) < 60, p: .86, trees: true, treeK: .6, lights: lamps, max: 700 });
+  // beach houses and a few motels along the crescent road
+  T.lots([beachRd], { style: 'coastal', mix: { house: 3, villa: 1, apartments: 1 }, test: (x, z) => beachS(x, z) < -130 && coastY(x, z) > -.2 && !(x < 140 && z > -125), sides: [-1], p: .7, trees: true, treeK: .4, lights: lamps });
+  B.lights(lamps, { color: '#ffd8a0', size: 3 });
+
+  // ---- trees: oaks and cypress in the town, pines on the ridges, cypress and pines on the point, palms on the front ----
+  B.place('pine', B.spots(380, { rIn: 200, rOut: 900, clear: 30, test: (x, z) => { const y = coastY(x, z); return y > 30 && T.free(x, z, 4) && fbm(x / 80, z / 80, 2, 3) > .42; } }), { variants: 3 });
+  B.place('oak', B.spots(180, { rIn: 160, rOut: 800, clear: 30, test: (x, z) => { const y = coastY(x, z); return y > 8 && y < 50 && T.free(x, z, 4); } }), { variants: 3 });
+  B.place('tree', B.spots(220, { rIn: 140, rOut: 750, clear: 24, test: (x, z) => inTown(x, z) && T.free(x, z, 5) && fbm(x / 60, z / 60, 2, 12) > .45 }), { variants: 4 });
+  B.place('cypress', B.spots(130, { rect: [-900, -200, -400, 450], clear: -1, test: (x, z) => { const s2 = pointS(x, z); return s2 < -6 && s2 > -160 && T.free(x, z, 4); }, scale: [1, 1.6] }), { variants: 4 });
+  const prom = []; for (let x = 170; x < 900; x += 26) { const z = beachZ(x) - 128 + B.rnd() * 4; prom.push([x + B.rnd() * 6, z, B.rnd() * 6, .9 + B.rnd() * .3]); }
+  for (let x = -460; x < -140; x += 24) prom.push([x + B.rnd() * 4, -6 + B.rnd() * 2, B.rnd() * 6, .9 + B.rnd() * .3]);
   B.place('palm', prom, { variants: 4 });
+  B.place('scrub', B.spots(220, { rect: [150, -40, 1100, 900], clear: -1, test: (x, z) => { const s = beachS(x, z); return s < -76 && s > -135; } }), { variants: 3 });
+
+  // ---- the harbour: seawall rocks, a breakwater, the marina's slips, the wharf, boats on moorings ----
+  const S = T.S; S.at(0, 0, 0, 0);
   for (const s of [-1, 1]) B.place('rock', B.row(s * 136, SHORE - 2, s * 138, SHORE + 34, 9, { jitter: 3, scale: [.5, .9] }), { variants: 2, sink: .8 });
-  const hotels = []; for (let x = 165; x < 340; x += 34) for (const s of [-1, 1]) hotels.push([s * x, coastZ(x) - 44 - B.rnd() * 10, 0, .7 + B.rnd() * .25]);
-  B.place('tower', hotels, { variants: 4 });
-  const grid = (x, z) => [Math.round(x / 26) * 26 + (B.rnd() - .5) * 4, Math.round(z / 22) * 22 + (B.rnd() - .5) * 3];
-  // the town: blocks of houses on a street grid, thick by the water and thinning out up the hills
-  const houses = [];
-  for (let x = -700; x <= 700; x += 24) for (let z = -520; z <= 300; z += 20) {
-    if (Math.abs(x % 120) < 12 || Math.abs(z % 100) < 10) continue; // the streets
-    const y = coastY(x, z); if (y < -.2 || y > 46 || z > coastZ(x) - 58 || (z > -130 && Math.abs(x) < 140) || (z > -130 && z < -96)) continue;
-    if (B.rnd() > .78 - Math.max(0, y) / 70 - Math.max(0, -z - 200) / 900) continue;
-    houses.push([x + (B.rnd() - .5) * 4, z + (B.rnd() - .5) * 3, (z % 40 < 0 ? 0 : Math.PI) + (B.rnd() - .5) * .1, .85 + B.rnd() * .25]);
+  const bw = [[-478, 40], [-420, 96], [-350, 136], [-270, 156], [-215, 160]], rockC = '#7a7470';
+  for (let i = 0; i < bw.length - 1; i++) { const [ax, az] = bw[i], [bx, bz] = bw[i + 1], l = Math.hypot(bx - ax, bz - az); S.box((ax + bx) / 2, -7, (az + bz) / 2, l + 6, 7 + WY + 2.2, 9, rockC, '#8a847e', Math.atan2(-(bz - az), bx - ax)); }
+  const brk = []; for (let i = 0; i < bw.length - 1; i++) { const [ax, az] = bw[i], [bx, bz] = bw[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 5); for (let k = 0; k < n; k++) for (const o of [-3.6, 0, 3.6]) { const u = k / n, l = Math.hypot(bx - ax, bz - az); brk.push([ax + (bx - ax) * u - (bz - az) / l * o + (B.rnd() - .5) * 2, az + (bz - az) * u + (bx - ax) / l * o + (B.rnd() - .5) * 2, B.rnd() * 6, .5 + B.rnd() * .45 - Math.abs(o) * .06, WY + 1]); } }
+  B.place('rock', brk, { variants: 3, absY: true, sink: .9 });
+  // the slips: a walkway along the wall, fingers out into the basin, a boat in most berths
+  const dock = '#c8c0b0', berths = [];
+  S.box(-305, WY - .4, 36, 210, 1, 3, dock, '#d8d0c0');
+  for (let x = -404; x <= -206; x += 18) {
+    const len = 52 + (x % 36 === 0 ? 10 : 0); S.box(x, WY - .4, 36 + len / 2, 2.2, 1, len, dock, '#d8d0c0');
+    for (let z = 42; z < 36 + len - 3; z += 5.6) for (const sd of [-1, 1]) if (B.rnd() < .7) berths.push([x + sd * 5.4, z, sd > 0 ? Math.PI : 0, .62 + B.rnd() * .3, WY]);
   }
-  B.place('house', houses, { variants: 6 });
-  B.place('tree', B.spots(260, { rIn: 150, rOut: 700, clear: 30, test: (x, z) => { const y = coastY(x, z); return y > 4 && z < coastZ(x) - 30; } }), { variants: 3 });
-  B.place('palm', B.spots(50, { rIn: 130, rOut: 420, clear: 26, test: (x, z) => coastY(x, z) > -.1 && z < coastZ(x) - 30 && z > -260 }), { variants: 3 });
-  // the headlands: rocks at the foot of the cliffs, the lighthouse on the west point
-  B.place('rock', B.spots(60, { rIn: 300, rOut: 900, clear: 30, test: (x, z) => { const y = coastY(x, z); return y < .5 && y > -4 && Math.abs(x) > 300; }, scale: [1, 2.4] }), { variants: 3, sink: 1 });
-  const lx = -440, lz = coastZ(lx) - 14; B.place('lighthouse', [[lx, lz, 0, 1.2]], { variants: 1, sink: 0 });
-  const beam = B.lights([[lx, lz, 30]], { color: '#fff0c0', size: 16 }); g.lighthouse = beam;
-  // out at sea: two islands, sailboats, a container ship heading out
-  B.hill({ x: -250, z: 470, r: 80, h: 34, c: '#6a7a50', top: '#9a8a60', shore: '#e0cc98', shoreY: WATER_Y, seed: 5, ex: 1.6 });
-  B.hill({ x: 380, z: 600, r: 120, h: 70, c: '#5a6a4a', top: '#8a8060', shore: '#d8c490', shoreY: WATER_Y, seed: 8, ex: 1.3 });
-  B.place('boat', B.spots(12, { rect: [-380, 150, 380, 520], clear: 40, test: (x, z) => Math.abs(x) > 40 || z > 240, scale: [.9, 1.3] }).map(s => [s[0], s[1], s[2], s[3]]), { variants: 2, y: WATER_Y + .6, sink: 0 });
-  B.place('ship', [[120, 520, -.25, 1.2]], { variants: 1, y: WATER_Y - 1, sink: 0 });
-  // the town's lights coming on at dusk
-  B.lights(houses.filter(() => B.rnd() < .5).map(([x, z]) => [x + 4, z + 5, 4]), { color: '#ffc878', size: 3 });
+  // the wharf: a broad deck on piles with fish shops and restaurants along both sides
+  S.box(-170, -6, 92, 24, 7.2, 132, '#4a3e34', '#8a7a66');
+  for (let z = 40; z < 150; z += 20) for (const sd of [-1, 1]) T.one('block', -170 + sd * 7, z + B.rnd() * 4, sd > 0 ? -Math.PI / 2 : Math.PI / 2, { style: 'coastal', y: 1.2, scale: .55 });
+  T.one('block', -170, 152, Math.PI, { style: 'coastal', y: 1.2, scale: .7 });
+  // boats: sloops and cruisers in the slips, more on moorings off the breakwater, sails out on the bay
+  const yacht = [], sloop = []; berths.forEach((b, i) => (i % 3 ? sloop : yacht).push(b));
+  const moor = []; for (let i = 0; i < 90; i++) { const x = -520 + B.rnd() * 360, z = 175 + B.rnd() * 170; if (pointS(x, z) < 20) continue; moor.push([x, z, -.4 + (B.rnd() - .5) * .3, .8 + B.rnd() * .5, WY]); }
+  placeBoats(B, sloop.concat(moor.filter((_, i) => i % 2)), yacht.concat(moor.filter((_, i) => !(i % 2))));
+  B.place('boat', B.spots(14, { rect: [-300, 220, 600, 620], clear: -1, test: (x, z) => (Math.abs(x) > 40 || z > 240) && beachS(x, z) > 60, scale: [.9, 1.3] }).map(s => [...s, WY + .1]), { variants: 3, sink: 0, absY: true });
+  B.place('ship', [[320, 640, -.25, 1.2, WY - 1]], { variants: 1, sink: 0, absY: true });
+  // the lighthouse on the point
+  const lx = -520, lz = 44; B.place('lighthouse', [[lx, lz, 0, 1.2]], { variants: 1, sink: 0 });
+  g.lighthouse = B.lights([[lx, lz, 30]], { color: '#fff0c0', size: 16 });
+  B.place('rock', B.spots(70, { rect: [-900, 0, -420, 600], clear: -1, test: (x, z) => { const s2 = pointS(x, z); return s2 > -8 && s2 < 10; }, scale: [1, 2.2] }), { variants: 3, sink: 1 });
   B.lights(prom.filter((_, i) => i % 2 === 0).map(([x, z]) => [x + 3, z, 6]), { color: '#ffe0a0', size: 3.5 });
+  const mast = [];
+  for (const [x, z] of [[-305, 36], [-170, 30], [-170, 155]]) mast.push([x, z, 4]);
+  B.lights(mast, { color: '#ffe8c0', size: 4 });
+  T.done({ tree: ['oak', 'italcypress', 'oak', 'tree', 'cypress', 'italcypress'], treeVariants: 3 });
+  g._townStats = { buildings: T.buildings, streets: streets.length };
+}
+// boats in two shapes, each instanced: a sloop (mast, furled boom) and a motor cruiser
+function placeBoats(B, sloops, cruisers) {
+  const kinds = {
+    sloop: r => { const L = 8 + r() * 3, hull = boatGeo(L, 2.8, 0); return [[hull, ['#f4f4f0', '#e8ecf0', '#1e3a5a', '#f0ece0'][Math.floor(r() * 4)]], [new THREE.BoxGeometry(2.4, .8, 1.8).translate(-.6, 1.5, 0), '#e8e8e4'], [new THREE.CylinderGeometry(.07, .08, 11, 4).translate(.4, 6.5, 0), '#d8d8d8'], [new THREE.CylinderGeometry(.18, .18, 4, 5).rotateZ(Math.PI / 2).translate(-1.6, 2.6, 0), ['#1e4a8a', '#c8c0b0', '#8a2a2a'][Math.floor(r() * 3)]]]; },
+    cruiser: r => { const L = 9 + r() * 5, hull = boatGeo(L, 3.4, 0); return [[hull, '#f6f6f4'], [new THREE.BoxGeometry(L * .45, 1.2, 2.8).translate(-L * .08, 1.7, 0), '#f0f0ee'], [new THREE.BoxGeometry(L * .42, .5, 2.84).translate(-L * .08, 2, 0), '#2a3644'], [new THREE.BoxGeometry(L * .25, .9, 2.4).translate(-L * .12, 2.8, 0), '#f4f4f2']]; },
+  };
+  B.placeCustom('sloop', kinds.sloop, sloops, 4); B.placeCustom('cruiser', kinds.cruiser, cruisers, 4);
 }
 
 export const pier = {
@@ -203,7 +267,7 @@ export const pier = {
     // the water: a big sheet that heaves on a slow swell, wavelets on top, the sunset in it, and foam slapping the
     // seawall and wrapping round every piling (waterkit.js)
     const pilings = []; for (let z = SHORE + 2; z <= 70; z += 5) pilings.push([-8.6, z], [8.6, z], [0, z]); for (let x = -23.5; x <= 23.5; x += 4.7) pilings.push([x, 70.6], [x, 83.6], [x, 77]);
-    const depth = bedTexture({ bed: (x, z) => coastY(x, z), y: WATER_Y, rect: [-420, SHORE - 4, 420, 300], res: 1024, max: 12, foam: pilings.map(([x, z]) => [x, z, 1.3]) });
+    const depth = bedTexture({ bed: (x, z) => coastY(x, z), y: WATER_Y, rect: [-800, SHORE - 4, 1000, 900], res: 1536, max: 12, foam: pilings.map(([x, z]) => [x, z, 1.3]) });
     // one sheet out to the horizon: 6 m cells (for the swell) near the pier, wider and wider out to sea
     const water = waterSheet(1, 1, waterMaterial({ deep: '#06202c', shallow: '#3c8a8c', depth, swell: .14, scale: .8, strength: 1.1, foam: 1.1, alpha: [.5, .95] }));
     water.geometry.dispose(); water.geometry = gridPlane([-400, SHORE - 10, 400, 630], 6, 2100, 1.1); water.position.set(0, WATER_Y, 0); g.add(water);
@@ -376,7 +440,7 @@ export const pier = {
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }
     boundsFence(g, g.bounds, '#bbb', [1]);
-    pierBackdrop(g, land);
+    pierBackdrop(g);
 
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },
       { pos: V(0, 0, -40), yaw: 0 }, { pos: V(85, 0, -40), yaw: Math.PI }, { pos: V(-90, 0, -40), yaw: 0 }, { pos: V(0, 0, 45), yaw: Math.PI }];

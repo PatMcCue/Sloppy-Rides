@@ -48,6 +48,7 @@ function paintGeo(geo, c) {
 const P = (geo, c, x = 0, y = 0, z = 0, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); return paintGeo(geo, c); };
 const box = (w, h, d, c, x = 0, y = 0, z = 0, ry = 0) => P(new THREE.BoxGeometry(w, h, d), c, x, y + h / 2, z, ry);
 const cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, n = 8) => P(new THREE.CylinderGeometry(r0, r1, h, n), c, x, y + h / 2, z);
+const trunk = (r0, r1, h, c, x = 0, y = 0, z = 0) => P(new THREE.CylinderGeometry(r0, r1, h, 4, 1, true), c, x, y + h / 2, z); // open-ended: 8 triangles
 const cone = (r, h, c, x = 0, y = 0, z = 0, n = 7) => P(new THREE.ConeGeometry(r, h, n), c, x, y + h / 2, z);
 const blob = (r, c, x, y, z, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, sy, 1); return P(g, c, x, y, z); };
 // a gable roof: a triangular prism along x, w wide (x), d deep (z), rising h
@@ -76,16 +77,27 @@ function windows(w, h, d, { floors, per, y0 = 0, x = 0, z = 0, lit = .5, ww = .5
 // each kind: { body: geometry (vertex coloured), glow?: geometry (windows/lamps: unlit, on at night) }
 const KINDS = {};
 function kind(name, fn) { KINDS[name] = fn; }
-kind('pine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a', 0, 0, 0, 4), cone(3.4, 6, '#2c5a34', 0, 2.2, 0, 6), cone(2.7, 5, '#326840', 0, 5.4, 0, 5), cone(1.8, 4.4, '#3a7448', 0, 8.4, 0, 5)]) }));
+kind('pine', (r) => ({ body: merge([trunk(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c5a34', 0, 2.2, 0, 6), cone(2.7, 5, '#326840', 0, 5.4, 0, 5), cone(1.8, 4.4, '#3a7448', 0, 8.4, 0, 5)]) }));
 // the same tree for the far hillsides, where a trunk is never seen: two cones
 kind('farpine', (r) => ({ body: merge([cone(3.2, 8, '#2c5a34', 0, 0, 0, 5), cone(2.2, 6, '#3a7046', 0, 5.4, 0, 5)]) }));
 kind('snowpine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c4a3a', 0, 2.2), cone(2.9, 2, '#eef4fa', 0, 6.2), cone(2.7, 5, '#335646', 0, 5.4), cone(1.9, 1.8, '#f4f8fc', 0, 8.8), cone(1.8, 4.4, '#3a604e', 0, 8.4)]) }));
-kind('tree', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430', 0, 0, 0, 5), blob(3.2, '#4e7a32', 0, 5.2, 0, .85), blob(2.4, '#5c8a3a', 1.4, 6.6, .6, .8), blob(2.2, '#456e2c', -1.3, 6, -.8, .8)]) }));
+kind('tree', (r) => ({ body: merge([trunk(.35, .55, 3.6, '#5e4430'), blob(3.2, '#4e7a32', 0, 5.2, 0, .85), blob(2.5, '#5c8a3a', 1.2, 6.6, .4, .8)]) }));
 kind('autumn', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430', 0, 0, 0, 5), blob(3.2, '#c06a2a', 0, 5.2, 0, .85), blob(2.4, '#d89a3a', 1.4, 6.6, .6, .8), blob(2.2, '#a84a24', -1.3, 6, -.8, .8)]) }));
 // a palm: a leaning, ringed trunk and a crown of drooping fronds
 kind('palm', (r) => { const parts = [], lean = .5 + r() * .8; for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(.32 - i * .025, .36 - i * .025, 1.8, 6); g.translate(i * .18 * lean, i * 1.75 + .9, 0); parts.push(paintGeo(g, i % 2 ? '#8a6a48' : '#7a5c3e')); }
   const top = [6 * .18 * lean, 10.4, 0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r() * .3, f = new THREE.ConeGeometry(.7, 5, 3); f.scale(1, 1, .25); f.translate(0, 2.5, 0); f.rotateZ(-1.9); f.rotateY(a); f.translate(...top); parts.push(paintGeo(f, k % 2 ? '#3a7a3a' : '#4a8a40')); }
   parts.push(blob(.6, '#6a5030', top[0], top[1], 0, .8)); return { body: merge(parts) }; });
+// a Monterey cypress: a leaning trunk and flat, wind-sheared layers of dark foliage
+kind('cypress', (r) => { const lean = (r() - .5) * 1.2, parts = [trunk(.4, .6, 5, '#5a4636')];
+  for (let k = 0; k < 3; k++) { const g = new THREE.IcosahedronGeometry(2.6 + r() * 1.4, 0); g.scale(1.5, .38, 1.1); parts.push(P(g, k % 2 ? '#2e4a30' : '#36563a', lean * k * .9 + (r() - .5) * 2, 4.6 + k * 1.1 + r() * .4, (r() - .5) * 2)); }
+  return { body: merge(parts) }; });
+// an Italian cypress: a dark green column
+kind('italcypress', (r) => { const g = new THREE.IcosahedronGeometry(1, 0); g.scale(1.3, 5.5, 1.3); return { body: merge([trunk(.2, .3, 1.5, '#5a4636'), P(g, '#2a4a2e', 0, 6, 0)]) }; });
+// a broadleaf tree with a rounder, fuller crown in a few greens
+kind('oak', (r) => { const gs = ['#4a7030', '#557a34', '#3e6428', '#62843c', '#4c6a36'], a = gs[Math.floor(r() * 5)], b = gs[Math.floor(r() * 5)];
+  return { body: merge([trunk(.4, .6, 3.8, '#5e4430'), blob(3.6, a, 0, 5.6, 0, .8), blob(2.8, b, 1.6 * (r() < .5 ? 1 : -1), 6.6, .8, .75)]) }; });
+// a ponderosa pine: tall bare trunk, a ragged open crown up top (the Montana hills)
+kind('ponderosa', (r) => ({ body: merge([trunk(.35, .55, 9, '#6a4a34'), cone(2.8, 5, '#2e4a2c', 0, 6, 0, 6), cone(2.2, 4.4, '#36522f', .3, 9, .2, 5), cone(1.4, 3.4, '#3c5a34', 0, 12, 0, 5)]) }));
 kind('bush', (r) => ({ body: merge([blob(1.6, '#4a6a30', 0, .8, 0, .7), blob(1.2, '#567a36', 1, .9, .4, .7)]) }));
 kind('scrub', (r) => ({ body: merge([blob(1.1, '#8a8a52', 0, .5, 0, .6), blob(.8, '#9a9a60', .7, .5, .3, .6)]) }));
 kind('rock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .7, 1); return { body: merge([P(g, '#9a8878', 0, 1.2, 0)]) }; });
@@ -170,6 +182,9 @@ export function backdrop(g, { seed = 7 } = {}) {
   let landAt = () => 0, hole = [-1e9, -1e9, -1e9, -1e9];
   const kit = { root, rnd: R, at: (x, z) => landAt(x, z) };
   // how far the haze lets you see (after the palette pass stretches the fog, app.js): place hills at a fraction of it
+  kit.addQuiet = m => { quiet(m); root.add(m); return m; };
+  kit.toonVC = () => farToon();
+  kit.glowMat = () => { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); return gm; };
   kit.sight = (k = .8) => (g.S.fog ? g.S.fog.far * 1.6 : 1200) * k;
 
   // ground from the hole (the level's own floor) out to the horizon. plane: the level's ground mesh, whose material
@@ -307,7 +322,7 @@ export function backdrop(g, { seed = 7 } = {}) {
   };
 
   // instance a kind at spots [[x, z, yaw, scale], ...]. Several variants of each kind keep it from looking stamped.
-  kit.place = (name, spots, { variants = 3, y = 0, tint = .12, sink = .3 } = {}) => {
+  kit.place = (name, spots, { variants = 3, y = 0, tint = .12, sink = .3, absY = false } = {}) => {
     if (!spots.length) return;
     const vs = []; for (let v = 0; v < variants; v++) vs.push(KINDS[name](R));
     const by = vs.map(() => []); spots.forEach((s, i) => by[i % vs.length].push(s));
@@ -316,13 +331,16 @@ export function backdrop(g, { seed = 7 } = {}) {
       const list = by[k]; if (!list.length) return;
       const mk = (geo, mat) => {
         const im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach(([x, z, yaw, sc], i) => { Pp.set(x, landAt(x, z) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
+        list.forEach(([x, z, yaw, sc, ay], i) => { Pp.set(x, (absY ? ay ?? 0 : landAt(x, z)) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
         im.computeBoundingSphere(); quiet(im); im.matrixAutoUpdate = false; root.add(im); return im;
       };
       mk(v.body, farToon());
       if (v.glow) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); mk(v.glow, gm); }
     });
   };
+
+  // instance a one-off kind made from [[geometry, colour], ...] parts (a level's own boats, say)
+  kit.placeCustom = (name, fn, spots, variants = 3, o = {}) => { if (!KINDS[name]) kind(name, r => ({ body: merge(fn(r).map(([geo, c]) => paintGeo(geo, c))) })); kit.place(name, spots, { variants, sink: 0, absY: true, ...o }); };
 
   // points of light (street lamps, farm yard lights, a town over the hill): glowing dots, on at night and dusk
   let dotTex = null;
