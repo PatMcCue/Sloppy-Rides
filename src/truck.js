@@ -548,7 +548,8 @@ export class Truck {
     if (this.burnT > 0 && !this.dead) {
       this.burnT -= dt; this.damage(dt * 5, 'Burned');
       const at = this.m.root.localToWorld(new THREE.Vector3((Math.random() - .5) * 1.8, 1, (Math.random() - .5) * 3));
-      if (Math.random() < dt * 30) this.fx.emit('fire', at, { vel: new THREE.Vector3(0, 2.5, 0), size: .6, grow: .2, life: .45 });
+      if (Math.random() < dt * 26) this.fx.emit('tongue', at, { vel: new THREE.Vector3(0, 2.5, 0), size: .7, grow: .25, life: .4 + Math.random() * .2 });
+      if (Math.random() < dt * 4) this.fx.emit('smoke', at.setY(at.y + .8), { vel: new THREE.Vector3(0, 1.8, 0), size: .5, grow: 2.6, life: 2.4, shade: .07 });
     }
     if (this.frozen > 0 && Math.random() < dt * 12) this.fx.emit('mist', this.m.root.localToWorld(new THREE.Vector3((Math.random() - .5) * 2, Math.random() * 1.5, (Math.random() - .5) * 4)), { vel: new THREE.Vector3(0, .5, 0), size: .5, grow: 1, life: .8 });
     // hard landings on the wheels: suspension bottoms out, roof flexes, things shake loose
@@ -571,16 +572,22 @@ export class Truck {
       const ax = pt.swing.axis; pt.root.rotation[ax] += (tgt - pt.root.rotation[ax]) * Math.min(1, dt * 7);
       if (pt.loose > .5 && Math.random() < dt * sp * .01 * pt.loose) { pt.hp -= 3; if (pt.hp <= 0) this.detach(pt, vel.clone().normalize().negate(), 10); }
     }
-    // smoke and fire get worse as the truck dies
+    // smoke and fire get worse as the truck dies. Past ~70% health: thin pale wisps off the engine (coolant and oil on
+    // hot metal); under 45%: thick grey smoke rolling off the hood; under 25%: black and the engine's alight; a wreck
+    // burns properly (lights its surroundings) under a black column the breeze leans over
     const r = this.m.root, I = this.integrity;
     if (this.dead || I < 72) {
-      const at = r.localToWorld(this.m.fireAt.clone());
-      if (Math.random() < dt * (I < 45 ? 14 : 6)) this.fx.emit(I < 45 && !this.doused ? 'smoke' : 'steam', at, { vel: new THREE.Vector3((Math.random() - .5), 2, (Math.random() - .5)), size: .6, grow: I < 45 ? 3.5 : 2, life: 2.2, shade: .08 });
-      if ((I < 25 || this.dead) && !this.doused && Math.random() < dt * 30) this.fx.emit('fire', at.clone().add(new THREE.Vector3((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)), { vel: new THREE.Vector3(0, 2.5, 0), size: .7, grow: .2, life: .5 });
-      if (this.dead && !this.doused && Math.random() < dt * 25) { // (doused: a fire crew put it out; see the Tater Dome)
-        const k = r.localToWorld(new THREE.Vector3((Math.random() - .5) * 2, 1.5, -.75 + (Math.random() - .5) * 3));
-        this.fx.emit('fire', k, { vel: new THREE.Vector3(0, 3, 0), size: 1.2, grow: .3, life: .6 });
-        if (Math.random() < .4) this.fx.emit('smoke', k.add(new THREE.Vector3(0, 1, 0)), { vel: new THREE.Vector3(0, 2.5, 0), size: 1.4, grow: 5, life: 4, shade: .05 });
+      const at = r.localToWorld(this.m.fireAt.clone()), vx = this.body.velocity.x * .5, vz = this.body.velocity.z * .5, heavy = I < 45 && !this.doused;
+      if (Math.random() < dt * (I < 25 ? 16 : heavy ? 11 : 5)) this.fx.emit(heavy ? 'smoke' : 'steam', at, { vel: new THREE.Vector3(vx + (Math.random() - .5), 1.6 + Math.random(), vz + (Math.random() - .5)),
+        size: heavy ? .55 : .35, grow: I < 25 ? 4.4 : heavy ? 3.4 : 1.8, life: I < 25 ? 3.6 : heavy ? 2.8 : 1.8, shade: I < 25 ? .09 : .18 + Math.random() * .07, rise: 1.3, opacity: heavy ? .9 : .45 });
+      if ((I < 25 && !this.dead) && !this.doused) {
+        if (Math.random() < dt * 22) this.fx.emit('tongue', at.clone().add(new THREE.Vector3((Math.random() - .5) * .7, -.1, (Math.random() - .5) * .7)), { vel: new THREE.Vector3(vx * .8, 2.2 + Math.random(), vz * .8), size: .55 + Math.random() * .3, grow: .2, life: .35 + Math.random() * .2 });
+        if (Math.random() < dt * 6) this.fx.emit('fire', at, { vel: new THREE.Vector3(vx, 1.2, vz), size: .7, grow: .5, life: .3, opacity: .6 });
+      }
+      if (this.dead && !this.doused) { // (doused: a fire crew put it out; see the Tater Dome)
+        const top = r.localToWorld(new THREE.Vector3((Math.random() - .5) * .6, 1.2, -.6 + (Math.random() - .5) * 1.6));
+        this.fx.fireAt(top, 1.25, dt, .045, .75);
+        if (Math.random() < dt * 3) this.fx.emit('smoke', top.setY(top.y + 2.4), { vel: new THREE.Vector3((Math.random() - .5) * .6, 2.6, (Math.random() - .5) * .6), size: 1.6, grow: 7, life: 7 + Math.random() * 3, shade: .05, rise: 1.2 });
       }
     }
     // boost: twin tongues of flame out of the back bumper, a white-hot nozzle and a little smoke
@@ -593,6 +600,23 @@ export class Truck {
         this.fx.emit('flash', at, { vel: V3(this.body.velocity), size: .7 + Math.random() * .3, grow: .2, life: .06 }); // the bright nozzle
       }
       if (Math.random() < dt * 12) this.fx.emit('smoke', r.localToWorld(new THREE.Vector3(0, .5, rz - 1)), { vel: back.clone().multiplyScalar(3), size: .4, grow: 2.2, life: .9, shade: .25, opacity: .35 });
+    }
+    // tyre smoke (Pat's burnout reference): a drift or a standing burnout pours thick white smoke off the rear tyres
+    // that rolls out low along the ground, piles up and hangs there. On dirt and snow it's dust and powder instead.
+    if (!this.dead && this.contacts >= 2) {
+      const fwd = this.speed(), slide = Math.abs(Math.hypot(vel.x, vel.z) - Math.abs(fwd));
+      this.spinT = Math.abs(this.throttle || 0) > .7 && Math.abs(fwd) < 2.5 && !this.handbrake ? (this.spinT || 0) + dt : 0; // floored but going nowhere (pinned, wedged): a burnout
+      const burn = this.spinT > .35;
+      const k = this.drifting ? 1 : burn ? 1.2 : slide > 3.5 ? Math.min(1, (slide - 3.5) * .25) : 0;
+      if (k > 0) {
+        const tint = this.fx.tyre, rate = dt * 14 * k * ((this.fx.budget || 5200) < 2000 ? .5 : 1);
+        for (const i of [2, 3]) {
+          const wi = this.vehicle.wheelInfos[i]; if (!wi.isInContact || this.wheelLost[i] || Math.random() > rate) continue;
+          const wp = wi.worldTransform.position;
+          this.fx.emit('smoke', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-vel.x * .12 + (Math.random() - .5) * 2.4, .4 + Math.random() * .8, -vel.z * .12 + (Math.random() - .5) * 2.4),
+            size: .6, grow: tint ? 3 : 4 + Math.random() * 1.5, life: tint ? 1.8 : 2.2 + Math.random() * 1.1, shade: tint ? .5 : .62 + Math.random() * .08, tint, rise: .3, opacity: tint ? .55 : .8 });
+        }
+      }
     }
     // exhaust puffs while driving
     const ex = this.exhaustPart ??= this.parts.find(p => p.name === 'exhaust') || false;

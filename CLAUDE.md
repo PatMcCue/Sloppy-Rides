@@ -93,9 +93,24 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;
   `__fh.audio.health` counts reboots/resumes/stalls and keeps a log, `__fh.audio.poison()` tests it. F8 (or `?audio`
   in the URL) shows a live sound panel. Music is queued 2 s ahead so slow frames can't punch holes in it. Avoid feedback loops in the graph.
+  Engines are recorded loops (`src/engine/<gas|heavy|small>/0-idle..3-high.ogg`, CC0) crossfaded by rpm in `Engine.updateRec`;
+  the synth engine is only a fallback if they fail (trucks stay silent while they decode: synth idling was the level-load drone).
+  Downshift blip + gear clunk, overrun backfire, `Engine.brake()` squeal (game.js `updateSound` detects brake against travel),
+  per-truck horns (`HORNS` in audio.js, `sfx.honk(at, charId)`), engine start at level load. Pat's Pixabay clips (crashes,
+  horns, braking, starts) live in gitignored `src/sfx-local/<group>/` (Pixabay forbids redistributing them loose; fine inside
+  the game build). Restore before building: `cp -r /mnt/project-files/audio/pixabay-clips/{car-crash,brake,horn,start} src/sfx-local/`.
+  `__fh.audio.buses()` = rms per bus. Music's reverb send is post-fader now.
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- Frame rate (`app.js` "Adaptive quality"): the graphics preset is the top rung of a ladder (`buildRungs`: pixel ratio, shadow
+  map size, bloom, MSAA cap); `adaptRes` steps down after 1.5 s under ~55 fps and back up after 4 calm s (a failed rung's
+  wait doubles), but not when the CPU (game + draw submit > `res.cpuGate` ms) is the limit. SwiftShader frames over 250 ms
+  don't count, so test it at a small viewport. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
+  `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
+  (700-2,200 a frame; each truck ~90 because its ~30 detachable parts are separate roots). match_end carries
+  gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first

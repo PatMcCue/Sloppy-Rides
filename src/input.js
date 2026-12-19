@@ -4,6 +4,14 @@
 //   D-pad up horn · D-pad right cab view / chase view
 import { sw2 } from './switch2.js';
 import { touch } from './touch.js';
+// Pads, if the page is allowed them. Some embeds (the claude.ai artifact frame) block the Gamepad API by permissions
+// policy and getGamepads() throws a SecurityError on every call: that threw out of each frame (over a thousand console
+// errors a minute, and the rest of the frame skipped). Ask once; if it's refused, stop asking.
+let padsBlocked = false;
+function rawPads() {
+  if (padsBlocked || !navigator.getGamepads) return [];
+  try { return [...navigator.getGamepads()].filter(Boolean); } catch (e) { padsBlocked = true; console.warn('Controllers are blocked on this page:', e.message); return []; }
+}
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
@@ -69,7 +77,7 @@ export const input = {
   ps: [],       // every player's controls, read in the same poll (ps[0] is the same object poll() returns)
   get p2() { return this.ps[1] || null; },
   // the Switch 2 Pro Controller over USB-C comes from switch2.js; while it's live, hide the browser's raw view of the same pad
-  get pads() { const n = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; return sw2.live ? [sw2.pad, ...n.filter(q => !isSw2(q))] : n.map(standardise); },
+  get pads() { const n = rawPads(); return sw2.live ? [sw2.pad, ...n.filter(q => !isSw2(q))] : n.map(standardise); },
   // read once per frame
   poll() {
     const pads = this.pads;

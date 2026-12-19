@@ -6,7 +6,7 @@ import { dressLevel } from './dress.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
-import { Engine, tyres, music, audioReady } from './audio.js';
+import { Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
@@ -94,6 +94,9 @@ export class Game {
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
+    // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
+    this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
+    if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it
     globalThis.__fh?.preBake?.(this); // test hook: look at the level before its scenery is welded together
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
@@ -300,7 +303,8 @@ export class Game {
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
-    const sb = this.skillBoost || 0, toHuman = Math.max(.55, Math.min(1, .8 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
+    // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
+    const sb = this.skillBoost || 0, toHuman = Math.max(.45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
@@ -711,8 +715,17 @@ export class Game {
     const me = this.truck;
     for (const f of this.fighters) {
       const t = f.truck; if (!t) continue;
-      if ((!f.engine || !f.engine.alive) && audioReady()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .85 });
+      if (f.engine?.alive && !f.engine.rec && engineSamplesReady()) { f.engine.stop(); f.engine = null; } // the recordings finished loading: swap the synth out
+      if ((!f.engine || !f.engine.alive) && audioReady() && !engineSamplesLoading()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .7 });
+      if (f.human === 1 && !f.started && audioReady() && (this.time || 0) < 4) f.started = engineStart(f.char.voice || 'v8');
       f.engine?.update(dt, t.speed(), t.throttle || 0, t.center(), !t.dead);
+      // slamming on the brakes at speed (brake held against the way you're rolling): the tyres howl, once per stop
+      if (f.engine && !t.dead && (f.human || t.center().distanceTo(me?.center() || t.center()) < 25)) {
+        const b = t.body, q = b.quaternion, fw = q.vmult(new CANNON.Vec3(0, 0, 1)), vf = fw.dot(b.velocity), thr = t.throttle || 0;
+        const hard = Math.abs(vf) > 9 && thr * Math.sign(vf) < -.5 && t.contacts > 1;
+        if (hard && !f.braking && this.time - (f.brakeT || -9) > 1.6) { f.brakeT = this.time; f.engine.brake(Math.min(1, (Math.abs(vf) - 9) / 12), t.center()); }
+        f.braking = hard;
+      }
       if (!f.isPlayer && me && !t.dead && !me.dead && t.center().distanceTo(me.center()) < 22) this.heat = Math.max(this.heat, .75);
     }
     if (me && !me.dead) {

@@ -20,3 +20,21 @@ https://github.com/Robj1925/free-sfx-library (which keeps each source's licence)
   Used by sfx.rustle (bushes), sfx.treeHit (trunk hits) and sfx.treeFall (a tree coming down).
 - "40 CC0 water/splash/slime SFX" and "100 CC0 SFX" (OpenGameArt CC0 packs, via lavenderdotpet/CC0-Public-Domain-Sounds):
   `splat/slime_*` (wet food splats), `paper/paper_*` (napkins and paper cones). Used by sfx.cartBurst (park vendor carts).
+
+## Truck engines, brakes, gears, backfires (real recordings, all CC0)
+
+Cut, looped (crossfaded seam), high-passed and level-matched for the game. Picked up through two open-source games
+that list each source and its licence: Work-Fisher/BILIBILI-THEFT-AUTO (`web/audio/sfx/CREDITS.md`) and
+silasedel/gta-v2 (`CREDITS.md`).
+
+- `../engine/heavy/` (diesels, step vans, the pumper, the boat): "G14-13-Old Bus Complete Sequence" by craigsmith,
+  freesound.org/s/438082 (low, mid, high), and "Bus engine looped" by yurkobb, freesound.org/s/181900 (idle). CC0.
+- `../engine/gas/` (V8s, the hearse, the '52 six): "Muscle_Idle", "Revving", "Revving_2" by FreeCarSoundsGaming,
+  freesound.org/s/535038, 535041, 535040, and "med.wav" by cr4sht3st, freesound.org/s/157144. CC0.
+- `../engine/small/` (kei truck, whiny vans, the boxer): "SFX_Car_Engine_Outside_Idle / RPMLow / RPMMed / RPMHigh" by
+  GiocoSound, freesound.org/s/401552, 401556, 401555, 401551. CC0.
+- `../engine/skid.ogg` (tyre squeal): "Chrysler LHS tire squeal 04" by audible-edge, freesound.org/s/71739. CC0.
+- `brake/`: "Tire squeal" by Joseph Sardin, bigsoundbank.com/tire-squeal-s0500 (brake-1); "Nissan Maxima handbrake
+  turn" and "Chrysler LHS tire squeal 03" by audible-edge, freesound.org/s/71741, 71738 (brake-2..4). CC0.
+- `gear/`: "gear select.wav" by greatsoundstube, freesound.org/s/629324. CC0.
+- `backfire/`: "S41-25 Car backfires; reverberant" by craigsmith, freesound.org/s/675723. CC0.
