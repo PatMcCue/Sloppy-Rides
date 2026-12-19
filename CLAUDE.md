@@ -138,7 +138,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   out of the level), `B.traffic`, `B.lights` (night/dusk only). Everything is flagged `userData.backdrop` (no shadows,
   rays, wear, LOD, camera guard). Sky dome is now R = 1900 and the game cameras' far plane 2200; the dome's horizon
   blends into the fog colour. Keep each level's backdrop under ~150k triangles (count them: `__fh.game.S.getObjectByName('backdrop')`).
-- Parked cars (`cars.js`, called through `props.junkCar(g, x, z, yaw, color, o)`): 12 real body styles (`CAR_TYPES`;
+- Parked cars (`cars.js`, called through `props.junkCar(g, x, z, yaw, color, o)`): 11 real body styles (`CAR_TYPES`; Pat cut the bug, no fender pods;
   `o.type`, `o.mix` weights, `o.junk` = older mix + old dents). Body = one lofted, dentable mesh from the type's side
   profiles (`top`, `belt`, `yb`), painted once per type in white and tinted by colour (windows, seams, arches, grille);
   a crazed-glass copy swaps in on the first hard hit. Small parts are one vertex-coloured mesh, chrome one more.

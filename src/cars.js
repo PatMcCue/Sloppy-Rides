@@ -1,5 +1,5 @@
 // Parked cars: a lot full of real body styles instead of one box on wheels. Sedans, SUVs, minivans, a soft-top
-// convertible, hatchbacks, a boxy wagon, a wood-panelled wagon, a bug, pickups, a fastback, a city car and a
+// convertible, hatchbacks, a boxy wagon, a wood-panelled wagon, pickups, a fastback, a city car and a
 // seventies land yacht. No makes, no badges: each is drawn from the shape of the type, not from a brand.
 //
 // How one is built, cheaply:
@@ -76,13 +76,6 @@ const TYPES = {
     g: [.06, .3, 3.2, 3.74], panes: [[.34, 1.5], [1.58, 2.5], [2.58, 3.72]], doors: [1.56, 2.54, 3.8], handles: [1.72, 2.7],
     face: 'old', tail: 'gate', head: 'round4', taillights: 'tall', bump: 'chrome', wood: true, rails: true, whitewall: true,
     colors: ['#e8dcc0', '#d8c8a0', '#f0e8d8', '#c8d8c0', '#e0d8d0'] }, // light paint, or the wood would come out black
-  bug: { name: 'Bug', L: 4.05, W: .78, mass: 380, R: .32, tw: .18, wheels: [.68, 3.05], tuck: .55, crown: .08, rf: .75, rr: .75, fenders: true,
-    top: [[0, .56], [.15, .84], [.45, .98], [.8, 1.24], [1.3, 1.45], [1.9, 1.49], [2.4, 1.41], [2.76, 1.06], [3.6, .94], [3.9, .8], [4.05, .56]],
-    belt: [[0, .54], [.15, .8], [.45, .92], [.8, .94], [2.76, .94], [3.6, .9], [3.9, .76], [4.05, .54]],
-    yb: [[0, .4], [.25, .32], [3.8, .32], [4.05, .4]],
-    g: [.95, 1.28, 2.36, 2.74], panes: [[1.12, 1.84], [1.92, 2.72]], doors: [1.9, 2.78], handles: [2.0],
-    face: 'bug', tail: 'bug', head: 'fender', taillights: 'round', bump: 'chrome', whitewall: true,
-    colors: ['#e8d040', '#7ab0d8', '#d84a2a', '#a8c870', '#f0ece0', '#5a8ab0', '#e89a40'] },
   pickup: { name: 'Pickup', L: 5.45, W: .98, mass: 620, R: .4, tw: .26, wheels: [1.0, 4.35], tuck: .16, crown: .02, rf: .35, rr: .12, bed: [.06, 2.0],
     top: [[0, 1.05], [.06, 1.08], [2.04, 1.08], [2.08, 1.84], [2.2, 1.88], [3.25, 1.88], [3.86, 1.3], [5.2, 1.18], [5.45, .95]],
     belt: [[0, 1.03], [.06, 1.06], [2.04, 1.06], [2.08, 1.12], [3.86, 1.14], [5.2, 1.12], [5.45, .93]],
@@ -112,8 +105,8 @@ for (const [id, T] of Object.entries(TYPES)) T.id = id;
 export const CAR_TYPES = Object.keys(TYPES);
 
 // what turns up in an ordinary lot, and in a junkyard (older, cheaper cars)
-const MIX = { sedan: 16, suv: 14, hatch: 10, minivan: 9, pickup: 9, compact: 8, wagon: 6, coupe: 5, convertible: 5, bug: 5, yacht: 4, woody: 3 };
-const JUNK_MIX = { sedan: 10, yacht: 8, wagon: 8, pickup: 8, woody: 5, bug: 6, hatch: 6, coupe: 4, minivan: 4, suv: 3, compact: 3 };
+const MIX = { sedan: 16, suv: 14, hatch: 10, minivan: 9, pickup: 9, compact: 8, wagon: 6, coupe: 5, convertible: 5, yacht: 4, woody: 3 };
+const JUNK_MIX = { sedan: 10, yacht: 8, wagon: 8, pickup: 8, woody: 5, hatch: 6, coupe: 4, minivan: 4, suv: 3, compact: 3 };
 function pickType(mix) { const all = Object.entries(mix), sum = all.reduce((a, [, w]) => a + w, 0); let r = Math.random() * sum; for (const [k, w] of all) if ((r -= w) <= 0) return k; return 'sedan'; }
 
 // ---------- profiles and cross-sections ----------
