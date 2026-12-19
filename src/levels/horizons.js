@@ -1,7 +1,8 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import * as THREE from 'three';
-import { backdrop, fbm } from './backdrop.js';
+import { backdrop, fbm, gridPlane } from './backdrop.js';
+import { WY as CAMP_WY } from './camp.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const C = c => new THREE.Color(c);
@@ -128,7 +129,7 @@ function mall(g) {
   // the interstate on a raised bed, both ways busy, then houses, the office park and the city's towers
   const hwy = [[-2000, 430], [-500, 420], [0, 415], [500, 420], [2000, 440]]; B.roads([hwy], { w: 22, color: '#3a3a40' }); B.traffic(hwy, { n: 34, speed: 34 });
   const ramp = [[0, 415], [60, 300], [80, 140]]; B.roads([ramp], { w: 9 });
-  const homes = town(B, { x0: -900, x1: 900, z0: -900, z1: 900, p: .55, test: (x, z) => Math.hypot(x, z) > 420 && Math.hypot(x, z) < 950 && Math.abs(z - 420) > 40 });
+  const homes = town(B, { x0: -900, x1: 900, z0: -900, z1: 900, p: .4, test: (x, z) => Math.hypot(x, z) > 440 && Math.hypot(x, z) < 820 && Math.abs(z - 420) > 40 });
   B.place('house', homes, { variants: 6 }); B.lights(homes.filter(() => B.rnd() < .5).map(([x, z]) => [x + 4, z + 4, 3.5]), { color: '#ffc070', size: 2.6 });
   B.place('tree', B.spots(260, { rIn: 380, rOut: 1000, clear: 30 }), { variants: 3 });
   B.place('tower', B.spots(9, { rect: [-600, -560, -400, -440], clear: 10, yaw: 0, scale: [.7, .9] }), { variants: 3 });
@@ -144,7 +145,7 @@ function lake(g) {
   const tint = (x, z, d) => bay(x, z) ? C('#c8dcec') : mix('#fff', '#e8eef4', smooth(40, 200, d));
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => bay(x, z) ? -.3 : smooth(150, 900, d) * 90 * fbm(x / 220, z / 220, 4, 3) * (1 - .8 * smooth(1.6, .9, ((x - 40) / 420) ** 2 + ((z + 520) / 260) ** 2)), tint });
   // snowy pine forest everywhere the lake isn't, ice shacks and a plowed road out on the bay, cabins in the trees
-  B.place('snowpine', B.spots(1100, { rIn: 140, rOut: 1300, clear: 34, test: (x, z) => !bay(x, z) }), { variants: 4, sink: .5 });
+  B.place('snowpine', B.spots(800, { rIn: 140, rOut: 1100, clear: 34, test: (x, z) => !bay(x, z) }), { variants: 4, sink: .5 });
   B.place('shack', B.spots(40, { rect: [-300, -700, 400, -330], clear: 30, test: bay }), { variants: 4, sink: 0 });
   B.roads([[[-60, -150], [10, -330], [80, -520], [160, -700]]], { w: 6, color: '#a8b8c8', lift: .1 });
   const cabins = B.spots(18, { rIn: 220, rOut: 700, clear: 40, test: (x, z) => !bay(x, z) }); B.place('cabin', cabins, { variants: 2 });
@@ -164,9 +165,8 @@ function desert(g) {
   B.place('scrub', B.spots(500, { rIn: 120, rOut: 900, clear: 20 }), { variants: 3, sink: 0 });
   B.place('redrock', B.spots(120, { rIn: 160, rOut: 1000, clear: 30, scale: [.6, 2.4] }), { variants: 3, sink: .8 });
   // buttes standing out on the flats, the far range blue with distance
-  B.place('butte', [[-520, -420, .4, 1.3], [640, -560, 1, 1.6], [820, 300, 2, 1.1], [-760, 380, .7, 1.8], [-300, 760, 1.4, 1.2], [420, 900, .2, 2]], { variants: 2, sink: 0 });
-  B.ridge({ r: 1350, h: 160, rough: .75, freq: 6, c: '#9a6a5a', top: '#b88a78', seed: 8 });
-  B.ridge({ r: 1050, h: 70, rough: .5, freq: 9, c: '#b86a40', top: '#d08a58', seed: 12, a0: 3.6, a1: 5.8 });
+  B.place('butte', [[-420, -330, .4, 1.3], [480, -420, 1, 1.6], [560, 240, 2, 1.1], [-560, 300, .7, 1.8], [-220, 520, 1.4, 1.2], [300, 600, .2, 1.6], [120, -560, .9, 1.2]], { variants: 2, sink: 0 });
+  B.ridge({ r: B.sight(.85), h: 120, rough: .75, freq: 6, c: '#a8705a', top: '#c09080', seed: 8 });
 }
 
 // ---------- Mudlick Hollow: forested hills at sunset ----------
@@ -174,18 +174,80 @@ function rally(g, lv) {
   const B = backdrop(g, { seed: 17 }), h0 = g.heightAt, X = 180, Z = 150; reach(g, 420);
   const cx = x => Math.max(-X, Math.min(X, x)), cz = z => Math.max(-Z, Math.min(Z, z));
   const creek = (x, z) => Math.abs(x - (74 + Math.sin(z * .045) * 10));
-  const tint = (x, z, d) => mix('#fff', '#9aa060', smooth(100, 500, d) * fbm(x / 160, z / 160, 2, 4));
-  const tm = g.S.children.find(o => o.isMesh && o.userData.ground && o.geometry?.parameters?.width === 2 * X)?.material.clone(); if (tm) tm.vertexColors = true;
-  B.land({ hole: [-X + 1, -Z + 1, X - 1, Z - 1], mat: tm || null, R: 2000, base: (x, z) => h0(cx(x), cz(z)), tint, uv: (x, z) => [(x + X) / (2 * X), (Z - z) / (2 * Z)],
+  // the level's ground texture is a painted map of the hollow, so past it the land takes the plain grain in the same greens
+  const tint = (x, z, d) => mix('#6a8a3a', '#8a9a50', smooth(100, 500, d) * fbm(x / 160, z / 160, 2, 4)).multiplyScalar(.9 + .25 * fbm(x / 60, z / 60, 2, 8));
+  B.land({ hole: [-X + 1, -Z + 1, X - 1, Z - 1], R: 2000, base: (x, z) => h0(cx(x), cz(z)), tint,
     hills: (x, z, d) => smooth(0, 300, d) * (30 + 60 * fbm(x / 220, z / 220, 4, 2)) * smooth(6, 40, creek(x, z)) });
   // pines over every hillside past the fence, thick enough to read as forest
   const out = (x, z) => Math.abs(x) > g.bounds.x + 14 || Math.abs(z) > g.bounds.z + 14;
-  B.place('pine', B.spots(1300, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [.9, 1.6] }), { variants: 4, sink: .6 });
+  B.place('pine', B.spots(1100, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [.9, 1.7] }), { variants: 4, sink: .6 });
+  B.place('farpine', B.spots(900, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => Math.abs(x) > 400 || Math.abs(z) > 380, scale: [1.2, 2] }), { variants: 2, sink: .6 });
   B.place('autumn', B.spots(140, { rect: [-700, -700, 700, 700], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 }), { variants: 2 });
   const farms = [[-330, 260, .4, 1], [380, -300, 2, 1], [-420, -260, 1, 1]]; B.place('farmhouse', farms, { variants: 1 }); B.place('barn', farms.map(([x, z, y]) => [x + 30, z + 10, y, 1]), { variants: 1 });
   B.lights(farms.map(([x, z]) => [x, z, 8]), { color: '#ffd8a0', size: 4 });
   B.ridge({ r: 1250, h: 230, rough: .6, freq: 5, c: '#4a5a4a', top: '#7a8070', snow: 200, seed: 5 });
 }
 
-export const HORIZONS = { railyard, school, drivein, mall, lake, desert, rally };
+// ---------- Tall Tale Lodge: Montana lake country ----------
+// The lake runs on past camp to a far shore under forested hills, the valley walls carry the forest round,
+// and a range of snow-capped peaks stands behind the Big One's mountain.
+function camp(g) {
+  const B = backdrop(g, { seed: 18 }), h0 = g.heightAt, X0 = -200, X1 = 200, Z0 = -440, Z1 = 220; reach(g, 760);
+  const cx = x => Math.max(X0, Math.min(X1, x)), cz = z => Math.max(Z0, Math.min(Z1, z));
+  const lakeE = (x, z) => (x / 430) ** 2 + ((z - 300) / 380) ** 2; // the whole lake: camp's end is the north tip
+  // beside camp the valley walls carry on as they are; past camp's south edge the lake opens out to its far shore
+  const base = (x, z) => { const e = lakeE(x, z), edge = h0(cx(x), cz(z)), t = smooth(Z1, Z1 + 90, z);
+    const k = smooth(1, 1.12, e), open = (CAMP_WY - 7 * smooth(1, .75, e)) * (1 - k) + Math.max(edge, CAMP_WY + .6) * k; return edge * (1 - t) + open * t; };
+  // (camp's ground texture is a painted map of camp itself, so the land past it takes the plain grain and its own colours)
+  B.land({ hole: [X0 + 1, Z0 + 1, X1 - 1, Z1 - 1], R: 2000, base,
+    hills: (x, z, d) => smooth(1.02, 1.4, lakeE(x, z)) * smooth(0, 400, d) * (20 + 70 * fbm(x / 180, z / 180, 4, 3)), cell: 14, grow: 1.08,
+    tint: (x, z, d) => base(x, z) < CAMP_WY ? C('#c8b890') : mix('#4e7a3a', '#5a7a48', smooth(0, 300, d)).multiplyScalar(.8 + .4 * fbm(x / 90, z / 90, 3, 6)) }); // forest floor
+  // the lake to the horizon (the old sheet stopped in a square): coarse cells, no swell on a lake
+  if (g.waterMesh) { g.waterMesh.geometry.dispose(); g.waterMesh.geometry = gridPlane([-450, -200, 450, 500], 60, 1600, 1.15); g.waterMesh.position.set(0, CAMP_WY, 0); }
+  const dry = (x, z) => lakeE(x, z) > 1.04 && (x < X0 - 4 || x > X1 + 4 || z < Z0 - 4 || z > Z1 + 4);
+  B.place('pine', B.spots(900, { rect: [-600, -700, 600, 800], clear: -400, test: dry, scale: [1.3, 2.3] }), { variants: 3, sink: .6 });
+  B.place('farpine', B.spots(1500, { rect: [-900, -900, 900, 1100], clear: -400, test: (x, z) => dry(x, z) && (Math.abs(x) > 380 || z < -560 || z > 600), scale: [1.4, 2.4] }), { variants: 2, sink: .6 });
+  B.place('farpine', B.spots(700, { rect: [-1400, -1400, 1400, 1500], clear: -400, test: (x, z) => dry(x, z) && (Math.abs(x) > 800 || z < -800 || z > 1000), scale: [2, 3] }), { variants: 3, sink: .6 });
+  B.place('cabin', B.spots(10, { rect: [-500, 300, 500, 800], clear: -400, test: (x, z) => dry(x, z) && lakeE(x, z) < 1.3 }), { variants: 2 });
+  B.place('boat', B.spots(5, { rect: [-300, 260, 300, 600], clear: -400, test: (x, z) => lakeE(x, z) < .8 }), { variants: 1, y: CAMP_WY + .5, sink: 0 });
+  B.ridge({ r: 1150, h: 330, rough: .8, freq: 6, c: '#4a5a66', top: '#7a8896', snow: 190, seed: 21 });
+  B.ridge({ r: 820, h: 150, rough: .5, freq: 7, c: '#2e4a36', top: '#4a6046', seed: 22, a0: .3, a1: 2.85 });
+}
+
+// ---------- Central Spork: the city goes on ----------
+function park(g) {
+  const B = backdrop(g, { seed: 19 }), F = floorOf(g); reach(g, 520);
+  B.land({ hole: holeOf(F, 2), plane: F, R: 2000, tint: (x, z, d) => mix('#fff', '#c0c4c8', smooth(100, 600, d)), hills: (x, z, d) => smooth(500, 1300, d) * 80 * fbm(x / 300, z / 300, 3, 9) });
+  // block after block of towers, taller toward downtown in the north-east, then the river and the hills
+  const blocks = []; for (let x = -1000; x <= 1000; x += 70) for (let z = -1000; z <= 1000; z += 70) { const r = Math.max(Math.abs(x), Math.abs(z)); if (r < 440 || r > 1050 || B.rnd() < .3) continue; blocks.push([x + (B.rnd() - .5) * 20, z + (B.rnd() - .5) * 20, 0, (x > 0 && z < 0 ? 1.4 : .9) * (.8 + B.rnd() * .7)]); }
+  B.place('tower', blocks, { variants: 8 });
+  const streets = []; for (let k = -1050; k <= 1050; k += 140) streets.push([[k, -1050], [k, 1050]], [[-1050, k], [1050, k]]); B.roads(streets, { w: 12, color: '#3a3a3e', lift: .05 });
+  B.place('tree', B.spots(200, { rIn: 420, rOut: 1050, clear: 20 }), { variants: 3 });
+  B.lights(blocks.filter(() => B.rnd() < .4).map(([x, z, , s]) => [x, z, 40 * s + 30]), { color: '#ff4030', size: 4 });
+  B.ridge({ r: B.sight(.9), h: 110, rough: .3, freq: 4, c: '#6a7a6a', top: '#8a9a88', seed: 7 });
+}
+
+// ---------- Willamette U: Salem and the valley ----------
+// Houses and trees all round, the Willamette River out west with the Eola Hills behind it, and the Cascades
+// to the east, Mount Jefferson white above the rest.
+function campus(g) {
+  const B = backdrop(g, { seed: 20 }); reach(g, 640);
+  const river = (x, z) => Math.abs(x - (-820 + Math.sin(z / 260) * 60)) < 55;
+  B.land({ hole: [-698, -698, 698, 698], R: 2000, y: .9, tint: (x, z) => river(x, z) ? C('#4a6a86') : mix('#5f8a3a', '#7a9a4a', fbm(x / 200, z / 200, 3, 4)).multiplyScalar(1.15),
+    hills: (x, z, d) => river(x, z) ? -.4 : (x < -900 ? smooth(-900, -1150, x) * 120 * fbm(x / 200, z / 200, 3, 2) : smooth(200, 1100, d) * 30 * fbm(x / 260, z / 260, 3, 4)) });
+  // Salem's blocks fill the lawn round campus (clear of the capitol, the hospital and the streets the level lays)
+  const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 280) || Math.abs(z + 74) < 16 || Math.abs(z - 111) < 16 || (Math.abs(x + 130) < 14 && Math.abs(z) < 350) || (Math.abs(x - 62) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;
+  const homes = town(B, { x0: -1100, x1: 1100, z0: -1100, z1: 1100, p: .62, test: (x, z) => !busy(x, z) && B.rnd() < 1 - .85 * smooth(450, 950, Math.hypot(x, z)) });
+  B.place('house', homes, { variants: 7 });
+  const segs = []; for (let x = -840; x <= 1100; x += 120) for (let z = -1100; z < 1100; z += 100) if (!busy(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
+  for (let z = -1100; z <= 1100; z += 100) for (let x = -840; x < 1100; x += 120) if (!busy(x + 60, z)) segs.push([[x, z], [x + 120, z]]);
+  B.roads(segs, { w: 9, lift: .12, clip: false });
+  B.place('tree', B.spots(450, { rIn: 200, rOut: 1300, clear: 10, test: (x, z) => !busy(x, z) || (x < -860 && !river(x, z)) }), { variants: 3 }); B.place('farpine', B.spots(300, { rIn: 760, rOut: 1500, clear: 10, test: (x, z) => !river(x, z) }), { variants: 2 });
+  B.roads([[[-900, -1600], [-860, 0], [-880, 1600]]], { w: 1, color: '#4a6a86' }); // (the river itself is in the land's colours)
+  B.ridge({ r: 1250, h: 90, rough: .3, freq: 5, c: '#4a6a3a', top: '#6a7a4a', seed: 14, a0: 2.2, a1: 4.1 }); // the Eola Hills
+  B.ridge({ r: 1450, h: 160, rough: .6, freq: 8, c: '#4a5a6a', top: '#6a7888', snow: 140, seed: 15, a0: -1.2, a1: 1.2 }); // the Cascades
+  B.hill({ x: 1500, z: -260, r: 220, h: 420, c: '#5a6a7a', top: '#8a96a4', snow: 210, seed: 6, y0: -10, rough: .2 }); // Mount Jefferson
+}
+
+export const HORIZONS = { railyard, school, drivein, mall, lake, desert, rally, camp, park, campus };
 export function horizon(g) { const f = HORIZONS[g.level.id]; if (f) f(g, g.level); }

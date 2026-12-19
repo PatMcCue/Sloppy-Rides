@@ -60,9 +60,10 @@ const merge = parts => { const g = mergeGeometries(parts, false); g.computeBound
 function windows(w, h, d, { floors, per, y0 = 0, x = 0, z = 0, lit = .5, ww = .5, wh = .45, r }) {
   const parts = [], fh = (h - y0) / floors;
   for (const [ry, L, half] of [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]]) {
-    const n = Math.max(1, Math.round(per * L / Math.max(w, d))), sp = L / n, nx = Math.sin(ry), nz = Math.cos(ry), tx = Math.cos(ry), tz = -Math.sin(ry);
+    // at most three panes a floor a face (one band a floor on tall towers): from afar that reads as a row of windows
+    const n = floors > 8 ? 1 : Math.max(1, Math.min(3, Math.round(per * L / Math.max(w, d)))), sp = L / n, nx = Math.sin(ry), nz = Math.cos(ry), tx = Math.cos(ry), tz = -Math.sin(ry);
     for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
-      const q = new THREE.PlaneGeometry(sp * ww, fh * wh); q.rotateY(ry);
+      const q = new THREE.PlaneGeometry(sp * (n === 1 ? ww : Math.min(.9, ww * 1.6)), fh * wh); q.rotateY(ry);
       const a = -L / 2 + sp * (k + .5), on = r() < lit, c = on ? (r() < .25 ? '#ffe9b8' : '#ffc870') : (r() < .5 ? '#2a3448' : '#3a4458');
       q.translate(x + nx * (half + .06) + tx * a, y0 + fh * (f + .55), z + nz * (half + .06) + tz * a);
       parts.push(paintGeo(q, c));
@@ -75,10 +76,12 @@ function windows(w, h, d, { floors, per, y0 = 0, x = 0, z = 0, lit = .5, ww = .5
 // each kind: { body: geometry (vertex coloured), glow?: geometry (windows/lamps: unlit, on at night) }
 const KINDS = {};
 function kind(name, fn) { KINDS[name] = fn; }
-kind('pine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c5a34', 0, 2.2), cone(2.7, 5, '#326840', 0, 5.4), cone(1.8, 4.4, '#3a7448', 0, 8.4)]) }));
+kind('pine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a', 0, 0, 0, 4), cone(3.4, 6, '#2c5a34', 0, 2.2, 0, 6), cone(2.7, 5, '#326840', 0, 5.4, 0, 5), cone(1.8, 4.4, '#3a7448', 0, 8.4, 0, 5)]) }));
+// the same tree for the far hillsides, where a trunk is never seen: two cones
+kind('farpine', (r) => ({ body: merge([cone(3.2, 8, '#2c5a34', 0, 0, 0, 5), cone(2.2, 6, '#3a7046', 0, 5.4, 0, 5)]) }));
 kind('snowpine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c4a3a', 0, 2.2), cone(2.9, 2, '#eef4fa', 0, 6.2), cone(2.7, 5, '#335646', 0, 5.4), cone(1.9, 1.8, '#f4f8fc', 0, 8.8), cone(1.8, 4.4, '#3a604e', 0, 8.4)]) }));
-kind('tree', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430'), blob(3.2, '#4e7a32', 0, 5.2, 0, .85), blob(2.4, '#5c8a3a', 1.4, 6.6, .6, .8), blob(2.2, '#456e2c', -1.3, 6, -.8, .8)]) }));
-kind('autumn', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430'), blob(3.2, '#c06a2a', 0, 5.2, 0, .85), blob(2.4, '#d89a3a', 1.4, 6.6, .6, .8), blob(2.2, '#a84a24', -1.3, 6, -.8, .8)]) }));
+kind('tree', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430', 0, 0, 0, 5), blob(3.2, '#4e7a32', 0, 5.2, 0, .85), blob(2.4, '#5c8a3a', 1.4, 6.6, .6, .8), blob(2.2, '#456e2c', -1.3, 6, -.8, .8)]) }));
+kind('autumn', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430', 0, 0, 0, 5), blob(3.2, '#c06a2a', 0, 5.2, 0, .85), blob(2.4, '#d89a3a', 1.4, 6.6, .6, .8), blob(2.2, '#a84a24', -1.3, 6, -.8, .8)]) }));
 // a palm: a leaning, ringed trunk and a crown of drooping fronds
 kind('palm', (r) => { const parts = [], lean = .5 + r() * .8; for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(.32 - i * .025, .36 - i * .025, 1.8, 6); g.translate(i * .18 * lean, i * 1.75 + .9, 0); parts.push(paintGeo(g, i % 2 ? '#8a6a48' : '#7a5c3e')); }
   const top = [6 * .18 * lean, 10.4, 0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r() * .3, f = new THREE.ConeGeometry(.7, 5, 3); f.scale(1, 1, .25); f.translate(0, 2.5, 0); f.rotateZ(-1.9); f.rotateY(a); f.translate(...top); parts.push(paintGeo(f, k % 2 ? '#3a7a3a' : '#4a8a40')); }
@@ -91,7 +94,7 @@ kind('redrock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale
 kind('butte', (r) => ({ body: merge([cyl(30, 36, 8, '#b45e36', 0, -2, 0, 9), cyl(24, 29, 22, '#c4703e', 0, 6, 0, 9), cyl(23, 24, 4, '#e0a070', 0, 28, 0, 9), cyl(21, 23, 6, '#c8783e', 0, 32, 0, 9)]) }));
 kind('house', (r) => {
   const w = 10 + r() * 4, d = 8 + r() * 2, h = 3.2 + (r() < .3 ? 2.8 : 0), wall = ['#e8dcc0', '#c8d8e0', '#e8c8a0', '#d0c0d8', '#f0e8d8', '#a8c0a0'][Math.floor(r() * 6)], roof = ['#6a3a30', '#3a3a44', '#5a4a3a', '#2e4a5a'][Math.floor(r() * 4)];
-  const body = merge([box(w, h, d, wall), gable(w + .8, d + 1, 2.6, roof, h), box(.9, 2.4, .9, '#7a4a3a', w * .25, h + .6, d * .15), box(4.4, 2.6, 6, wall, w / 2 + 2, 0, d / 2 - 3), box(3.2, 2.2, .1, '#8a8a90', w / 2 + 2, 0, d / 2 + .02)]);
+  const body = merge([box(w, h, d, wall), gable(w + .8, d + 1, 2.6, roof, h), box(.9, 2.4, .9, '#7a4a3a', w * .25, h + .6, d * .15), box(4.4, 2.6, 6, wall, w / 2 + 2, 0, d / 2 - 3)]);
   return { body, glow: windows(w, h, d, { floors: h > 4 ? 2 : 1, per: 3, lit: .45, ww: .35, wh: .45, r }) };
 });
 kind('farmhouse', (r) => {
@@ -235,13 +238,13 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
   // All the paths in one call share one mesh.
-  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2 } = {}) => {
+  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true } = {}) => {
     const pos = [], idx = [];
     for (const path of paths) {
       const all = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let k = 0; k < n; k++) all.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
       all.push(path[path.length - 1]);
       // never across the level itself: the path is cut into runs that stay outside the hole
-      const [x0, z0, x1, z1] = hole, inside = ([x, z]) => x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
+      const [x0, z0, x1, z1] = hole, inside = ([x, z]) => clip && x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
       for (const p of all) { if (inside(p)) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
       for (const pts of runs) { if (pts.length < 2) continue;
       const base = pos.length / 3;
@@ -257,13 +260,13 @@ export function backdrop(g, { seed = 7 } = {}) {
   };
 
   // a single hill or island: a lumpy dome of radius r, peak h, at x, z (sits on the land, or rises out of the sea)
-  kit.hill = ({ x, z, r = 60, h = 25, c = '#5a7a4a', top = '#7a8a5a', shore = null, shoreY = 0, seed: s = 3, y0 = -8, ex = 1, rings = 7, seg = 28, rough = .35 }) => {
+  kit.hill = ({ x, z, r = 60, h = 25, c = '#5a7a4a', top = '#7a8a5a', shore = null, shoreY = 0, snow = null, snowC = '#f4f8fc', seed: s = 3, y0 = -8, ex = 1, rings = 7, seg = 28, rough = .35 }) => {
     const pos = [], cols = [], idx = [], C0 = col(c), C1 = col(top), CS = shore ? col(shore) : null, tmp = new THREE.Color();
     for (let i = 0; i <= rings; i++) for (let j = 0; j < seg; j++) {
       const u = i / rings, a = j / seg * TAU, n = fbm(Math.cos(a) * 2 + s, Math.sin(a) * 2 + s, 3, s), rr = r * u * (.75 + .5 * n) * (i === rings ? 1.08 : 1);
       const k = i === rings ? 0 : Math.pow(1 - u * u, 1.4) * (1 - rough / 2 + rough * fbm(Math.cos(a) * 3 * u + 9, Math.sin(a) * 3 * u + 9, 3, s + 1));
       const yy = i === rings ? y0 : y0 + (h - y0) * k; pos.push(x + Math.cos(a) * rr * ex, yy, z + Math.sin(a) * rr);
-      tmp.copy(C0).lerp(C1, Math.min(1, Math.max(0, yy) / h * 1.3)); if (CS && yy < shoreY + 2.5) tmp.copy(CS); cols.push(tmp.r, tmp.g, tmp.b);
+      tmp.copy(C0).lerp(C1, Math.min(1, Math.max(0, yy) / h * 1.3)); if (CS && yy < shoreY + 2.5) tmp.copy(CS); if (snow != null && yy > snow) tmp.set(snowC); cols.push(tmp.r, tmp.g, tmp.b);
     }
     for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
     let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
