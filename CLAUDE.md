@@ -54,6 +54,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (static colliders) + the solid map: `buildSolidMap()` draws the level from above and below at match start into
   `game.solidMap` (lowest/highest solid surface per 0.4 m cell, eroded so poles don't count); a camera inside it hops
   over or slides toward the target. Meshes flagged `userData.ground` / `camThrough` are left out. Test hook `__fh.camInside`.
+- `cab.js`: first-person cab view (D-pad right on any pad, V / `;` on keyboards; horn is D-pad up). Seat found from the
+  truck's `windshield*` parts; own-truck meshes between eye and glass (and roof lamps over the cab) move to layers
+  `CAB+j` (j != k) so only that player's camera skips them; the cockpit (dash, pillars, wheel, gauges, dice, wipers,
+  permit sticker) and the crack glass live on layer `CAB+k`. 12 crack kinds (`CRACKS`), one more per ~7.4% damage;
+  `cabGlassQuad` masks the LENS water/mud/snow to the windshield, `cabWipers` sweep it off. Hooks: `__fh.cabOn[k]`, `__fh.cabRig(k)`.
 - `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
 - `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
   (`knock()`), stabiliser and self-righting, generated underbody.
