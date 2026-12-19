@@ -9,6 +9,7 @@ import * as CANNON from 'cannon-es';
 import { paint, toon } from './kit.js';
 import { sfx } from './fx.js';
 import { wear } from './surface.js';
+import { blob } from './blobs.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 let TEX = null;
@@ -54,40 +55,96 @@ function mudTextures() { // colour, wetness (roughness) and bumps for the pit, d
   return (TEX = { col, rough, nrm });
 }
 
-export function mudPit(g, x, z, rx = 5, rz = rx * .7, yaw = rnd(0, 3)) {
-  const T = mudTextures();
+const TAU = Math.PI * 2, smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// where (wx, wz) falls in a pit's own outline: 1 = on the edge, 0 = the middle (rx, rz = the full pit size)
+const pitT = (x, z, rx, rz, c, s, sh, wx, wz) => { const dx = wx - x, dz = wz - z, u = (dx * c - dz * s) / rx, v = (dx * s + dz * c) / rz; return Math.hypot(u, v) / sh.at(Math.atan2(v, u)); };
+
+// On terrain, a bog sits in a hollow: lower the ground under it (height map, the drawn terrain and the physics all
+// together) so it reads as low ground that water and dirt drained into, with a soft rim all round.
+function dent(g, x, z, rx, rz, c, s, sh, depth) {
+  const T = g.terrain; if (!T || depth <= 0) return;
+  const { grid, nx, nz, es, x0, z0, z1, mesh, hf } = T, reach = Math.max(rx, rz) * sh.max * 1.6 + es;
+  const i0 = Math.max(0, Math.floor((x - reach - x0) / es)), i1 = Math.min(nx, Math.ceil((x + reach - x0) / es));
+  const j0 = Math.max(0, Math.floor((z - reach - z0) / es)), j1 = Math.min(nz, Math.ceil((z + reach - z0) / es));
+  let lo = Infinity;
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const t = pitT(x, z, rx, rz, c, s, sh, x0 + i * es, z0 + j * es), d = depth * (1 - smooth01(.25, 1.55, t)); if (d <= .001) continue;
+    const k = i * (nz + 1) + j; grid[k] = grid[k] - d; lo = Math.min(lo, grid[k]); hf.data[i][nz - j] = grid[k];
+  }
+  if (lo === Infinity) return;
+  if (g.floor && lo < g.floor.position.y + .3) g.floor.position.y = lo - .6; // the flat catch-floor under every level must not poke through
+  hf.update(); hf.updateMinValue(); hf.updateMaxValue(); T.body.updateAABB?.();
+  const P = mesh.geometry.attributes.position;
+  for (let k = 0; k < P.count; k++) { const px = P.getX(k), pz = P.getZ(k); if (Math.abs(px - x) <= reach + es && Math.abs(pz - z) <= reach + es) P.setY(k, T.at(px, pz)); }
+  P.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere();
+}
+
+// one pit: an irregular outline (blobs.js), a hollow in the ground on terrain levels, and a mud surface that pools
+// flat in the low middle and thins out to nothing at the edge, so tyres sink into it a little
+export function mudPit(g, x, z, rx = 5, rz = rx * .7, yaw = rnd(0, 3), kind) {
+  const T = mudTextures(), sh = blob(kind || ['bog', 'bog', 'wallow', 'puddle'][Math.floor(Math.random() * 4)]);
+  const c = Math.cos(yaw), s = Math.sin(yaw), H = (wx, wz) => g.heightAt?.(wx, wz) ?? 0;
+  const local = (t, a) => { const r = t * sh.at(a), u = Math.cos(a) * r * rx, v = Math.sin(a) * r * rz; return [x + u * c + v * s, z - u * s + v * c]; };
+  dent(g, x, z, rx, rz, c, s, sh, g.terrain ? rnd(.5, .7) : 0);
+  let lo = Infinity; for (let k = 0; k < 40; k++) { const [wx, wz] = local(Math.sqrt(Math.random()) * .6, rnd(0, TAU)); lo = Math.min(lo, H(wx, wz)); }
+  const pool = lo + .28; // the level the slop settles at
   const mat = new THREE.MeshStandardMaterial({ map: T.col, roughnessMap: T.rough, normalMap: T.nrm, normalScale: new THREE.Vector2(.9, .9), roughness: 1, metalness: 0, envMapIntensity: .25,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   mat.userData.noBake = true;
-  // a mesh that follows the ground, so it lies right on hills too
-  const geo = new THREE.PlaneGeometry(rx * 2.3, rz * 2.3, 20, 20).rotateX(-Math.PI / 2), P = geo.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
-  for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getZ(i), wx = x + u * c + v * s, wz = z - u * s + v * c; P.setXYZ(i, wx, (g.heightAt?.(wx, wz) ?? 0) + .04, wz); }
+  // a polar mesh: rings out from the middle to past the edge, following the ground (and the pool level in the middle)
+  const RINGS = 18, SEG = 72, TM = 1.15, rot = rnd(0, TAU), pos = [], uv = [], idx = [];
+  for (let j = 0; j <= RINGS; j++) for (let i = 0; i < (j ? SEG : 1); i++) {
+    const t = j / RINGS * TM, a = i / SEG * TAU, [wx, wz] = local(t, a), h = H(wx, wz), fill = Math.max(0, Math.min(.3, pool - h)) * (1 - smooth01(.7, .98, t));
+    pos.push(wx, h + .04 + fill, wz); const r = t / TM * .5; uv.push(.5 + Math.cos(a + rot) * r, .5 + Math.sin(a + rot) * r);
+  }
+  const ring = j => j ? 1 + (j - 1) * SEG : 0;
+  for (let i = 0; i < SEG; i++) idx.push(0, 1 + (i + 1) % SEG, 1 + i);
+  for (let j = 1; j < RINGS; j++) for (let i = 0; i < SEG; i++) { const a = ring(j) + i, b = ring(j) + (i + 1) % SEG, cc = ring(j + 1) + i, d = ring(j + 1) + (i + 1) % SEG; idx.push(a, b, cc, b, d, cc); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   geo.computeVertexNormals(); geo.computeBoundingSphere();
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 2; g.add(m);
-  // churned clods thrown up round the rim
-  const clodG = new THREE.IcosahedronGeometry(.5, 1), clodM = toon('#4e3a26'), n = Math.round((rx + rz) * 4), clods = new THREE.InstancedMesh(clodG, clodM, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), rr = rnd(.92, 1.12), u = Math.cos(a) * rx * rr, v = Math.sin(a) * rz * rr, wx = x + u * c + v * s, wz = z - u * s + v * c, k = rnd(.18, .5);
-    M.compose(new THREE.Vector3(wx, (g.heightAt?.(wx, wz) ?? 0) + k * .15, wz), Q.setFromEuler(E.set(rnd(0, 3), rnd(0, 6), rnd(0, 3))), new THREE.Vector3(k * rnd(1, 1.8), k * .45, k * rnd(1, 1.6))); clods.setMatrixAt(i, M); }
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 2; m.userData.camThrough = true; g.add(m);
+  // churned clods thrown up round the rim, following the outline
+  const clodG = new THREE.IcosahedronGeometry(.5, 1), clodM = toon('#4e3a26'), n = Math.round((rx + rz) * 4.5), clods = new THREE.InstancedMesh(clodG, clodM, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  for (let i = 0; i < n; i++) { const [wx, wz] = local(rnd(.92, 1.14), rnd(0, TAU)), k = rnd(.18, .5);
+    M.compose(new THREE.Vector3(wx, H(wx, wz) + k * .15, wz), Q.setFromEuler(E.set(rnd(0, 3), rnd(0, 6), rnd(0, 3))), new THREE.Vector3(k * rnd(1, 1.8), k * .45, k * rnd(1, 1.6))); clods.setMatrixAt(i, M); }
   clods.receiveShadow = true; g.add(clods);
-  (g.mud || (g.mud = [])).push({ x, z, rx: rx * .85, rz: rz * .85, c, s, m, rip: 0 });
+  (g.mud || (g.mud = [])).push({ x, z, rx: rx * .85, rz: rz * .85, c, s, sh, m, rip: 0, pool });
+  g.mudAt = (x, z, k) => inMud(g, x, z, k); // detail.js keeps grass and stones out of it
   return m;
 }
-export function inMud(g, x, z) {
+export function inMud(g, x, z, k = 1) {
   if (!g.mud) return null;
-  for (const p of g.mud) { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; if ((u / p.rx) ** 2 + (v / p.rz) ** 2 < 1) return p; }
+  for (const p of g.mud) { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; if (p.sh.inside(u / (p.rx * k), v / (p.rz * k))) return p; }
   return null;
 }
-// first of the candidate spots [x, z] that's flat and has nothing solid on or round it
+// Where a pit goes: from each candidate [x, z], look round within `jitter` metres for open ground with nothing solid on
+// it. On terrain, water runs downhill: each try walks down the slope to the bottom of its hollow, and the spot whose
+// rim is highest all round (the deepest natural basin) wins. Flat levels take the first clear spot.
 const _ray = new CANNON.RaycastResult();
 export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
   const clear = (x, z) => { _ray.reset(); g.W.raycastClosest(new CANNON.Vec3(x, 40, z), new CANNON.Vec3(x, -5, z), { collisionFilterMask: 1, skipBackfaces: true }, _ray); return !_ray.hasHit || _ray.hitPointWorld.y < (g.heightAt?.(x, z) ?? 0) + .3; };
-  for (const [cx, cz] of cands) for (let k = 0; k < (jitter ? 12 : 1); k++) {
-    const x = cx + (k ? rnd(-jitter, jitter) : 0), z = cz + (k ? rnd(-jitter, jitter) : 0), R = Math.max(rx, rz) * 1.25;
-    if (inMud(g, x, z) || (g.puddles && g.inPuddle(x, z))) continue;
-    const ring = [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [R * .7, R * .7], [-R * .7, R * .7], [R * .7, -R * .7], [-R * .7, -R * .7]];
-    if (!ring.every(([dx, dz]) => clear(x + dx, z + dz))) continue;
-    if (g.heightAt) { const h0 = g.heightAt(x, z); if (ring.some(([dx, dz]) => Math.abs(g.heightAt(x + dx, z + dz) - h0) > .5)) continue; }
+  const hilly = !!g.terrain, H = g.heightAt, R = Math.max(rx, rz) * 1.25;
+  const ring = [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [R * .7, R * .7], [-R * .7, R * .7], [R * .7, -R * .7], [-R * .7, -R * .7]];
+  const downhill = (x, z, cx, cz) => { // follow the slope down, a metre a step, staying near the candidate
+    for (let k = 0; k < 14; k++) { const e = .8, gx = H(x + e, z) - H(x - e, z), gz = H(x, z + e) - H(x, z - e), l = Math.hypot(gx, gz); if (l < .01) break;
+      const nx = x - gx / l, nz = z - gz / l; if (Math.hypot(nx - cx, nz - cz) > jitter * 1.6 + 2 || H(nx, nz) >= H(x, z)) break; x = nx; z = nz; }
     return [x, z];
+  };
+  for (const [cx, cz] of cands) {
+    let best = null, bestS = -Infinity;
+    for (let k = 0; k < (jitter ? (hilly ? 18 : 12) : 1); k++) {
+      let x = cx + (k ? rnd(-jitter, jitter) : 0), z = cz + (k ? rnd(-jitter, jitter) : 0);
+      if (hilly) [x, z] = downhill(x, z, cx, cz);
+      if (inMud(g, x, z, 2.2) || (g.puddles && g.inPuddle(x, z)) || g.isWater?.(x, z)) continue;
+      if (!ring.every(([dx, dz]) => clear(x + dx, z + dz))) continue;
+      if (!hilly) return [x, z];
+      // a basin: no side much lower than the middle (it would drain away), and not a cliff either
+      const h0 = H(x, z), rim = ring.slice(1).map(([dx, dz]) => H(x + dx * 1.3, z + dz * 1.3) - h0);
+      if (Math.min(...rim) < -.35 || Math.max(...rim) > 2.2) continue;
+      const sc = Math.min(...rim) * 2 + rim.reduce((a, b) => a + b, 0) / rim.length - Math.hypot(x - cx, z - cz) * .02;
+      if (sc > bestS) { bestS = sc; best = [x, z]; }
+    }
+    if (best) return best;
   }
   return null;
 }

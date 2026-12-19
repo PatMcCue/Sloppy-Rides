@@ -131,6 +131,7 @@ export function scatter(g, quality = 1) {
         if (Math.abs(x) > B.x + 8 || Math.abs(z) > B.z + 8) continue;
         if (props.some(([px, pz, r]) => (px - x) ** 2 + (pz - z) ** 2 < r * r)) continue;
         if (g.isWater?.(x, z)) continue; // nothing growing out of the lake
+        if (g.mudAt?.(x, z, 1.15)) continue; // nor out of the middle of a bog
         const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 1.5);
         if (y == null || Math.abs(y - h) > .3) continue;
         const s = rnd(K.s[0], K.s[1]);

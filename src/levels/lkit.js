@@ -139,6 +139,7 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   const body = new CANNON.Body({ mass: 0, material: g.mats.ground }); body.addShape(hf);
   body.quaternion.setFromEuler(-Math.PI / 2, 0, 0); body.position.set(x0, 0, z1); body.collisionFilterGroup = 16; body.userData = { isFloor: true }; // 16: terrain (see Truck.update, Game.settleDebris)
   g.W.addBody(body); g.heightAt = at; g.fx.heightAt = at; g.terrainBody = body;
+  g.terrain = { grid, nx, nz, es, x0, z0, z1, mesh, hf, body, at }; // mud.js dents it where a bog sits
   return { mesh, body, at };
 }
 // Build things, then sit everything that was just added on the ground
