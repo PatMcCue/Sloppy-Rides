@@ -148,9 +148,34 @@ export const sw2 = {
     pad.axes[2] = ax(b(9) | (b(10) & 0x0f) << 8, r?.x); pad.axes[3] = ax(b(10) >> 4 | b(11) << 4, r?.y, true);
   },
 
+  // Rumble, 0..1 for each motor: strong = the low-frequency side, weak = the high. The pad's HD rumble wants a fresh
+  // report every ~12 ms while it should keep going (it stops by itself if they stop coming), so a timer streams them
+  // while either motor is on, then sends one "off". Report 0x02, as SDL's UpdateRumble: a sequence byte, then five
+  // bytes of packed frequency/amplitude per side (left at 0, right repeated at 0x10). Amplitudes are capped where SDL
+  // caps them (29000 of 65535): past that the motors get loud enough to worry about.
+  rumble(strong, weak) {
+    const lo = Math.round(Math.max(0, Math.min(1, strong)) * 29000), hi = Math.round(Math.max(0, Math.min(1, weak)) * 29000);
+    const r = this._rum; r.lo = lo; r.hi = hi;
+    if ((lo || hi) && !r.timer && this._hid) { r.timer = setInterval(() => this._rumbleSend(), 12); this._rumbleSend(); }
+  },
+  _rum: { lo: 0, hi: 0, seq: 0, timer: 0, busy: false, fails: 0 },
+  _rumbleSend() {
+    const r = this._rum, h = this._hid;
+    if (!h || r.fails > 20) { clearInterval(r.timer); r.timer = 0; return; }
+    if (r.busy) return; // the last one is still going out: skip a beat rather than queue them up
+    const d = new Uint8Array(63), hf = 0x187, lf = 0x112, ha = r.hi, la = r.lo; // SDL's default frequencies
+    d[0] = 0x50 | (r.seq++ & 0x0f);
+    d[1] = hf & 0xff; d[2] = (ha >> 4 & 0xfc) | (hf >> 8 & 0x03); d[3] = (ha >> 12 | lf << 4) & 0xff; d[4] = (la & 0xc0) | (lf >> 4 & 0x3f); d[5] = la >> 8 & 0xff;
+    d.copyWithin(0x10, 0, 6);
+    const last = !ha && !la; if (last) { clearInterval(r.timer); r.timer = 0; }
+    r.busy = true;
+    h.sendReport(0x02, d).then(() => { r.fails = 0; this.rumbleOk = true; }, e => { r.fails++; this.rumbleErr = e.message || String(e); if (r.fails === 3) console.warn('Switch 2 rumble report refused:', this.rumbleErr); }).finally(() => { r.busy = false; });
+  },
+  rumbleOk: false, rumbleErr: '',
+
   _drop(kind) {
     if (kind === 'usb') this._usb = null;
-    if (kind === 'hid') { this._hid = null; this.pad = null; }
+    if (kind === 'hid') { this._hid = null; this.pad = null; clearInterval(this._rum.timer); this._rum.timer = 0; }
     if (!this._usb && !this._hid) this.status = 'Unplugged.';
   },
 };

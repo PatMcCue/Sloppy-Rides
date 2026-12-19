@@ -127,7 +127,7 @@ export class Truck {
     if (this.dead || this.frozen > 0 || this.righting || this.up().y < .3) want = false;
     if (this.dry && this.nitro >= N.relight) this.dry = false;
     if (want && (this.dry || (!this.boosting && this.nitro < N.minStart))) { if (!this.boosting && !this.dry) this.boostDenied = this.time; want = false; }
-    if (want && !this.boosting) { sfx.whoosh(this.center()); this.boostStart = this.time; }
+    if (want && !this.boosting) { sfx.whoosh(this.center()); this.boostStart = this.time; this.feel?.(.35, .55, 260, 1.2); }
     this.boosting = want;
     if (want) {
       this.boostedAt = this.time; this.nitroWait = N.delay;
@@ -211,6 +211,8 @@ export class Truck {
     if (sev > .05) this.dent(p, d, .35 + sev * .6, Math.min(.35, .04 + sev * .18), cause === 'blast' ? 1 : .5);
     this.hitParts(p, .8 + sev, dmg * 1.6, dir);
     this.damage(dmg * .22, cause === 'fire' ? 'Burned' : 'Shot');
+    if (cause === 'fire') this.feelHold?.(.08, .32); else if (cause === 'freeze') this.feelHold?.(0, .18); // being cooked or frozen: a buzz while it lasts
+    else this.feel?.(Math.min(.9, .12 + sev * .5 + dmg * .012), Math.min(1, .3 + sev * .4 + dmg * .01), 80 + sev * 140, 2); // a slug: a sharp tap
     if (sev > .1 && Math.random() < .5) this.fx.sparks(at, 2 + sev * 6, dir.clone().negate());
   }
   world2local(p) { this.m.root.updateMatrixWorld(); return this.m.root.worldToLocal(p.clone()); }
@@ -245,7 +247,6 @@ export class Truck {
         if (!this.boostRamCd || this.time > this.boostRamCd) { this.boostRamCd = this.time + .8; ot.onBoostRam?.(this, sev); }
       }
       if (this.boostHot && myZ > this.noseZ - 1.4) sev *= .6;
-      if (this.isPlayer || ot.isPlayer) this.onRam?.(sev);
     }
     // what it sounds like: your panels are steel whatever you hit; another truck or a metal prop rings too
     let snd = null;
@@ -270,6 +271,7 @@ export class Truck {
     this.hitParts(p, radius + .8, sev * 42, dirW);
     this.hitWheels(p, radius + .4, sev * 30);
     this.damage(sev * (kind === 'ground' ? 6 : 5), kind === 'ground' ? 'Hit the ground' : 'Rammed');
+    if (this.feel && sev > .1) { const g = kind === 'ground'; this.feel(Math.min(1, sev * (g ? .35 : .55) + .06), Math.min(1, sev * .5 + .12), 110 + Math.min(2, sev) * 140, 1.7); } // a crunch, sized to the hit; a scrape on the ground is more grit than thump
     this.fx.sparks(pW, 6 + sev * 12, dirW.clone().negate());
     if (kind === 'ground') for (let i = 0; i < 4; i++) this.fx.emit('dust', pW, { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1.2 });
     this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35));
@@ -292,6 +294,7 @@ export class Truck {
     // several blasts in the same instant (a rocket volley, a chain reaction) hurt less than the sum
     const stack = this.time - (this.lastBlastT ?? -9) < .25 ? .45 : 1; this.lastBlastT = this.time;
     this.damage(12 * power * (.25 + fall) * stack, power > 1.3 ? 'Mine' : 'Explosion');
+    this.feel?.(Math.min(1, .45 + kick * .5), Math.min(1, .35 + kick * .4), 320 + Math.min(1.5, kick) * 360, 1.3);
   }
   closestSurface(pW) {
     const ray = new THREE.Raycaster(pW, V3(this.body.position).sub(pW).normalize(), 0, 20);
@@ -397,7 +400,7 @@ export class Truck {
     b.velocity.copy(this.body.velocity.vadd(side.scale(4)).vadd(new CANNON.Vec3(0, 3, 0)));
     b.userData = { debris: true, ignoreDamage: true };
     this.onDebris(g, b, { label: 'Wheel' }); this.wheelBodies[i] = b;
-    this.fx.sparks(V3(g.position), 20); sfx.crunch(1, V3(g.position)); this.note(`${['Front-left', 'Front-right', 'Rear-left', 'Rear-right'][i]} wheel came off`);
+    this.fx.sparks(V3(g.position), 20); sfx.crunch(1, V3(g.position)); this.feel?.(1, .7, 450, 1.5); this.note(`${['Front-left', 'Front-right', 'Rear-left', 'Rear-right'][i]} wheel came off`);
   }
   wrapFoil(sec, shell) { this.unwrapFoil(); this.shieldT = sec; this.foil = shell; this.m.root.add(shell); }
   unwrapFoil() { if (this.foil) { this.foil.parent?.remove(this.foil); this.foil.traverse(o => o.geometry?.dispose()); this.foil.userData.mat?.dispose(); this.foil = null; } this.shieldT = 0; }
@@ -559,7 +562,7 @@ export class Truck {
       this.dent((this.m.roofAt || new THREE.Vector3(0, 1.45, -.75)).clone(), new THREE.Vector3(0, -1, 0), 2.4, Math.min(.18, .05 * sev), .2);
       this.hitParts(new THREE.Vector3(0, .5, 0), 99, sev * 6, new THREE.Vector3(0, 1, 0));
       this.wheelHp.forEach((_, i) => this.wheelHit(i, sev * 8 * Math.random()));
-      this.damage(sev * 5, 'Hard landing'); sfx.thud(sev, this.center()); this.fx.shake = Math.max(this.fx.shake, .3 * sev);
+      this.damage(sev * 5, 'Hard landing'); sfx.thud(sev, this.center()); this.feel?.(Math.min(1, .35 + sev * .35), Math.min(.8, .2 + sev * .2), 200 + Math.min(2, sev) * 100, 2); this.fx.shake = Math.max(this.fx.shake, .3 * sev);
       const gp = V3(b.position).setY(.05);
       for (let i = 0; i < 10; i++) this.fx.emit('dust', gp.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 6)), { vel: new THREE.Vector3((Math.random() - .5) * 6, .5, (Math.random() - .5) * 6), size: 1.2, grow: 4, life: 1.4 });
     }
@@ -589,6 +592,11 @@ export class Truck {
         this.fx.fireAt(top, 1.25, dt, .045, .75);
         if (Math.random() < dt * 3) this.fx.emit('smoke', top.setY(top.y + 2.4), { vel: new THREE.Vector3((Math.random() - .5) * .6, 2.6, (Math.random() - .5) * .6), size: 1.6, grow: 7, life: 7 + Math.random() * 3, shade: .05, rise: 1.2 });
       }
+    }
+    // what the seat feels while it lasts (players only): the boost's hum, a fire under the hood
+    if (this.feelHold && !this.dead) {
+      if (this.boosting) this.feelHold(.08, .24 + Math.random() * .08);
+      if (this.burnT > 0) this.feelHold(.04, .12);
     }
     // boost: twin tongues of flame out of the back bumper, a white-hot nozzle and a little smoke
     if (this.boosting && !this.dead) {
@@ -633,6 +641,7 @@ export class Truck {
       if (sp > 1.5) {
         if (Math.random() < dt * (20 + sp * 6)) this.fx.sparks(at.clone().setY(at.y - .1), 3 + (sp > 8 ? 3 : 0), vel.clone().normalize().negate().add(new THREE.Vector3(0, .6, 0)));
         if ((this.scrapeT = (this.scrapeT || 0) - dt) <= 0) { this.scrapeT = .22 + Math.random() * .15; sfx.scrape(at); }
+        this.feelHold?.(Math.min(.32, .06 + sp * .01), Math.min(.6, .18 + sp * .014) * (.6 + Math.random() * .4)); // steel on the road: a gritty buzz that grows with speed
       }
     });
     for (let i = this.pending.length - 1; i >= 0; i--) { const e = this.pending[i]; if ((e.t -= dt) <= 0) { this.pending.splice(i, 1); e.fn(); } }

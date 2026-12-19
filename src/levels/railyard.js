@@ -253,7 +253,7 @@ function setupExpress(g) {
       const head = V(E.x, 3, EXPRESS_Z), tail = E.x - E.dir * E.length;
       lamps.forEach((l, i) => l.material.color.copy((Math.floor(g.time * 2.4) + i) % 2 ? red : off));
       if (me && !E.horned && Math.abs(me.x - E.x) < 110 && Math.sign(me.x - E.x) === E.dir) { E.horned = true; sfx.trainHorn(head); g.after(.9, () => sfx.trainHorn(V(E.x, 3, EXPRESS_Z))); }
-      if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) sfx.rumble(V(Math.max(Math.min(E.x, tail), Math.min(Math.max(E.x, tail), me.x)), 1, EXPRESS_Z)); }
+      if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) { const at = V(Math.max(Math.min(E.x, tail), Math.min(Math.max(E.x, tail), me.x)), 1, EXPRESS_Z); sfx.rumble(at); g.quake?.(at, .3, 30, 450); } }
       if (Math.random() < dt * 8) g.fx.emit('smoke', V(E.x - E.dir * 5, 5.2, EXPRESS_Z), { vel: V(-E.dir * 6, 3, 0), size: 1.2, grow: 4, life: 1.6, shade: .25, opacity: .6 });
       // anything on the rails between head and tail gets wrecked, once per pass
       const lo = Math.min(E.x, tail) - 1.5, hi = Math.max(E.x, tail) + 1.5;

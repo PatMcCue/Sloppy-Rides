@@ -300,7 +300,7 @@ function wade(g, t, dt) {
   const p = t.body.position, v = t.body.velocity, wy = g.waterAt(p.x, p.z);
   if (wy == null || p.y > wy + 1.6) { t._wIn = false; return; }
   const sp = Math.hypot(v.x, v.z), S = t._ws || (t._ws = { next: 0, ph: Math.random() * 6 });
-  if (!t._wIn) { t._wIn = true; if (v.y < -3.5 || sp > 9) splash(g, V(p.x, wy, p.z), Math.min(2.2, (-v.y + sp * .25) / 7), { sound: false }); }
+  if (!t._wIn) { t._wIn = true; t.feel?.(Math.min(.7, .15 + (-v.y + sp * .3) * .05), .3, 300, 1.2); if (v.y < -3.5 || sp > 9) splash(g, V(p.x, wy, p.z), Math.min(2.2, (-v.y + sp * .25) / 7), { sound: false }); }
   if ((S.next -= dt) <= 0) {
     const f = Math.atan2(v.x, v.z), back = sp > .5 ? 1.6 : 0;
     ripple(p.x - Math.sin(f) * back, p.z - Math.cos(f) * back, sp > 1 ? Math.min(1.1, .3 + sp / 14) : .25);
