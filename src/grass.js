@@ -9,8 +9,10 @@
 import * as THREE from 'three';
 import { toon } from './kit.js';
 
-const CH = 4, PER = 52; // chunk size (m) and tufts tried per chunk (~3.2 per m²)
-const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+const CH = 4, PER = 66; // chunk size (m) and tufts tried per chunk (~3.2 per m²)
+// each chunk gets its own random stream (mulberry32 seeded from the chunk's grid cell), so a chunk always grows the
+// same tufts when it comes back into reach. A plain arithmetic hash of (i, j, k) left the tufts in visible rows.
+const seeded = (i, j) => { let a = Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 function tuftGeometry() {
   const pos = [], col = [], N = 6;
@@ -53,17 +55,19 @@ export class GrassCarpet {
   // work out one chunk's tufts: try PER spots, keep the ones on painted grass, away from water, mud and roads
   build(ci, cj) {
     const g = this.g, S = this.sampler, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), E = new THREE.Euler(), c = new THREE.Color();
-    const mats = [], cols = [], spots = [], B = g.bounds;
+    const mats = [], cols = [], spots = [], B = g.bounds, rnd = seeded(ci, cj);
     for (let k = 0; k < PER; k++) {
-      const x = (ci + hash(ci, cj, k * 3)) * CH, z = (cj + hash(ci, cj, k * 3 + 1)) * CH, r = hash(ci, cj, k * 3 + 2);
+      const x = (ci + rnd()) * CH, z = (cj + rnd()) * CH, r = rnd(), r2 = rnd(), r3 = rnd(), r4 = rnd();
       if (Math.abs(x) > B.x + 6 || Math.abs(z) > B.z + 6) continue;
+      // lawns grow in thick and thin patches, not evenly: a soft wandering density decides who stays
+      const n = .5 + .5 * Math.sin(x * .53 + 1.7 * Math.sin(z * .31)) * Math.sin(z * .47 + 1.3 * Math.sin(x * .27)); if (rnd() > .35 + .65 * n) continue;
       const h = g.heightAt(x, z), s = S.sample(x, z, h);
       if (s.kind !== 'grass') continue;
       if (g.waterAt?.(x, z) != null || g.isWater?.(x, z) || g.mudAt?.(x, z, 1.1)) continue;
       const sc = .6 + r * .5;
-      M.compose(P.set(x, s.y ?? h, z), Q.setFromEuler(E.set((r - .5) * .3, r * 40, (hash(ci, cj, k + 99) - .5) * .3)), Sc.set(sc, sc * (.8 + hash(cj, ci, k) * .6), sc));
+      M.compose(P.set(x, s.y ?? h, z), Q.setFromEuler(E.set((r2 - .5) * .3, r3 * 6.283, (r4 - .5) * .3)), Sc.set(sc, sc * (.8 + r2 * .6), sc));
       mats.push(...M.elements);
-      c.setRGB(s.r, s.g, s.b).convertSRGBToLinear().multiplyScalar(.95 + r * .2); cols.push(c.r, c.g, c.b);
+      c.setRGB(s.r, s.g, s.b).convertSRGBToLinear().multiplyScalar(.85 + r * .3); c.g *= .96 + r4 * .1; cols.push(c.r, c.g, c.b);
       spots.push(x, z);
     }
     const ch = { m: new Float32Array(mats), c: new Float32Array(cols), xz: spots, n: spots.length / 2 };

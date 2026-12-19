@@ -49,7 +49,7 @@ function fitUV(mesh) {
   for (const [x, z, u, w] of pts) if (Math.abs(a.x * x + a.y * z + a.z - u) > .01 || Math.abs(b.x * x + b.y * z + b.z - w) > .01) return null;
   return [a.x, a.y, a.z, b.x, b.y, b.z];
 }
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 2.5);
 function classify(r, g, b) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx > 0 ? (mx - mn) / mx : 0;
   if (mx > .7 && s < .16) return 'snow';
@@ -68,10 +68,11 @@ export function surfaceSampler(g) {
     if (!m.isMesh || m.isInstancedMesh || !m.receiveShadow || !m.material || Array.isArray(m.material) || m.material.transparent || m.userData.water || m.userData.backdrop) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); box.getSize(size);
-    const terrain = T && m === T.mesh; if (!terrain && (size.x < 5 || size.z < 5 || size.y > .8)) return;
+    const terrain = T && m === T.mesh; if (!terrain && (Math.max(size.x, size.z) < 3 || Math.min(size.x, size.z) < .6 || size.y > .8)) return; // paths and kerbs count too
     const mat = m.material, img = imageOf(mat.map, cache), uv = img ? fitUV(m) : null;
     if (mat.map) mat.map.updateMatrix();
     list.push({ m, terrain, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y: box.max.y, img, uv, tm: mat.map ? mat.map.matrix.clone() : null, flipY: mat.map?.flipY !== false,
+      tris: (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3,
       rep: mat.map ? mat.map.wrapS === THREE.RepeatWrapping : false, col: mat.color.clone().convertLinearToSRGB(), area: size.x * size.z });
   });
   list.sort((a, b) => a.area - b.area); // smaller meshes (roads, lots) win over the floor they sit on
@@ -89,6 +90,8 @@ export function surfaceSampler(g) {
     for (const s of list) {
       if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
       const sy = s.terrain ? terrainY(x, z) : s.y; if (Math.abs(sy - y) > .45) continue;
+      // a path or lot that runs at an angle fills only part of its box: check the point is really on it
+      if (!s.terrain && s.tris < 3000 && (s.x1 - s.x0) * (s.z1 - s.z0) < 40000) { _ray.ray.origin.set(x, s.y + 1, z); if (!_ray.intersectObject(s.m, false).length) continue; }
       best = s; out.y = sy; break;
     }
     if (!best) { Object.assign(out, fallback); out.y = y; out.kind = g.level ? (g.terrain ? surface(g.level) : fallback.kind) : 'hard'; return out; }
@@ -187,8 +190,14 @@ export class TyreMarks {
       if (t.dead) { for (const s of S) s.on = false; continue; }
       const b = t.body, q = b.quaternion, vel = b.velocity, sp = Math.hypot(vel.x, vel.z);
       const fwd = q.vmult(F), fwdSp = fwd.x * vel.x + fwd.z * vel.z, braking = (t.throttle || 0) * fwdSp < -2 && Math.abs(fwdSp) > 5, burn = (t.spinT || 0) > .35;
+      // wet and muddy prints: out of the creek, a puddle or a bog, the tyres print their tread on whatever comes next,
+      // fading over the next stretch of road
+      const pr = t._prints || (t._prints = { wet: 0, mud: 0, x: b.position.x, z: b.position.z }), moved = Math.min(5, Math.hypot(b.position.x - pr.x, b.position.z - pr.z)); pr.x = b.position.x; pr.z = b.position.z;
+      if (g.waterAt?.(pr.x, pr.z) != null || (g.puddles && g.inPuddle(pr.x, pr.z))) pr.wet = 1; else pr.wet = Math.max(0, pr.wet - moved / 18);
+      pr.mud = (t.mud || 0) > .15 ? Math.max(pr.mud - moved / 40, Math.min(1, (t.mudWet || 0) * 1.2)) : Math.max(0, pr.mud - moved / 40);
       for (let i = 0; i < 4; i++) {
         const s = S[i], wi = t.vehicle.wheelInfos[i];
+        if (t.wheelLost?.[i]) { this.scrape(t, i, s, sp); continue; }
         if (!t.grounded?.[i] || (wi.raycastResult.body && wi.raycastResult.body.type === 1 && wi.raycastResult.body.mass > 0)) { s.on = false; continue; }
         const hp = wi.raycastResult.hitPointWorld, hn = wi.raycastResult.hitNormalWorld;
         // slide across the tyre: the contact's velocity against the wheel's own sideways axis (fronts steer)
@@ -200,7 +209,8 @@ export class TyreMarks {
         if (braking) slip = Math.max(slip, Math.min(1, (Math.abs(fwdSp) - 5) / 8) * .8);
         if (wi.skidInfo < .85) slip = Math.max(slip, (1 - wi.skidInfo) * 1.2);
         const surf = this.sampler.sample(hp.x, hp.z, hp.y), K = KINDS[surf.kind] || KINDS.hard;
-        const roll = i < 2 && Math.abs(t.steer || 0) < .25 ? 0 : K.rolling * Math.min(1, sp / 4), str = Math.max(roll, slip); // driving straight the fronts' prints lie under the rears'
+        const print = Math.max(pr.wet * .75, pr.mud), front = i < 2 && Math.abs(t.steer || 0) < .25; // driving straight the fronts' prints lie under the rears'
+        const roll = front ? 0 : Math.max(K.rolling, print) * Math.min(1, sp / 4), str = Math.max(roll, slip);
         if (str < .12 || (sp < .6 && !burn)) { s.on = false; continue; }
         const y = Math.max(hp.y, surf.y ?? hp.y);
         if (!s.on) { s.on = true; s.a.set(hp.x, y, hp.z); continue; }
@@ -211,7 +221,10 @@ export class TyreMarks {
         const end = d < STEP ? s.a.clone().set(hp.x + fwd.x * .2, y, hp.z + fwd.z * .2) : _b.set(hp.x, y, hp.z);
         const col = _col, width = Math.min(.6, Math.max(.32, wi.radius * .75)) * K.width;
         let alpha, tread = surf.kind !== 'hard';
-        if (surf.kind === 'hard') { col.setRGB(.045, .04, .038); alpha = .25 + slip * .55; }
+        if (surf.kind === 'hard' && print > .05 && slip < .35) { // a wet or muddy tread print
+          if (pr.mud >= pr.wet * .75) col.setRGB(.11, .07, .035); else { _c.setRGB(surf.r, surf.g, surf.b).convertSRGBToLinear(); col.copy(_c).multiplyScalar(.42); }
+          alpha = .2 + print * .5; tread = true;
+        } else if (surf.kind === 'hard') { col.setRGB(.045, .04, .038); alpha = .25 + slip * .55; }
         else {
           _c.setRGB(surf.r, surf.g, surf.b).convertSRGBToLinear();
           if (surf.kind === 'grass') col.copy(_c).lerp(SOIL, .6 + slip * .25).multiplyScalar(.85);
@@ -228,6 +241,20 @@ export class TyreMarks {
       }
     }
     this.flush();
+  }
+  // a wheel that's come off: the bare axle drags a bright scratch through blacktop, a gouge through soft ground
+  scrape(t, i, s, sp) {
+    const st = s.sc || (s.sc = { on: false, a: new THREE.Vector3() });
+    if (t.contacts < 2 || sp < 1.2 || t.up().y < .5) { st.on = false; return; }
+    const w = t.m.wheels[i]; if (!w) return;
+    const at = t.m.root.localToWorld(_b.copy(w.pos).setY(-.55)), gy = this.g.heightAt(at.x, at.z), surf = this.sampler.sample(at.x, at.z, gy), y = surf.y ?? gy;
+    if (at.y - y > .5) { st.on = false; return; }
+    if (!st.on) { st.on = true; st.a.set(at.x, y, at.z); return; }
+    const d = Math.hypot(at.x - st.a.x, at.z - st.a.z); if (d > 3) { st.a.set(at.x, y, at.z); return; } if (d < STEP) return;
+    const end = _e.set(at.x, y, at.z);
+    if (surf.kind === 'hard') { _col.setRGB(.62, .6, .56); this.lay(st.a, end, _up, .09, _col, .6, false); }
+    else { _c.setRGB(surf.r, surf.g, surf.b).convertSRGBToLinear(); _col.copy(_c).multiplyScalar(.4); this.lay(st.a, end, _up, .2, _col, .8, false); }
+    st.a.copy(end);
   }
   kick(surf, hp, vel, fwd, slip, sp) {
     const fx = this.g.fx, back = V(-vel.x * .25 - fwd.x * (2 + slip * 3), 0, -vel.z * .25 - fwd.z * (2 + slip * 3));
@@ -248,4 +275,4 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const TURF = ['#4f7a2c', '#5e8a34', '#6a9a3a', '#3f6424'], SOILS = ['#3e2a1a', '#4a3420', '#2e2014'];
 const F = { x: 0, y: 0, z: 1 }; // cannon's vmult takes anything with x, y, z
-const _b = new THREE.Vector3(), _n = new THREE.Vector3(), _col = new THREE.Color(), _snow = new THREE.Color(.84, .87, .93);
+const _b = new THREE.Vector3(), _e = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), _col = new THREE.Color(), _snow = new THREE.Color(.84, .87, .93);
