@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "build:single": "vite build --config vite.single.config.mjs && python3 scripts/inline-single.py dist-single/parts \"dist-single/Sloppy Rides.html\""
+    "build:single": "vite build --config vite.single.config.mjs && python3 scripts/inline-single.py dist-single/parts \"dist-single/Sloppy Rides.html\"",
+    "build:crazygames": "vite build --mode crazygames && cd dist-crazygames && rm -f ../sloppy-rides-crazygames.zip && zip -qr ../sloppy-rides-crazygames.zip ."
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

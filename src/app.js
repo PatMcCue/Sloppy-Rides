@@ -10,6 +10,7 @@ import { addCull, tickCull, cullStats } from './cull.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
+import { persist, onCloudChange, cloud } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -722,11 +723,12 @@ $('bGo').onclick = () => { if (st.mode === 'tour') startTour(); else go('levels'
 // ---------- tournament: one driver, every lot in a row, the newspaper ending at the end ----------
 const TOUR = [0, 1, 2, 4, 5, 3, 10, 11, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, the college campus, summer camp, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
-const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
+const saveChamp = id => { champs.add(id); persist('fryhard.champs', JSON.stringify([...champs])); };
 // win any Tournament and the Health Inspector joins the roster
 if (champs.size) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
 PG.loadProgress(champs.size ? { played: 10, wins: 3 } : null); // a Tournament champion from before the save existed skips the early drivers
+onCloudChange(() => PG.loadProgress()); // signed in or out of CrazyGames mid-visit: that account's progress
 // Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
 // borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
 function playNow() {
@@ -779,7 +781,7 @@ function applySettings() {
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(game ? res.rung : 0); // a new preset starts at its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
-  try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
   // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
@@ -1373,7 +1375,7 @@ function frame(ts) {
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status; if (screen === 'title') paintSw2Title();
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
-    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
+    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
@@ -1481,4 +1483,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

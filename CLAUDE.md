@@ -19,6 +19,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Offline copy: `npm run build:single` → `dist-single/Sloppy Rides.html`, one file to open in Chrome. Needed for the
   Switch 2 Pro Controller (the artifact frame blocks WebUSB). Rebuild it into `/mnt/project-files/game/` when you republish.
 - Settings live in localStorage `fryhard.settings` (old name kept so saves survive).
+- CrazyGames upload: `npm run build:crazygames` → `dist-crazygames/` + `sloppy-rides-crazygames.zip` (copy it to
+  `/mnt/project-files/crazygames/`). Only that build loads the CrazyGames SDK (`src/boot-crazygames.js` → `cloudsave.js`):
+  its data module is the save (account-synced when signed in), pulled into localStorage before app.js runs; every save
+  write goes through `persist(key, value)` (keys in `SAVE_KEYS`; add new saved keys there). First run copies older
+  browser saves up once (`sloppy.cgMigrated`). Needs "Progress Save" ticked on the CrazyGames submission, else the SDK
+  throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. `__fh.cloud` = { on, env, error }.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`

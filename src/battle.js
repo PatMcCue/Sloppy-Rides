@@ -1,5 +1,6 @@
 // Battle settings: the house rules for a Quick Match or a 2-player game, picked on the chalkboard after the title.
 // Saved between visits in localStorage 'fryhard.battle'. The Tournament keeps its own fixed rules.
+import { persist } from './cloudsave.js';
 const KEY = 'fryhard.battle';
 
 // [key, label, options]; each option is [value, shown, blurb]
@@ -50,7 +51,7 @@ export function loadBattle(legacyDiff) {
   for (const [key, , opts] of BATTLE_ROWS) if (!opts.some(o => o[0] === B[key])) B[key] = DEFAULTS[key];
   return B;
 }
-export function saveBattle(B) { try { localStorage.setItem(KEY, JSON.stringify(B)); } catch (e) { /* private mode */ } }
+export function saveBattle(B) { persist(KEY, JSON.stringify(B)); }
 export function cycleBattle(B, key, dir = 1) {
   const opts = BATTLE_ROWS.find(r => r[0] === key)[2], i = opts.findIndex(o => o[0] === B[key]);
   B[key] = opts[(i + dir + opts.length) % opts.length][0]; saveBattle(B);
