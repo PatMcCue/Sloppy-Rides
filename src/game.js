@@ -80,7 +80,7 @@ export class Game {
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.chassis, { friction: .25, restitution: .05 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.debris, { friction: .55, restitution: .3 }));
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.prop, { friction: .5, restitution: .15 }));
-    W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.chassis, { friction: .2, restitution: .2 }));
+    W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.chassis, { friction: .06, restitution: .2 })); // trucks pressed together slide past each other instead of gripping (Pat 2026-12-19: they stuck side by side)
     W.addContactMaterial(new CANNON.ContactMaterial(mats.chassis, mats.prop, { friction: .12, restitution: .1 })); // a truck's belly slides off loose junk rather than gripping it
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
@@ -122,7 +122,7 @@ export class Game {
     // low light props (an upturned canoe, a kayak, a cooler) sit under a truck's belly line: the chassis would sail
     // over them and the wheels' rays ignore them, so they'd be ghosts. puntProps kicks them away instead.
     this.punts = W.bodies.filter(b => b.collisionFilterGroup === LIGHT && !b.userData?.car);
-    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); this.puntProps(); });
+    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); this.puntProps(); this.unglue(); });
 
     this.vetSpawns(); // every spawn faces open ground, not a wall a truck length away
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
@@ -531,6 +531,30 @@ export class Game {
   }
   // a light prop pressing up on a truck from underneath (it tipped over in front and got driven onto, or rolled under):
   // it spits out the side and lets the truck pass for a moment, taking a knock as it goes. No high-centring on a barrel.
+  // two trucks grinding against each other (side by side, or one nosed into the other's flank) stop being a clinch after a
+  // moment: a rival leaning on you with full lock and full throttle used to pin you, both trucks stuck at a standstill or
+  // welded together down a straight. A real ram still lands (the hit happens in the first instant); after ~0.45 s of
+  // touching at low closing speed the pair is slid apart along the contact (level only), faster the longer it lasts.
+  unglue() {
+    const dt = this.W.dt || 1 / 60, now = this.time, seen = this._glueSeen ||= new Map();
+    for (const c of this.W.contacts) {
+      const A = c.bi.userData?.truck, B = c.bj.userData?.truck; if (!A || !B || A.dead || B.dead || c.bi !== A.body || c.bj !== B.body) continue;
+      const key = A.body.id < B.body.id ? A.body.id + ':' + B.body.id : B.body.id + ':' + A.body.id;
+      let r = seen.get(key); if (!r || now - r.last > .2) { r = { since: now, last: now, step: -1 }; seen.set(key, r); } r.last = now;
+      if (r.step === this.W.stepnumber) continue; r.step = this.W.stepnumber; // several contact points, one shove per step
+      const held = now - r.since; if (held < .45) continue;
+      const nx = c.ni.x, nz = c.ni.z, nl = Math.hypot(nx, nz); if (nl < .3) continue; // one on top of the other: leave it to the chassis contact
+      const ux = nx / nl, uz = nz / nl, a = A.body, b = B.body; // ni points from A into B
+      const close = (b.velocity.x - a.velocity.x) * ux + (b.velocity.z - a.velocity.z) * uz; if (close > 2.5) continue; // already flying apart
+      // the tyres' side grip eats a velocity shove, so the pair is slid apart directly (up to ~1.8 m/s), and whatever
+      // speed they still have toward each other along the contact is taken out
+      const ma = a.mass, mb = b.mass, wa = mb / (ma + mb), wb = ma / (ma + mb), sep = Math.min(1.8, .7 + (held - .45) * 1.5) * dt * 2;
+      a.position.x -= ux * sep * wa; a.position.z -= uz * sep * wa; b.position.x += ux * sep * wb; b.position.z += uz * sep * wb;
+      if (close < 0) { a.velocity.x += ux * close * wa; a.velocity.z += uz * close * wa; b.velocity.x -= ux * close * wb; b.velocity.z -= uz * close * wb; }
+      A.touchT = A.time; B.touchT = B.time; A.touching = B; B.touching = A; a.wakeUp(); b.wakeUp();
+    }
+    if (seen.size > 40) for (const [k, r] of seen) if (now - r.last > 1) seen.delete(k);
+  }
   squeezeProps() {
     for (const c of this.W.contacts) {
       const bi = c.bi, bj = c.bj, ti = bi.collisionFilterGroup === 4;
