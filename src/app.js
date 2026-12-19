@@ -719,7 +719,7 @@ function playNow() {
   Object.assign(BATTLE, {
     time: pick([3, 5]), // the long shifts are for people who chose them
     weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 5), win: pick(opts('win')), tod: pick(opts('tod')),
-    weapons: pick(['all', 'all', 'all', 'power', 'power', 'ram']), // ramming only now and then: most people want guns
+    weapons: pick(['all', 'all', 'all', 'power', 'power']), // always guns: ramming only stays a Battle Settings choice (Pat got it on Play now and had nothing to shoot)
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
