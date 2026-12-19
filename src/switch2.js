@@ -161,7 +161,7 @@ export const sw2 = {
   _rum: { lo: 0, hi: 0, seq: 0, timer: 0, busy: false, fails: 0 },
   _rumbleSend() {
     const r = this._rum, h = this._hid;
-    if (!h || r.fails > 20) { clearInterval(r.timer); r.timer = 0; return; }
+    if (!h || r.fails > 20 || !this.live) { clearInterval(r.timer); r.timer = 0; return; } // input stopped coming: don't keep writing to it
     if (r.busy) return; // the last one is still going out: skip a beat rather than queue them up
     const d = new Uint8Array(63), hf = 0x187, lf = 0x112, ha = r.hi, la = r.lo; // SDL's default frequencies
     d[0] = 0x50 | (r.seq++ & 0x0f);
