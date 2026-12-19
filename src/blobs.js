@@ -37,9 +37,9 @@ function polygonal(pts) { // [angle, radius] corners joined by straight-ish runs
 }
 const MAKE = {
   bog() { // two to four lobes that ran together
-    const c = [[rnd(-.15, .15), rnd(-.1, .1), 1]], n = 1 + Math.floor(rnd(1, 3.99));
-    for (let k = 0; k < n; k++) { const a = rnd(0, TAU), d = rnd(.35, .7), r = rnd(.55, .9); c.push([Math.cos(a) * d, Math.sin(a) * d * .8, Math.max(r, d + .12)]); }
-    return smooth(harmonics(circlesUnion(c), [[3, rnd(.02, .06)], [5, rnd(.02, .05)], [9, rnd(.01, .03)], [14, .012]]), 1);
+    const c = [[rnd(-.15, .15), rnd(-.1, .1), rnd(.75, .9)]], n = 2 + Math.floor(rnd(0, 2.99)), a0 = rnd(0, TAU);
+    for (let k = 0; k < n; k++) { const a = a0 + k / n * TAU + rnd(-.5, .5), d = rnd(.5, .95), r = rnd(.4, .75); c.push([Math.cos(a) * d, Math.sin(a) * d, Math.max(r, d + .08)]); }
+    return smooth(harmonics(circlesUnion(c), [[3, rnd(.04, .09)], [5, rnd(.03, .07)], [8, rnd(.02, .04)], [13, .02]]), 1);
   },
   wallow() { // long, a bend in it, fatter at one end
     const c = [], n = 4, bend = rnd(-.35, .35);
@@ -47,7 +47,7 @@ const MAKE = {
     for (const q of c) q[2] = Math.max(q[2], Math.hypot(q[0], q[1]) + .1);
     return smooth(harmonics(circlesUnion(c), [[4, rnd(.02, .05)], [7, rnd(.02, .04)], [12, .015]]), 1);
   },
-  puddle() { return smooth(harmonics(new Float32Array(N).fill(1), [[2, rnd(.08, .16)], [3, rnd(.06, .12)], [4, rnd(.03, .08)], [6, rnd(.02, .05)], [11, .02]]), 1); },
+  puddle() { return smooth(harmonics(new Float32Array(N).fill(1), [[2, rnd(.14, .24)], [3, rnd(.1, .18)], [4, rnd(.05, .1)], [6, rnd(.03, .07)], [11, .025]]), 1); },
   blast() { // a ragged ring of corners, a few spikes where cracks opened, a bite or two
     const n = Math.floor(rnd(9, 14)), pts = [];
     for (let k = 0; k < n; k++) pts.push([(k + rnd(-.3, .3)) / n * TAU, rnd(.78, 1.12)]);

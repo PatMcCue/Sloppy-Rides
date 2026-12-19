@@ -122,9 +122,12 @@ export function inMud(g, x, z, k = 1) {
 // rim is highest all round (the deepest natural basin) wins. Flat levels take the first clear spot.
 const _ray = new CANNON.RaycastResult();
 export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
-  const clear = (x, z) => { _ray.reset(); g.W.raycastClosest(new CANNON.Vec3(x, 40, z), new CANNON.Vec3(x, -5, z), { collisionFilterMask: 1, skipBackfaces: true }, _ray); return !_ray.hasHit || _ray.hitPointWorld.y < (g.heightAt?.(x, z) ?? 0) + .3; };
+  const clear = (x, z) => { _ray.reset(); g.W.raycastClosest(new CANNON.Vec3(x, 40, z), new CANNON.Vec3(x, -5, z), { collisionFilterMask: g.terrain ? ~(2 | 4 | 8 | 16) : 1, skipBackfaces: true }, _ray); return !_ray.hasHit || _ray.hitPointWorld.y < (g.heightAt?.(x, z) ?? 0) + .3; };
   const hilly = !!g.terrain, H = g.heightAt, R = Math.max(rx, rz) * 1.25;
+  const loose = hilly ? g.W.bodies.filter(b => b.type !== CANNON.Body.STATIC && !(b.collisionFilterGroup & (4 | 8))) : [];
   const ring = [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [R * .7, R * .7], [-R * .7, R * .7], [R * .7, -R * .7], [-R * .7, -R * .7]];
+  // the outline can bulge well past the nominal size, so check a close net of points out to there for posts, trees, sheds
+  const net = [[0, 0]]; for (const [k, n] of [[.45, 6], [.85, 12], [1.25, 16], [1.6, 20]]) for (let i = 0; i < n; i++) { const a = i / n * TAU + k; net.push([Math.cos(a) * R * k, Math.sin(a) * R * k]); }
   const downhill = (x, z, cx, cz) => { // follow the slope down, a metre a step, staying near the candidate
     for (let k = 0; k < 14; k++) { const e = .8, gx = H(x + e, z) - H(x - e, z), gz = H(x, z + e) - H(x, z - e), l = Math.hypot(gx, gz); if (l < .01) break;
       const nx = x - gx / l, nz = z - gz / l; if (Math.hypot(nx - cx, nz - cz) > jitter * 1.6 + 2 || H(nx, nz) >= H(x, z)) break; x = nx; z = nz; }
@@ -136,7 +139,8 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
       let x = cx + (k ? rnd(-jitter, jitter) : 0), z = cz + (k ? rnd(-jitter, jitter) : 0);
       if (hilly) [x, z] = downhill(x, z, cx, cz);
       if (inMud(g, x, z, 2.2) || (g.puddles && g.inPuddle(x, z)) || g.isWater?.(x, z)) continue;
-      if (!ring.every(([dx, dz]) => clear(x + dx, z + dz))) continue;
+      if (!(hilly ? net : ring).every(([dx, dz]) => clear(x + dx, z + dz))) continue;
+      if (loose.some(b => Math.hypot(b.position.x - x, b.position.z - z) < R * .85 + Math.min(1, b.boundingRadius))) continue; // outhouses, bales, drums: a ray from above misses props that haven't settled yet
       if (!hilly) return [x, z];
       // a basin: no side much lower than the middle (it would drain away), and not a cliff either
       const h0 = H(x, z), rim = ring.slice(1).map(([dx, dz]) => H(x + dx * 1.3, z + dz * 1.3) - h0);
