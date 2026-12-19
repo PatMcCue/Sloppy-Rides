@@ -402,9 +402,7 @@ export const school = {
     for (let i = 0; i < 4; i++) P.crate(g, -28 + i * 1.2, 76, { kind: 'soda', size: 1 });
 
     boundsFence(g, g.bounds, '#9aa');
-    // the town glowing past the fence
-    const winT = paint(128, 128, (c, w, h) => { c.fillStyle = '#1a1a2a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = Math.random() < .45 ? '#ffd98a' : '#2a2a3a'; c.fillRect((i % 8) * 16 + 4, Math.floor(i / 8) * 24 + 6, 8, 12); } });
-    for (let i = 0; i < 30; i++) { const a = rnd(0, Math.PI * 2), r = rnd(160, 240), w = rnd(10, 24), h = rnd(6, 18); const m = new THREE.Mesh(new Box(w, h, rnd(10, 20)), new THREE.MeshBasicMaterial({ map: winT, color: '#6a6a8a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); g.add(m); }
+    // the town past the fence is in horizons.js
     // a water tower on the horizon with the town's name on it
     const wt = paint(512, 128, (c, w, h) => { c.fillStyle = '#c8ccd2'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK', w / 2, h / 2, 64, MAROON); });
     const tank = new THREE.Mesh(new Cyl(9, 9, 8, 24), new THREE.MeshBasicMaterial({ map: wt })); tank.position.set(-170, 34, 140); g.add(tank);

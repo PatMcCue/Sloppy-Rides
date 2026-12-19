@@ -17,6 +17,7 @@ import { scatterPuddles, puddle } from './props.js';
 import { initWater, waterTick } from './waterkit.js';
 import { geyserMesh } from './water.js';
 import { updateMud } from './mud.js';
+import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
@@ -89,7 +90,7 @@ export class Game {
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
     initWater(this); // levels register their water with this.addWater (waterkit.js)
-    level.build(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
+    level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);

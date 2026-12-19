@@ -14,6 +14,7 @@ import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
+import { backdrop, gridPlane, fbm } from './backdrop.js';
 
 const PO = (m, o) => { m.position.copy(o.position); return m; }; // place a mesh: PO(mesh, { position })
 const SHORE = 30, WATER_Y = -1.6, SEABED = -14;
@@ -97,12 +98,78 @@ function bumperCar(g, x, z, yaw, col) {
   return new Breakable(g, { obj: grp, body: b, deform: [shell], hp: 1e9, name: 'Bumper car', points: 30, size: 1.1, dentScale: 1.2 });
 }
 
+// ---------- past the fence: the rest of the coast ----------
+// The boardwalk is one stretch of a long sandy bay. Past the seawall the beach carries on, palms along the
+// promenade, hotels and beach houses behind, the town climbing the hills; the bay swings out to sea on both sides
+// into rocky headlands, the lighthouse on the west one. Sailboats, a container ship, two islands, all in the sunset.
+const coastZ = x => SHORE + 14 + Math.max(0, Math.abs(x) - 160) ** 2 / 330; // where the beach meets the water
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function coastY(x, z) {
+  const ax = Math.abs(x);
+  if (ax < 134 && z < SHORE && z > SHORE - 2) return 0;
+  const cz = coastZ(x), wall = Math.max(SEABED, -4.5 - (z - SHORE) * .2); // deep water off the seawall...
+  let sea = z < cz - 16 ? 0 : z < cz + 10 ? -(z - (cz - 16)) / 26 * 3.4 : Math.max(SEABED, -3.4 - (z - cz - 10) * .22); // ...a sandy beach past it
+  if (z > SHORE) sea = wall + (sea - wall) * smooth(128, 230, ax);
+  const hills = smooth(-140, -460, z) * (26 + 30 * fbm(x / 170, z / 170, 3, 4));                          // town climbing the hills
+  const head = smooth(270, 430, ax) * (22 + 16 * fbm(x / 70, z / 70, 3, 9)) * smooth(cz + 3, cz - 16, z);  // headland cliffs
+  return sea + hills + head;
+}
+function pierBackdrop(g, landPlane) {
+  const B = backdrop(g, { seed: 31 });
+  const tint = (x, z) => {
+    const y = coastY(x, z), cz = coastZ(x), n = fbm(x / 90, z / 90, 3, 2), ax = Math.abs(x);
+    if (y < -.6) return new THREE.Color('#c8b488').lerp(new THREE.Color('#3a5a58'), Math.min(1, -y / 10));            // sand going down into the deep
+    if (z > cz - 22 && !(ax < 134 && z < SHORE)) return new THREE.Color(y < -.2 ? '#c8b080' : '#f0dcaa');                 // the beach
+    if (y > 12 && smooth(270, 430, ax) > .5) return new THREE.Color('#a08a72').lerp(new THREE.Color('#c8b088'), n);      // headland rock and dry grass
+    if (y > 6) return new THREE.Color('#b8a060').lerp(new THREE.Color('#6a8048'), n * 1.3);                               // golden hills, green in the gullies
+    return new THREE.Color('#8a8a7a').lerp(new THREE.Color('#6a8a58'), n);                                                // town: lawns and pavement
+  };
+  B.land({ hole: [-120, -100, 120, SHORE], plane: null, R: 2000, base: coastY, tint, y: -.04 });
+  // the coast road behind the arena and along the bay, with cars on it
+  const roadZ = x => Math.abs(x) < 160 ? -113 : Math.min(-113 + (Math.abs(x) - 160) * .25, coastZ(x) - 60);
+  const road = []; for (let x = -900; x <= 900; x += 60) road.push([x, roadZ(x)]);
+  B.traffic(road, { n: 14, speed: 20 });
+  const streets = [road]; for (let x = -720; x <= 720; x += 120) if (Math.abs(x) > 130) streets.push([[x, roadZ(x)], [x, -560]]);
+  for (let z = -200; z >= -560; z -= 100) streets.push([[-760, z], [760, z]]);
+  B.roads(streets, { w: 9 });
+  // the beachfront: palms on the promenade, hotels and beach houses, jetty rocks where the seawall ends
+  const prom = []; for (let x = 150; x < 520; x += 22) for (const s of [-1, 1]) prom.push([s * (x + B.rnd() * 6), coastZ(x) - 19, B.rnd() * 6, .9 + B.rnd() * .3]);
+  B.place('palm', prom, { variants: 4 });
+  for (const s of [-1, 1]) B.place('rock', B.row(s * 136, SHORE - 2, s * 138, SHORE + 34, 9, { jitter: 3, scale: [.5, .9] }), { variants: 2, sink: .8 });
+  const hotels = []; for (let x = 165; x < 340; x += 34) for (const s of [-1, 1]) hotels.push([s * x, coastZ(x) - 44 - B.rnd() * 10, 0, .7 + B.rnd() * .25]);
+  B.place('tower', hotels, { variants: 4 });
+  const grid = (x, z) => [Math.round(x / 26) * 26 + (B.rnd() - .5) * 4, Math.round(z / 22) * 22 + (B.rnd() - .5) * 3];
+  // the town: blocks of houses on a street grid, thick by the water and thinning out up the hills
+  const houses = [];
+  for (let x = -700; x <= 700; x += 24) for (let z = -520; z <= 300; z += 20) {
+    if (Math.abs(x % 120) < 12 || Math.abs(z % 100) < 10) continue; // the streets
+    const y = coastY(x, z); if (y < -.2 || y > 46 || z > coastZ(x) - 58 || (z > -130 && Math.abs(x) < 140) || (z > -130 && z < -96)) continue;
+    if (B.rnd() > .78 - Math.max(0, y) / 70 - Math.max(0, -z - 200) / 900) continue;
+    houses.push([x + (B.rnd() - .5) * 4, z + (B.rnd() - .5) * 3, (z % 40 < 0 ? 0 : Math.PI) + (B.rnd() - .5) * .1, .85 + B.rnd() * .25]);
+  }
+  B.place('house', houses, { variants: 6 });
+  B.place('tree', B.spots(260, { rIn: 150, rOut: 700, clear: 30, test: (x, z) => { const y = coastY(x, z); return y > 4 && z < coastZ(x) - 30; } }), { variants: 3 });
+  B.place('palm', B.spots(50, { rIn: 130, rOut: 420, clear: 26, test: (x, z) => coastY(x, z) > -.1 && z < coastZ(x) - 30 && z > -260 }), { variants: 3 });
+  // the headlands: rocks at the foot of the cliffs, the lighthouse on the west point
+  B.place('rock', B.spots(60, { rIn: 300, rOut: 900, clear: 30, test: (x, z) => { const y = coastY(x, z); return y < .5 && y > -4 && Math.abs(x) > 300; }, scale: [1, 2.4] }), { variants: 3, sink: 1 });
+  const lx = -440, lz = coastZ(lx) - 14; B.place('lighthouse', [[lx, lz, 0, 1.2]], { variants: 1, sink: 0 });
+  const beam = B.lights([[lx, lz, 30]], { color: '#fff0c0', size: 16 }); g.lighthouse = beam;
+  // out at sea: two islands, sailboats, a container ship heading out
+  B.hill({ x: -250, z: 470, r: 80, h: 34, c: '#6a7a50', top: '#9a8a60', shore: '#e0cc98', shoreY: WATER_Y, seed: 5, ex: 1.6 });
+  B.hill({ x: 380, z: 600, r: 120, h: 70, c: '#5a6a4a', top: '#8a8060', shore: '#d8c490', shoreY: WATER_Y, seed: 8, ex: 1.3 });
+  B.place('boat', B.spots(12, { rect: [-380, 150, 380, 520], clear: 40, test: (x, z) => Math.abs(x) > 40 || z > 240, scale: [.9, 1.3] }).map(s => [s[0], s[1], s[2], s[3]]), { variants: 2, y: WATER_Y + .6, sink: 0 });
+  B.place('ship', [[120, 520, -.25, 1.2]], { variants: 1, y: WATER_Y - 1, sink: 0 });
+  // the town's lights coming on at dusk
+  B.lights(houses.filter(() => B.rnd() < .5).map(([x, z]) => [x + 4, z + 5, 4]), { color: '#ffc878', size: 3 });
+  B.lights(prom.filter((_, i) => i % 2 === 0).map(([x, z]) => [x + 3, z, 6]), { color: '#ffe0a0', size: 3.5 });
+}
+
 export const pier = {
   id: 'pier', puddles: { n: 10, rects: [[-100, -29, 100, -13], [55, -85, 95, -58], [-100, -60, 100, -32]] }, name: 'Vinegar Pier', place: 'Boardwalk & pier', surface: 'asphalt',
   blurb: 'Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming. So will you, if the fireboat’s water cannon catches you broadside.',
   build(g) {
     const S = g.S;
-    S.background = new THREE.Color('#e88a6a'); S.fog = new THREE.Fog('#e89a7a', 110, 340);
+    S.background = new THREE.Color('#e88a6a'); S.fog = new THREE.Fog('#e89a7a', 120, 470); // far enough to see across the bay to the headlands
     sky(g, { top: '#2a2060', top2: '#5a3a80', mid: '#e8707a', bot: '#ffc488', ground: '#e89a7a', dir: V(-.2, .14, 1), body: 'sun', bodySize: 70, bodyColor: '#ffb070', glowInner: 'rgba(255,190,120,1)', glowOuter: 'rgba(255,110,90,.4)', stars: 150,
       clouds: { n: 26, lit: '#ffc0a0', shade: '#8a4a7a', rim: 'rgba(255,230,180,1)', el: [.04, .35] }, birds: 'gulls' });
     g.add(new THREE.HemisphereLight('#ffd0b0', '#3a3a5a', 1.15));
@@ -136,11 +203,11 @@ export const pier = {
     // the water: a big sheet that heaves on a slow swell, wavelets on top, the sunset in it, and foam slapping the
     // seawall and wrapping round every piling (waterkit.js)
     const pilings = []; for (let z = SHORE + 2; z <= 70; z += 5) pilings.push([-8.6, z], [8.6, z], [0, z]); for (let x = -23.5; x <= 23.5; x += 4.7) pilings.push([x, 70.6], [x, 83.6], [x, 77]);
-    const depth = bedTexture({ bed: (x, z) => z < SHORE ? 0 : SEABED, y: WATER_Y, rect: [-130, SHORE - 4, 130, 120], res: 512, max: 12, foam: pilings.map(([x, z]) => [x, z, 1.3]) });
-    const water = waterSheet(800, 600, waterMaterial({ deep: '#06202c', shallow: '#3c8a8c', depth, swell: .14, scale: .8, strength: 1.1, foam: 1.1, alpha: [.5, .95] }), 6);
-    water.position.set(0, WATER_Y, SHORE + 300); g.add(water);
+    const depth = bedTexture({ bed: (x, z) => coastY(x, z), y: WATER_Y, rect: [-420, SHORE - 4, 420, 300], res: 1024, max: 12, foam: pilings.map(([x, z]) => [x, z, 1.3]) });
+    // one sheet out to the horizon: 6 m cells (for the swell) near the pier, wider and wider out to sea
+    const water = waterSheet(1, 1, waterMaterial({ deep: '#06202c', shallow: '#3c8a8c', depth, swell: .14, scale: .8, strength: 1.1, foam: 1.1, alpha: [.5, .95] }));
+    water.geometry.dispose(); water.geometry = gridPlane([-400, SHORE - 10, 400, 630], 6, 2100, 1.1); water.position.set(0, WATER_Y, 0); g.add(water);
     g.addWater({ mesh: water, y: WATER_Y, test: (x, z) => !isLand(x, z), envAt: V(-60, WATER_Y + 4, SHORE + 90) });
-    const seabed = new THREE.Mesh(new THREE.PlaneGeometry(800, 600), toon('#1a3a4a')); seabed.rotation.x = -Math.PI / 2; seabed.position.set(0, SEABED, SHORE + 300); g.add(seabed);
     const wallT = paint(512, 128, (c, w, h) => { c.fillStyle = '#a8a294'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 64) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 2, h); } c.fillStyle = '#4a6a4a'; c.fillRect(0, h * .55, w, h * .45); speckle(c, w, h, 1500, ['rgba(0,0,0,.2)', 'rgba(255,255,255,.1)'], 3); });
     wallT.wrapS = THREE.RepeatWrapping; wallT.repeat.set(30, 1);
     block(g, 260, 14.6, 1, toon('#fff', { map: wallT }), 0, SEABED - .5, SHORE - .5, 0, { outline: 0, shadow: false, solid: false });
@@ -309,6 +376,7 @@ export const pier = {
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }
     boundsFence(g, g.bounds, '#bbb', [1]);
+    pierBackdrop(g, land);
 
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },
       { pos: V(0, 0, -40), yaw: 0 }, { pos: V(85, 0, -40), yaw: Math.PI }, { pos: V(-90, 0, -40), yaw: 0 }, { pos: V(0, 0, 45), yaw: Math.PI }];

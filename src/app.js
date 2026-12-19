@@ -87,14 +87,14 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping
 $('stage').appendChild(R.domElement); R.info.autoReset = false;
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
-const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600);
+const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
 // render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
 const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }); // stencil: holes cut out of the lake ice
 const comp = new EffectComposer(R, msaaRT()), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
 // split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
 // (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
-const mkView = () => { const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 600), c = new EffectComposer(R, msaaRT()), r = new RenderPass(new THREE.Scene(), cam); c.addPass(r); c.addPass(new ShaderPass(CLEAN));
+const mkView = () => { const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200), c = new EffectComposer(R, msaaRT()), r = new RenderPass(new THREE.Scene(), cam); c.addPass(r); c.addPass(new ShaderPass(CLEAN));
   const b = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); c.addPass(b); c.addPass(new OutputPass()); return { cam, comp: c, rp: r, bloom: b }; };
 const extraViews = [mkView(), mkView(), mkView()];
 const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
@@ -803,7 +803,8 @@ function startMatch(seats) {
 const MAXANI = R.capabilities.getMaxAnisotropy();
 function sharpen(scene) {
   const seen = new Set();
-  scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+  scene.traverse(o => { if (o.userData.backdrop) return; // the far scenery (levels/backdrop.js) is priced for the distance: no wear, no anisotropy
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     // every solid lit surface takes shadows (props, walls and trucks used to ignore them, so shade only ever
     // landed on the ground) and gets a bit of surface wear
     if (o.isMesh && !o.userData.outline && ms.length && ms.every(m => m.type !== 'MeshBasicMaterial' && !m.transparent && m.type !== 'ShaderMaterial')) o.receiveShadow = true;

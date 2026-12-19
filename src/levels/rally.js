@@ -268,8 +268,7 @@ export const rally = {
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
     });
     boundsFence(g, g.bounds, '#cbb');
-    // distant hills with a farmhouse light or two (the terrain already rises past the fence)
-    for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(200, 300); const t = new THREE.Mesh(new Cone(rnd(3, 6), rnd(10, 18), 6), new THREE.MeshBasicMaterial({ color: '#3a5a3a' })); t.position.set(Math.cos(a) * r, 8 + heightFn(Math.cos(a) * 170, Math.sin(a) * 140), Math.sin(a) * r); g.add(t); }
+    // the forest and hills past the fence: horizons.js
     cropDuster(g);
   },
   update(g, dt) {

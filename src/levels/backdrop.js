@@ -1,0 +1,354 @@
+// The world past the fence. Nobody can drive there, but everybody looks at it: the land runs on to the horizon
+// instead of stopping in a square, hills and mountains stand in the haze, farms, towns, forests and roads fill the
+// miles between, and the haze where it all fades out is the same colour as the sky behind it.
+//
+// Everything here is built for the far distance and priced like it: one mesh per layer, instanced scenery, vertex
+// colours instead of textures, no shadows, no outlines, no colliders, invisible to raycasts and the camera guard.
+// Windows and street lights come on at night (they read g.atmo once the match's time of day is known).
+//
+//   const B = backdrop(g);                         // a kit bound to this level
+//   B.land({ hole, plane, hills, tint });          // ground from the level's edge to the horizon
+//   B.ridge({ r, h, ... });                        // a ring (or arc) of hills or mountains
+//   B.place('pine', spots);  B.spots(...)          // instanced far scenery
+//   B.lights(points), B.traffic(path)              // night lights, cars on a far road
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toon, paint } from '../kit.js';
+
+// ---------- seeded randomness and smooth noise (the same hills every match) ----------
+export function rng(seed = 1) { let a = seed * 2654435761 >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hash2 = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+export function vnoise(x, z, s = 0) {
+  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = hash2(i, j, s), b = hash2(i + 1, j, s), c = hash2(i, j + 1, s), d = hash2(i + 1, j + 1, s);
+  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
+}
+export function fbm(x, z, oct = 4, s = 0) { let t = 0, amp = .5, f = 1, n = 0; for (let k = 0; k < oct; k++) { t += vnoise(x * f, z * f, s + k * 13) * amp; n += amp; amp *= .5; f *= 2.03; } return t / n; }
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const col = c => new THREE.Color(c);
+const TAU = Math.PI * 2;
+
+// scenery that's only ever looked at: no shadows, no rays, no camera guard, not baked or LOD'd, fixed in place
+function quiet(m) {
+  m.castShadow = false; m.receiveShadow = false; m.raycast = () => {}; m.matrixAutoUpdate = false; m.updateMatrix();
+  Object.assign(m.userData, { noBake: true, camThrough: true, ground: true, lodDone: true, lodFarDone: true, backdrop: true });
+  const ms = Array.isArray(m.material) ? m.material : [m.material];
+  for (const x of ms) if (x) Object.assign(x.userData, { noWear: true, noRelief: true, noBake: true });
+  return m;
+}
+const farToon = (o = {}) => { const m = toon('#fff', { vc: true }); m.flatShading = !!o.flat; return m; };
+
+// ---------- geometry kit: low-poly parts painted with vertex colours, merged into one geometry per kind ----------
+function paintGeo(geo, c) {
+  geo = geo.index ? geo.toNonIndexed() : geo; const n = geo.attributes.position.count, cc = col(c), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  return geo;
+}
+const P = (geo, c, x = 0, y = 0, z = 0, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); return paintGeo(geo, c); };
+const box = (w, h, d, c, x = 0, y = 0, z = 0, ry = 0) => P(new THREE.BoxGeometry(w, h, d), c, x, y + h / 2, z, ry);
+const cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, n = 8) => P(new THREE.CylinderGeometry(r0, r1, h, n), c, x, y + h / 2, z);
+const cone = (r, h, c, x = 0, y = 0, z = 0, n = 7) => P(new THREE.ConeGeometry(r, h, n), c, x, y + h / 2, z);
+const blob = (r, c, x, y, z, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, sy, 1); return P(g, c, x, y, z); };
+// a gable roof: a triangular prism along x, w wide (x), d deep (z), rising h
+function gable(w, d, h, c, y = 0, x = 0, z = 0) {
+  const s = new THREE.Shape(); s.moveTo(-d / 2, 0); s.lineTo(d / 2, 0); s.lineTo(0, h); s.lineTo(-d / 2, 0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2); return P(g, c, x, y, z);
+}
+const merge = parts => { const g = mergeGeometries(parts, false); g.computeBoundingSphere(); return g; };
+// window glass on a box face: a grid of small quads, lit (warm) or not (dim) at random, for the night glow mesh
+function windows(w, h, d, { floors, per, y0 = 0, x = 0, z = 0, lit = .5, ww = .5, wh = .45, r }) {
+  const parts = [], fh = (h - y0) / floors;
+  for (const [ry, L, half] of [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]]) {
+    const n = Math.max(1, Math.round(per * L / Math.max(w, d))), sp = L / n, nx = Math.sin(ry), nz = Math.cos(ry), tx = Math.cos(ry), tz = -Math.sin(ry);
+    for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
+      const q = new THREE.PlaneGeometry(sp * ww, fh * wh); q.rotateY(ry);
+      const a = -L / 2 + sp * (k + .5), on = r() < lit, c = on ? (r() < .25 ? '#ffe9b8' : '#ffc870') : (r() < .5 ? '#2a3448' : '#3a4458');
+      q.translate(x + nx * (half + .06) + tx * a, y0 + fh * (f + .55), z + nz * (half + .06) + tz * a);
+      parts.push(paintGeo(q, c));
+    }
+  }
+  return parts.length ? merge(parts) : null;
+}
+
+// ---------- the catalogue of far scenery ----------
+// each kind: { body: geometry (vertex coloured), glow?: geometry (windows/lamps: unlit, on at night) }
+const KINDS = {};
+function kind(name, fn) { KINDS[name] = fn; }
+kind('pine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c5a34', 0, 2.2), cone(2.7, 5, '#326840', 0, 5.4), cone(1.8, 4.4, '#3a7448', 0, 8.4)]) }));
+kind('snowpine', (r) => ({ body: merge([cyl(.35, .5, 3, '#5a3e2a'), cone(3.4, 6, '#2c4a3a', 0, 2.2), cone(2.9, 2, '#eef4fa', 0, 6.2), cone(2.7, 5, '#335646', 0, 5.4), cone(1.9, 1.8, '#f4f8fc', 0, 8.8), cone(1.8, 4.4, '#3a604e', 0, 8.4)]) }));
+kind('tree', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430'), blob(3.2, '#4e7a32', 0, 5.2, 0, .85), blob(2.4, '#5c8a3a', 1.4, 6.6, .6, .8), blob(2.2, '#456e2c', -1.3, 6, -.8, .8)]) }));
+kind('autumn', (r) => ({ body: merge([cyl(.35, .55, 3.4, '#5e4430'), blob(3.2, '#c06a2a', 0, 5.2, 0, .85), blob(2.4, '#d89a3a', 1.4, 6.6, .6, .8), blob(2.2, '#a84a24', -1.3, 6, -.8, .8)]) }));
+// a palm: a leaning, ringed trunk and a crown of drooping fronds
+kind('palm', (r) => { const parts = [], lean = .5 + r() * .8; for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(.32 - i * .025, .36 - i * .025, 1.8, 6); g.translate(i * .18 * lean, i * 1.75 + .9, 0); parts.push(paintGeo(g, i % 2 ? '#8a6a48' : '#7a5c3e')); }
+  const top = [6 * .18 * lean, 10.4, 0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r() * .3, f = new THREE.ConeGeometry(.7, 5, 3); f.scale(1, 1, .25); f.translate(0, 2.5, 0); f.rotateZ(-1.9); f.rotateY(a); f.translate(...top); parts.push(paintGeo(f, k % 2 ? '#3a7a3a' : '#4a8a40')); }
+  parts.push(blob(.6, '#6a5030', top[0], top[1], 0, .8)); return { body: merge(parts) }; });
+kind('bush', (r) => ({ body: merge([blob(1.6, '#4a6a30', 0, .8, 0, .7), blob(1.2, '#567a36', 1, .9, .4, .7)]) }));
+kind('scrub', (r) => ({ body: merge([blob(1.1, '#8a8a52', 0, .5, 0, .6), blob(.8, '#9a9a60', .7, .5, .3, .6)]) }));
+kind('rock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .7, 1); return { body: merge([P(g, '#9a8878', 0, 1.2, 0)]) }; });
+kind('redrock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .8, 1); return { body: merge([P(g, '#b8683c', 0, 1.4, 0)]) }; });
+// a butte: a stepped table of red rock with a pale band, the desert's postcard shape
+kind('butte', (r) => ({ body: merge([cyl(30, 36, 8, '#b45e36', 0, -2, 0, 9), cyl(24, 29, 22, '#c4703e', 0, 6, 0, 9), cyl(23, 24, 4, '#e0a070', 0, 28, 0, 9), cyl(21, 23, 6, '#c8783e', 0, 32, 0, 9)]) }));
+kind('house', (r) => {
+  const w = 10 + r() * 4, d = 8 + r() * 2, h = 3.2 + (r() < .3 ? 2.8 : 0), wall = ['#e8dcc0', '#c8d8e0', '#e8c8a0', '#d0c0d8', '#f0e8d8', '#a8c0a0'][Math.floor(r() * 6)], roof = ['#6a3a30', '#3a3a44', '#5a4a3a', '#2e4a5a'][Math.floor(r() * 4)];
+  const body = merge([box(w, h, d, wall), gable(w + .8, d + 1, 2.6, roof, h), box(.9, 2.4, .9, '#7a4a3a', w * .25, h + .6, d * .15), box(4.4, 2.6, 6, wall, w / 2 + 2, 0, d / 2 - 3), box(3.2, 2.2, .1, '#8a8a90', w / 2 + 2, 0, d / 2 + .02)]);
+  return { body, glow: windows(w, h, d, { floors: h > 4 ? 2 : 1, per: 3, lit: .45, ww: .35, wh: .45, r }) };
+});
+kind('farmhouse', (r) => {
+  const body = merge([box(12, 6, 9, '#f0ece0'), gable(13, 10, 3.6, '#5a2a24', 6), box(12.4, .3, 3, '#c8c0b0', 0, 2.6, 5.8), box(1, 3, 1, '#8a4a3a', 3, 6.6, 0)]);
+  return { body, glow: windows(12, 6, 9, { floors: 2, per: 3, lit: .5, ww: .3, wh: .45, r }) };
+});
+kind('barn', (r) => ({ body: merge([box(16, 7, 11, '#a8322a'), gable(17, 12, 5, '#4a4a50', 7), box(5, 5.5, .2, '#f0e8e0', 0, 0, 5.6), box(4.4, 4.9, .22, '#8a2420', 0, .3, 5.62), cyl(3, 3, 14, '#c8ccd0', 11, 0, 0, 10), P(new THREE.SphereGeometry(3, 10, 5, 0, TAU, 0, Math.PI / 2), '#9aa2aa', 11, 14, 0)]) }));
+kind('silo', (r) => ({ body: merge([cyl(3, 3, 16, '#c8ccd0', 0, 0, 0, 10), P(new THREE.SphereGeometry(3, 10, 5, 0, TAU, 0, Math.PI / 2), '#9aa2aa', 0, 16, 0), cyl(3, 3, 13, '#b8bcc0', 6.4, 0, 0, 10), P(new THREE.ConeGeometry(3.1, 2, 10), '#8a9298', 6.4, 14, 0)]) }));
+// a grain elevator: the prairie skyscraper, a tall headhouse beside a row of bins
+kind('elevator', (r) => ({ body: merge([box(8, 34, 10, '#d8cfc0'), gable(9, 11, 4, '#8a8a8a', 34), ...[0, 1, 2, 3].map(i => cyl(3.4, 3.4, 26, '#c8c0b2', 9 + i * 6.8, 0, 0, 12)), box(28, 3, 7.4, '#bcb4a6', 19, 26, 0)]) }));
+kind('warehouse', (r) => {
+  const w = 30 + r() * 20, d = 18 + r() * 8, h = 8 + r() * 4, c = ['#8a8f96', '#9a8a7a', '#7a8a8a', '#a89880'][Math.floor(r() * 4)];
+  const body = merge([box(w, h, d, c), box(w + .6, .8, d + .6, '#5a5a60', 0, h), ...[-.3, 0, .3].map(k => box(4, 5, .3, '#4a4a50', w * k, 0, d / 2 + .1)), box(3, 2.4, 3, '#a0a4a8', w * .3, h + .8, 0)]);
+  return { body, glow: windows(w, h, d, { floors: 1, per: 6, lit: .35, ww: .25, wh: .25, y0: h * .55, r }) };
+});
+kind('stack', (r) => ({ body: merge([cyl(1.6, 2.6, 34, '#7a6a68', 0, 0, 0, 10), cyl(1.8, 1.8, 1.4, '#a03028', 0, 28, 0, 10), cyl(1.7, 1.7, 1.2, '#e8e0d8', 0, 30, 0, 10)]) }));
+// a water tower: tank and cap on four straight legs, no bracing
+kind('watertower', (r) => ({ body: merge([...[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => cyl(.35, .45, 22, '#8a9098', x, 0, z, 6)), cyl(6.5, 6.5, 7, '#c8ccd4', 0, 22, 0, 14), cone(6.8, 3, '#9aa0a8', 0, 29, 0, 14), cyl(.3, .3, 22, '#7a8088', 0, 0, 0, 6)]) }));
+// a city block tower: a plinth, a shaft of floors and something on the roof
+kind('tower', (r) => {
+  const w = 14 + r() * 10, d = 14 + r() * 10, floors = 6 + Math.floor(r() * 12), h = floors * 3.6, c = ['#b8b0a4', '#8a96a6', '#c4b8a0', '#9aa0a8', '#a88a70', '#7a8a9a'][Math.floor(r() * 6)];
+  const parts = [box(w + 1, 4, d + 1, '#6a6a70'), box(w, h, d, c, 0, 4), box(w + .6, 1, d + .6, '#5a5a62', 0, h + 4)];
+  if (r() < .5) parts.push(box(w * .5, 4, d * .5, c, 0, h + 5)); else parts.push(box(4, 3, 4, '#8a8e94', w * .2, h + 5, -d * .2), cyl(.15, .15, 9, '#6a6e74', -w * .25, h + 5, d * .25, 4));
+  return { body: merge(parts), glow: windows(w, h, d, { floors, per: Math.round(w / 3.2), y0: 4, lit: .55, ww: .55, wh: .5, r }) };
+});
+kind('store', (r) => {
+  const w = 40 + r() * 30, d = 30, h = 9 + r() * 3, c = ['#c8b8a0', '#a8b0b8', '#d0c0a8'][Math.floor(r() * 3)], band = ['#c4161c', '#1a5aa8', '#e8a020', '#2a8a4a'][Math.floor(r() * 4)];
+  return { body: merge([box(w, h, d, c), box(w + .4, 2.2, d + .4, band, 0, h - 2.6), box(w * .3, 1, 4, '#5a5a60', 0, h - 4.5, d / 2 + 2)]), glow: windows(w, h, d, { floors: 1, per: 8, lit: .7, ww: .6, wh: .35, y0: 0, r }) };
+});
+// a radio mast: one tapering lattice-free pole with guy wires, no crossbars
+kind('mast', (r) => ({ body: merge([cyl(.5, 1.4, 62, '#c84a3a', 0, 0, 0, 4), ...[0, 1, 2].map(i => { const a = i / 3 * TAU, g = new THREE.CylinderGeometry(.06, .06, 52, 3); g.rotateZ(.62); g.rotateY(a); g.translate(Math.cos(a) * 15, 22, -Math.sin(a) * 15); return paintGeo(g, '#8a8a8a'); })]) }));
+kind('car', (r) => { const c = ['#c42a2a', '#2a5aa8', '#e8e0d0', '#2a2a30', '#8a8a90', '#3a7a4a', '#d8a020'][Math.floor(r() * 7)]; return { body: merge([box(4.4, .9, 1.9, c, 0, .35), box(2.4, .7, 1.7, c, -.2, 1.25), box(2.2, .5, 1.75, '#2a3440', -.2, 1.3)]) }; });
+kind('boxcar', (r) => { const c = ['#8a3a2a', '#6a4a3a', '#3a5a6a', '#a88a3a', '#5a6a3a'][Math.floor(r() * 5)]; return { body: merge([box(15, 3.6, 3, c, 0, 1.1), box(15.4, .2, 3.2, '#3a3a3a', 0, 4.7), box(14, .8, 2, '#2a2a2a', 0, .3)]) }; });
+kind('tank', (r) => ({ body: merge([cyl(1.5, 1.5, 13, '#e0e0e0', 0, 0, 0, 10).rotateZ(Math.PI / 2).translate(6.5, 2.6, 0), box(14, .7, 2, '#2a2a2a', 0, .3)]) }));
+kind('shack', (r) => { const c = ['#c84a2a', '#2a6aa8', '#e8c040', '#3a8a5a', '#8a4aa0'][Math.floor(r() * 5)]; return { body: merge([box(3, 2.4, 3.4, c), gable(3.4, 3.8, 1, '#4a4a50', 2.4), box(.3, .8, .3, '#7a7a80', .8, 3, .6)]) }; });
+kind('cabin', (r) => ({ body: merge([box(9, 3.6, 7, '#7a5236'), gable(10, 8, 3, '#3e4a3a', 3.6), box(1, 3, 1, '#6a6a6a', 3, 3.6, 0)]), glow: windows(9, 3.6, 7, { floors: 1, per: 2, lit: .6, ww: .3, wh: .45, r }) }));
+kind('corn', (r) => { const parts = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) parts.push(cone(.5, 2.6 + r() * .5, (i + j) % 2 ? '#7a8a3a' : '#8a9a48', i * 1.6 - 4, 0, j * 1.6 - 1.6, 4)); return { body: merge(parts) }; });
+kind('hay', (r) => ({ body: merge([P(new THREE.CylinderGeometry(.9, .9, 1.4, 10).rotateZ(Math.PI / 2), '#d8b860', 0, .9, 0)]) }));
+kind('boat', (r) => ({ body: merge([box(7, 1.4, 2.6, '#f0f0f0', 0, 0), box(2.4, 1.4, 2, '#e0e4e8', -.6, 1.4), cyl(.08, .08, 8, '#d0d0d0', 1, 1.4, 0, 4), P(new THREE.ConeGeometry(2, 7, 3).scale(.15, 1, 1), '#fff8f0', 1.5, 5.4, 0)]) }));
+kind('ship', (r) => ({ body: merge([box(80, 7, 12, '#2a3a5a'), box(80.4, 1.2, 12.2, '#a8322a', 0, 0), box(12, 10, 11, '#e8e8e8', -30, 7), box(6, 4, 6, '#d0d0d0', -30, 17), ...[0, 1, 2, 3, 4, 5].map(i => box(9, 3 + (i * 7 % 4), 10, ['#c84a2a', '#2a6aa8', '#e8a030', '#3a8a5a', '#8a8a90'][i % 5], -16 + i * 9.5, 7))]), glow: windows(12, 10, 11, { floors: 3, per: 4, lit: .7, ww: .4, wh: .35, x: -30, y0: 7, r }) }));
+kind('lighthouse', (r) => ({ body: merge([cyl(4, 5, 4, '#9a9a9a'), cyl(2.4, 3.4, 20, '#f4f0e8', 0, 4), cyl(2.42, 3.1, 3, '#c4282a', 0, 9), cyl(2.42, 2.75, 3, '#c4282a', 0, 16), cyl(2.8, 2.8, .6, '#3a3a3a', 0, 24), cyl(1.6, 1.6, 2.6, '#ffe8a0', 0, 24.6), cone(2.2, 2, '#c4282a', 0, 27.2)]) }));
+
+// grid lines along one axis: every `cell` metres across a0..a1, then wider and wider out to +-rad
+export function gridAxis(a0, a1, cell, rad, grow = 1.13) {
+  const xs = [], n = Math.max(1, Math.round((a1 - a0) / cell)); for (let i = 0; i <= n; i++) xs.push(a0 + (a1 - a0) * i / n);
+  let s = cell, p = a0; while (p > -rad) { s *= grow; p -= s; xs.unshift(Math.max(p, -rad)); }
+  s = cell; p = a1; while (p < rad) { s *= grow; p += s; xs.push(Math.min(p, rad)); }
+  return xs;
+}
+// a flat sheet lying down (y up): fine cells over the rect, coarser and coarser out to +-rad. For water that must reach
+// the horizon but only needs its swell vertices up close.
+export function gridPlane([x0, z0, x1, z1], cell, rad, grow = 1.13) {
+  const xs = gridAxis(x0, x1, cell, rad, grow), zs = gridAxis(z0, z1, cell, rad, grow), nx = xs.length, nz = zs.length;
+  const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), idx = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * nz + j; pos[k * 3] = xs[i]; pos[k * 3 + 2] = zs[j]; uv[k * 2] = xs[i] / 8; uv[k * 2 + 1] = -zs[j] / 8; }
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nz - 1; j++) { const a = i * nz + j, b = (i + 1) * nz + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nx * nz * 3).map((v, i) => i % 3 === 1 ? 1 : 0), 3)); geo.setIndex(idx); geo.computeBoundingSphere();
+  return geo;
+}
+// speckled near-white grain for land with no texture of its own: vertex colours give the colour, this gives it grit
+let _grain = null;
+const grain = () => _grain || (_grain = (() => { const t = paint(256, 256, (c, w, h) => { c.fillStyle = '#e8e8e8'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { const v = 200 + Math.floor(Math.random() * 55); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.5, 1 + Math.random() * 2.5); }
+  for (let i = 0; i < 40; i++) { const gr = c.createRadialGradient(0, 0, 0, 0, 0, 30); gr.addColorStop(0, 'rgba(0,0,0,.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(Math.random() * w, Math.random() * h); c.fillStyle = gr; c.fillRect(-30, -30, 60, 60); c.restore(); } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })());
+
+// ---------- the kit ----------
+export function backdrop(g, { seed = 7 } = {}) {
+  const root = new THREE.Group(); root.name = 'backdrop'; g.add(root); (g.noBake || (g.noBake = [])).push(root);
+  const glows = [], pts = [], night = { done: false };
+  const R = rng(seed);
+  let landAt = () => 0, hole = [-1e9, -1e9, -1e9, -1e9];
+  const kit = { root, rnd: R, at: (x, z) => landAt(x, z) };
+  // how far the haze lets you see (after the palette pass stretches the fog, app.js): place hills at a fraction of it
+  kit.sight = (k = .8) => (g.S.fog ? g.S.fog.far * 1.6 : 1200) * k;
+
+  // ground from the hole (the level's own floor) out to the horizon. plane: the level's ground mesh, whose material
+  // and texture tiling carry on seamlessly; hills(x, z, d) rises with d = metres outside the hole; tint(x, z, d) -> colour
+  kit.land = ({ hole: H, plane = null, mat = null, R: rad = 1500, y = -.06, base = () => 0, hills = () => 0, tint = null, cell = 16, grow = 1.13, uv = null }) => {
+    hole = H; const [x0, z0, x1, z1] = H;
+    const xs = gridAxis(x0, x1, cell, rad, grow), zs = gridAxis(z0, z1, cell, rad, grow), nx = xs.length, nz = zs.length;
+    const dOut = (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    const hAt = (x, z) => { const d = dOut(x, z); return base(x, z) + hills(x, z, d); };
+    // texture coordinates: carry on the level floor's own tiling when there is one
+    let uvAt = uv || (!plane && !mat ? (x, z) => [x / 9, -z / 9] : null);
+    if (!uvAt && plane) {
+      const gp = plane.geometry.parameters, bb = (plane.geometry.computeBoundingBox(), plane.geometry.boundingBox), c = new THREE.Vector3(); bb.getCenter(c);
+      plane.updateMatrixWorld(true); const flat = Math.abs(bb.max.y - bb.min.y) < Math.abs(bb.max.z - bb.min.z); // rotated in the geometry already, or by the mesh
+      const cw = flat ? c.clone().applyMatrix4(plane.matrixWorld) : new THREE.Vector3(c.x, 0, -c.y).applyMatrix4(new THREE.Matrix4().makeTranslation(plane.position.x, plane.position.y, plane.position.z));
+      uvAt = (x, z) => [(x - cw.x) / gp.width + .5, (-(z - cw.z)) / gp.height + .5];
+    }
+    const pos = new Float32Array(nx * nz * 3), uvs = new Float32Array(nx * nz * 2), cols = new Float32Array(nx * nz * 3), idx = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const k = i * nz + j, x = xs[i], z = zs[j]; pos[k * 3] = x; pos[k * 3 + 1] = y + hAt(x, z); pos[k * 3 + 2] = z;
+      if (uvAt) { const [u, v] = uvAt(x, z); uvs[k * 2] = u; uvs[k * 2 + 1] = v; }
+      const t = tint ? tint(x, z, dOut(x, z)) : null; const c = t ? (t.isColor ? t : col(t)) : { r: 1, g: 1, b: 1 }; cols[k * 3] = c.r; cols[k * 3 + 1] = c.g; cols[k * 3 + 2] = c.b;
+    }
+    const pad = 3; // overlap the level floor a little, a few cm lower, so there's never a crack
+    for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nz - 1; j++) {
+      if (xs[i] >= x0 + pad && xs[i + 1] <= x1 - pad && zs[j] >= z0 + pad && zs[j + 1] <= z1 - pad) continue;
+      const a = i * nz + j, b = (i + 1) * nz + j, c = i * nz + j + 1, d = (i + 1) * nz + j + 1; idx.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    let m2 = mat;
+    if (!m2) { m2 = plane ? plane.material.clone() : toon('#fff', { map: grain() }); m2.vertexColors = true; if (plane) { m2.stencilWrite = false; m2.stencilFunc = THREE.AlwaysStencilFunc; } }
+    const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = -2; root.add(m);
+    landAt = (x, z) => y + hAt(x, z); kit.landMesh = m; return m;
+  };
+
+  // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
+  // h: crest height, w: how far the slopes spread, rough: 0 smooth downs .. 1 jagged peaks, snow: height of the snow line
+  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12 }) => {
+    const full = Math.abs(a1 - a0) >= TAU - 1e-3, W = w || h * 2.2, rows = [[-1, 0], [-.55, .42], [-.18, .86], [0, 1], [.3, .7], [1, 0]];
+    const crest = [], pos = [], cols = [], idx = [], C0 = col(c), C1 = col(top), CS = snow != null ? col(snowC) : null, tmp = new THREE.Color();
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg, a = a0 + (a1 - a0) * u, ph = full ? u : u * (a1 - a0) / TAU;
+      // peaks: sharpened noise around the ring (sampled on a circle so a full ring has no seam)
+      const nx = Math.cos(ph * TAU) * freq, nz = Math.sin(ph * TAU) * freq;
+      let n = fbm(nx + 50, nz + 50, 5, s), rid = 1 - Math.abs(fbm(nx * 1.7 + 9, nz * 1.7 + 9, 4, s + 3) * 2 - 1);
+      let k = (.35 + .65 * (n * (1 - rough) + rid * rough)) ** 1.3;
+      if (!full) k *= smooth(0, taper, u) * smooth(1, 1 - taper, u);
+      crest.push([a, h * k, (fbm(nx * 2, nz * 2, 2, s + 7) - .5) * W * .5]);
+    }
+    for (let i = 0; i <= seg; i++) {
+      const [a, H, off] = crest[i], ca = Math.cos(a), sa = Math.sin(a);
+      for (const [f, hf] of rows) {
+        const jag = (hash2(i, f * 10, s) - .5) * H * .12 * rough;
+        const rr = r + off + f * W * (.6 + .4 * hf), yy = y0 + (H - y0) * hf + (hf > 0 && hf < 1 ? jag : 0), rzz = rz ? rz / r : 1;
+        pos.push(cx + ca * rr, yy, cz + sa * rr * rzz);
+        const t = Math.max(0, yy) / Math.max(1, h); tmp.copy(C0).lerp(C1, Math.min(1, t * 1.25));
+        if (CS && yy > snow + jag * 2) tmp.copy(CS); cols.push(tmp.r, tmp.g, tmp.b);
+      }
+    }
+    const nr = rows.length;
+    for (let i = 0; i < seg; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = (i + 1) * nr + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
+    geo = geo.toNonIndexed(); geo.computeVertexNormals();
+    const m = quiet(new THREE.Mesh(geo, farToon({ flat: true }))); m.material.side = THREE.DoubleSide; root.add(m); return m;
+  };
+
+  // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
+  // All the paths in one call share one mesh.
+  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2 } = {}) => {
+    const pos = [], idx = [];
+    for (const path of paths) {
+      const all = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let k = 0; k < n; k++) all.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+      all.push(path[path.length - 1]);
+      // never across the level itself: the path is cut into runs that stay outside the hole
+      const [x0, z0, x1, z1] = hole, inside = ([x, z]) => x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
+      for (const p of all) { if (inside(p)) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
+      for (const pts of runs) { if (pts.length < 2) continue;
+      const base = pos.length / 3;
+      pts.forEach(([x, z], i) => {
+        const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1, ox = -dz / l * w / 2, oz = dx / l * w / 2;
+        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); }
+        if (i) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = toon(color); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    const mesh = quiet(new THREE.Mesh(geo, m)); mesh.renderOrder = -1; root.add(mesh); return mesh;
+  };
+
+  // a single hill or island: a lumpy dome of radius r, peak h, at x, z (sits on the land, or rises out of the sea)
+  kit.hill = ({ x, z, r = 60, h = 25, c = '#5a7a4a', top = '#7a8a5a', shore = null, shoreY = 0, seed: s = 3, y0 = -8, ex = 1, rings = 7, seg = 28, rough = .35 }) => {
+    const pos = [], cols = [], idx = [], C0 = col(c), C1 = col(top), CS = shore ? col(shore) : null, tmp = new THREE.Color();
+    for (let i = 0; i <= rings; i++) for (let j = 0; j < seg; j++) {
+      const u = i / rings, a = j / seg * TAU, n = fbm(Math.cos(a) * 2 + s, Math.sin(a) * 2 + s, 3, s), rr = r * u * (.75 + .5 * n) * (i === rings ? 1.08 : 1);
+      const k = i === rings ? 0 : Math.pow(1 - u * u, 1.4) * (1 - rough / 2 + rough * fbm(Math.cos(a) * 3 * u + 9, Math.sin(a) * 3 * u + 9, 3, s + 1));
+      const yy = i === rings ? y0 : y0 + (h - y0) * k; pos.push(x + Math.cos(a) * rr * ex, yy, z + Math.sin(a) * rr);
+      tmp.copy(C0).lerp(C1, Math.min(1, Math.max(0, yy) / h * 1.3)); if (CS && yy < shoreY + 2.5) tmp.copy(CS); cols.push(tmp.r, tmp.g, tmp.b);
+    }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
+    let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
+    geo = geo.toNonIndexed(); geo.computeVertexNormals();
+    const m = quiet(new THREE.Mesh(geo, farToon({ flat: true }))); m.material.side = THREE.DoubleSide; root.add(m); return m;
+  };
+
+  // spots for scenery: n random points in the annulus rIn..rOut (or a rect) that keep clear of the hole by `clear` m
+  kit.spots = (n, { rIn = 0, rOut = 600, rect = null, clear = 12, test = null, yaw = null, scale = [.8, 1.25], cx = 0, cz = 0, tries = 30 } = {}) => {
+    const out = [], [x0, z0, x1, z1] = hole;
+    for (let i = 0; i < n; i++) for (let t = 0; t < tries; t++) {
+      let x, z; if (rect) { x = rect[0] + R() * (rect[2] - rect[0]); z = rect[1] + R() * (rect[3] - rect[1]); } else { const a = R() * TAU, d = Math.sqrt(rIn * rIn + R() * (rOut * rOut - rIn * rIn)); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; }
+      if (x > x0 - clear && x < x1 + clear && z > z0 - clear && z < z1 + clear) continue;
+      if (test && !test(x, z)) continue;
+      out.push([x, z, yaw == null ? R() * TAU : typeof yaw === 'function' ? yaw(x, z) : yaw, scale[0] + R() * (scale[1] - scale[0])]); break;
+    }
+    return out;
+  };
+  // rows of things along a line (fields of corn, cars in a lot, trains on a siding), jittered
+  kit.row = (x0, z0, x1, z1, n, { jitter = 0, yaw = null, scale = [1, 1] } = {}) => {
+    const out = [], yw = yaw ?? Math.atan2(-(z1 - z0), x1 - x0);
+    for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : .5; out.push([x0 + (x1 - x0) * u + (R() - .5) * jitter, z0 + (z1 - z0) * u + (R() - .5) * jitter, yw, scale[0] + R() * (scale[1] - scale[0])]); }
+    return out;
+  };
+
+  // instance a kind at spots [[x, z, yaw, scale], ...]. Several variants of each kind keep it from looking stamped.
+  kit.place = (name, spots, { variants = 3, y = 0, tint = .12, sink = .3 } = {}) => {
+    if (!spots.length) return;
+    const vs = []; for (let v = 0; v < variants; v++) vs.push(KINDS[name](R));
+    const by = vs.map(() => []); spots.forEach((s, i) => by[i % vs.length].push(s));
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), Pp = new THREE.Vector3(), C = new THREE.Color();
+    vs.forEach((v, k) => {
+      const list = by[k]; if (!list.length) return;
+      const mk = (geo, mat) => {
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        list.forEach(([x, z, yaw, sc], i) => { Pp.set(x, landAt(x, z) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
+        im.computeBoundingSphere(); quiet(im); im.matrixAutoUpdate = false; root.add(im); return im;
+      };
+      mk(v.body, farToon());
+      if (v.glow) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); mk(v.glow, gm); }
+    });
+  };
+
+  // points of light (street lamps, farm yard lights, a town over the hill): glowing dots, on at night and dusk
+  let dotTex = null;
+  kit.lights = (list, { color = '#ffd890', size = 2.2, day = false } = {}) => {
+    if (!list.length) return;
+    dotTex = dotTex || paint(64, 64, (c, w, h) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    const p = []; for (const [x, z, h = 6] of list) p.push(x, landAt(x, z) + h, z);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const m = new THREE.PointsMaterial({ map: dotTex, color: new THREE.Color(color).multiplyScalar(1.6), size, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    m.userData.noBake = true; const o = quiet(new THREE.Points(geo, m)); o.userData.day = day; root.add(o); pts.push(o); return o;
+  };
+
+  // cars on a far road: pairs of headlights one way, tail lights the other. path: [[x, z], ...]; at day they're dots of colour
+  kit.traffic = (path, { n = 10, speed = 24, h = 1 } = {}) => {
+    const segs = []; let L = 0; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], l = Math.hypot(bx - ax, bz - az); segs.push([ax, az, (bx - ax) / l, (bz - az) / l, l, L]); L += l; }
+    const cars = []; for (let i = 0; i < n; i++) cars.push({ d: R() * L, dir: i % 2 ? 1 : -1, v: speed * (.8 + R() * .4) });
+    const mk = (dir, color, size) => { const k = cars.filter(c => c.dir === dir).length; return k ? kit.lights(Array.from({ length: k * 2 }, () => [0, 0, 0]), { color, size, day: true }) : null; };
+    const head = mk(1, '#fff4dc', 2.6), tail = mk(-1, '#ff3a2a', 2);
+    for (const o of [head, tail]) if (o) { o.frustumCulled = false; o.userData.day = false; }
+    const body = new THREE.InstancedMesh(KINDS.car(R).body, farToon(), n); quiet(body); body.frustumCulled = false; root.add(body);
+    for (let i = 0; i < n; i++) body.setColorAt(i, new THREE.Color().setHSL(R(), .2 + R() * .5, .35 + R() * .4));
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), Pp = new THREE.Vector3();
+    (g.tickers || (g.tickers = [])).push(dt => {
+      let hi = 0, ti = 0; const hp = head?.geometry.attributes.position, tp = tail?.geometry.attributes.position;
+      for (const c of cars) {
+        c.d = ((c.d + c.v * c.dir * dt) % L + L) % L; let s = segs[0]; for (const q of segs) if (c.d >= q[5]) s = q;
+        const u = c.d - s[5], side = c.dir * 3.2, px = s[0] + s[2] * u - s[3] * side, pz = s[1] + s[3] * u + s[2] * side, y = landAt(px, pz) + h;
+        const arr = c.dir > 0 ? hp : tp, k = c.dir > 0 ? hi++ : ti++;
+        const fx = px + s[2] * c.dir * 2.3, fz = pz + s[3] * c.dir * 2.3; // lights at the nose (head) or the tail
+        if (arr) { arr.setXYZ(k * 2, fx - s[3] * .75, y, fz + s[2] * .75); arr.setXYZ(k * 2 + 1, fx + s[3] * .75, y, fz - s[2] * .75); }
+        Pp.set(px, y - h, pz); Q.setFromAxisAngle(Y, Math.atan2(-s[3] * c.dir, s[2] * c.dir)); M.compose(Pp, Q, S1); body.setMatrixAt(cars.indexOf(c), M);
+      }
+      if (hp) hp.needsUpdate = true; if (tp) tp.needsUpdate = true; body.instanceMatrix.needsUpdate = true;
+    });
+  };
+
+  // windows and lamps follow the time of day, once the match knows it (weather.js sets g.atmo after the level builds)
+  (g.tickers || (g.tickers = [])).push(() => {
+    if (night.done || !g.atmo) return; night.done = true;
+    const tod = g.atmo.tod, k = { night: 1, indoor: 1, sunset: .6, day: 0 }[tod] ?? 0, storm = g.atmo.storm;
+    // lit windows shine through the haze at night (a far town is mostly its lights); by day they're glass, and fog like the walls
+    for (const m of glows) { m.color.copy(k > 0 ? new THREE.Color('#fff').multiplyScalar(.55 + k * .9) : new THREE.Color('#7a8696')); m.fog = k < .5; m.needsUpdate = true; }
+    for (const o of pts) o.visible = o.userData.day || k > .3 || storm;
+  });
+  return kit;
+}

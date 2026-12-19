@@ -7,12 +7,17 @@ import { paint } from '../kit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
-const R = 360; // dome radius: inside the camera's far plane, outside the fog
+const R = 1900, K = R / 360; // dome radius: inside the camera's far plane (2200), behind the land and hills that run to the horizon (backdrop.js); K scales sizes picked for the old 360 m dome
 
 function dome(o) {
   const t = paint(8, 512, (c, w, h) => {
     const gr = c.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, o.top); gr.addColorStop(.38, o.top2 || o.top); gr.addColorStop(.5, o.mid); gr.addColorStop(.62, o.bot); gr.addColorStop(1, o.ground || o.bot);
+    gr.addColorStop(0, o.top); gr.addColorStop(.38, o.top2 || o.top);
+    // the horizon melts into the haze: the land past the fence fades into the fog colour (o.ground), so the sky's
+    // last few degrees do too, and there's no line where the world stops
+    if (o.ground && o.haze !== false) { gr.addColorStop(.455, o.mid); gr.addColorStop(.5, o.ground); }
+    else { gr.addColorStop(.5, o.mid); gr.addColorStop(.62, o.bot); }
+    gr.addColorStop(1, o.ground || o.bot);
     c.fillStyle = gr; c.fillRect(0, 0, w, h);
   });
   t.colorSpace = THREE.SRGBColorSpace;
@@ -98,9 +103,9 @@ export function sky(g, o) {
     const at = dir.clone().multiplyScalar(R * .9);
     const isMoon = o.body === 'moon', size = o.bodySize || (isMoon ? 34 : 46);
     const glow = sprite(glowTex(o.glowInner || (isMoon ? 'rgba(200,210,255,.45)' : 'rgba(255,230,170,.9)'), o.glowOuter || (isMoon ? 'rgba(120,140,220,.12)' : 'rgba(255,150,80,.35)')), '#fff', true);
-    glow.scale.setScalar(size * (isMoon ? 5 : 7)); glow.position.copy(at); glow.renderOrder = -8;
+    glow.scale.setScalar(size * K * (isMoon ? 5 : 7)); glow.position.copy(at); glow.renderOrder = -8;
     const disc = sprite(isMoon ? moonTex() : sunTex(), new THREE.Color(o.bodyColor || '#fff').multiplyScalar(isMoon ? 1.25 : 2.6));
-    disc.scale.setScalar(size); disc.position.copy(at); disc.renderOrder = -7;
+    disc.scale.setScalar(size * K); disc.position.copy(at); disc.renderOrder = -7;
     grp.add(glow, disc);
   }
 
@@ -110,7 +115,7 @@ export function sky(g, o) {
     const C = o.clouds, texs = [0, 1, 2, 3].map(i => cloudTex(C.lit, C.shade, C.rim, i));
     for (let i = 0; i < C.n; i++) {
       const a = Math.random() * Math.PI * 2, el = rnd(C.el?.[0] ?? .05, C.el?.[1] ?? .42), d = R * rnd(.72, .88);
-      const s = sprite(texs[i % 4], '#fff', false, C.opacity ?? 1); const w = rnd(70, 140) * (1 - el * .6);
+      const s = sprite(texs[i % 4], '#fff', false, C.opacity ?? 1); const w = rnd(70, 140) * K * (1 - el * .6);
       s.scale.set(w, w * .5, 1); s.position.set(Math.cos(a) * Math.cos(el) * d, Math.sin(el) * d, Math.sin(a) * Math.cos(el) * d); s.renderOrder = -6 + (el < .15 ? -1 : 0);
       clouds.add(s);
     }

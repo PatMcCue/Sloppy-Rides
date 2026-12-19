@@ -508,15 +508,8 @@ export const railyard = {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set(x, 1.6, z); f.rotation.y = ry; S.add(f);
       for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), toon('#777')); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); S.add(p); }
     }
-    // distant town: grain elevator, chimneys, warehouses with lit windows
-    const winT = paint(128, 128, (c, w, h) => { c.fillStyle = '#2a2030'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = Math.random() < .5 ? '#ffd98a' : '#3a3040'; c.fillRect((i % 8) * 16 + 4, Math.floor(i / 8) * 24 + 6, 8, 12); } });
-    for (let i = 0; i < 26; i++) {
-      const a = rnd(0, Math.PI * 2), r = rnd(150, 230), w = rnd(12, 30), h = rnd(8, 30);
-      const m = new THREE.Mesh(new Box(w, h, rnd(10, 25)), new THREE.MeshBasicMaterial({ map: winT, color: '#8a7a9a' })); m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.lookAt(0, h / 2, 0); S.add(m);
-    }
-    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new Cyl(5, 5, 40, 16), new THREE.MeshBasicMaterial({ color: '#7a6a7a' })); s.position.set(-140 + i * 11, 20, -170); S.add(s); }
+    // the town past the fence (grain elevators, warehouses, the stacks, farms) is in horizons.js; the stacks smoke from here
     g.chimneys = [V(120, 34, -150), V(150, 40, -120)];
-    for (const c of g.chimneys) { const m = new THREE.Mesh(new Cyl(1.6, 2.4, c.y, 12), new THREE.MeshBasicMaterial({ color: '#5a4a5a' })); m.position.set(c.x, c.y / 2, c.z); S.add(m); }
   },
   update(g, dt) {
     const p = g.truck.body.position;
