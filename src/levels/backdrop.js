@@ -12,7 +12,7 @@
 //   B.place('pine', spots);  B.spots(...)          // instanced far scenery
 //   B.lights(points), B.traffic(path)              // night lights, cars on a far road
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, paint } from '../kit.js';
 
 // ---------- seeded randomness and smooth noise (the same hills every match) ----------
@@ -108,18 +108,20 @@ kind('joshua', (r) => { const parts = [trunk(.3, .4, 3, '#6a5a44')];
     const tx = Math.sin(e) * L * Math.cos(a), ty = 2.8 + Math.cos(e) * L, tz = -Math.sin(e) * L * Math.sin(a), b = new THREE.IcosahedronGeometry(.55, 0); b.scale(1, 1.3, 1); parts.push(P(b, '#5e7038', tx, ty, tz)); }
   return { body: merge(parts) }; });
 // a Valley-of-Fire sandstone outcrop: lumpy domes and fins, red with cream swirls of cross-bedding, eroded into holes
-kind('sandstone', (r) => { const parts = [], n = 2 + Math.floor(r() * 4), s0 = r() * 100;
+kind('sandstone', (r) => { const parts = [], n = 2 + Math.floor(r() * 4), s0 = r() * 100, cc = new THREE.Color();
   for (let k = 0; k < n; k++) {
-    const rad = 4 + r() * 7, g = new THREE.IcosahedronGeometry(rad, 1), p = g.attributes.position, cx = (r() - .5) * 16, cz = (r() - .5) * 12, sy = .55 + r() * .6, sx = .8 + r() * .7;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), m = .75 + .5 * fbm(x * .25 + s0 + k * 7, z * .25 + y * .2, 2, 3); p.setXYZ(i, x * m * sx, Math.max(-rad * .3, y) * m * sy, z * m); }
-    g.translate(cx, rad * sy * .55, cz); const ng = g.toNonIndexed(), q = ng.attributes.position, cols = new Float32Array(q.count * 3), cc = new THREE.Color();
-    for (let i = 0; i < q.count; i += 3) { const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, x = q.getX(i), z = q.getZ(i);
-      const band = Math.sin(y * .9 + Math.sin(x * .35 + z * .2 + s0) * 1.6), pale = fbm(x * .2 + s0, z * .2, 2, 4);
-      cc.set(band > .55 && pale > .45 ? '#ecd4b0' : band > .1 ? (pale > .6 ? '#e8a06a' : '#d06a3c') : band > -.5 ? '#b8482a' : '#c85e36').multiplyScalar(.9 + .2 * pale);
-      for (let j = 0; j < 3; j++) { cols[(i + j) * 3] = cc.r; cols[(i + j) * 3 + 1] = cc.g; cols[(i + j) * 3 + 2] = cc.b; } }
-    ng.setAttribute('color', new THREE.BufferAttribute(cols, 3)); ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.count * 2), 2)); ng.deleteAttribute('normal'); ng.computeVertexNormals(); parts.push(ng);
+    const rad = 4 + r() * 7, g0 = new THREE.IcosahedronGeometry(rad, 1); g0.deleteAttribute('normal'); g0.deleteAttribute('uv'); const g = mergeVertices(g0), p = g.attributes.position, cx = (r() - .5) * 16, cz = (r() - .5) * 12, sy = .5 + r() * .55, sx = .8 + r() * .7;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), m = .7 + .55 * fbm(x * .22 + s0 + k * 7, z * .22 + y * .18, 3, 3); p.setXYZ(i, x * m * sx, Math.max(-rad * .3, y) * m * sy, z * m); }
+    g.translate(cx, rad * sy * .5, cz); const ng = g, q = ng.attributes.position, cols = new Float32Array(q.count * 3);
+    for (let i = 0; i < q.count; i++) { const y = q.getY(i), x = q.getX(i), z = q.getZ(i);
+      // cross-bedding: bands that swirl with height and wander across the rock, cream where they bleach out
+      const band = Math.sin(y * .75 + Math.sin(x * .3 + z * .22 + s0) * 1.8 + fbm(x * .1, z * .1, 2, 5) * 3), pale = fbm(x * .16 + s0, z * .16 + y * .1, 2, 4);
+      const t = (band + 1) / 2 + (pale - .5) * .3;
+      cc.set(t < .18 ? '#a83a24' : t < .4 ? '#cc5630' : t < .56 ? '#e27c46' : t < .7 ? '#f0d4b0' : t < .8 ? '#e8a07a' : '#f4e4cc').multiplyScalar(.92 + .16 * fbm(x * .5, y * .5 + z * .3, 1, 6));
+      cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b; }
+    ng.setAttribute('color', new THREE.BufferAttribute(cols, 3)); ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.count * 2), 2)); ng.computeVertexNormals(); parts.push(ng);
   }
-  return { body: merge(parts), flat: true }; });
+  return { body: merge(parts) }; });
 kind('bush', (r) => ({ body: merge([blob(1.6, '#4a6a30', 0, .8, 0, .7), blob(1.2, '#567a36', 1, .9, .4, .7)]) }));
 kind('scrub', (r) => ({ body: merge([blob(1.1, '#8a8a52', 0, .5, 0, .6), blob(.8, '#9a9a60', .7, .5, .3, .6)]) }));
 kind('rock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .7, 1); return { body: merge([P(g, '#9a8878', 0, 1.2, 0)]) }; });
@@ -277,7 +279,7 @@ export function backdrop(g, { seed = 7 } = {}) {
     for (let i = 0; i <= seg; i++) {
       const [a, H, off] = crest[i], ca = Math.cos(a), sa = Math.sin(a);
       for (const [f, hf] of rows) {
-        const jag = (hash2(i, f * 10, s) - .5) * H * (real ? .07 : .12) * rough;
+        const jag = (hash2(i, f * 10, s) - .5) * H * (real || cliff ? .05 : .12) * rough;
         const gully = (real || cliff) && hf > 0 && hf < 1 ? (fbm(i * .35, f * 3, 2, s + 11) - .5) * W * .35 : 0; // spurs and gullies down the face
         const rr = r + off + gully + f * W * (.6 + .4 * hf), yy = y0 + (H - y0) * hf + (hf > 0 && hf < 1 ? jag : 0), rzz = rz ? rz / r : 1;
         pos.push(cx + ca * rr, yy, cz + sa * rr * rzz);

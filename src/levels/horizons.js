@@ -207,8 +207,8 @@ function desert(g) {
   // great escarpment, grey talus below, red bands and pale cream cliffs above, jagged against the blue.
   const B = backdrop(g, { seed: 16 }), F = floorOf(g); reach(g, 470, 110);
   const tint = (x, z, d) => { const n = fbm(x / 160, z / 160, 3, 2), m = fbm(x / 40, z / 40, 2, 7);
-    const c = n > .58 ? mix('#e8a878', '#d88a5a', m) : n > .42 ? mix('#d0784a', '#c86a40', m) : mix('#e6c8a0', '#d8b088', m); // red sand, orange, pale caliche
-    return mix('#fff', c.getStyle(), smooth(20, 200, d)).multiplyScalar(1 + .35 * smooth(20, 200, d)); };
+    const c = n > .55 ? mix('#d0704a', '#b85a38', m) : n > .4 ? mix('#d88a58', '#c8764a', m) : mix('#e0b890', '#d8a070', m); // red sand, orange, pale caliche
+    return mix('#fff', c.getStyle(), smooth(20, 160, d)).multiplyScalar(1 + .2 * smooth(20, 160, d)); };
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(250, 900, d) * 45 * fbm(x / 220, z / 220, 3, 6), tint });
   // the road: straight past the lot, then winding off between the rocks both ways, a double yellow line down the middle
   const road = []; for (let x = -1900; x <= 1900; x += 30) { const a = Math.max(0, Math.abs(x) - 260); road.push([x, 4 + Math.sin(a / 140) * a * .18 + Math.sin(a / 61) * a * .03]); }
@@ -220,7 +220,7 @@ function desert(g) {
   B.roads([[[-60, 230], [-90, 420], [-60, 620], [-200, 900]]], { w: 6, color: '#c08860', lift: .05 });
   B.place('farmhouse', [[-200, 900, 1, 1]], { variants: 1 }); B.place('watertower', [[-240, 920, 0, 1]], { variants: 1, sink: 0 });
   // the sandstone: clusters of domes and fins, thickest in a band around the valley, a few standing alone
-  const rocks = B.spots(170, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42, scale: [.9, 2.6] });
+  const rocks = B.spots(110, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42, scale: [1.2, 3.2] });
   B.place('sandstone', rocks, { variants: 8, sink: 1.5, tint: .15 });
   B.place('redrock', B.spots(160, { rIn: 140, rOut: 900, clear: 30, test: (x, z) => !nearRoad(x, z, 10), scale: [.5, 1.8] }), { variants: 3, sink: .8 });
   // plants: creosote and scrub everywhere, yucca and Joshua trees in stands
@@ -230,8 +230,8 @@ function desert(g) {
   // buttes out on the flats, and the escarpment closing the horizon: talus, red bands, cream cliffs, jagged crest
   B.place('butte', [[480, -420, 1, 1.6], [-560, 300, .7, 1.8], [300, 600, .2, 1.6]], { variants: 2, sink: 0 });
   const strata = [[0, '#9a8c80'], [.3, '#b0705a'], [.4, '#c8583a'], [.48, '#e8d4b4'], [.62, '#d8a878'], [.7, '#f0e0c4'], [.84, '#c8704a'], [.9, '#ecd8b8']];
-  B.ridge({ r: B.sight(.78), h: 260, w: 300, rough: .85, freq: 7, a0: Math.PI * 1.05, a1: Math.PI * 1.95, strata, cliff: true, seed: 8, seg: 240 });
-  B.ridge({ r: B.sight(.9), h: 150, rough: .7, freq: 6, a0: Math.PI * .02, a1: Math.PI * 1.1, strata: [[0, '#a08878'], [.4, '#b87a60'], [.7, '#c89a80']], cliff: true, seed: 9, seg: 180 });
+  B.ridge({ r: B.sight(.85), h: 210, w: 520, rough: .4, freq: 3.2, a0: Math.PI * 1.05, a1: Math.PI * 1.95, strata, cliff: true, seed: 8, seg: 240 });
+  B.ridge({ r: B.sight(.95), h: 130, w: 400, rough: .35, freq: 3, a0: Math.PI * .02, a1: Math.PI * 1.1, strata: [[0, '#a08878'], [.4, '#b87a60'], [.7, '#c89a80']], cliff: true, seed: 9, seg: 180 });
 }
 
 // ---------- Mudlick Hollow: forested hills at sunset ----------

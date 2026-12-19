@@ -256,9 +256,7 @@ export const desert = {
         sfx.impact?.('stone', Math.min(1, .4 + rr * .4), at); g.fx.sparks?.(at, 4);
       }, { once: false, min: 3, mat: 'stone', tall: rr });
     }
-    const mesa = toon('#b86a40');
-    for (let i = 0; i < 9; i++) { const a = -.6 + i * .15 + rnd(-.04, .04), d = rnd(250, 300), w = rnd(30, 70), h = rnd(25, 55); const m = PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d * 1.1, h / 2 - 2, Math.cos(a) * d); g.add(m); }
-    for (let i = 0; i < 7; i++) { const a = Math.PI - .5 + i * .16, d = rnd(250, 300), w = rnd(30, 60), h = rnd(20, 40); g.add(PO(new THREE.Mesh(new Cyl(w * .8, w, h, 7), mesa), Math.sin(a) * d, h / 2 - 2, Math.cos(a) * d)); }
+    // (the far mesas are the backdrop's now: horizons.js desert)
     tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
     boundsFence(g, g.bounds, '#9a8a7a');
 
