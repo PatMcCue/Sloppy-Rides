@@ -29,6 +29,8 @@ const tangent = t => curve.getTangentAt(((t % 1) + 1) % 1);
 const CRESTS = [.12, .36, .55, .8].map(t => ({ p: at(t), h: 2.4 }));
 const PICNIC = V(-58, 0, 22), START = at(.02), FARM = V(40, 0, 20), CREEK_T = .29, CAMP = V(15, 0, -30); // CAMP: Pine Knot Campground (dressed in dress.js)
 const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-south through the east side
+// the water stands a hand's depth over the bed all the way along (it used to be one flat level: dry in places, a deep hole in others)
+const creekY = z => Math.max(.02, heightFn(creekX(z), z)) + .42;
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // where the redwoods stand: the woods inside the fence, and everything past it
 const woods = (x, z) => (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10) || Math.abs(x) > 116 || Math.abs(z) > 84;
@@ -38,7 +40,10 @@ function heightFn(x, z) {
   h = THREE.MathUtils.lerp(1.6 + (h - 1.6) * .45, h, smooth(TRACK_W * .5, TRACK_W * 1.6, d)); // the track is gentler than the fields
   for (const c of CRESTS) { const dd = Math.hypot(x - c.p.x, z - c.p.z); h += c.h * Math.exp(-((dd / 6.5) ** 2)); }
   for (const [c, r] of [[PICNIC, 24], [START, 16], [FARM, 26], [CAMP, 22]]) { const dd = Math.hypot(x - c.x, z - c.z); h = THREE.MathUtils.lerp(1.6, h, smooth(r * .7, r * 1.3, dd)); }
-  const cx = Math.abs(x - creekX(z)); h -= 1.7 * Math.exp(-((cx / 4.5) ** 2)); // the creek bed
+  // the creek: a wide shallow ford, not a trench. The rolling fields calm down as they near it (their bumps used to
+  // stand a 3 m bank right at the water's edge) and the bed is a broad dip a truck can climb out of from a standstill.
+  // The terrain grid is 4 m, so anything narrower than ~12 m turns into a V that a truck's nose digs into.
+  const cx = Math.abs(x - creekX(z)); h = THREE.MathUtils.lerp(1.4 + (h - 1.6) * .3, h, smooth(10, 26, cx)); h -= 1.05 * Math.exp(-((cx / 6.5) ** 2));
   const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += edge * edge * .02 + edge * .5; // hills close in past the fence
   return h;
 }
@@ -241,11 +246,11 @@ export const rally = {
 
     // water in the creek, plus a wooden bridge to cut across
     // (waterkit.js: clear over the stones, flowing south to north, foam where it runs shallow over the bed)
-    const cDepth = bedTexture({ bed: heightFn, y: .55, rect: [56, -162, 94, 162], res: 96, max: 2.5 });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 320, 1, 80).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1e4a4a', shallow: '#6a8a6a', depth: cDepth, scale: 1.6, strength: 1.2, flow: [0, .9], foam: .3, alpha: [.2, .9], clarity: .9 }));
-    { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + creekX(p.getZ(i))); } water.position.y = .55; water.renderOrder = 1; g.add(water);
-    g.creek = { y: .55 }; g.waterFlow = [0, .9];
-    g.addWater({ mesh: water, y: .55, test: (x, z) => Math.abs(x - creekX(z)) < 4.6 && heightFn(x, z) < .55, envAt: V(creekX(0), 2.5, 0) });
+    const cDepth = bedTexture({ bed: heightFn, y: (x, z) => creekY(z), rect: [56, -162, 94, 162], res: 96, max: 2.5 });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(15, 320, 3, 80).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1e4a4a', shallow: '#6a8a6a', depth: cDepth, scale: 1.6, strength: 1.2, flow: [0, .9], foam: .3, alpha: [.2, .9], clarity: .9 }));
+    { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) + creekX(p.getZ(i))); p.setY(i, creekY(p.getZ(i))); } water.geometry.computeVertexNormals(); } water.renderOrder = 1; g.add(water);
+    g.creek = { y: creekY }; g.waterFlow = [0, .9];
+    g.addWater({ mesh: water, y: (x, z) => creekY(z), test: (x, z) => Math.abs(x - creekX(z)) < 7 && heightFn(x, z) < creekY(z), envAt: V(creekX(0), 2.5, 0) });
 
     // real puddles on the flatter stretches of road: brown water, a rooster tail off every tire
     for (let i = 0, made = 0; i < 80 && made < 12; i++) {
@@ -326,7 +331,7 @@ export const rally = {
       let placed = 0;
       for (let i = 0; i < 1400 && placed < 330; i++) {
         const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
-        if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 7 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+        if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 10 || Math.hypot(x - START.x, z - START.z) < 22) continue;
         const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
         if (!forest && Math.random() > .12) continue;
         if (forest && d > TRACK_W * 1.25 && Math.random() < .8) redwood(g, x, z, rnd(.8, 1.25)); // the giants
@@ -334,7 +339,7 @@ export const rally = {
         placed++;
       }
       for (let i = 0, n = 0; i < 600 && n < 14; i++) { const x = rnd(-112, 112), z = rnd(-82, 82), [d] = trackDist(x, z);
-        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 8 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 11 || Math.hypot(x - START.x, z - START.z) < 22) continue;
         fallenLog(g, x, z, rnd(0, 6.3), rnd(.8, 1.2)); n++; }
       for (let i = 0; i < 18; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));

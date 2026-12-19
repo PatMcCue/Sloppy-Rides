@@ -138,7 +138,7 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
     for (let k = 0; k < (jitter ? (hilly ? 18 : 12) : 1); k++) {
       let x = cx + (k ? rnd(-jitter, jitter) : 0), z = cz + (k ? rnd(-jitter, jitter) : 0);
       if (hilly) [x, z] = downhill(x, z, cx, cz);
-      if (inMud(g, x, z, 2.2) || (g.puddles && g.inPuddle(x, z)) || g.isWater?.(x, z)) continue;
+      if (inMud(g, x, z, 2.2) || (g.puddles && g.inPuddle(x, z)) || g.isWater?.(x, z) || g.waterAt?.(x, z) != null) continue;
       if (!(hilly ? net : ring).every(([dx, dz]) => clear(x + dx, z + dz))) continue;
       if (loose.some(b => Math.hypot(b.position.x - x, b.position.z - z) < R * .85 + Math.min(1, b.boundingRadius))) continue; // outhouses, bales, drums: a ray from above misses props that haven't settled yet
       if (!hilly) return [x, z];
@@ -190,7 +190,7 @@ export function updateMud(g, dt) {
     } else {
       t.mudWet = Math.max(0, t.mudWet - dt / 9); // dries: dark and glossy to pale and crusty
       if (t.mud > 0) { // water washes it off
-        const c = t.body.position, inWater = (t.sunk && t.sunk.d > .4) || t.wet || (g.puddles && sp > 2 && g.inPuddle(c.x, c.z)) || (g.creek && c.y < g.creek.y + .9 && gy < g.creek.y - .2);
+        const c = t.body.position, inWater = (t.sunk && t.sunk.d > .4) || t.wet || (g.puddles && sp > 2 && g.inPuddle(c.x, c.z)) || (g.creek && g.waterAt?.(c.x, c.z) != null && c.y < g.waterAt(c.x, c.z) + .9);
         if (inWater) t.mud = Math.max(0, t.mud - dt * .3); else t.mud = Math.max(0, t.mud - dt * .002);
       }
     }
