@@ -302,7 +302,8 @@ export class Game {
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
-    const sb = this.skillBoost || 0, toHuman = Math.max(.55, Math.min(1, .8 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
+    // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
+    const sb = this.skillBoost || 0, toHuman = Math.max(.45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
