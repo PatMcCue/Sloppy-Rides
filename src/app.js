@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
 import { addCull, tickCull, cullStats } from './cull.js';
+// a human's own truck is never culled: it's always close to its camera, and the cab view (cab.js) moves its pieces between layers itself
+const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -45,6 +47,7 @@ import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battle
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { initModels } from './models.js';
+import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
@@ -101,6 +104,7 @@ const mkView = () => { const cam = new THREE.PerspectiveCamera(60, innerWidth / 
 const extraViews = [mkView(), mkView(), mkView()];
 const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
 const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
+cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // ---------- water on the lens ----------
 // Spray, splashes and sinking throw water onto the camera. The water lives in a small height map per player (a 2D
 // canvas): every splash paints a fat irregular blob with spatter flung out round it and a mist of specks, and the big
@@ -109,16 +113,21 @@ const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraVi
 // so overlapping blobs merge like real water, and bends the picture through its slope with a dark meniscus and a
 // glint. Everything evaporates in a few seconds and the pass switches itself off when the lens is dry.
 // Trigger it with game.wetScreen(worldPos, strength 0..1).
-const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 } },
+// In the cab view (cab.js) the water is cut to the windshield's outline on screen (q0..q3, counter-clockwise), so it
+// reads as rain, mud and snow on the glass in front of you, and the wipers clear it.
+const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float fog; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4]; varying vec2 vUv;
     float H(vec2 p){ return texture2D(wet, p).r; }
+    float side(vec2 a, vec2 b){ vec2 d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), 1e-4); }
     void main(){
       vec3 hm = texture2D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.), snow = clamp(hm.b / max(h, .02), 0., 1.); // G/R: how much of it is mud, B/R: snow
       vec4 base = texture2D(tDiffuse, vUv);
-      if (fog > .005) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out
+      float glassM = 1.;
+      if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { gl_FragColor = base; return; } }
+      if (fog * glassM > .005) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out
         vec2 cc = vUv - .5; float edge = smoothstep(.15, .75, length(cc * vec2(1.6, 1.)));
-        float f = clamp(fog * (.55 + .6 * edge), 0., .92); vec2 o = vec2(.004, .007) * (1. + 2. * f);
+        float f = clamp(fog * (.55 + .6 * edge), 0., .92) * glassM; vec2 o = vec2(.004, .007) * (1. + 2. * f);
         vec3 bl = (texture2D(tDiffuse, vUv + o).rgb + texture2D(tDiffuse, vUv - o).rgb + texture2D(tDiffuse, vUv + vec2(o.y, -o.x)).rgb + texture2D(tDiffuse, vUv - vec2(o.y, -o.x)).rgb) * .25;
         base.rgb = mix(base.rgb, mix(bl, vec3(.78, .84, .9), .55), f);
       }
@@ -156,7 +165,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
         sc += step(.985, grit) * thick * .7; // glints off the crystals
         col = mix(col, sc, snow * sv * mix(.5, .94, thick));
       }
-      gl_FragColor = vec4(col, base.a);
+      gl_FragColor = vec4(mix(base.rgb, col, glassM), base.a);
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
 comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
@@ -208,14 +217,21 @@ function wetScreen(pos, strength = 1, kind = 'water') {
     const W = lens[k], now = game.time; if (W.at === now) return; W.at = now; // at most one burst a frame
     W.size(cam.aspect); if (W.runners.length > 26) W.runners.splice(0, W.runners.length - 26);
     if (kind === 'snow') W.fog = Math.min(1, W.fog + w * .9); // the cold powder fogs the glass
+    const Q = glassQ[k]; let x0 = 0, x1 = 1, y0 = .05, y1 = .85; // in the cab: aim at the windshield's box on screen
+    if (Q) { x0 = Math.max(0, Math.min(...Q.map(p => p[0]))); x1 = Math.min(1, Math.max(...Q.map(p => p[0]))); y0 = Math.max(0, 1 - Math.max(...Q.map(p => p[1]))); y1 = Math.min(1, 1 - Math.min(...Q.map(p => p[1]))); }
     for (let i = Math.max(1, Math.round(w * 2.4 + Math.random() * w * 1.5)); i > 0; i--)
-      splat(W, Math.random() * W.w, W.H * (.05 + Math.random() * .8), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud', kind === 'snow');
+      splat(W, W.w * (x0 + Math.random() * (x1 - x0)), W.H * (y0 + Math.random() * (y1 - y0)), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud', kind === 'snow');
   });
 }
+const glassQ = [null, null, null, null]; // per player: the windshield on screen in the cab view, else null
 function tickLens(dt) {
   lens.forEach((W, k) => {
     const P = lensPass[k];
     if (game?.underwater?.() && W.live) W.reset();
+    // cab view: cut the water to the glass, and let the wipers drag it off
+    const Q = glassQ[k] = game && cabRig(k) ? cabGlassQuad(k, cams[k]) : null; P.uniforms.useQ.value = Q ? 1 : 0; if (Q) Q.forEach((p, i) => P.uniforms.q.value[i].set(p[0], p[1]));
+    const sweeps = game && cabRig(k) ? cabWipers(k, dt, W.live || game.storm?.kind === 'rain') : null;
+    if (sweeps && W.live && W.w) wipe(W, sweeps, cams[k]);
     if (!W.live || !dt) { P.enabled = W.live; return; }
     dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
     const x = W.sx, H = W.H;
@@ -248,6 +264,15 @@ function tickLens(dt) {
     else if (R.length) W.dry = Math.min(W.dry, 1);
     P.enabled = W.live;
   });
+}
+// the wiper blades' sweep this frame, projected onto the lens map: wipe the water there, take the runners with it (mud smears)
+function wipe(W, sweeps, cam) {
+  const x = W.sx, px = p => { const v = p.clone().project(cam); return [(v.x * .5 + .5) * W.w, (.5 - v.y * .5) * W.H]; };
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(0,0,0,.85)';
+  for (const [, a, b, root] of sweeps) {
+    const P = [root, a, b].map(px); x.beginPath(); x.moveTo(...P[0]); x.lineTo(...P[1]); x.lineTo(...P[2]); x.closePath(); x.fill();
+    for (let i = W.runners.length - 1; i >= 0; i--) if (x.isPointInPath(W.runners[i].x, W.runners[i].y)) W.runners.splice(i, 1);
+  }
 }
 let splitN = 1; // how many views share the screen: 1, 2 (side by side) or 3-4 (quarters)
 // Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
@@ -331,13 +356,13 @@ const GLYPH = {
   ok: { xb: 'A', ps: '✕', nin: 'A', kb: 'Enter' }, back: { xb: 'B', ps: '○', nin: 'B', kb: 'Esc' }, y: { xb: 'Y', ps: '△', nin: 'X', kb: 'R' }, start: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Enter' },
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
-  sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'H' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad ↑', ps: 'D-pad ↑', nin: 'D-pad ↑', kb: 'H' }, view: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'V' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
 };
 // phones: what the on-screen kit calls each thing
-for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', boost: 'Boost', pause: 'II', report: '—' })) GLYPH[a].touch = t;
+for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', view: '—', boost: 'Boost', pause: 'II', report: '—' })) GLYPH[a].touch = t;
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
-const KB2 = { honk: 'Num 0', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
+const KB2 = { honk: 'Num 0', view: ';', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
 const glyphFor = (a, k) => { if (!game?.player2) return GLYPH[a][padKind()]; const d = input.devs?.[k]; return d === 'kb2' ? KB2[a] ?? GLYPH[a].kb : d === 'kb' ? GLYPH[a].kb : d === 'none' ? '?' : GLYPH[a][padKind(d)]; };
 const Gk = (a, k) => `<span class="glyph${/^kb/.test(game?.player2 ? input.devs?.[k] || 'kb' : padKind()) ? ' k' : ''}">${glyphFor(a, k)}</span>`;
 let lastKind = '';
@@ -347,7 +372,7 @@ function refreshGlyphs() {
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'No controller yet. Plug one in or pair it,<br>then press any button.';
   $('padTitle').innerHTML = name; renderControls();
 }
-const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
+const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['view', 'Cab view / chase view'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
   const rows = CONTROL_ROWS.filter(([a]) => GLYPH[a][padKind()] !== '—' || padKind() !== 'touch').map(([a, l]) => `<dt data-a="${a}">${GLYPH[a][padKind()]}</dt><dd>${l}</dd>`).join('');
   $('ctlList').innerHTML = rows; $('ctlLive').innerHTML = rows;
@@ -575,7 +600,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id);
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { title: () => $('tSingle'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -598,7 +623,7 @@ function nav(n) {
     if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
   }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
-  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tSingle').onclick();
+  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tPlay').onclick();
   // battle settings: left/right change the highlighted rule, confirm steps it on, Start goes
   if (screen === 'battle') {
     if (n.start) return $('bGo').onclick();
@@ -628,6 +653,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 
 // ---------- title ----------
 // title: one player or several, then quick match or tournament, then the battle settings, then Start
+$('tPlay').onclick = () => playNow();
 $('tSingle').onclick = () => { st.tour = null; st.players = 1; st.chosen = []; go('mode'); };
 $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.chosen = []; go('mode'); };
 $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
@@ -681,6 +707,24 @@ const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.ch
 // win any Tournament and the Health Inspector joins the roster
 if (champs.size) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
+// Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
+// borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
+function playNow() {
+  const pick = a => a[Math.floor(Math.random() * a.length)], opts = key => BATTLE_ROWS.find(r => r[0] === key)[2].map(o => o[0]);
+  if (!st.quick) st.quick = { ...BATTLE };
+  Object.assign(BATTLE, {
+    time: pick([3, 5]), // the long shifts are for people who chose them
+    weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 5), win: pick(opts('win')), tod: pick(opts('tod')),
+    weapons: pick(['all', 'all', 'all', 'power', 'power', 'ram']), // ramming only now and then: most people want guns
+    diff: st.quick.diff, // difficulty stays yours
+  });
+  st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
+  st.level = pick(LEVELS.map((L, i) => L.ready ? i : -1).filter(i => i >= 0)); st.driver = Math.floor(Math.random() * ROSTER.length);
+  const pool = WEAPONS.filter(w => allowedWeapon(w.id)).sort(() => Math.random() - .5);
+  st.picks = BATTLE.weapons === 'ram' ? [] : [pool[0].id, pool.find(w => w.where !== pool[0].where)?.id || pool[1].id];
+  startMatch();
+}
+function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.quick); st.quick = null; return true; }
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
@@ -889,7 +933,7 @@ function freeDrawn() {
   freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
   drawn.geo.clear(); drawn.mat.clear(); drawn.scene = null;
 }
-function endGame() { if (!game) return; try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function endGame() { if (!game) return; cabReset(); try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 function newGame() {
   endGame();
   const c = st.config;
@@ -897,19 +941,19 @@ function newGame() {
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); if (game.players.some(f => f.truck === t)) noCull(t); addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { input.rumble(s, ms, k); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); game.shadowBatch = new ShadowBatch(game.S); addCull(game.S, game.S); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.players.forEach(f => noCull(f.truck)); addCull(game.S, game.S); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   // compile every shader now, including ones for things that only appear mid-fight
-  const warm = warmupGroup(); warm.position.set(0, -40, 0); game.S.add(warm);
+  const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
   // synchronously froze the first seconds of the fly-over on Macs, where each program link is slow
@@ -924,14 +968,14 @@ function newGame() {
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -1009,6 +1053,7 @@ function chaseCam(dt, inp, k = 0) {
   const t = game.players[k].truck, cam = cams[k], p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
   if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
+  if (cabCam(game, k, cam, dt, inp, game.fx.shake)) { camStates[k] = null; return; } // in the cab (cab.js); the chase camera starts fresh behind you when you leave
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k];
   if (s.lastP && s.lastP.distanceToSquared(p) > 15 * 15) { s.pos.copy(p).add(V(-f.x * 10, 5, -f.z * 10)); s.yaw = yaw; s.pull = null; } // respawned across the map: cut, don't sweep through town
@@ -1178,11 +1223,12 @@ function frame(ts) {
   const inp = input.poll(); refreshGlyphs();
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
-  if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center()); HS[k].honk = on; });
+  if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center()); HS[k].honk = on;
+    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
-  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
+  if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
@@ -1195,6 +1241,7 @@ function frame(ts) {
     if (fin) finaleCam(Math.min(rawDt, .1));
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(paused ? 0 : dt, input.ps[k] || {}, k); }
+    cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
@@ -1266,4 +1313,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { cullStats, applyRung, GPU, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };

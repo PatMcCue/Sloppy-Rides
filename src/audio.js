@@ -1,4 +1,4 @@
-// SLOPPY RIDES sound. No audio files: every bang, engine and song is synthesised live with Web Audio.
+// SLOPPY RIDES sound. Mostly synthesised live with Web Audio, with recorded layers from src/sfx/ and songs from src/music/.
 //  - a mix bus with a glue compressor and a generated "parking lot at night" reverb
 //  - positional sound: things to your left are on the left, far things are quieter, duller and arrive late
 //  - each truck has its own engine (V8, diesel, whiny van, flat-four) run through a fake gearbox
@@ -1039,8 +1039,39 @@ export const weatherAudio = {
   },
 };
 
+// ---------- recorded songs ----------
+// Pat's own instrumentals, in src/music/. A song listed here plays as a seamless loop in place of the synth song of
+// that name (the menus' 'menu' is "Clockwork Orange"). Decoded once per audio context; until it is ready the menus are
+// quiet rather than starting the synth tune and cutting it off.
+const TRACK_URLS = import.meta.glob('./music/*.{ogg,mp3,m4a}', { query: '?url', import: 'default', eager: true });
+const trackUrl = f => Object.entries(TRACK_URLS).find(([p]) => p.split('/').pop().startsWith(f))?.[1];
+const TRACKS = { menu: { url: trackUrl('clockwork-orange'), gain: .8 } };
+const trackBufs = new Map(); let trackBufsFor = null;
+function trackBuffer(name) {
+  if (trackBufsFor !== AC) { trackBufs.clear(); trackBufsFor = AC; }
+  if (!trackBufs.has(name)) { const ctx = AC; trackBufs.set(name, fetch(TRACKS[name].url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).catch(e => { console.warn('[audio] could not load song', name, e); return null; })); }
+  return trackBufs.get(name);
+}
+class Track {
+  constructor(name) {
+    this.name = name; this.stopped = false; this.timer = 0; const ctx = AC;
+    this.out = AC.createGain(); this.out.gain.value = 0; this.out.connect(bus.music);
+    trackBuffer(name).then(buf => {
+      if (this.stopped || AC !== ctx || !buf) return;
+      const s = this.src = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(this.out);
+      const t = AC.currentTime + .05; s.start(t); this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(TRACKS[name].gain, t + 1.2);
+    });
+  }
+  setHeat() {}
+  stop(fade = 1.2) {
+    this.stopped = true; const t = AC.currentTime, g = this.out.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
+    try { this.src?.stop(t + fade + .05); } catch (e) { /* never started */ }
+    setTimeout(() => this.out.disconnect(), fade * 1000 + 200);
+  }
+}
+
 export const music = {
-  play(name) { if (!ok() || !SONGS[name]) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); mus = new Music(name); },
+  play(name) { if (!ok() || !(SONGS[name] || TRACKS[name]?.url)) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); mus = TRACKS[name]?.url ? new Track(name) : new Music(name); },
   stop(fade) { mus?.stop(fade); mus = null; },
   heat(h) { mus?.setHeat(h); },
   get name() { return mus?.name; },
