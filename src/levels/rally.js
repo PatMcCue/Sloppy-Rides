@@ -158,7 +158,7 @@ function redwood(g, x, z, s = 1) {
   tg.computeVertexNormals(); const trunk = new THREE.Mesh(tg, bark); trunk.position.y = H / 2; trunk.castShadow = true; grp.add(trunk);
   const greens = ['#2c4624', '#35522a', '#283f20', '#3a5a2e'], c0 = H * rnd(.42, .55);
   for (let k = 0, y = c0; y < H + 1.5 * s; k++, y += rnd(2.2, 3.2) * s) { const t = (y - c0) / (H - c0), r = (2.8 - 2.1 * t) * s * rnd(.75, 1.2);
-    const tier = new THREE.Mesh(pineTier(Math.max(.7 * s, r), 1.9 * s), toon(pick(greens))); tier.position.set(rnd(-.4, .4) * s, y, rnd(-.4, .4) * s); tier.rotation.y = rnd(0, 3); tier.castShadow = true; grp.add(tier); }
+    const tier = new THREE.Mesh(pineTier(Math.max(.7 * s, r), 1.9 * s), toon(pick(greens), { vc: true })); tier.position.set(rnd(-.4, .4) * s, y, rnd(-.4, .4) * s); tier.rotation.y = rnd(0, 3); tier.castShadow = true; grp.add(tier); }
   g.add(grp); g.solid(null, [[r0 * .85, 3, r0 * .85, V(0, 3, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } });
   return grp;
 }

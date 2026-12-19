@@ -126,20 +126,31 @@ export function pineTier(r, h, seed = _seed++, o = {}) {
   const tips = Math.round((9 + rnd() * 4) * Math.max(.6, shapeQ.sides)), seg = tips * 2, rows = shapeQ.segs ? 4 : 2;
   const g = new THREE.ConeGeometry(r, h, seg, rows, false);
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3), ph = rnd() * 6.28, lean = (rnd() - .5) * .08;
+  // every bough its own length and droop (an even zig-zag of tips is what made these read as computer-made)
+  const tipLen = Array.from({ length: tips }, () => .04 + rnd() * .16), tipDrop = Array.from({ length: tips }, () => .08 + rnd() * .16);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), rr = Math.hypot(x, z), t = (h / 2 - y) / h; // t: 0 at the tip, 1 at the skirt
     let k = 1;
     if (rr > 1e-4) {
-      const a = Math.atan2(z, x), tip = Math.round((a / (Math.PI * 2)) * seg) % 2 === 0; // alternate: bough tip, notch
-      k = 1 + Math.sin(a * 3 + ph) * .05 * t + (tip ? .1 : -.16) * t ** 2.5;
-      const droop = tip ? -.16 * h * t ** 3 : .06 * h * t ** 3;
-      pos.setXYZ(i, x * k + lean * h * (1 - t), y + droop, z * k);
+      const a = Math.atan2(z, x), si = ((Math.round((a / (Math.PI * 2)) * seg) % seg) + seg) % seg, tip = si % 2 === 0, b = (si >> 1) % tips; // alternate: bough tip, notch
+      k = 1 + Math.sin(a * 3 + ph) * .05 * t + (tip ? tipLen[b] : -.16) * t ** 2.5;
+      // boughs sag in the middle and lift a little at the ends, the swept silhouette of a real fir
+      const droop = tip ? -tipDrop[b] * h * t ** 3 : .06 * h * t ** 3, sag = -.05 * h * Math.sin(Math.PI * Math.min(1, t)) * t;
+      pos.setXYZ(i, x * k + lean * h * (1 - t), y + droop + sag, z * k);
     }
-    // shade: dark under the skirt and up inside, bright on the outer tips
-    const under = y < -h / 2 + 1e-4 && rr < r * .999 ? .45 : 1, light = (.62 + .38 * (1 - t * .55) * Math.min(1.15, k)) * under;
-    col[i * 3] = light * .95; col[i * 3 + 1] = light; col[i * 3 + 2] = light * .9;
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+  g.computeVertexNormals();
+  const nrm = g.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), rr = Math.hypot(pos.getX(i), pos.getZ(i)), t = Math.min(1, Math.max(0, (h / 2 - y) / h));
+    // painted light: sun-warmed where a bough faces up, cool and dark underneath and in toward the trunk
+    const up = nrm.getY(i), under = y < -h / 2 + .02 * h && rr < r * .95 ? .5 : 1, out = Math.min(1, rr / (r * .9) + .25);
+    // painted in two or three flat-ish values, like a storybook background: lit tops, mid sides, a dark skirt
+    const u = Math.max(0, up), band = u > .55 ? 1 : u > .2 ? .55 + (u - .2) * 1.3 : .55 * Math.max(0, u + .2) / .4 + .3 * (1 - Math.max(0, u + .2) / .4);
+    const light = (.62 + .7 * band + .18 * (1 - t * .5)) * (.72 + .28 * out) * under, warm = band * .22;
+    col[i * 3] = light * (.9 + warm); col[i * 3 + 1] = light * (1 + warm * .35); col[i * 3 + 2] = light * (.9 - warm * .9);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   // needle tufts bristling off the boughs, hanging down at the skirt (o.needles: 1 = full, 0 = bare, for far forests)
   const nd = o.needles ?? 1; if (!nd || !needleHook) return g;
   return needleHook(g, { kind: 'needle', count: Math.round(r * h * 18 * nd), size: Math.min(.6, .22 + r * .1), up: .2, droop: .7, tint: [.95, 1.85], seed }); // tufts sun-bleached lighter than the shaded tier
