@@ -111,6 +111,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame; each truck ~90 because its ~30 detachable parts are separate roots). match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
+  Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
+  levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
+  Points per match (`award`) → level + title; results card plays the tally (`tally` in app.js: lines, bar, level-up stamp,
+  mystery box → weapon card, new driver card). `HIDDEN` drivers (wurst/lobster/curry after 1/5/10 played, brunch after 3 wins)
+  show as ??? + black silhouette. Sealed drivers still fight as rivals. Hook: `__fh.progress` (`resetProgress()`).
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
