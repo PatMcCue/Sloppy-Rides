@@ -236,22 +236,31 @@ function desert(g) {
 
 // ---------- Mudlick Hollow: forested hills at sunset ----------
 function rally(g, lv) {
+  // Mudlick Hollow sits in old-growth redwoods: past the fence the giants stand close, red-brown columns rising out
+  // of ferns and fallen logs on a floor of red duff, their crowns far overhead; campsites with tents and picnic tables
+  // in the clearings, a cabin or two, and the forest going on over the hills into the haze.
   const B = backdrop(g, { seed: 17 }), h0 = g.heightAt, X = 180, Z = 150; reach(g, 420);
   const cx = x => Math.max(-X, Math.min(X, x)), cz = z => Math.max(-Z, Math.min(Z, z));
   const creek = (x, z) => Math.abs(x - (74 + Math.sin(z * .045) * 10));
-  // the level's ground texture is a painted map of the hollow, so past it the land takes the plain grain in the same greens
-  const tint = (x, z, d) => mix('#6a8a3a', '#8a9a50', smooth(100, 500, d) * fbm(x / 160, z / 160, 2, 4)).multiplyScalar(.9 + .25 * fbm(x / 60, z / 60, 2, 8));
+  const tint = (x, z, d) => { const n = fbm(x / 50, z / 50, 2, 8), m = fbm(x / 140, z / 140, 2, 4);
+    return mix('#8a5a3a', '#5e7e36', smooth(.4, .6, n) * .8).lerp(C('#6a8a3a'), smooth(.55, .7, m) * .5).lerp(C('#6e8e34'), 1 - smooth(0, 90, d)).multiplyScalar(.95 + .2 * n); }; // the hollow's own green at the edge // red duff, fern beds, mossy glades
   B.land({ hole: [-X + 1, -Z + 1, X - 1, Z - 1], R: 2000, base: (x, z) => h0(cx(x), cz(z)), tint,
     hills: (x, z, d) => smooth(0, 300, d) * (30 + 60 * fbm(x / 220, z / 220, 4, 2)) * smooth(6, 40, creek(x, z)) });
-  // pines over every hillside past the fence, thick enough to read as forest
-  const out = (x, z) => Math.abs(x) > g.bounds.x + 14 || Math.abs(z) > g.bounds.z + 14;
-  B.place('pine', B.spots(1100, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [.9, 1.7] }), { variants: 4, sink: .6 });
-  B.place('farpine', B.spots(1300, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [1.1, 1.8] }), { variants: 2, sink: .6 }); // thicker on the bowl's walls
-  B.place('farpine', B.spots(900, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => Math.abs(x) > 400 || Math.abs(z) > 380, scale: [1.2, 2] }), { variants: 2, sink: .6 });
-  B.place('autumn', B.spots(140, { rect: [-700, -700, 700, 700], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 }), { variants: 2 });
-  const farms = [[-330, 260, .4, 1], [380, -300, 2, 1], [-420, -260, 1, 1]]; B.place('farmhouse', farms, { variants: 1 }); B.place('barn', farms.map(([x, z, y]) => [x + 30, z + 10, y, 1]), { variants: 1 });
-  B.lights(farms.map(([x, z]) => [x, z, 8]), { color: '#ffd8a0', size: 4 });
-  B.ridge({ r: 1250, h: 230, rough: .6, freq: 5, c: '#4a5a4a', top: '#7a8070', snow: 200, seed: 5 });
+  const out = (x, z) => Math.abs(x) > g.bounds.x + 12 || Math.abs(z) > g.bounds.z + 12;
+  // campsites in clearings just past the fence: tents, tables, fire rings
+  const camps = [[-150, -40], [150, 60], [-40, 112], [60, -108], [-150, 90]];
+  const clear = (x, z) => camps.every(([a, b]) => Math.hypot(x - a, z - b) > 16);
+  B.place('tent', camps.flatMap(([x, z]) => [[x - 4, z, B.rnd() * TAU, 1], [x + 5, z + 3, B.rnd() * TAU, 1]]), { variants: 5, sink: 0 });
+  B.place('cabin', [[-175, 40, .3, .9], [170, -20, -1.2, .9]], { variants: 1, sink: 0 });
+  // the giants: close and thick around the bowl, a mix of ages, the far hills a sea of their crowns
+  B.place('redwood', B.spots(650, { rect: [-520, -460, 520, 460], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 9 && clear(x, z), scale: [.8, 1.25] }), { variants: 5, sink: .8 });
+  B.place('farpine', B.spots(900, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => Math.abs(x) > 480 || Math.abs(z) > 430, scale: [1.8, 2.6] }), { variants: 2, sink: .6, tint: .3 }); // the far forest: crowns only
+  B.place('pine', B.spots(300, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 && clear(x, z), scale: [.6, 1.1] }), { variants: 3, sink: .6 }); // young firs in the understory
+  B.place('fern', B.spots(900, { rect: [-340, -300, 340, 300], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 4 && clear(x, z), scale: [.8, 1.5] }), { variants: 4, sink: .1 });
+  B.place('log', B.spots(90, { rect: [-380, -340, 380, 340], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 && clear(x, z) }), { variants: 4, sink: .4 });
+  B.place('bush', B.spots(260, { rect: [-380, -340, 380, 340], clear: -200, test: (x, z) => out(x, z) && clear(x, z) }), { variants: 3, sink: .2 });
+  B.lights(camps.map(([x, z]) => [x + 1.5, z + 3.4, .8]), { color: '#ff9a40', size: 2.4 }); // campfires at dusk
+  B.ridge({ r: 1250, h: 230, rough: .6, freq: 5, c: '#3a4a3a', top: '#5a6a5a', seed: 5 });
 }
 
 // ---------- Tall Tale Lodge: Montana lake country ----------

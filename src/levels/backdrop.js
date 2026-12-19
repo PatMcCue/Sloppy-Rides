@@ -122,6 +122,23 @@ kind('sandstone', (r) => { const parts = [], n = 2 + Math.floor(r() * 4), s0 = r
     ng.setAttribute('color', new THREE.BufferAttribute(cols, 3)); ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.count * 2), 2)); ng.computeVertexNormals(); parts.push(ng);
   }
   return { body: merge(parts) }; });
+// a coast redwood: a straight, fluted red-brown column with a flared foot, bare for half its height, then a narrow
+// ragged crown of dark green tiers
+kind('redwood', (r) => { const H = 40 + r() * 24, bark = ['#6e3a26', '#7a4430', '#5e3222'][Math.floor(r() * 3)], parts = [];
+  { const g = new THREE.CylinderGeometry(1.7, 3.4, 6, 7, 1, true); g.translate(0, 3, 0); parts.push(paintGeo(g, bark)); }
+  { const g = new THREE.CylinderGeometry(.7, 1.7, H, 7, 1, true); g.translate(0, 6 + H / 2, 0); parts.push(paintGeo(g, bark)); }
+  // a narrow crown of drooping sprays from two-fifths of the way up to the top, wider low down
+  for (let k = 0; k < 10; k++) { const u = k / 9, y = 6 + H * (.42 + u * .58), rr = (5.8 - u * 3.6) * (.8 + r() * .45), a = k * 2.4 + r(), o = (1 - u) * (2 + r() * 2), b = new THREE.OctahedronGeometry(rr, 0); b.scale(1, .5, 1); b.rotateY(r());
+    parts.push(P(b, ['#2a4626', '#33532c', '#3a5e30', '#24402a'][k % 4], Math.cos(a) * o, y, Math.sin(a) * o)); }
+  return { body: merge(parts) }; });
+// sword ferns: a fountain of long fronds on the forest floor
+kind('fern', (r) => { const parts = []; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + r() * .4, f = new THREE.ConeGeometry(.28, 2.2, 3); f.scale(1, 1, .2); f.translate(0, 1.1, 0); f.rotateZ(-.9 - r() * .5); f.rotateY(a); parts.push(paintGeo(f, k % 2 ? '#3e7a2e' : '#4e8a36')); } return { body: merge(parts) }; });
+// a fallen log, moss on its back
+kind('log', (r) => { const L = 10 + r() * 14, g = new THREE.CylinderGeometry(.9, 1.2, L, 7); g.rotateZ(Math.PI / 2); g.translate(0, .9, 0); const m = new THREE.CylinderGeometry(.5, .6, L * .8, 5, 1, true, -.8, 1.6); m.rotateZ(Math.PI / 2); m.translate(0, 1.5, 0);
+  return { body: merge([paintGeo(g, '#6a4430'), paintGeo(m, '#5a7a34')]) }; });
+// a dome tent and a picnic table: a campsite
+kind('tent', (r) => { const c = ['#e8902a', '#2a6ab0', '#e8e4d8', '#3a8a4a', '#c8402a'][Math.floor(r() * 5)], g = new THREE.SphereGeometry(1.7, 7, 3, 0, TAU, 0, Math.PI / 2); g.scale(1.2, .85, 1);
+  return { body: merge([P(g, c), box(1.4, .08, 2.6, '#4a4a50', 0, .01, 0), box(3.4, .1, 1, '#7a5a3a', 4, .78, 0), box(3.4, .08, .4, '#7a5a3a', 4, .45, .8), box(3.4, .08, .4, '#7a5a3a', 4, .45, -.8), box(.15, .78, 1.4, '#5a4030', 2.8, 0, 0), box(.15, .78, 1.4, '#5a4030', 5.2, 0, 0), cyl(.6, .6, .4, '#5a5a5a', 1.5, 0, 3.4, 8)]) }; });
 kind('bush', (r) => ({ body: merge([blob(1.6, '#4a6a30', 0, .8, 0, .7), blob(1.2, '#567a36', 1, .9, .4, .7)]) }));
 kind('scrub', (r) => ({ body: merge([blob(1.1, '#8a8a52', 0, .5, 0, .6), blob(.8, '#9a9a60', .7, .5, .3, .6)]) }));
 kind('rock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .7, 1); return { body: merge([P(g, '#9a8878', 0, 1.2, 0)]) }; });
