@@ -176,7 +176,7 @@ export function updateMud(g, dt) {
     if (t.dead || !t.m?.root) continue; mudUp(t);
     const v = t.body.velocity, sp = Math.hypot(v.x, v.z); let n = 0;
     for (let i = 0; i < 4; i++) {
-      const wi = t.vehicle.wheelInfos[i]; if (t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position; if (!wi.isInContact && wp.y - (g.heightAt ? g.heightAt(wp.x, wp.z) : 0) > 1) continue; const p = inMud(g, wp.x, wp.z); if (!p) continue;
+      const wi = t.vehicle.wheelInfos[i]; if (t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position; if (!t.grounded?.[i] && wp.y - (g.heightAt ? g.heightAt(wp.x, wp.z) : 0) > 1) continue; const p = inMud(g, wp.x, wp.z); if (!p) continue;
       n++; if (sp < 1.5) continue;
       const k = Math.min(5, 1 + sp / 6) * (g.fx.budget < 2000 ? .5 : 1), spin = 1 + Math.random(); // brown rooster tails and clods off each tyre
       for (let j = 0; j < k; j++) g.fx.emit('mud', V(wp.x, wp.y - .25, wp.z), { vel: V(-v.x * .45 + rnd(-3, 3), 2 + Math.random() * sp * .3 * spin, -v.z * .45 + rnd(-3, 3)), size: rnd(.16, .34), grow: rnd(.4, .9), life: rnd(.6, 1.1) });

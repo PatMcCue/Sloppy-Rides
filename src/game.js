@@ -4,6 +4,7 @@ import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
 import { dressLevel } from './dress.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
+import { surfaceSampler, TyreMarks } from './tyremarks.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
 import { Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
@@ -95,6 +96,7 @@ export class Game {
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
+    try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
     this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
     if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it
@@ -104,6 +106,7 @@ export class Game {
     this.bakeStats = bs; S.updateMatrixWorld(true); this.shadowTrim = trimShadows(S); for (const b of this.breakables) slimProp(b.obj); for (const d of this.dyn) if (d.obj) slimProp(d.obj);
     this.pickups = new Pickups(this, this.pickupSpots);
     this.sauce = new Sauce(this); // meatball noodles and sauce trails (made after the bake so it stays live)
+    if (this.surface) this.marks = new TyreMarks(this, this.surface, gq); // skid marks, ruts and torn turf: one draw call for the lot
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
@@ -470,7 +473,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.marks?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
@@ -657,7 +660,7 @@ export class Game {
       if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2) continue;
       let wet = 0;
       for (let i = 0; i < 4; i++) {
-        const wi = t.vehicle.wheelInfos[i]; if (!wi.isInContact || t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position, p = this.inPuddle(wp.x, wp.z); if (!p) continue;
+        const wi = t.vehicle.wheelInfos[i]; if (!t.grounded?.[i] || t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position, p = this.inPuddle(wp.x, wp.z); if (!p) continue;
         wet++; p.rip = 1;
         const n = Math.min(4, 1 + sp / 8) * (this.fx.budget < 2000 ? .5 : 1);
         for (let k = 0; k < n; k++) this.fx.emit('water', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-v.x * .35 + (Math.random() - .5) * 5, 2.5 + Math.random() * sp * .22, -v.z * .35 + (Math.random() - .5) * 5), size: .3, grow: 1.4, life: .9 });

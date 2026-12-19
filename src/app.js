@@ -49,6 +49,8 @@ import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { grain, groundDetail } from './detail.js';
+import { markTexture } from './tyremarks.js';
 import { initModels } from './models.js';
 import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
@@ -1438,8 +1440,14 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
 
 // ---------- boot ----------
 (async () => {
-  try { await Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts are a nice-to-have */ }
-  buildShowroom(); court = buildCourt(envTex); paintPostcards(); sharpen(show); sharpen(court.scene);
+  // the boot runs in steps with a bar under "Heating the fryer": each step gets a frame to show its progress
+  const bar = document.querySelector('#loadBar i'), total = 9; let done = 0;
+  const step = async (w, fn) => { try { await fn(); } catch (e) { console.warn('boot step', e); } done += w; if (bar) bar.style.width = Math.round(done / total * 100) + '%'; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
+  await step(2, () => Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {})); // fonts are a nice-to-have
+  await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
+  await step(3, () => buildShowroom());
+  await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
+  await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
   requestAnimationFrame(frame);
