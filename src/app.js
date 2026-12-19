@@ -380,7 +380,7 @@ function refreshGlyphs() {
   const k = padKind(); if (k === lastKind) return; lastKind = k;
   for (const a of ['ok', 'back', 'y', 'start', 'lr']) document.querySelectorAll('.g-' + a).forEach(e => e.innerHTML = G(a));
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'No controller yet. Plug one in or pair it,<br>then press any button.';
-  $('padTitle').innerHTML = name; renderControls();
+  $('padName').innerHTML = name; renderControls();
 }
 const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['view', 'Cab view / chase view'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
@@ -747,7 +747,18 @@ function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.qu
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
-$('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
+// Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
+const sw2Go = how => { (how === 'bt' ? sw2.connectBle() : sw2.connect()).finally(() => { lastKind = ''; refreshGlyphs(); }); sw2.status ||= 'Connecting…'; };
+$('cSw2').onclick = () => sw2Go('usb'); $('cSw2Bt').onclick = () => sw2Go('bt');
+$('tSw2Usb').onclick = () => sw2Go('usb'); $('tSw2Bt').onclick = () => sw2Go('bt');
+// the title's connect line: only where it can work (Chrome/Edge on a computer) and until a Switch 2 pad is live
+const SW2_HOW = { usb: 'USB link', bt: 'Bluetooth link', helper: 'helper window' };
+function paintSw2Title() {
+  const show = !touch.on && (sw2.supported || sw2.btSupported) && !sw2.live && !(input.padName && !/057e|nintendo|switch|pro controller/i.test(input.padName));
+  $('sw2Title').style.display = show ? '' : 'none';
+  $('tSw2Usb').style.display = sw2.supported ? '' : 'none'; $('tSw2Bt').style.display = sw2.btSupported ? '' : 'none';
+  if ($('sw2TStatus').textContent !== sw2.status) $('sw2TStatus').textContent = sw2.status;
+}
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
 // a rough class of graphics chip, for the default preset and the anonymous stats (never the exact model)
@@ -1359,13 +1370,13 @@ function frame(ts) {
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
-  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status; if (screen === 'title') paintSw2Title();
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
-  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? 'USB link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
+  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
@@ -1413,7 +1424,7 @@ function sw2Diag(dt) {
   const per = k => Math.round((D[k] - (S['p' + k] || 0)) / S.acc); const ids = Object.entries(D.ids).map(([k, v]) => `0x${(+k).toString(16)}:${v}`).join(' ');
   const p = input.pads[0], q = input.ps[0];
   el.textContent = `SW2 ${sw2.live ? 'live' : 'NOT live'} · in ${per('n')}/s (${ids}) len ${D.len}\nbytes b3 ${D.b3.toString(2).padStart(8, '0')} b4 ${D.b4.toString(2).padStart(8, '0')} (ZR=b3 0x20, ZL=b4 0x20)\n` +
-    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? 'USB link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
+    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
   el.textContent += ` · re-woken ${D.rewakes}`;
   S.pn = D.n; S.psent = D.sent; S.acc = 0;
 }
