@@ -93,6 +93,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   output (one bad filter sample poisons the master compressor forever in Chrome), rebuilds the whole graph;
   `__fh.audio.health` counts reboots/resumes/stalls and keeps a log, `__fh.audio.poison()` tests it. F8 (or `?audio`
   in the URL) shows a live sound panel. Music is queued 2 s ahead so slow frames can't punch holes in it. Avoid feedback loops in the graph.
+  Engines are recorded loops (`src/engine/<gas|heavy|small>/0-idle..3-high.ogg`, CC0) crossfaded by rpm in `Engine.updateRec`;
+  the synth engine is only a fallback if they fail (trucks stay silent while they decode: synth idling was the level-load drone).
+  Downshift blip + gear clunk, overrun backfire, `Engine.brake()` squeal (game.js `updateSound` detects brake against travel),
+  per-truck horns (`HORNS` in audio.js, `sfx.honk(at, charId)`), engine start at level load. Pat's Pixabay clips (crashes,
+  horns, braking, starts) live in gitignored `src/sfx-local/<group>/` (Pixabay forbids redistributing them loose; fine inside
+  the game build). Restore before building: `cp -r /mnt/project-files/audio/pixabay-clips/{car-crash,brake,horn,start} src/sfx-local/`.
+  `__fh.audio.buses()` = rms per bus. Music's reverb send is post-fader now.
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.

@@ -62,6 +62,8 @@ export function unlockAudio() {
       const room = AC.createConvolver(); room.buffer = makeImpulse(.7, 2, 6000); const roomOut = AC.createGain(); roomOut.gain.value = .5; room.connect(roomOut).connect(master);
       const sfxB = AC.createGain(); sfxB.gain.value = vol.sfx; sfxB.connect(master);
       const musB = AC.createGain(); musB.gain.value = vol.music; musB.connect(master);
+      // the music's reverb is fed after the music fader: it used to be sent before it, so with music turned down (or off) its reverb kept playing
+      const musVerb = AC.createGain(); musVerb.gain.value = .22; musB.connect(musVerb).connect(verb);
       const engB = AC.createGain(); engB.gain.value = vol.engine; engB.connect(master);
       // music ducks a little under big explosions so they hit harder
       // one tap per bus, so when something goes wrong we can say where it started
@@ -70,7 +72,7 @@ export function unlockAudio() {
       if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', tryResume); }
     }
     if (AC.state !== 'running') tryResume();
-    loadSamples();
+    loadSamples(); loadEngines();
   } catch (e) { AC = null; /* no audio available */ }
 }
 // Browsers suspend or "interrupt" audio (tab hidden, headphones unplugged, another app grabbing the device, the laptop sleeping).
@@ -109,6 +111,8 @@ export const audioReady = ok;
 // tests only: push one Infinity through a filter into the sfx bus, which is what poisons the graph
 export function _poisonForTest() { if (!ok()) return; const b = AC.createBuffer(1, 128, AC.sampleRate); b.getChannelData(0)[5] = 1e38; const s = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type = 'peaking'; f.gain.value = 40; f.Q.value = .0001; s.buffer = b; s.connect(f).connect(bus.sfx); s.start(); }
 // loudness right now (0..1 peak, rms), for the debug overlay and tests
+// rms (dBFS) of each bus, for the F8 panel and tests: which part of the mix is making a noise
+export function busLevels() { if (!bus) return null; const o = {}; for (const [k, a] of Object.entries(bus.probes)) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); let s = 0; for (const x of d) s += x * x; o[k] = +(10 * Math.log10(s / d.length + 1e-12)).toFixed(1); } return o; }
 export function meterRead() { if (!meter) return null; const d = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(d); let pk = 0, s = 0; for (const x of d) { pk = Math.max(pk, Math.abs(x)); s += x * x; } return { peak: pk, rms: Math.sqrt(s / d.length), voices, live, dropped, state: AC?.state, reboots: audioHealth.reboots }; }
 export function setVolume(k, v) { vol[k] = v; if (bus) (k === 'master' ? bus.master : bus[k]).gain.setTargetAtTime(v, AC.currentTime, .05); }
 export function getVolume(k) { return vol[k]; }
@@ -149,21 +153,52 @@ function busy(key, gap, prio = 0) {
 // Drop audio files into src/sfx/<group>/ (e.g. src/sfx/metal-heavy/clang1.ogg) and Vite bundles them. Groups used now:
 //   metal-heavy, metal-light, metal-scrape. Each hit picks a random file from its group and nudges the pitch, and the
 //   synthesised layers still play underneath, so a handful of files goes a long way. With no files, it's all synth.
-const SAMPLE_URLS = import.meta.glob('./sfx/**/*.{ogg,mp3,wav,m4a}', { query: '?url', import: 'default', eager: true });
+// src/sfx-local/<group>/ works the same but stays out of git: sounds we may ship inside the game but not hand out
+// loose in a public repo (Pat's Pixabay clips: crashes, horns, braking, engine starts). Restore it from the project
+// files: cp -r /mnt/project-files/audio/pixabay-clips/{car-crash,brake,horn,start} src/sfx-local/
+const SAMPLE_URLS = import.meta.glob(['./sfx/**/*.{ogg,mp3,wav,m4a}', './sfx-local/**/*.{ogg,mp3,wav,m4a}'], { query: '?url', import: 'default', eager: true });
 const samples = {}; let samplesFor = null;
 function loadSamples() {
   if (samplesFor === AC) return; samplesFor = AC; const ctx = AC;
   for (const k of Object.keys(samples)) delete samples[k];
   for (const [path, url] of Object.entries(SAMPLE_URLS)) {
     const group = path.split('/').slice(-2)[0];
-    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
+    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } buf.name = path; if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
   }
 }
+// Engine loops: src/engine/<family>/<n>-<name>.ogg, four per family from idle to near redline, recorded at a steady
+// rpm and looped. Kept apart from the one-shot groups because they're level-matched offline and must not be
+// peak-normalised. src/engine/skid.ogg is the tyre squeal loop.
+const ENGINE_URLS = import.meta.glob('./engine/**/*.ogg', { query: '?url', import: 'default', eager: true });
+const engBufs = {}; let engFor = null, engPending = 0, engFailed = false;
+function loadEngines() {
+  if (engFor === AC) return; engFor = AC; const ctx = AC;
+  for (const k of Object.keys(engBufs)) delete engBufs[k]; engPending = 0; engFailed = false;
+  for (const [path, url] of Object.entries(ENGINE_URLS)) { engPending++;
+    const parts = path.split('/'), file = parts[parts.length - 1].replace(/\.ogg$/, ''), fam = parts.length > 3 ? parts[2] : null;
+    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { if (AC !== ctx) return; if (fam) (engBufs[fam] ||= [])[parseInt(file, 10)] = buf; else engBufs[file] = buf; }).catch(e => { engFailed = true; console.warn('[audio] could not load', path, e); }).finally(() => { if (AC === ctx) engPending--; });
+  }
+}
+const famReady = fam => { const L = engBufs[fam]; return !!L && L.length >= 4 && L.every(Boolean); };
+// your truck turning over when the level loads (a recorded diesel start, src/sfx-local/start)
+export function engineStart(kind) { if (!ok() || !has('start')) return false; pick(bus.engine, AC.currentTime + .1, 'start', hash(kind) % samples.start.length, 1.1, VOICES[kind]?.pitch > 1.1 ? 1.08 : 1); return true; }
+export const engineSamplesReady = () => famReady('gas') && famReady('heavy') && famReady('small');
+// while the recordings are still decoding, trucks stay silent rather than starting on the synth engine (that was the drone)
+export const engineSamplesLoading = () => engFor === AC && engPending > 0 && !engFailed;
 const layer = (dst, t, group, v, rate = 1) => sample(dst, t, group, v, rate);
 const has = g => !!samples[g]?.length;
 // the synthesised part of an effect goes through here: turned down to a sweetener when recordings are loaded
 function mix(o, group, k) { const g = AC.createGain(); g.gain.value = has(group) ? k : 1; g.connect(o.node); return g; }
 export const sampleGroups = () => Object.fromEntries(Object.entries(samples).map(([k, v]) => [k, v.length]));
+// a particular file of a group (sorted by name), at an exact rate: for sounds that belong to one truck
+function pick(dst, t, group, i, v, rate = 1) {
+  const list = samples[group]; if (!list?.length) return false; const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = [...list].sort((a, b) => a.name < b.name ? -1 : 1)[i % list.length]; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(dst); track(s); s.start(t); return true;
+}
+const hash = str => { let h = 7; for (const c of String(str ?? '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+// whose horn is which: [file (0 = the long two-tone car horn, 1 = the short honk), pitch]. Big rigs low, little ones high.
+const HORNS = { inspector: [0, .7], jefe: [0, .94], sprinkles: [1, 1.18], bill: [0, .78], glaze: [1, 1.08], dill: [1, .86], kernel: [1, 1],
+  wurst: [0, .66], lobster: [0, .84], curry: [1, 1.3], brunch: [0, .74], greekish: [0, 1.06], habana: [0, 1] };
 function sample(dst, t, group, v, rate = 1) {
   const list = samples[group]; if (!list?.length) return false;
   const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = list[Math.random() * list.length | 0];
@@ -294,6 +329,7 @@ export const sfx = {
       node.gain.value *= .55; const o2 = o.node;
       if (v > .9 || against === 'truck') layer(o2, t, 'metal-heavy', .68 * Math.min(1.3, v), 1.05 - big * .15); else layer(o2, t, 'metal-light', .45 * v + .12);
       if (v > .8) layer(o2, t + .01, 'metal-crash', .58 * Math.min(1.4, v - .3), 1 - big * .12);
+      if (v > 1.25 && has('car-crash') && !busy('carcrash', .7)) layer(o2, t, 'car-crash', .42 * Math.min(1.2, v - .9), 1 - big * .08);
       if (v > 1.2) { layer(o2, t, 'sub', .35 * big); layer(o2, t + .15 + Math.random() * .2, 'debris', .3 * Math.min(1, v - .8)); }
       if (gl > .35) layer(o2, t, 'metal-scrape', .4 * gl);
     }
@@ -481,12 +517,15 @@ export const sfx = {
     if (!ok() || busy('scrape', .07, 2)) return; const o = out(at, { wet: .08, dur: .6 }); if (!o) return;
     nz(o.node, o.t, .22, .12, 3200 + Math.random() * 1500, 2200, 'bandpass', 6); metal(o.node, o.t, 900 + Math.random() * 700, .2, .03, 3);
   },
-  horn(at) { // a two-tone diesel truck horn, slightly out of tune with itself
-    if (!ok() || busy('horn', .25)) return; const o = out(at, { wet: .25, range: 3, dur: 1 }); if (!o) return; const sh = shaper(3); sh.connect(o.node);
+  horn(at) { // a truck horn (recorded when we have one; else a two-tone synth horn, slightly out of tune with itself)
+    if (!ok() || busy('horn', .25)) return;
+    if (has('horn')) { const o = out(at, { wet: .2, range: 3, dur: 1.4 }); if (o) pick(o.node, o.t, 'horn', 0, .5, .8); return; } const o = out(at, { wet: .25, range: 3, dur: 1 }); if (!o) return; const sh = shaper(3); sh.connect(o.node);
     for (const [f, d] of [[233, 0], [294, 7], [349, -5]]) { osc(sh, o.t, 'sawtooth', f, f, .5, .07, { att: .02, detune: d }); }
   },
-  honk(at, kind = Math.floor(Math.random() * 3)) { // the player's own horn (D-pad right): three personalities, picked at random
-    if (!ok() || busy('honk', .18, 2)) return; const o = out(at, { wet: .22, range: 3, dur: 1.2 }); if (!o) return; const sh = shaper(2.4); sh.connect(o.node);
+  honk(at, who) { // a truck's own horn (D-pad up / H). Each truck has its own: one of the recorded horns at its own pitch
+    if (!ok() || busy('honk', .18, 2)) return;
+    if (has('horn')) { const o = out(at, { wet: .18, range: 3, dur: 1.4 }); if (!o) return; const h = HORNS[who] || [hash(who) % 2, .9 + (hash(who) >> 3) % 5 * .05]; pick(o.node, o.t, 'horn', h[0], .62, h[1]); return; }
+    const kind = Math.floor(Math.random() * 3); const o = out(at, { wet: .22, range: 3, dur: 1.2 }); if (!o) return; const sh = shaper(2.4); sh.connect(o.node);
     if (kind === 0) { for (const [f, d] of [[185, 0], [220, 6], [277, -4]]) osc(sh, o.t, 'sawtooth', f, f * .985, .7, .07, { att: .03, detune: d }); } // big rig: a low sour chord
     else if (kind === 1) { for (const t of [0, .16]) for (const f of [415, 523]) osc(sh, o.t + t, 'square', f, f, .12, .05, { att: .005 }); } // compact: beep-beep
     else { osc(sh, o.t, 'sawtooth', 260, 300, .16, .07, { att: .01 }); osc(sh, o.t + .15, 'sawtooth', 300, 540, .22, .08); osc(sh, o.t + .38, 'sawtooth', 540, 380, .34, .07); } // old klaxon: ah-oo-gah
@@ -586,6 +625,7 @@ export const sfx = {
   wreck(at) { // a truck dies: big crunch, a fuel-tank whump, a hubcap rolling away
     if (!ok()) return; this.metalHit(2, at, { against: 'truck', key: 'wreck' }); this.boom(1.6, at);
     const o = out(at, { wet: .25, dur: 3.5 }); if (!o) return;
+    if (has('car-crash')) layer(o.node, o.t, 'car-crash', .6, .92);
     for (let i = 0; i < 7; i++) metal(o.node, o.t + .6 + i * (.18 + i * .05), 600 + Math.random() * 150, .25, .05 * (1 - i / 8), 3);
   },
   // ---------- the Tater Dome: the crowd, the horn, the pyro, the extinguisher crew ----------
@@ -644,23 +684,30 @@ function duck(amount) {
 // ---------- engines ----------
 // Each voice describes an engine: cylinder count (how fast it pulses), idle/redline, gearing, and its colour.
 const VOICES = {
-  v8: { cyl: 8, idle: 750, red: 5800, gears: [3.2, 2.1, 1.5, 1.12, .9], wave: 'sawtooth', sub: .55, lope: .35, grit: 2.2, cut: [380, 2400], whine: 0, clatter: 0 },
-  diesel: { cyl: 6, idle: 600, red: 3400, gears: [4.2, 2.6, 1.7, 1.2, .95], wave: 'square', sub: .7, lope: .1, grit: 3.2, cut: [260, 1300], whine: .05, clatter: .4 },
-  whine: { cyl: 4, idle: 950, red: 7200, gears: [3.6, 2.3, 1.6, 1.2], wave: 'sawtooth', sub: .2, lope: .05, grit: 1.4, cut: [600, 3800], whine: .5, clatter: 0 },
-  pumper: { cyl: 8, idle: 520, red: 3000, gears: [5, 3, 1.9, 1.3, 1.0], wave: 'square', sub: .8, lope: .3, grit: 3.4, cut: [220, 1200], whine: .15, clatter: .25 },
-  stepvan: { cyl: 6, idle: 620, red: 4000, gears: [4.4, 2.6, 1.6, 1.0], wave: 'square', sub: .6, lope: .25, grit: 2.8, cut: [300, 1700], whine: .3, clatter: .1 },
-  inline6: { cyl: 6, idle: 700, red: 5200, gears: [3.0, 1.9, 1.3, 1.0], wave: 'sawtooth', sub: .4, lope: .18, grit: 1.6, cut: [480, 3000], whine: 0, clatter: .18 },
-  marine: { cyl: 6, idle: 560, red: 3200, gears: [4.6, 2.8, 1.8, 1.25, .98], wave: 'square', sub: .75, lope: .15, grit: 3.6, cut: [240, 1200], whine: .05, clatter: .5 },
-  kei: { cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
-  hearse: { cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
-  radial: { cyl: 9, idle: 900, red: 2600, gears: [1], wave: 'sawtooth', sub: .65, lope: .42, grit: 2.8, cut: [320, 1700], whine: .12, clatter: .2 },
-  classic: { cyl: 6, idle: 640, red: 4300, gears: [2.9, 1.8, 1.25, 1.0], wave: 'sawtooth', sub: .6, lope: .32, grit: 1.9, cut: [340, 2000], whine: .04, clatter: .08 }, // a '52 straight six, lazy and happy
-  flat4: { cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
+  v8: {fam: 'gas', pitch: 1, cyl: 8, idle: 750, red: 5800, gears: [3.2, 2.1, 1.5, 1.12, .9], wave: 'sawtooth', sub: .55, lope: .35, grit: 2.2, cut: [380, 2400], whine: 0, clatter: 0 },
+  diesel: {fam: 'heavy', pitch: 1, cyl: 6, idle: 600, red: 3400, gears: [4.2, 2.6, 1.7, 1.2, .95], wave: 'square', sub: .7, lope: .1, grit: 3.2, cut: [260, 1300], whine: .05, clatter: .4 },
+  whine: {fam: 'small', pitch: 1.12, cyl: 4, idle: 950, red: 7200, gears: [3.6, 2.3, 1.6, 1.2], wave: 'sawtooth', sub: .2, lope: .05, grit: 1.4, cut: [600, 3800], whine: .5, clatter: 0 },
+  pumper: {fam: 'heavy', pitch: 0.86, cyl: 8, idle: 520, red: 3000, gears: [5, 3, 1.9, 1.3, 1.0], wave: 'square', sub: .8, lope: .3, grit: 3.4, cut: [220, 1200], whine: .15, clatter: .25 },
+  stepvan: {fam: 'heavy', pitch: 1.04, cyl: 6, idle: 620, red: 4000, gears: [4.4, 2.6, 1.6, 1.0], wave: 'square', sub: .6, lope: .25, grit: 2.8, cut: [300, 1700], whine: .3, clatter: .1 },
+  inline6: {fam: 'gas', pitch: 1.1, cyl: 6, idle: 700, red: 5200, gears: [3.0, 1.9, 1.3, 1.0], wave: 'sawtooth', sub: .4, lope: .18, grit: 1.6, cut: [480, 3000], whine: 0, clatter: .18 },
+  marine: {fam: 'heavy', pitch: 0.94, cyl: 6, idle: 560, red: 3200, gears: [4.6, 2.8, 1.8, 1.25, .98], wave: 'square', sub: .75, lope: .15, grit: 3.6, cut: [240, 1200], whine: .05, clatter: .5 },
+  kei: {fam: 'small', pitch: 1.22, cyl: 3, idle: 1100, red: 8800, gears: [3.8, 2.4, 1.7, 1.25, 1.0], wave: 'sawtooth', sub: .15, lope: .12, grit: 1.3, cut: [700, 4400], whine: .4, clatter: .05 },
+  hearse: {fam: 'gas', pitch: 0.88, cyl: 8, idle: 580, red: 4600, gears: [2.8, 1.7, 1.15, .9], wave: 'sawtooth', sub: .72, lope: .48, grit: 1.8, cut: [300, 1800], whine: 0, clatter: 0 },
+  radial: {fam: 'heavy', pitch: 1.2, cyl: 9, idle: 900, red: 2600, gears: [1], wave: 'sawtooth', sub: .65, lope: .42, grit: 2.8, cut: [320, 1700], whine: .12, clatter: .2 },
+  classic: {fam: 'gas', pitch: 0.95, cyl: 6, idle: 640, red: 4300, gears: [2.9, 1.8, 1.25, 1.0], wave: 'sawtooth', sub: .6, lope: .32, grit: 1.9, cut: [340, 2000], whine: .04, clatter: .08 }, // a '52 straight six, lazy and happy
+  flat4: {fam: 'small', pitch: 0.94, cyl: 4, idle: 850, red: 6500, gears: [3.4, 2.2, 1.55, 1.15, .92], wave: 'sawtooth', sub: .45, lope: .55, grit: 2, cut: [420, 2800], whine: .08, clatter: 0 },
 };
+// Recorded engines: four loops per family (idle, low, mid, high) play together and crossfade by rpm, each pitched
+// around the rpm it was recorded at. Lifting off closes a low-pass (the exhaust note goes dull on overrun),
+// downshifts blip the revs and clunk, a hard lift at high revs sometimes pops, and idle sits low in the mix
+// so a lot full of parked trucks doesn't drone. Rivals are placed in the world and fade with distance.
+const LAYER_AT = [0, .3, .62, .97], LAYER_GAIN = [.5, .78, .9, 1];
 export class Engine {
   constructor(kind = 'v8', { spatial = false, level = 1 } = {}) {
     this.v = VOICES[kind] || VOICES.v8; this.spatial = spatial; this.level = level; this.rpm = this.v.idle; this.gear = 0; this.shiftT = 0; this.on = false; this.alive = !!ok();
     if (!this.alive) return;
+    this.rec = famReady(this.v.fam); this.blip = 0; this.lastThr = 0; this.rpmK = 0;
+    if (this.rec) return this.buildRec();
     const v = this.v, t = AC.currentTime;
     const sum = AC.createGain(), sh = shaper(v.grit), lp = AC.createBiquadFilter(), out = AC.createGain(), pan = AC.createStereoPanner();
     lp.type = 'lowpass'; lp.Q.value = 2.5; out.gain.value = 0;
@@ -680,21 +727,35 @@ export class Engine {
     if (v.whine) { this.wh = mk('sine', 0); this.wh.g.disconnect(); this.wh.g.connect(out); }
     Object.assign(this, { sum, lp, out, pan }); engines.add(this);
   }
-  // speed in m/s, throttle -1..1; pos for rivals
-  update(dt, speed, throttle, pos, alive = true) {
-    if (!this.alive) return;
-    if (!Number.isFinite(speed)) speed = 0; if (!Number.isFinite(throttle)) throttle = 0; if (!Number.isFinite(this.rpm)) this.rpm = this.v.idle;
-    const v = this.v, sp = Math.abs(speed), thr = Math.abs(throttle);
-    // gearbox: shift up near redline, down when lugging
-    const ratio = v.gears[this.gear], wheelRpm = sp * 60 / (2 * Math.PI * .47);
-    let target = Math.max(v.idle, wheelRpm * ratio * 3.6);
+  buildRec() {
+    const t = AC.currentTime, bufs = engBufs[this.v.fam];
+    const lp = AC.createBiquadFilter(), out = AC.createGain(), pan = AC.createStereoPanner();
+    lp.type = 'lowpass'; lp.Q.value = .7; lp.frequency.value = 2000; out.gain.value = 0;
+    out.connect(lp).connect(pan).connect(bus.engine);
+    const send = AC.createGain(); send.gain.value = this.spatial ? .1 : .03; pan.connect(send).connect(bus.verb);
+    this.layers = bufs.map(buf => { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(out); s.start(t, Math.random() * buf.duration); return { s, g }; });
+    Object.assign(this, { lp, out, pan }); engines.add(this);
+  }
+  // the gearbox: shift up near redline, down when lugging. Returns -1 on a downshift, 1 on an upshift.
+  gearbox(dt, sp, thr) {
+    const v = this.v, ratio = v.gears[this.gear], wheelRpm = sp * 60 / (2 * Math.PI * .47);
+    let target = Math.max(v.idle, wheelRpm * ratio * 3.6), shift = 0;
     if (thr > .1 && sp < 3) target = Math.max(target, v.idle + (v.red - v.idle) * .45 * thr); // revving at a standstill / wheelspin
-    if (target > v.red * .92 && this.gear < v.gears.length - 1 && this.shiftT <= 0) { this.gear++; this.shiftT = .25; }
-    else if (target < v.red * .38 && this.gear > 0 && this.shiftT <= 0) { this.gear--; this.shiftT = .2; }
+    if (target > v.red * .92 && this.gear < v.gears.length - 1 && this.shiftT <= 0) { this.gear++; this.shiftT = .25; shift = 1; }
+    else if (target < v.red * .38 && this.gear > 0 && this.shiftT <= 0) { this.gear--; this.shiftT = .2; shift = -1; }
     this.shiftT -= dt;
     if (this.shiftT > .1) target *= .78; // the rev drop of a shift
     target = Math.min(v.red, target);
     this.rpm += (target - this.rpm) * Math.min(1, dt * (thr > .1 ? 7 : 4));
+    return shift;
+  }
+  // speed in m/s, throttle -1..1; pos for rivals
+  update(dt, speed, throttle, pos, alive = true) {
+    if (!this.alive) return;
+    if (!Number.isFinite(speed)) speed = 0; if (!Number.isFinite(throttle)) throttle = 0; if (!Number.isFinite(this.rpm)) this.rpm = this.v.idle;
+    if (this.rec) return this.updateRec(dt, speed, throttle, pos, alive);
+    const v = this.v, sp = Math.abs(speed), thr = Math.abs(throttle);
+    this.gearbox(dt, sp, thr);
     const fire = this.rpm / 60 * v.cyl / 2, t = AC.currentTime, load = alive ? Math.max(.15, thr) : 0, k = .03;
     this.main.o.frequency.setTargetAtTime(fire, t, k); this.subO.o.frequency.setTargetAtTime(fire / 2, t, k); this.harm.o.frequency.setTargetAtTime(fire * 2.01, t, k);
     this.lfo.frequency.setTargetAtTime(fire / 4, t, k);
@@ -707,9 +768,46 @@ export class Engine {
     if (this.spatial && pos) { const p = place(pos, 1.6); g *= p.g; pan = p.pan; }
     this.out.gain.setTargetAtTime(g, t, .06); this.pan.pan.setTargetAtTime(pan, t, .06);
   }
+  updateRec(dt, speed, throttle, pos, alive) {
+    const v = this.v, sp = Math.abs(speed), thr = alive ? Math.abs(throttle) : 0, t = AC.currentTime;
+    const shift = this.gearbox(dt, sp, thr);
+    // a downshift at speed blips the throttle (rev-matching) and the box clunks; you hear your own, not every rival's
+    if (shift < 0 && sp > 5) { this.blip = .28; if (!this.spatial) sample(bus.sfx, t, 'gear', .07, .9); }
+    else if (shift > 0 && !this.spatial && Math.random() < .5) sample(bus.sfx, t + .05, 'gear', .045, 1.1);
+    // lifting off hard at high revs: now and then the exhaust pops
+    const rn = Math.max(0, Math.min(1, (this.rpm - v.idle) / (v.red - v.idle)));
+    if (!this.spatial && this.lastThr > .7 && thr < .1 && rn > .55 && Math.random() < .3) sample(bus.sfx, t + .08 + Math.random() * .1, 'backfire', .16, .9);
+    this.lastThr = thr; this.blip = Math.max(0, this.blip - dt);
+    const blip = this.blip > 0 ? 1 : 0, load = Math.max(blip, thr);
+    // the rpm the loops play at: the gearbox rpm, plus the blip
+    const eff = Math.min(1, rn + blip * .12), rpm = v.idle + eff * (v.red - v.idle);
+    let wsum = 0; const w = LAYER_AT.map((c, i) => { const lo = LAYER_AT[i - 1], hi = LAYER_AT[i + 1]; let k;
+      if (eff <= c) k = lo === undefined ? 1 : Math.max(0, (eff - lo) / (c - lo)); else k = hi === undefined ? 1 : Math.max(0, (hi - eff) / (hi - c));
+      wsum += k; return k; });
+    let g = alive ? (.34 + eff * .3 + load * .36) * this.level : 0, pan = 0, cut = 20000;
+    if (!alive) g = 0;
+    // idle sits under everything: a dozen parked trucks shouldn't drone
+    g *= .7 + .3 * Math.min(1, eff * 3 + load);
+    if (this.spatial && pos) { const p = place(pos, 1.5); g *= p.g; pan = p.pan; cut = p.cut; }
+    this.layers.forEach((L, i) => {
+      if (i >= w.length) return; const ref = v.idle + LAYER_AT[i] * (v.red - v.idle);
+      const rate = Math.max(.72, Math.min(1.45, rpm / ref)) * v.pitch;
+      L.s.playbackRate.setTargetAtTime(rate, t, .04); L.g.gain.setTargetAtTime(Math.sqrt(w[i] / (wsum || 1)) * LAYER_GAIN[i], t, .05);
+    });
+    // on the gas the exhaust is bright; off it, dull and quieter
+    this.lp.frequency.setTargetAtTime(Math.min(cut, 900 + load * 5500 + eff * 2000), t, .06);
+    this.out.gain.setTargetAtTime(g, t, .06); this.pan.pan.setTargetAtTime(pan, t, .06);
+  }
+  // slamming on the brakes: a recorded tyre squeal, k = how hard (0..1)
+  brake(k, pos) {
+    if (!this.alive || !has('brake')) return; const t = AC.currentTime; let g = .22 + .3 * Math.min(1, k);
+    if (this.spatial && pos) g *= place(pos, 1.2).g;
+    if (g > .02) sample(bus.sfx, t, 'brake', g, .95 + Math.random() * .1);
+  }
   stop() {
     engines.delete(this); if (!this.alive) return; this.alive = false; const t = AC.currentTime;
     this.out.gain.setTargetAtTime(0, t, .1);
+    if (this.rec) { setTimeout(() => { for (const L of this.layers) try { L.s.stop(); } catch (e) { /* already stopped */ } this.out.disconnect(); }, 600); return; }
     setTimeout(() => { for (const n of [this.main.o, this.subO.o, this.harm.o, this.lfo, this.air, this.clat, this.clatSrc, this.wh?.o]) try { n?.stop(); } catch (e) { /* already stopped */ } this.out.disconnect(); }, 600);
   }
 }
@@ -778,8 +876,13 @@ export function tyres(amount, surface = 'asphalt') {
     const ds = AC.createBufferSource(); ds.buffer = NB; ds.loop = true; const df = AC.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 900; const dg = AC.createGain(); dg.gain.value = 0; ds.connect(df).connect(dg).connect(bus.sfx); ds.start();
     skid = { g, f, dg };
   }
+  if (!skid.rec && engBufs.skid) { // swap the synth squeal for the recorded one
+    const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = engBufs.skid; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus.sfx); s.start(0, Math.random() * 3);
+    skid.g.gain.cancelScheduledValues(0); skid.g.gain.value = 0; skid.rec = { s, g };
+  }
   const t = AC.currentTime, a = Math.min(1, Math.max(0, amount));
-  skid.g.gain.setTargetAtTime(surface === 'dirt' ? 0 : a * a * .3, t, .05);
+  if (skid.rec) { skid.rec.g.gain.setTargetAtTime(surface === 'dirt' ? 0 : a * a * .55, t, .05); skid.rec.s.playbackRate.setTargetAtTime(.92 + a * .14, t, .1); }
+  else skid.g.gain.setTargetAtTime(surface === 'dirt' ? 0 : a * a * .3, t, .05);
   skid.dg.gain.setTargetAtTime(surface === 'dirt' ? a * .35 : 0, t, .08);
   skid.f.frequency.setTargetAtTime(1400 + a * 600, t, .1);
 }
@@ -888,7 +991,6 @@ class Music {
     this.song = SONGS[name]; this.name = name; this.heat = 0; this.heatTarget = 0; this.step = 0; this.bar = 0; this.next = AC.currentTime + .1; this.stopped = false;
     this.out = AC.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(1, AC.currentTime + 1.5); this.out.connect(bus.music);
     this.calmG = AC.createGain(); this.heatG = AC.createGain(); this.heatG.gain.value = 0; this.calmG.connect(this.out); this.heatG.connect(this.out);
-    const send = AC.createGain(); send.gain.value = .22; this.out.connect(send).connect(bus.verb);
     this.seed = 1; this.timer = setInterval(() => this.tick(), 25);
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
@@ -951,7 +1053,7 @@ const AMB = (() => {
   const farHorn = (d, t) => { for (const f of [262, 330, 392]) osc(d, t, 'sawtooth', f, f * .99, 2.2, .004, { att: .3 }); };
   return {
     //        noise beds: [filter, freq, Q, gain, swell rate (Hz), swell depth]   tone: [freq, gain]   events: [per second, fn]
-    railyard: { beds: [['lowpass', 200, .7, .05, .05, .3]], tone: [58, .008], ev: [[.14, clank], [.012, farHorn], [.04, dog]] },
+    railyard: { beds: [['lowpass', 200, .7, .05, .05, .3]], ev: [[.14, clank], [.012, farHorn], [.04, dog]] },
     school: { beds: [['lowpass', 700, .7, .02, .03, .2]], ev: [[.9, crickets], [.03, dog]] },
     rally: { beds: [['bandpass', 520, .6, .035, .09, .6]], ev: [[.35, bird], [.25, crickets]] },
     pier: { beds: [['lowpass', 520, .8, .07, .14, .85], ['highpass', 3200, .5, .012, .14, .9]], ev: [[.09, gull], [.03, buoy]] },

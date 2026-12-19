@@ -6,7 +6,7 @@ import { dressLevel } from './dress.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
-import { Engine, tyres, music, audioReady } from './audio.js';
+import { Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
@@ -710,8 +710,17 @@ export class Game {
     const me = this.truck;
     for (const f of this.fighters) {
       const t = f.truck; if (!t) continue;
-      if ((!f.engine || !f.engine.alive) && audioReady()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .85 });
+      if (f.engine?.alive && !f.engine.rec && engineSamplesReady()) { f.engine.stop(); f.engine = null; } // the recordings finished loading: swap the synth out
+      if ((!f.engine || !f.engine.alive) && audioReady() && !engineSamplesLoading()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .7 });
+      if (f.human === 1 && !f.started && audioReady() && (this.time || 0) < 4) f.started = engineStart(f.char.voice || 'v8');
       f.engine?.update(dt, t.speed(), t.throttle || 0, t.center(), !t.dead);
+      // slamming on the brakes at speed (brake held against the way you're rolling): the tyres howl, once per stop
+      if (f.engine && !t.dead && (f.human || t.center().distanceTo(me?.center() || t.center()) < 25)) {
+        const b = t.body, q = b.quaternion, fw = q.vmult(new CANNON.Vec3(0, 0, 1)), vf = fw.dot(b.velocity), thr = t.throttle || 0;
+        const hard = Math.abs(vf) > 9 && thr * Math.sign(vf) < -.5 && t.contacts > 1;
+        if (hard && !f.braking && this.time - (f.brakeT || -9) > 1.6) { f.brakeT = this.time; f.engine.brake(Math.min(1, (Math.abs(vf) - 9) / 12), t.center()); }
+        f.braking = hard;
+      }
       if (!f.isPlayer && me && !t.dead && !me.dead && t.center().distanceTo(me.center()) < 22) this.heat = Math.max(this.heat, .75);
     }
     if (me && !me.dead) {
