@@ -260,7 +260,7 @@ function rally(g, lv) {
   const cx = x => Math.max(-X, Math.min(X, x)), cz = z => Math.max(-Z, Math.min(Z, z));
   const creek = (x, z) => Math.abs(x - (74 + Math.sin(z * .045) * 10));
   const tint = (x, z, d) => { const n = fbm(x / 50, z / 50, 2, 8), m = fbm(x / 140, z / 140, 2, 4);
-    return mix('#8a5a3a', '#5e7e36', smooth(.4, .6, n) * .8).lerp(C('#6a8a3a'), smooth(.55, .7, m) * .5).lerp(C('#6e8e34'), 1 - smooth(0, 90, d)).multiplyScalar(.95 + .2 * n); }; // the hollow's own green at the edge // red duff, fern beds, mossy glades
+    return mix('#664632', '#4e6a30', smooth(.4, .6, n) * .8).lerp(C('#56402e'), smooth(.55, .7, m) * .5).lerp(C('#56402e'), 1 - smooth(0, 90, d)).multiplyScalar(.95 + .2 * n); }; // the hollow's own green at the edge // red duff, fern beds, mossy glades
   B.land({ hole: [-X + 1, -Z + 1, X - 1, Z - 1], R: 2000, base: (x, z) => h0(cx(x), cz(z)), tint,
     hills: (x, z, d) => smooth(0, 300, d) * (30 + 60 * fbm(x / 220, z / 220, 4, 2)) * smooth(6, 40, creek(x, z)) });
   const out = (x, z) => Math.abs(x) > g.bounds.x + 12 || Math.abs(z) > g.bounds.z + 12;
