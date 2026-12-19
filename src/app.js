@@ -620,7 +620,7 @@ function nav(n) {
   if (screen === 'hud') return;
   // driver select: the roster is a grid, and every direction moves through it, picking as it goes; confirm goes to weapons
   if (screen === 'drivers') {
-    if (n.left) return pickDriver(st.driver - 1); if (n.right) return pickDriver(st.driver + 1);
+    if (n.left) return stepDriver(-1); if (n.right) return stepDriver(1);
     if (n.up || n.down) return rosterRow(n.down ? 1 : -1);
     if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
   }
@@ -788,7 +788,12 @@ const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" a
 const rosterButton = (c, i) => { const b = document.createElement('button'); b.style.setProperty('--c', c.color); b.dataset.nav = ''; b.onclick = () => pickDriver(i); paintRosterButton(b, c); return b; };
 // sealed drivers show as ??? with what opens them; freshly opened ones wear a NEW tag until you look at them
 function paintRosterButton(b, c) { const open = PG.driverOpen(c.id); b.classList.toggle('sealed', !open); b.innerHTML = open ? c.truck + (PG.driverIsNew(c.id) ? '<i class="new">NEW</i>' : '') + (c.id in PG.KITS ? `<small class="lv">Lv ${PG.driverLevel(c.id)}</small>` : '') : `???<small>${PG.unlockShort(c.id)}</small>`; }
-const paintRoster = () => [...$('rosterBar').children].forEach((b, k) => { if (ROSTER[k] && b.id !== 'rosterLocked') paintRosterButton(b, ROSTER[k]); });
+// the regulars first, then the unlockables (sealed or earned) in unlock order, the Inspector last; buttons keep their
+// DOM index = roster index, CSS order puts them in place
+const UNLOCKABLE = [...PG.HIDDEN.map(h => h.id), 'inspector'];
+const rosterOrder = () => ROSTER.map((c, i) => i).sort((a, b) => UNLOCKABLE.indexOf(ROSTER[a].id) - UNLOCKABLE.indexOf(ROSTER[b].id) || a - b);
+const stepDriver = d => { const o = rosterOrder(), k = o.indexOf(st.driver); pickDriver(o[(k + d + o.length) % o.length]); };
+const paintRoster = () => { const o = rosterOrder(); [...$('rosterBar').children].forEach((b, k) => { if (b.id === 'rosterLocked') { b.style.order = 999; return; } if (!ROSTER[k]) return; paintRosterButton(b, ROSTER[k]); b.style.order = o.indexOf(k); }); };
 ROSTER.forEach((c, i) => $('rosterBar').append(rosterButton(c, i)));
 // still locked: a sealed envelope where he'll be
 if (!inspectorUnlocked()) { const b = document.createElement('button'); b.className = 'locked'; b.id = 'rosterLocked'; b.dataset.nav = ''; b.innerHTML = '???<small>win a Tournament</small>'; b.onclick = () => { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); }; $('rosterBar').append(b); }
@@ -797,7 +802,7 @@ function unlockInspector() {
   ROSTER.push(INSPECTOR); const m = INSPECTOR.build({ spots: false }); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
   $('rosterLocked')?.remove(); $('rosterBar').append(rosterButton(INSPECTOR, ROSTER.length - 1)); return true;
 }
-$('dPrev').onclick = () => pickDriver(st.driver - 1); $('dNext').onclick = () => pickDriver(st.driver + 1);
+$('dPrev').onclick = () => stepDriver(-1); $('dNext').onclick = () => stepDriver(1);
 $('dGo').onclick = () => {
   if (!PG.driverOpen(ROSTER[st.driver].id) || st.chosen.some(c => c.driver === st.driver)) { sfx.horn(); $('permit').animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: '' }], { duration: 220 }); return; } // somebody already called that truck
   if (BATTLE.weapons === 'ram') { st.picks = []; return startMatch(); } // ramming only: nothing to bolt on
