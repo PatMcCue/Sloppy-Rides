@@ -98,6 +98,28 @@ kind('oak', (r) => { const gs = ['#4a7030', '#557a34', '#3e6428', '#62843c', '#4
   return { body: merge([trunk(.4, .6, 3.8, '#5e4430'), blob(3.6, a, 0, 5.6, 0, .8), blob(2.8, b, 1.6 * (r() < .5 ? 1 : -1), 6.6, .8, .75)]) }; });
 // a ponderosa pine: tall bare trunk, a ragged open crown up top (the Montana hills)
 kind('ponderosa', (r) => ({ body: merge([trunk(.35, .55, 9, '#6a4a34'), cone(2.8, 5, '#2e4a2c', 0, 6, 0, 6), cone(2.2, 4.4, '#36522f', .3, 9, .2, 5), cone(1.4, 3.4, '#3c5a34', 0, 12, 0, 5)]) }));
+// a yucca: a short shaggy trunk and a burst of stiff blades
+kind('yucca', (r) => { const parts = [trunk(.18, .25, 1 + r(), '#7a6a50')]; const t = parts.length; const top = 1.1 + r() * .8;
+  for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + r() * .4, e = .3 + r() * .9, f = new THREE.ConeGeometry(.12, 1.6, 3); f.translate(0, .8, 0); f.rotateZ(-e); f.rotateY(a); f.translate(0, top, 0); parts.push(paintGeo(f, k % 2 ? '#6a7a3a' : '#7e8a48')); }
+  return { body: merge(parts) }; });
+// a Joshua tree: a forked trunk, each arm ending in a spiky tuft
+kind('joshua', (r) => { const parts = [trunk(.3, .4, 3, '#6a5a44')];
+  for (let k = 0; k < 3 + Math.floor(r() * 2); k++) { const a = r() * TAU, e = .5 + r() * .5, L = 1.6 + r() * 1.4, g = new THREE.CylinderGeometry(.16, .22, L, 4, 1, true); g.translate(0, L / 2, 0); g.rotateZ(-e); g.rotateY(a); g.translate(0, 2.8, 0); parts.push(paintGeo(g, '#6a5a44'));
+    const tx = Math.sin(e) * L * Math.cos(a), ty = 2.8 + Math.cos(e) * L, tz = -Math.sin(e) * L * Math.sin(a), b = new THREE.IcosahedronGeometry(.55, 0); b.scale(1, 1.3, 1); parts.push(P(b, '#5e7038', tx, ty, tz)); }
+  return { body: merge(parts) }; });
+// a Valley-of-Fire sandstone outcrop: lumpy domes and fins, red with cream swirls of cross-bedding, eroded into holes
+kind('sandstone', (r) => { const parts = [], n = 2 + Math.floor(r() * 4), s0 = r() * 100;
+  for (let k = 0; k < n; k++) {
+    const rad = 4 + r() * 7, g = new THREE.IcosahedronGeometry(rad, 1), p = g.attributes.position, cx = (r() - .5) * 16, cz = (r() - .5) * 12, sy = .55 + r() * .6, sx = .8 + r() * .7;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), m = .75 + .5 * fbm(x * .25 + s0 + k * 7, z * .25 + y * .2, 2, 3); p.setXYZ(i, x * m * sx, Math.max(-rad * .3, y) * m * sy, z * m); }
+    g.translate(cx, rad * sy * .55, cz); const ng = g.toNonIndexed(), q = ng.attributes.position, cols = new Float32Array(q.count * 3), cc = new THREE.Color();
+    for (let i = 0; i < q.count; i += 3) { const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, x = q.getX(i), z = q.getZ(i);
+      const band = Math.sin(y * .9 + Math.sin(x * .35 + z * .2 + s0) * 1.6), pale = fbm(x * .2 + s0, z * .2, 2, 4);
+      cc.set(band > .55 && pale > .45 ? '#ecd4b0' : band > .1 ? (pale > .6 ? '#e8a06a' : '#d06a3c') : band > -.5 ? '#b8482a' : '#c85e36').multiplyScalar(.9 + .2 * pale);
+      for (let j = 0; j < 3; j++) { cols[(i + j) * 3] = cc.r; cols[(i + j) * 3 + 1] = cc.g; cols[(i + j) * 3 + 2] = cc.b; } }
+    ng.setAttribute('color', new THREE.BufferAttribute(cols, 3)); ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.count * 2), 2)); ng.deleteAttribute('normal'); ng.computeVertexNormals(); parts.push(ng);
+  }
+  return { body: merge(parts), flat: true }; });
 kind('bush', (r) => ({ body: merge([blob(1.6, '#4a6a30', 0, .8, 0, .7), blob(1.2, '#567a36', 1, .9, .4, .7)]) }));
 kind('scrub', (r) => ({ body: merge([blob(1.1, '#8a8a52', 0, .5, 0, .6), blob(.8, '#9a9a60', .7, .5, .3, .6)]) }));
 kind('rock', (r) => { const g = new THREE.DodecahedronGeometry(3, 0); g.scale(1.3, .7, 1); return { body: merge([P(g, '#9a8878', 0, 1.2, 0)]) }; });
@@ -124,6 +146,15 @@ kind('warehouse', (r) => {
 });
 kind('stack', (r) => ({ body: merge([cyl(1.6, 2.6, 34, '#7a6a68', 0, 0, 0, 10), cyl(1.8, 1.8, 1.4, '#a03028', 0, 28, 0, 10), cyl(1.7, 1.7, 1.2, '#e8e0d8', 0, 30, 0, 10)]) }));
 // a water tower: tank and cap on four straight legs, no bracing
+// a wooden fire lookout: four leaning timber legs tied by flat rings (no diagonal bracing), a cab with a gallery and a
+// pyramid roof
+kind('firetower', (r) => { const parts = [], H = 22, wood = '#6a4a30';
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const g = new THREE.CylinderGeometry(.28, .36, H + .4, 5); g.rotateX(sz * .1); g.rotateZ(-sx * .1); g.translate(sx * 2.4, H / 2, sz * 2.4); parts.push(paintGeo(g, wood)); }
+  for (const y of [5, 10, 15, 19.5]) { const w = 2 * (3.5 - y / H * 2.2) + .4; for (const [x, z, ry] of [[0, w / 2, 0], [0, -w / 2, 0], [w / 2, 0, Math.PI / 2], [-w / 2, 0, Math.PI / 2]]) parts.push(box(w, .25, .25, '#7a5a3a', x, y, z, ry)); }
+  parts.push(box(6.4, .35, 6.4, wood, 0, H, 0), box(4.2, 1.2, 4.2, '#7a5a3a', 0, H + .35, 0), box(4, 1.6, 4, '#2a2420', 0, H + 1.55, 0), box(4.4, .3, 4.4, '#7a5a3a', 0, H + 3.1, 0));
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) parts.push(box(.15, 1.1, .15, wood, x, H + .35, z));
+  parts.push(P(new THREE.ConeGeometry(3.4, 2.2, 4).rotateY(Math.PI / 4), '#4a3a30', 0, H + 4.5, 0), cyl(.08, .08, 1.6, '#8a8a8a', 0, H + 5.6, 0, 4));
+  return { body: merge(parts) }; });
 kind('watertower', (r) => ({ body: merge([...[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => cyl(.35, .45, 22, '#8a9098', x, 0, z, 6)), cyl(6.5, 6.5, 7, '#c8ccd4', 0, 22, 0, 14), cone(6.8, 3, '#9aa0a8', 0, 29, 0, 14), cyl(.3, .3, 22, '#7a8088', 0, 0, 0, 6)]) }));
 // a city block tower: a plinth, a shaft of floors and something on the roof
 kind('tower', (r) => {
@@ -222,10 +253,14 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
   // h: crest height, w: how far the slopes spread, rough: 0 smooth downs .. 1 jagged peaks, snow: height of the snow line
-  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false }) => {
+  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false, strata = null, cliff = false }) => {
     // real: a mountain range with a tree line: dense dark forest up the lower slopes, bare grey rock above, snow on the
     // peaks reaching down the gullies; more rows across the slope so spurs and gullies break up the faces
-    const full = Math.abs(a1 - a0) >= TAU - 1e-3, W = w || h * 2.2, rows = real
+    // cliff: a desert escarpment, a skirt of talus then sheer faces to a jagged crest; strata: [[height 0..1, colour], ...]
+    // bands of rock up the face, wavering along the range
+    const full = Math.abs(a1 - a0) >= TAU - 1e-3, W = w || h * 2.2, rows = cliff
+      ? [[-1, 0], [-.78, .1], [-.6, .2], [-.48, .27], [-.44, .45], [-.38, .62], [-.3, .74], [-.24, .86], [-.14, .93], [-.06, .97], [0, 1], [.25, .8], [1, 0]]
+      : real
       ? [[-1, 0], [-.8, .16], [-.62, .32], [-.46, .48], [-.32, .63], [-.19, .77], [-.08, .9], [0, 1], [.2, .78], [.5, .45], [1, 0]]
       : [[-1, 0], [-.55, .42], [-.18, .86], [0, 1], [.3, .7], [1, 0]];
     const CR = col(rock);
@@ -243,10 +278,13 @@ export function backdrop(g, { seed = 7 } = {}) {
       const [a, H, off] = crest[i], ca = Math.cos(a), sa = Math.sin(a);
       for (const [f, hf] of rows) {
         const jag = (hash2(i, f * 10, s) - .5) * H * (real ? .07 : .12) * rough;
-        const gully = real && hf > 0 && hf < 1 ? (fbm(i * .35, f * 3, 2, s + 11) - .5) * W * .35 : 0; // spurs and gullies down the face
+        const gully = (real || cliff) && hf > 0 && hf < 1 ? (fbm(i * .35, f * 3, 2, s + 11) - .5) * W * .35 : 0; // spurs and gullies down the face
         const rr = r + off + gully + f * W * (.6 + .4 * hf), yy = y0 + (H - y0) * hf + (hf > 0 && hf < 1 ? jag : 0), rzz = rz ? rz / r : 1;
         pos.push(cx + ca * rr, yy, cz + sa * rr * rzz);
-        if (real) {
+        if (strata) {
+          const n = fbm(i * .13, yy * .02, 3, s + 5), q = yy / Math.max(1, H) + (n - .5) * .16 + (gully ? gully / W * .4 : 0); let c0 = strata[0][1];
+          for (const [t, c] of strata) if (q >= t) c0 = c; tmp.set(c0).multiplyScalar(.86 + .28 * hash2(i, f * 7, s));
+        } else if (real) {
           const n = fbm(i * .21, f * 2 + 3, 3, s + 5), tl = (tree ?? h * .45) + (n - .5) * h * .25; // a ragged tree line
           if (yy < tl) tmp.copy(C0).multiplyScalar(.8 + .45 * n); else tmp.copy(CR).lerp(C1, n).multiplyScalar(.85 + .3 * hash2(i, f * 7, s));
           if (CS && yy > snow + (gully > 0 ? -1 : 1) * Math.abs(gully) * .6 + (n - .5) * h * .2) tmp.copy(CS).multiplyScalar(.92 + .08 * n);
@@ -261,7 +299,7 @@ export function backdrop(g, { seed = 7 } = {}) {
     for (let i = 0; i < seg; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = (i + 1) * nr + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
     geo = geo.toNonIndexed(); geo.computeVertexNormals();
-    const mat = real ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : farToon({ flat: true });
+    const mat = real || cliff || strata ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : farToon({ flat: true });
     const m = quiet(new THREE.Mesh(geo, mat)); m.material.side = THREE.DoubleSide; root.add(m); return m;
   };
 
@@ -334,7 +372,7 @@ export function backdrop(g, { seed = 7 } = {}) {
         list.forEach(([x, z, yaw, sc, ay], i) => { Pp.set(x, (absY ? ay ?? 0 : landAt(x, z)) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
         im.computeBoundingSphere(); quiet(im); im.matrixAutoUpdate = false; root.add(im); return im;
       };
-      mk(v.body, farToon());
+      mk(v.body, farToon({ flat: v.flat }));
       if (v.glow) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); mk(v.glow, gm); }
     });
   };

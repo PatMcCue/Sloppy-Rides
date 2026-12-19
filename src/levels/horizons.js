@@ -2,6 +2,7 @@
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import * as THREE from 'three';
 import { backdrop, fbm, gridPlane } from './backdrop.js';
+import { townKit, STYLES } from './townkit.js';
 import { WY as CAMP_WY } from './camp.js';
 import { bedTexture } from '../waterkit.js';
 
@@ -43,32 +44,77 @@ const streetsOf = ({ x0, x1, z0, z1, sx = 120, sz = 100, test = null }) => {
 // elevators and warehouses crowd the north side, houses and a water tower to the south, wheat and farms beyond,
 // a highway with its evening traffic, low buttes far off in the purple haze.
 function railyard(g) {
-  const B = backdrop(g, { seed: 11 }), F = floorOf(g); reach(g, 360, 90);
-  const tint = (x, z, d) => { const n = fbm(x / 140, z / 140, 3, 1), field = (Math.floor(x / 160) + Math.floor(z / 130)) & 1;
-    if (d < 30) return C('#fff'); return mix('#fff', field ? '#ffe0a0' : '#d8e0a0', smooth(30, 160, d)).multiplyScalar((.85 + n * .3) * (1 + .5 * smooth(30, 160, d))); }; // wheat and stubble
-  B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(500, 1400, d) * 40 * fbm(x / 300, z / 300, 3, 2), tint });
+  // Sloppy Junction sits in a Montana valley town like Helena: the yard on the flat by the tracks, the town climbing
+  // south toward a forested mountain with a pale limestone cliff near the top, a wooden fire lookout on a knoll over
+  // the brick downtown, a college on its hill, gold grass and green trees, the far ranges blue and purple in the dusk.
+  const B = backdrop(g, { seed: 11 }), F = floorOf(g), T = townKit(B); reach(g, 520, 110);
+  const MH = [-430, 560], knoll = [150, 330], college = [330, 250];
+  const mount = (x, z) => { const k = Math.max(0, 1 - Math.hypot((x - MH[0]) / 460, (z - MH[1]) / 330)), n = .85 + .3 * fbm(x / 110, z / 110, 3, 7);
+    // long forested shoulders, then a steep pale cliff band and a rounded top, highest toward the north-east face
+    const t = k < .62 ? Math.pow(k / .62, 1.5) * .62 : k < .74 ? .62 + (k - .62) / .12 * .3 : .92 + Math.sqrt(Math.min(1, (k - .74) / .26)) * .08;
+    return 190 * t * n; }; // a shoulder, then the cliff band to the summit
+  const bump = (x, z, [cx, cz], r, h) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
+  const hills = (x, z, d) => smooth(30, 260, d) * (mount(x, z) + 40 * fbm(x / 240, z / 240, 3, 2) * smooth(150, 600, z) + bump(x, z, knoll, 60, 26) + bump(x, z, college, 70, 18))
+    + smooth(500, 1300, d) * 60 * fbm(x / 300, z / 300, 3, 3);
+  const forest = (x, z, y) => fbm(x / 70, z / 70, 3, 4) > .56 - y / 380 - (z > MH[1] ? .1 : 0);
+  const tint = (x, z, d) => {
+    const y = hills(x, z, d), n = fbm(x / 140, z / 140, 3, 1), k = smooth(30, 160, d), m = mount(x, z);
+    let c;
+    if (m > 112 && m < 182 && fbm(x / 40, z / 40, 2, 9) > .3) c = mix('#c8c0ae', '#a8a090', n);                       // the limestone cliffs
+    else if (y > 25 && forest(x, z, y)) c = mix('#24321f', '#34442a', n);                                    // dark forest
+    else if (y > 12) c = mix('#b89a62', '#9a8a58', n);                                                       // dry grass on the slopes
+    else c = mix('#c8a868', '#7c9a52', smooth(.45, .6, fbm(x / 90, z / 90, 2, 5)));                           // gold grass, green yards and fields
+    return C('#7a6652').lerp(c, k);                                                                          // the yard's own dirt at the fence
+  };
+  B.land({ hole: holeOf(F, 2), R: 2000, hills, tint, cell: 12, grow: 1.06 });
   // the rails carry on past the fence, a freight parked on the sidings
   const rails = [-64, -52, -32, -20, -8].map(z => [[-1900, z], [1900, z]]);
   B.roads(rails, { w: 3.2, color: '#4a3a34', lift: .08 });
   B.roads(rails.flatMap(([[ax, z], [bx]]) => [[[ax, z - .75], [bx, z - .75]], [[ax, z + .75], [bx, z + .75]]]), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
+  for (const z of [-64, -52, -32, -20, -8]) T.mark([[-1900, z], [1900, z]], 6);
   const cars = []; for (const z of [-52, -32, -8]) for (const s of [-1, 1]) { let x = 130 + B.rnd() * 60; const n = 6 + Math.floor(B.rnd() * 14); for (let k = 0; k < n; k++, x += 16) cars.push([s * x, z, 0, 1]); }
   B.place('boxcar', cars.filter((_, i) => i % 3), { variants: 4, sink: 0 }); B.place('tank', cars.filter((_, i) => !(i % 3)), { variants: 1, sink: 0 });
-  // the town's industrial side: grain elevators, warehouses, the two stacks (their smoke is the level's)
+  // the industrial side north of the tracks: grain elevators, warehouses, the two stacks (their smoke is the level's)
   B.place('elevator', [[-150, -170, 0, 1], [-260, -230, .2, 1.1], [300, -260, -.3, .9]], { variants: 1, sink: 0 });
-  B.place('warehouse', B.spots(18, { rect: [-420, -330, 420, -110], clear: 30, yaw: () => (B.rnd() < .5 ? 0 : Math.PI / 2) }), { variants: 4 });
+  for (const [x, z, y] of [[-150, -170, 0], [-260, -230, .2], [300, -260, -.3]]) T.keepOut(x + 15, z, 30);
+  B.place('warehouse', B.spots(14, { rect: [-420, -330, 420, -110], clear: 30, yaw: () => (B.rnd() < .5 ? 0 : Math.PI / 2), test: (x, z) => T.free(x, z, 24) }), { variants: 4 });
   for (const c of g.chimneys || []) B.place('stack', [[c.x, c.z, 0, c.y / 34]], { variants: 1, sink: 0 });
-  // houses to the south, the water tower, farms beyond
-  const homes = town(B, { x0: -500, x1: 500, z0: 110, z1: 420, p: .62, test: (x, z) => !(Math.abs(x) < 120 && z < 130) });
-  B.place('house', homes, { variants: 6 }); B.roads(streetsOf({ x0: -520, x1: 520, z0: 100, z1: 430 }), { w: 8 });
-  B.place('tree', B.spots(140, { rect: [-560, 90, 560, 460], clear: 25 }), { variants: 3 });
-  B.place('watertower', [[210, 150, 0, 1.3]], { variants: 1, sink: 0 });
-  const farms = B.spots(14, { rIn: 600, rOut: 1200, clear: 40 }); B.place('farmhouse', farms, { variants: 2 }); B.place('barn', farms.map(([x, z, y]) => [x + 40, z + 20, y, 1]), { variants: 1 });
-  B.place('silo', farms.filter((_, i) => i % 2).map(([x, z, y]) => [x - 30, z + 34, y, 1]), { variants: 1 });
-  B.place('tree', B.spots(200, { rIn: 450, rOut: 1300, clear: 40 }), { variants: 3 });
-  // the highway north of the yard, low buttes far off
-  const hwy = [[-2000, -400], [-600, -380], [0, -360], [600, -380], [2000, -420]]; B.roads([hwy], { w: 12 }); B.traffic(hwy, { n: 18, speed: 30 });
-  B.ridge({ r: B.sight(.85), h: 60, rough: .3, freq: 5, c: '#7a5a5a', top: '#a07a70', seed: 4 });
-  B.lights([...homes.filter(() => B.rnd() < .4).map(([x, z]) => [x + 3, z + 4, 4]), ...farms.map(([x, z]) => [x + 10, z, 7])], { color: '#ffc070', size: 3 });
+  // the highway north of the yard
+  const hwy = [[-2000, -400], [-600, -380], [0, -360], [600, -380], [2000, -420]]; B.roads([hwy], { w: 12 }); B.traffic(hwy, { n: 18, speed: 30 }); T.roads.push(hwy); T.mark(hwy, 14);
+  // the town: the gulch main street winding up toward the mountain, brick blocks along it, then houses on streets
+  // that wander up the slopes, trees everywhere
+  const gulch = [[20, 96], [10, 150], [-30, 210], [-70, 260], [-120, 300], [-160, 350], [-220, 400]];
+  const avenue = [[-500, 120], [-250, 118], [0, 112], [250, 118], [520, 130], [800, 160]];
+  for (const p of [gulch, avenue]) { T.roads.push(p); T.mark(p, 10); } B.roads([gulch, avenue], { w: 10 }); B.traffic(avenue, { n: 8, speed: 14 });
+  const notYard = (x, z) => z > 100 || z < -120;
+  T.lots([gulch], { style: { ...STYLES.western, tall: 1.4 }, mix: { block: 6, apartments: 1 }, setback: [.5, 2], gap: [0, 2], w: 10, p: 1, test: notYard, trees: true, treeK: .2 });
+  T.one('hall', college[0], college[1] + 20, Math.PI, { style: 'western', scale: 1.1 });
+  const inTown = (x, z) => { const y = hills(x, z, 999); return z > 100 && z < 900 && Math.abs(x) < 900 && y < 60 && mount(x, z) < 30 && Math.hypot(x - knoll[0], z - knoll[1]) > 50 && Math.hypot(x - college[0], z - college[1]) > 70; };
+  const seeds = []; for (let i = 1; i < gulch.length; i++) for (const s of [-1, 1]) { const [ax, az] = gulch[i - 1], [bx, bz] = gulch[i]; seeds.push([(ax + bx) / 2, (az + bz) / 2, Math.atan2(bz - az, bx - ax) + s * Math.PI / 2]); }
+  for (let i = 1; i < avenue.length; i++) { const [ax, az] = avenue[i - 1], [bx, bz] = avenue[i]; seeds.push([(ax + bx) / 2, (az + bz) / 2, Math.atan2(bz - az, bx - ax) + Math.PI / 2]); }
+  const streets = T.streets({ seeds, test: inTown, n: 120, step: 14, len: [120, 360], gap: 44, branch: .14, fill: 40, rect: [-800, 110, 800, 800] });
+  B.roads(streets, { w: 8 });
+  const lamps = [];
+  T.lots([avenue], { style: 'western', mix: { block: 3, house: 2, apartments: 1 }, w: 10, p: .8, test: (x, z) => z > 100 && inTown(x, z), trees: true, treeK: .5, lights: lamps, sides: [1] });
+  T.lots(streets, { style: 'western', mix: { house: 8, apartments: .6, block: .4 }, test: inTown, p: .8, trees: true, treeK: .7, lights: lamps, max: 650 });
+  B.lights(lamps, { color: '#ffc880', size: 2.8 });
+  // the fire lookout on its knoll, a water tower, the college lit up
+  B.place('firetower', [[knoll[0], knoll[1], .4, 1]], { variants: 1, sink: 0 });
+  B.place('watertower', [[520, 210, 0, 1.2]], { variants: 1, sink: 0 });
+  // the mountain's forest and the trees of the valley
+  const pines = B.spots(1100, { rect: [MH[0] - 480, MH[1] - 360, MH[0] + 480, MH[1] + 360], clear: 30, test: (x, z) => { const y = hills(x, z, 999); return y > 20 && forest(x, z, y) && !(mount(x, z) > 112 && mount(x, z) < 182) && T.free(x, z, 3); }, scale: [1, 1.6] });
+  pines.push(...B.spots(400, { rIn: 300, rOut: 1100, clear: 30, test: (x, z) => { const y = hills(x, z, 999); return y > 20 && forest(x, z, y) && T.free(x, z, 3); }, scale: [.9, 1.4] }));
+  B.place('ponderosa', pines, { variants: 4 });
+  B.place('rock', B.spots(160, { rect: [MH[0] - 480, MH[1] - 360, MH[0] + 480, MH[1] + 360], clear: -1, test: (x, z) => { const m = mount(x, z); return m > 120 && m < 178 && fbm(x / 40, z / 40, 2, 9) > .3; }, scale: [1.5, 3.2] }), { variants: 3, sink: 1.2, tint: .25 }); // limestone crags
+  B.place('ponderosa', B.spots(120, { rIn: 150, rOut: 900, clear: 30, test: (x, z) => { const y = hills(x, z, 999); return y > 10 && !forest(x, z, y) && T.free(x, z, 3); } }), { variants: 3 });
+  B.place('oak', B.spots(260, { rect: [-800, 100, 800, 800], clear: 20, test: (x, z) => inTown(x, z) && T.free(x, z, 4) }), { variants: 4 });
+  T.done({ tree: ['oak', 'autumn', 'oak', 'ponderosa', 'tree'], treeVariants: 3 });
+  // farms out on the flats to the east and west
+  const farms = B.spots(10, { rIn: 600, rOut: 1200, clear: 40, test: (x, z) => z < 100 || Math.abs(x) > 700 }); B.place('farmhouse', farms, { variants: 2 }); B.place('barn', farms.map(([x, z, y]) => [x + 40, z + 20, y, 1]), { variants: 1 });
+  // the far ranges: the Big Belts and the Sleeping Giant to the north and east, the Elkhorns behind the mountain
+  B.ridge({ r: B.sight(.92), h: 150, rough: .5, freq: 5, a0: Math.PI * .95, a1: Math.PI * 2.15, c: '#2e3a34', top: '#8a8070', rock: '#6a6470', tree: 90, seed: 4, real: true, seg: 160 });
+  B.ridge({ r: B.sight(.95), h: 120, rough: .45, freq: 4, a0: Math.PI * .1, a1: Math.PI * .9, c: '#2a3a2c', top: '#6a6a62', rock: '#5a5a5e', tree: 100, seed: 6, real: true, seg: 120 });
+  B.lights(farms.map(([x, z]) => [x + 10, z, 7]), { color: '#ffc070', size: 3 });
 }
 
 // ---------- Fightin' Frycooks High: a small town on a Friday night ----------
@@ -156,18 +202,36 @@ function lake(g) {
 
 // ---------- Fry Gulch: the open desert at noon ----------
 function desert(g) {
-  const B = backdrop(g, { seed: 16 }), F = floorOf(g); reach(g, 420, 100);
-  const tint = (x, z, d) => mix('#fff', fbm(x / 200, z / 200, 3, 2) > .55 ? '#e0b08a' : '#f4e0c0', smooth(30, 300, d));
-  B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(300, 1000, d) * 30 * fbm(x / 200, z / 200, 3, 6), tint });
-  // the highway runs on both ways to the horizon (the potato truck has to come from somewhere), a dirt road to a ranch
-  const hwy = [[-2000, 4], [2000, 4]]; B.roads([hwy], { w: 11, color: '#3a3a40', lift: .05 }); B.traffic(hwy, { n: 6, speed: 30 });
-  B.roads([[[-60, 230], [-80, 500], [-200, 900]]], { w: 6, color: '#c09868', lift: .05 });
+  // Valley of Fire on one side, Red Rock on the other: red sandstone domes and fins swirled with cream close in, a
+  // winding two-lane road threading between them, yucca, Joshua trees and creosote on the red flats, and far off a
+  // great escarpment, grey talus below, red bands and pale cream cliffs above, jagged against the blue.
+  const B = backdrop(g, { seed: 16 }), F = floorOf(g); reach(g, 470, 110);
+  const tint = (x, z, d) => { const n = fbm(x / 160, z / 160, 3, 2), m = fbm(x / 40, z / 40, 2, 7);
+    const c = n > .58 ? mix('#e8a878', '#d88a5a', m) : n > .42 ? mix('#d0784a', '#c86a40', m) : mix('#e6c8a0', '#d8b088', m); // red sand, orange, pale caliche
+    return mix('#fff', c.getStyle(), smooth(20, 200, d)).multiplyScalar(1 + .35 * smooth(20, 200, d)); };
+  B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(250, 900, d) * 45 * fbm(x / 220, z / 220, 3, 6), tint });
+  // the road: straight past the lot, then winding off between the rocks both ways, a double yellow line down the middle
+  const road = []; for (let x = -1900; x <= 1900; x += 30) { const a = Math.max(0, Math.abs(x) - 260); road.push([x, 4 + Math.sin(a / 140) * a * .18 + Math.sin(a / 61) * a * .03]); }
+  B.roads([road], { w: 9, color: '#3a3a40', lift: .05, step: 10 });
+  B.roads([road.map(([x, z]) => [x, z - .22]), road.map(([x, z]) => [x, z + .22])], { w: .16, color: '#e8c040', lift: .12, step: 10 });
+  B.traffic(road, { n: 6, speed: 26 });
+  const nearRoad = (x, z, r) => { for (const [px, pz] of road) if (Math.abs(px - x) < r + 30 && Math.hypot(px - x, pz - z) < r) return true; return false; };
+  // a dirt road to the ranch
+  B.roads([[[-60, 230], [-90, 420], [-60, 620], [-200, 900]]], { w: 6, color: '#c08860', lift: .05 });
   B.place('farmhouse', [[-200, 900, 1, 1]], { variants: 1 }); B.place('watertower', [[-240, 920, 0, 1]], { variants: 1, sink: 0 });
-  B.place('scrub', B.spots(500, { rIn: 120, rOut: 900, clear: 20 }), { variants: 3, sink: 0 });
-  B.place('redrock', B.spots(120, { rIn: 160, rOut: 1000, clear: 30, scale: [.6, 2.4] }), { variants: 3, sink: .8 });
-  // buttes standing out on the flats, the far range blue with distance
-  B.place('butte', [[-420, -330, .4, 1.3], [480, -420, 1, 1.6], [560, 240, 2, 1.1], [-560, 300, .7, 1.8], [-220, 520, 1.4, 1.2], [300, 600, .2, 1.6], [120, -560, .9, 1.2]], { variants: 2, sink: 0 });
-  B.ridge({ r: B.sight(.85), h: 120, rough: .75, freq: 6, c: '#a8705a', top: '#c09080', seed: 8 });
+  // the sandstone: clusters of domes and fins, thickest in a band around the valley, a few standing alone
+  const rocks = B.spots(170, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42, scale: [.9, 2.6] });
+  B.place('sandstone', rocks, { variants: 8, sink: 1.5, tint: .15 });
+  B.place('redrock', B.spots(160, { rIn: 140, rOut: 900, clear: 30, test: (x, z) => !nearRoad(x, z, 10), scale: [.5, 1.8] }), { variants: 3, sink: .8 });
+  // plants: creosote and scrub everywhere, yucca and Joshua trees in stands
+  B.place('scrub', B.spots(700, { rIn: 115, rOut: 900, clear: 14, test: (x, z) => !nearRoad(x, z, 7) }), { variants: 4, sink: 0 });
+  B.place('yucca', B.spots(380, { rIn: 115, rOut: 700, clear: 14, test: (x, z) => !nearRoad(x, z, 7) && fbm(x / 90, z / 90, 2, 13) > .45 }), { variants: 4, sink: 0 });
+  B.place('joshua', B.spots(140, { rIn: 130, rOut: 800, clear: 20, test: (x, z) => !nearRoad(x, z, 8) && fbm(x / 120, z / 120, 2, 14) > .5 }), { variants: 5, sink: 0, scale: [.9, 1.5] });
+  // buttes out on the flats, and the escarpment closing the horizon: talus, red bands, cream cliffs, jagged crest
+  B.place('butte', [[480, -420, 1, 1.6], [-560, 300, .7, 1.8], [300, 600, .2, 1.6]], { variants: 2, sink: 0 });
+  const strata = [[0, '#9a8c80'], [.3, '#b0705a'], [.4, '#c8583a'], [.48, '#e8d4b4'], [.62, '#d8a878'], [.7, '#f0e0c4'], [.84, '#c8704a'], [.9, '#ecd8b8']];
+  B.ridge({ r: B.sight(.78), h: 260, w: 300, rough: .85, freq: 7, a0: Math.PI * 1.05, a1: Math.PI * 1.95, strata, cliff: true, seed: 8, seg: 240 });
+  B.ridge({ r: B.sight(.9), h: 150, rough: .7, freq: 6, a0: Math.PI * .02, a1: Math.PI * 1.1, strata: [[0, '#a08878'], [.4, '#b87a60'], [.7, '#c89a80']], cliff: true, seed: 9, seg: 180 });
 }
 
 // ---------- Mudlick Hollow: forested hills at sunset ----------

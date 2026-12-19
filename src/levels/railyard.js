@@ -410,9 +410,9 @@ export const railyard = {
   blurb: 'Dusk at the switching yard. Thread the gaps between boxcars, drive the flatcars and jump the end, wreck the depot platform, and do not hit the gasoline tanker. Or do.',
   build(g) {
     const S = g.S;
-    S.background = new THREE.Color('#3a2440'); S.fog = new THREE.Fog('#7a4a58', 70, 260);
-    sky(g, { top: '#1a1236', top2: '#3a2456', mid: '#b05a6a', bot: '#f4a868', ground: '#7a4a58', dir: V(-.97, .1, .19), body: 'sun', bodySize: 60, bodyColor: '#ffc890', glowInner: 'rgba(255,200,140,.95)', glowOuter: 'rgba(255,120,90,.35)', stars: 300,
-      clouds: { n: 26, lit: '#ffb48a', shade: '#6a4268', rim: 'rgba(255,220,170,.9)', el: [.04, .3] }, birds: 'crows' });
+    S.background = new THREE.Color('#3a2440'); S.fog = new THREE.Fog('#6e5272', 70, 260);
+    sky(g, { top: '#1a1236', top2: '#3a2456', mid: '#c8664e', bot: '#f8b45c', ground: '#6e5272', dir: V(-.97, .1, .19), body: 'sun', bodySize: 60, bodyColor: '#ffc890', glowInner: 'rgba(255,200,140,.95)', glowOuter: 'rgba(255,120,90,.35)', stars: 300,
+      clouds: { n: 26, lit: '#ffb45a', shade: '#5e3a52', rim: 'rgba(255,220,170,.9)', el: [.04, .3] }, birds: 'crows' });
     // low sun from the west, sky light from the purple dusk
     S.add(new THREE.HemisphereLight('#b090ff', '#4a2a18', .7));
     const sun = (g.sun = new THREE.DirectionalLight('#ffb070', 1.8)); sun.position.set(-60, 40, 20); sun.castShadow = true;
@@ -421,8 +421,8 @@ export const railyard = {
 
     // ground: packed dirt and gravel, an asphalt access road
     const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(40,30,20,.25)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 30 + Math.random() * 50, 15 + Math.random() * 20, Math.random() * 3, 0, 7); c.fill(); } });
-    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(40, 40);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toon('#fff', { map: dirt })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(26, 21);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 210), toon('#fff', { map: dirt })); // the yard's dirt; the valley's grass (horizons.js) carries on past it ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
     wear(S, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 34, stains: 40, strength: 1.7 }); // years of switch engines and spilled diesel
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#34323a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const t = 40 + Math.random() * 30; c.fillStyle = `rgb(${t},${t},${t + 4})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8c070'; for (let y = 0; y < h; y += 64) c.fillRect(w / 2 - 3, y, 6, 36); });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(1, 30);
