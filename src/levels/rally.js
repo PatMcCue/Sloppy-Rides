@@ -215,7 +215,7 @@ function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own b
   const tank = deformable(new THREE.Mesh(new Cyl(.9, .9, 3, 18, 4).rotateZ(Math.PI / 2), toon('#fff', { map: t, vc: true }))); tank.position.y = 2.4; grp.add(tank);
   for (const [px, pz] of [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]]) { const l = new THREE.Mesh(new Box(.12, 1.6, .12), toon('#555')); l.position.set(px, .8, pz); grp.add(l); }
   const hose = new THREE.Mesh(new THREE.TorusGeometry(.3, .04, 6, 16), toon('#111')); hose.position.set(1.5, 1.2, 0); grp.add(hose);
-  return topple(g, grp, 1.5, 1.6, .9, { deform: [tank], hp: 60, name: 'Farm diesel tank', points: 300, burn: true, explosive: 1.6, fireOff: V(0, 2.6, 0), centerOff: V(0, 2.2, 0), release: { mass: 900 } });
+  return topple(g, grp, 1.5, 1.6, .9, { deform: [tank], hp: 60, name: 'Farm diesel tank', points: 300, burn: true, explosive: 1.6, ramBlast: true, fireOff: V(0, 2.6, 0), centerOff: V(0, 2.2, 0), release: { mass: 900 } });
 }
 
 export const rally = {
@@ -295,7 +295,7 @@ export const rally = {
       dressBlock(block(g, 12, 4, 6, [toon('#6a8a9a'), toon('#6a8a9a'), toon('#5a3a2a'), toon('#333'), toon('#fff', { map: bait }), toon('#6a8a9a')], PICNIC.x + 4, 0, PICNIC.z + 26, 0), { w: 12, h: 4, d: 6, wall: '#6a8a9a', trim: '#e8e0cc' });
       for (let i = 0; i < 5; i++) P.propaneTank(g, PICNIC.x - 3 + i * .8, PICNIC.z + 22.5);
       P.vendingMachine(g, PICNIC.x + 11, PICNIC.z + 23, 0); P.hydrant(g, PICNIC.x + 14, PICNIC.z + 19);
-      P.junkCar(g, PICNIC.x + 14, PICNIC.z + 14, .2, '#6a8a4a'); P.junkCar(g, PICNIC.x - 2, PICNIC.z + 15, -.1, '#9aa0a8');
+      for (const [dx, dz, y, c] of [[14, 14, .2, '#6a8a4a'], [-2, 15, -.1, '#9aa0a8']]) P.junkCar(g, PICNIC.x + dx, PICNIC.z + dz, y, c, { mix: { suv: 3, wagon: 2, minivan: 2, woody: 1 } }); // campers' cars
       // ===== FARM =====
       const barnF = paint(1024, 640, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } c.strokeStyle = '#f4ecd8'; c.lineWidth = 14; c.strokeRect(w * .3, h * .4, w * .4, h * .6); c.beginPath(); c.moveTo(w * .3, h * .4); c.lineTo(w * .7, h); c.moveTo(w * .7, h * .4); c.lineTo(w * .3, h); c.stroke(); words(c, 'MUDLICK FEED & TIRE', w / 2, h * .2, 64, '#f4ecd8'); words(c, 'SINCE 1948 · WE FIX FLATS', w / 2, h * .31, 30, '#f4ecd8', null, 'Rubik, Arial', 800); grime(c, w, h, 2000, .2); });
       const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
@@ -315,7 +315,7 @@ export const rally = {
       for (const [dx, dz] of [[-20, 4], [-24, 10], [-18, 14], [-28, -2], [-12, 22], [-30, 18]]) roundBale(g, FARM.x + dx, FARM.z + dz, rnd(0, 3));
       for (let i = 0; i < 8; i++) hayBale(g, FARM.x + 2 + (i % 4) * 1.5, FARM.z + 12 + Math.floor(i / 4) * .9, 0);
       for (let i = 0; i < 6; i++) P.oilDrum(g, FARM.x + 16 + (i % 3) * .95, FARM.z + 8 + Math.floor(i / 3) * .95, { kind: pick(['oil', 'fuel', 'water']) });
-      P.junkCar(g, FARM.x + 2, FARM.z - 20, 1.2, '#2f5a8a'); P.junkCar(g, FARM.x + 24, FARM.z + 4, 2.6, '#8a6a3a');
+      P.junkCar(g, FARM.x + 2, FARM.z - 20, 1.2, '#2f5a8a', { type: 'pickup', junk: true }); P.junkCar(g, FARM.x + 24, FARM.z + 4, 2.6, '#8a6a3a', { junk: true });
       for (const [x, z, n] of [[FARM.x + 14, FARM.z + 14, 4], [FARM.x + 15.2, FARM.z + 14, 3]]) P.tireStack(g, x, z, n);
       for (let k = 0; k < 9; k++) splitRail(g, FARM.x - 34 + k * 3.7, FARM.z + 26, 0);
       for (let k = 0; k < 6; k++) splitRail(g, FARM.x - 36, FARM.z + 23 - k * 3.7, Math.PI / 2);

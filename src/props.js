@@ -7,6 +7,7 @@ import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, pa
 import { sfx } from './fx.js';
 import { bake } from './bake.js';
 import { crushable } from './dressing.js'; // (a cycle, but only used at run time)
+import { parkedCar } from './cars.js'; // (same)
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TX = {}; // textures are made once and shared
@@ -32,6 +33,7 @@ const MAT_RX = [
 export function matFor(name) { for (const [rx, m] of MAT_RX) if (rx.test(name)) return m; return 'metal'; }
 const FLAM = { wood: 26, hay: 13, plastic: 15, cloth: 10 };
 const CHAR = new THREE.Color('#17120e');
+const FIERY = { fire: 1, blast: 1, gun: 1, ram: 1 }; // causes that can set a damaged car alight ('ram' is a train, not a truck)
 const SMOKE = { wood: .1, hay: .16, plastic: .03, cloth: .08, metal: .05 };
 
 export class Breakable {
@@ -80,6 +82,8 @@ export class Breakable {
       else if (hs > 4 && (this.cool.get(k) || 0) <= now) { this.cool.set(k, now + .1); this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs }); }
     }
     if (v < 2.5) return;
+    // a truck that's on fire hands it on to whatever it hits
+    const ot = other.userData?.truck; if (ot && ot.burnT > 0 && !this.burning && !this.burntOut && (this.flammable || (this.burn && this.explosive))) { this.heat = 99; queueMicrotask(() => this.ignite()); }
     if (other.userData?.isFloor && v < 7) return;
     if ((this.cool.get(other.id) || 0) > now) return; this.cool.set(other.id, now + .15);
     const om = other.userData?.mass ?? other.mass;
@@ -107,8 +111,11 @@ export class Breakable {
       if (this.heat > 5) this.ignite();
     }
     if (this.broken) return;
-    this.hp -= dmg;
-    if (this.burn && !this.burning && this.hp < this.max * .5) this.ignite();
+    this.hp -= dmg; this.lastCause = cause;
+    // a beaten-up car or drum only catches when fire is involved: flames, a blast, a hail of bullets, a train. A plain
+    // ram dents it and breaks the glass but doesn't light it (Pat: "it would be damaged but not on fire").
+    // Flammable things (wood, hay, cloth) never light from damage at all, only from heat (above).
+    if (this.burn && this.explosive && !this.burning && this.hp < this.max * .5 && (FIERY[cause] || this.ramBlast)) this.ignite();
     if (this.hp <= 0) queueMicrotask(() => this.smash());
   }
   letGo(other, pre = null) {
@@ -137,7 +144,7 @@ export class Breakable {
   }
   ignite() {
     if (this.burning || this.burntOut) return;
-    this.burning = true; this.burnT0 = this.burnT = this.explosive ? rnd(2.2, 4) : this.flammable ? (this.burnTime || FLAM[this.mat] || 14) * rnd(.85, 1.15) : (this.burnTime || 14);
+    this.burning = true; this.lit = true; this.burnT0 = this.burnT = this.explosive ? rnd(2.2, 4) : this.flammable ? (this.burnTime || FLAM[this.mat] || 14) * rnd(.85, 1.15) : (this.burnTime || 14);
     this.spreadT = rnd(1, 2); this.charMats(); sfx.hiss(this.center()); sfx.flame(this.center());
   }
   // give this thing its own copy of its materials so it can blacken without blackening every other bench in the level
@@ -157,6 +164,9 @@ export class Breakable {
     if (this.broken) return; this.broken = true; this.hp = 0;
     if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
     const c = this.center();
+    // something explosive only goes up if fire got to it (or it's the kind that does: a red fuel drum, propane).
+    // Rammed to bits it just dies: onDud (a car breaks its glass and steams).
+    if (this.explosive && !(this.lit || this.ramBlast || FIERY[this.lastCause])) { this.explosive = 0; this.onDud?.(this); }
     if (this.explosive) {
       this.scorch(c, 4, .9);
       this.game.blastAt(c, this.explosive, this);
@@ -236,7 +246,7 @@ export function oilDrum(g, x, z, o = {}) {
   const b = new CANNON.Body({ mass: 60, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.42, .42, 1.2, 12)); b.position.set(x, .6, z); b.allowSleep = true;
   g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 45, name: kind === 'water' ? 'Water drum' : 'Oil drum', points: 50, size: .7,
-    burn: kind !== 'water', explosive: kind === 'fuel' ? 1 : kind === 'oil' ? .8 : 0, fireOff: V(0, .7, 0) });
+    burn: kind !== 'water', explosive: kind === 'fuel' ? 1 : kind === 'oil' ? .8 : 0, ramBlast: kind === 'fuel', fireOff: V(0, .7, 0) });
 }
 export function propaneTank(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, .75, z);
@@ -246,7 +256,7 @@ export function propaneTank(g, x, z) {
   const valve = new THREE.Mesh(new Cyl(.05, .05, .12), toon('#b08d2a')); valve.position.y = .78; grp.add(body, collar, valve);
   const b = new CANNON.Body({ mass: 35, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.32, .32, 1.44, 10)); b.position.set(x, .75, z);
   g.dynamic(grp, b);
-  return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 32, name: 'Propane tank', points: 75, size: .8, burn: true, explosive: 1.25, fireOff: V(0, .9, 0) });
+  return new Breakable(g, { obj: grp, body: b, deform: [body], hp: 32, name: 'Propane tank', points: 75, size: .8, burn: true, explosive: 1.25, ramBlast: true, fireOff: V(0, .9, 0) });
 }
 export function hydrant(g, x, z) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
@@ -514,34 +524,9 @@ export function signalMast(g, x, z, yaw = 0) {
 }
 
 // ---------- big stuff ----------
-export function junkCar(g, x, z, yaw = 0, color = '#5a7d9a') {
-  const t = tex('car' + color, 256, 96, (c, w, h) => { c.fillStyle = color; c.fillRect(0, 0, w, h); rust(c, w, h, 45); grime(c, w, h, 400, .25); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(w * .3, 0, 3, h); c.fillRect(w * .6, 0, 3, h); });
-  const win = tex('carwin', 128, 64, (c, w, h) => { c.fillStyle = '#20303a'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; for (let i = 0; i < 10; i++) { const x0 = rnd(0, w), y0 = rnd(0, h); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-30, 30), y0 + rnd(-20, 20)); c.stroke(); } });
-  const grp = new THREE.Group(); grp.position.set(x, .62, z); grp.rotation.y = yaw;
-  const bodyMat = toon('#fff', { map: t, vc: true });
-  const lower = deformable(new THREE.Mesh(new Box(1.8, .7, 4.2, 6, 3, 14), bodyMat)); grp.add(lower);
-  const cab = deformable(new THREE.Mesh(new Box(1.6, .6, 2.1, 6, 3, 8), [bodyMat, bodyMat, bodyMat, bodyMat, toon('#fff', { map: win, vc: true }), toon('#fff', { map: win, vc: true })])); cab.position.set(0, .64, -.2); grp.add(cab);
-  for (const [wx, wz] of [[-.85, 1.35], [.85, 1.35], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new Cyl(.34, .34, .25, 14).rotateZ(Math.PI / 2), toon('#151515')); w.scale.y = .7; w.position.set(wx, -.35, wz); grp.add(w); }
-  const bump = new THREE.Mesh(new Box(1.85, .18, .14), chrome()); bump.position.set(0, -.18, 2.14); grp.add(bump);
-  // about half a food truck: a ram shoves it and crumples it, it doesn't stop you dead (see Breakable.ram)
-  // (keep addShape on its own line: a comment once swallowed it and every parked car became a ghost)
-  const b = new CANNON.Body({ mass: 520, material: g.mats.prop, angularDamping: .3 });
-  b.addShape(new CANNON.Box(new CANNON.Vec3(.9, .35, 2.1)));
-  b.addShape(new CANNON.Box(new CANNON.Vec3(.8, .3, 1.05)), new CANNON.Vec3(0, .64, -.2));
-  b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
-  b.userData = { car: true };
-  // the windows go on the first real hit: shards, the crunch, and the glass turns to frosted crazing
-  const panes = [cab.material[4], cab.material[5]]; let glass = 2;
-  const onHit = (sev, at, dir) => {
-    if (!glass || sev < .45) return;
-    const side = sev > 1.2 ? 2 : 1; glass = Math.max(0, glass - side);
-    for (const pm of panes.splice(0, side)) { pm.color.set('#9aa8b0'); pm.map = null; pm.needsUpdate = true; }
-    grp.updateMatrixWorld(); glassBurst(g, grp.localToWorld(V(0, .75, -.2)), 10 + side * 6, .7 + side * .2, dir);
-    for (let i = 0; i < 2 + side; i++) g.fx.chunk(at.clone().add(V(0, .2, 0)), V(dir.x * 3 + rnd(-2, 2), rnd(1.5, 4), dir.z * 3 + rnd(-2, 2)), false);
-  };
-  return new Breakable(g, { obj: grp, body: b, deform: [lower, cab], hp: 160, name: 'Junk car', points: 200, size: 2.2, burn: true, explosive: .9, fireOff: V(0, .4, 1.4), fireSize: 1.3, linger: 20, toughness: 1.4,
-    dentScale: 1.25, ram: { keep: .84, shove: .8 }, onHit });
-}
+// A parked car: a dozen real body styles live in cars.js. `o` may name a type ('sedan', 'suv', 'pickup'...),
+// a mix, or junk: true (older cars, old dents). Kept under its old name so every level's call still works.
+export function junkCar(g, x, z, yaw = 0, color, o = {}) { return parkedCar(g, x, z, yaw, color, { keepColor: true, ...o }); }
 export function container(g, x, y, z, yaw, color, label, heavy) {
   const t = tex('cont' + color + label, 512, 256, (c, w, h) => {
     c.fillStyle = color; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.08)'; c.fillRect(i * w / 40, 0, w / 80, h); }

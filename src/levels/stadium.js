@@ -495,7 +495,7 @@ export const stadium = {
     for (let k = 0; k < 6; k++) bank(g, -20 + k * 8, 32, Math.PI / 2, { w: 12, d: 1, h: .7, front: 2.2, back: 2.2, ends: 2, mat: dirtM, sideMat: dirtSide });
     // the car crush: six junkers nose to tail across the north straight, a little dirt kicker each side
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8', '#7a4ab0'];
-    for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols));
+    for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols), { junk: true, mix: { sedan: 4, hatch: 3, wagon: 2, compact: 3, bug: 1, coupe: 2 } }); // narrow ones: they sit 2 m apart
     for (const sx of [-1, 1]) bank(g, sx * 8.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide });
 
     // ---------- barrels: pyramids by the bus ramps, a slalom on each straight ----------
