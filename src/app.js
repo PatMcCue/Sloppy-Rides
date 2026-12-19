@@ -5,6 +5,8 @@ import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
+import { addCull, tickCull, cullStats } from './cull.js';
+import { collapseGroups } from './bake.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -46,7 +48,7 @@ import { initModels } from './models.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
-import { track, setBase, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, _metrics } from './metrics.js';
+import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, _metrics } from './metrics.js';
 
 const $ = id => document.getElementById(id);
 // players 3 and 4 get copies of player 2's HUD box (ids end in 3 and 4)
@@ -253,7 +255,7 @@ let splitN = 1; // how many views share the screen: 1, 2 (side by side) or 3-4 (
 // the GPU out of memory and the page reloads onto the title screen. So: MSAA samples step down as pixel counts climb
 // (hi-dpi pixels are small, 2x is plenty), and player 2's chain is only full size in split screen.
 function fitMSAA(c, w, h) {
-  const px = w * h * c._pixelRatio * c._pixelRatio, n = px > 9e6 ? 0 : px > 1.5e6 ? 2 : 4;
+  const px = w * h * c._pixelRatio * c._pixelRatio, n = Math.min(res.msaa, px > 9e6 ? 0 : px > 1.5e6 ? 2 : 4);
   for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt.samples !== n) { rt.samples = n; rt.dispose(); }
   c.setSize(w, h);
 }
@@ -273,23 +275,53 @@ function layout(n) {
   R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false);
   $('hud').classList.toggle('split', n > 1); $('hud').classList.toggle('quad', n > 2); $('hud').classList.toggle('trio', n === 3); fitOutlines();
 }
-// Adaptive resolution: when frames run long (big explosions, lots of smoke on a weak GPU), render fewer pixels
-// for a moment instead of stuttering; creep back up once things calm down.
-const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), min: devicePixelRatio >= 1.5 ? 1 : .85, acc: 0, n: 0, calm: 0, slow: 0, cap: 2, capUntil: 0 };
+// Adaptive quality, aimed at a steady 60. The graphics setting is the top rung of a ladder; when frames keep coming in
+// slower than ~55 fps the game steps down a rung (fewer pixels first, then a smaller shadow map, then less MSAA and
+// no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
+// not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
+// If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
+const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
 function fitOutlines(fov = 60) { outlinePx.value = 2 * Math.tan(fov * Math.PI / 360) / Math.max(200, innerHeight * res.pr); }
 fitOutlines();
+// the ladder for a graphics preset: [pixel ratio, shadow map size, bloom, MSAA cap]
+function buildRungs(q) {
+  const top = Math.min(devicePixelRatio, q.pr), one = Math.min(top, 1), L = [];
+  for (let pr = top; pr > 1.01; pr = +(pr - .25).toFixed(2)) L.push({ pr, shadow: q.shadow, bloom: q.bloom, msaa: 4 });
+  L.push({ pr: one, shadow: q.shadow, bloom: q.bloom, msaa: 4 });
+  if (q.shadow > 2048) L.push({ pr: one, shadow: 2048, bloom: q.bloom, msaa: 4 });
+  L.push({ pr: Math.min(one, .85), shadow: Math.min(q.shadow, 2048), bloom: q.bloom, msaa: 2 });
+  L.push({ pr: Math.min(one, .75), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 2 });
+  L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 0 });
+  return L;
+}
+function setShadow(size) {
+  const L = game?.sun; if (!L) return;
+  L.castShadow = !!size; if (size && L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
+}
+function applyRung(i) {
+  i = Math.max(0, Math.min(res.rungs.length - 1, i)); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
+  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow);
+  if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
+}
 function adaptRes(rawDt) {
-  if (document.hidden || rawDt > .25) return; // tab switches and hitches from loading don't count
+  if (document.hidden || rawDt > .25 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count
   res.acc += rawDt; res.n++; if (res.acc < .5) return;
   const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
-  const now = performance.now(), ceil = now < res.capUntil ? res.cap - .1 : res.max; // don't climb straight back to the level that was too slow
-  // drop only after a full second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
-  if (ms > 22 && res.pr > res.min) { res.calm = 0; if (++res.slow >= 3) { res.slow = 0; res.cap = res.pr; res.capUntil = now + 20000; applyRes(Math.max(res.min, +(res.pr - (ms > 32 ? .3 : .15)).toFixed(2))); } }
-  else if (ms < 18 && res.pr < ceil) { res.slow = 0; if (++res.calm >= 8) { applyRes(Math.min(ceil, +(res.pr + .15).toFixed(2))); res.calm = 0; } } // 18 ms: a 60 Hz screen at full speed counts as calm
-  else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
+  const now = performance.now(), cpu = perf.upd + perf.ren, gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
+  if (ms > 18.5 && res.rung < res.rungs.length - 1 && cpu < res.cpuGate) {
+    res.calm = 0;
+    if (++res.slow >= 3) {
+      res.slow = 0;
+      if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
+      res.capRung = res.rung; res.capUntil = now + res.wait; applyRung(res.rung + (ms > 30 ? 2 : 1));
+    }
+  } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil)) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
+    res.slow = 0; if (++res.calm >= 8) { applyRung(res.rung - 1); res.calm = 0; }
+  } else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitN); });
 
@@ -655,17 +687,23 @@ $('cBack').onclick = () => go('title');
 $('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
-const SET = Object.assign({ gfx: touch.on ? 'low' : 'high', music: .3, sfx: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+// a rough class of graphics chip, for the default preset and the anonymous stats (never the exact model)
+const GPU = (() => {
+  let s = ''; try { const gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); s = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) { /* unknown */ }
+  return /swiftshader|llvmpipe|software|basic render/i.test(s) ? 'software' : /apple/i.test(s) ? 'apple' : /nvidia|geforce|quadro|rtx|gtx/i.test(s) ? 'nvidia'
+    : /intel/i.test(s) ? (/\barc\b/i.test(s) ? 'intel-arc' : 'intel') : /radeon|amd/i.test(s) ? (/radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|radeon \d{3}m\b/i.test(s) ? 'amd-igpu' : 'amd')
+    : /adreno/i.test(s) ? 'adreno' : /mali/i.test(s) ? 'mali' : /powervr|img /i.test(s) ? 'powervr' : s ? 'other' : 'unknown';
+})();
+// laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
+const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
+const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
-  res.max = res.cap = Math.min(devicePixelRatio, q.pr); if (res.pr > res.max) applyRes(res.max);
-  blooms.forEach(b => { b.enabled = q.bloom; }); surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  if (game) {
-    game.fx.budget = q.fx;
-    const L = game.sun; if (L) { L.castShadow = !!q.shadow; if (q.shadow && L.shadow.mapSize.x !== q.shadow) { L.shadow.mapSize.set(q.shadow, q.shadow); L.shadow.map?.dispose(); L.shadow.map = null; } }
-  }
+  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
+  surfaceK.value = SET.gfx === 'low' ? 0 : .42;
+  applyRung(game ? res.rung : 0); // a new preset starts at its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -859,13 +897,13 @@ function newGame() {
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); };
+  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { input.rumble(s, ms, k); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
-  dirtK.value = game.terrainBody ? 0 : 1; sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); game.shadowBatch = new ShadowBatch(game.S); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
+  dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); game.shadowBatch = new ShadowBatch(game.S); addCull(game.S, game.S); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   applySettings();
@@ -880,6 +918,10 @@ function newGame() {
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
+  // and every texture goes up to the graphics card now too, behind the same card: otherwise each one uploads the first
+  // time it comes into view, a hitch every time you turn toward a new sign or storefront
+  const upload = () => { if (game !== me) return; const seen = new Set(); try { me.S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t?.isTexture && !seen.has(t) && !t.isRenderTargetTexture) { seen.add(t); R.initTexture(t); } } }); } catch (e) { console.warn('texture upload', e); } me.texUploaded = seen.size; };
+  warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
@@ -1131,7 +1173,7 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
-  if (game) game.fx.budget = res.pr < .85 ? 1600 : res.pr < 1.2 ? 3000 : 5200; // a struggling GPU gets fewer, not slower, particles
+  if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
@@ -1172,17 +1214,25 @@ function frame(ts) {
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
-  if (game && rp.scene === game.S) tickLod(game.S, game.cams || [gameCam]);
+  if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); }
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
+  if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
 }
+// match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
+const perfAcc = { n: 0, cpu: 0, calls: 0, gpu: 0, gn: 0 };
+setPerfSource(() => {
+  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
+    cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
+  A.n = A.cpu = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
+});
 
 // ---------- F3: performance readout ----------
 // Frame rate, where the time goes (game logic, draw submission, and the graphics card itself where Chrome exposes
 // EXT_disjoint_timer_query), draw calls, triangles and render scale. For "it feels choppy" reports from real machines.
 const GPUQ = (() => { const gl = R.getContext(), ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2'); return ext ? { gl, ext, live: [], cur: null, ms: 0 } : null; })();
-function gpuBegin() { if (!GPUQ || !perfHud.on || GPUQ.cur) return; const { gl, ext } = GPUQ; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); GPUQ.cur = q; }
+function gpuBegin() { if (!GPUQ || GPUQ.cur) return; const { gl, ext } = GPUQ; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); GPUQ.cur = q; }
 function gpuEnd() {
   if (!GPUQ) return; const { gl, ext } = GPUQ;
   if (GPUQ.cur) { gl.endQuery(ext.TIME_ELAPSED_EXT); GPUQ.live.push(GPUQ.cur); GPUQ.cur = null; }
@@ -1200,8 +1250,8 @@ function perfHud(rawDt) {
   const ms = P.acc / P.n * 1000, px = R.domElement.width * R.domElement.height;
   el.textContent = `${Math.round(1000 / ms)} fps  ${ms.toFixed(1)} ms  (worst ${Math.round(P.worst * 1000)} ms)\n` +
     `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}\n` +
-    `${perf.calls} draws  ${(perf.tris / 1e6).toFixed(2)} M tris  ${perf.programs} shaders\n` +
-    `scale ${res.pr.toFixed(2)}  ${(px / 1e6).toFixed(1)} M px  ${SET.gfx}  lod ${lodStats.swaps ? 'on' : 'off'}`;
+    `${perf.calls} draws  ${(perf.tris / 1e6).toFixed(2)} M tris  ${perf.programs} shaders  ${cullStats.culled}/${cullStats.list} specks off\n` +
+    `scale ${res.pr.toFixed(2)}  ${(px / 1e6).toFixed(1)} M px  ${SET.gfx} rung ${res.rung + 1}/${res.rungs.length}  gpu ${GPU}  lod ${lodStats.swaps ? 'on' : 'off'}`;
   P.acc = 0; P.n = 0; P.worst = 0;
 }
 perfHud.on = /[?&]perf\b/.test(location.search);
@@ -1216,4 +1266,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
+window.__fh = { cullStats, applyRung, GPU, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups } };
