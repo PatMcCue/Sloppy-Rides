@@ -107,6 +107,12 @@ export class Bot {
       }
     }
     // ---- unstick: pushing but not moving means reverse and turn ----
+    // grinding against another truck for a while (Game.unglue is already easing you apart): stop leaning on it, back off a
+    // little, then come round for a proper hit. Keeping full lock into someone's flank just pins you both.
+    if (this.reverse <= 0 && t.touching && t.time - (t.touchT ?? -9) < .1 && (this.grind = (this.grind || 0) + dt) > .7) {
+      const loc2 = t.m.root.worldToLocal(t.touching.center().setY(me.y)); this.grind = 0;
+      this.reverse = .7 + Math.random() * .4; this.revSteer = (Math.sign(loc2.x) || 1) * .3; // nearly straight back, the tail easing away from them (Game.unglue does the rest)
+    } else if (!(t.touching && t.time - (t.touchT ?? -9) < .1)) this.grind = Math.max(0, (this.grind || 0) - dt);
     if (this.reverse > 0) { this.reverse -= dt; o.throttle = -1; o.steer = -this.revSteer; }
     else {
       o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * (mode === 'route' ? 1.4 : 2.2) + (mode === 'route' ? this.avoid * .5 : this.avoid) * 1.6));

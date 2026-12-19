@@ -157,7 +157,7 @@ export const desert = {
         grp.add(PO(new THREE.Mesh(new Box(1.2, .2, .9), toon('#8a8480')), 0, .1, 0), PO(new THREE.Mesh(new THREE.TorusGeometry(.25, .04, 6, 12, Math.PI), toon('#111')), .5, 1, 0));
         grp.traverse(o => o.isMesh && (o.castShadow = true)); g.add(grp);
         const b = g.solid(null, [[.45, 1, .3, V(0, 1, 0)]], { pos: grp.position, quat: grp.quaternion });
-        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, burn: true, centerOff: V(0, 1, 0), release: { mass: 250 } }); // shears off its island (and, this being the movies, goes up)
+        new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, ramBlast: true, burn: true, centerOff: V(0, 1, 0), release: { mass: 250 } }); // shears off its island (and, this being the movies, goes up)
       }
       // the store: a stucco box, a "COLD BEER" neon, ice chest, propane cage
       const st = paint(1024, 320, (c, w, h) => { c.fillStyle = '#e8d8b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .2); words(c, 'TRADING POST & MART', w / 2, h * .1, 40, '#fff');

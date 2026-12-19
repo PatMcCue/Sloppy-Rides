@@ -86,7 +86,7 @@ function tanker(g, x, z) {
     const sill = new THREE.Mesh(new Box(1, .5, 12.5), toon('#222')); sill.position.y = 1.2; grp.add(sill);
   });
   const b = g.solid(null, [[1.5, 2.2, 6.6, V(0, 2.2, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
-  new P.Breakable(g, { obj: grp, body: b, deform: [tank], hp: 240, name: 'Gasoline tanker', points: 600, size: 6, explosive: 2.4, burn: true, linger: 45, fireSize: 2.4, fireOff: V(0, 4, 0), centerOff: V(0, 2.8, 0) });
+  new P.Breakable(g, { obj: grp, body: b, deform: [tank], hp: 240, name: 'Gasoline tanker', points: 600, size: 6, explosive: 2.4, ramBlast: true, burn: true, linger: 45, fireSize: 2.4, fireOff: V(0, 4, 0), centerOff: V(0, 2.8, 0) });
 }
 function flatcar(g, x, z, load) {
   const grp = car(g, x, z, 13, grp => {
@@ -468,7 +468,7 @@ export const railyard = {
     const scrapM = toon('#fff', { map: scrap });
     mound(g, 70, 20, 0, 9, 2.6, 4, scrapM, true); mound(g, 62, 52, Math.PI / 2, 8, 3.4, 3, scrapM, true);
     const carCols = ['#5a7d9a', '#9a5a4a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#3a3a3a', '#a8a8a0'];
-    [[56, 8, .3], [82, 10, 1.4], [84, 34, -.4], [52, 30, 2.2], [76, 62, .8], [46, 58, -1.1], [88, 52, 2.8]].forEach(([x, z, y], i) => P.junkCar(g, x, z, y, carCols[i]));
+    [[56, 8, .3], [82, 10, 1.4], [84, 34, -.4], [52, 30, 2.2], [76, 62, .8], [46, 58, -1.1], [88, 52, 2.8]].forEach(([x, z, y], i) => P.junkCar(g, x, z, y, carCols[i], { junk: true }));
     for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 10; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into

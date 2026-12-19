@@ -138,6 +138,15 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   out of the level), `B.traffic`, `B.lights` (night/dusk only). Everything is flagged `userData.backdrop` (no shadows,
   rays, wear, LOD, camera guard). Sky dome is now R = 1900 and the game cameras' far plane 2200; the dome's horizon
   blends into the fog colour. Keep each level's backdrop under ~150k triangles (count them: `__fh.game.S.getObjectByName('backdrop')`).
+- Parked cars (`cars.js`, called through `props.junkCar(g, x, z, yaw, color, o)`): 11 real body styles (`CAR_TYPES`; Pat cut the bug, no fender pods;
+  `o.type`, `o.mix` weights, `o.junk` = older mix + old dents). Body = one lofted, dentable mesh from the type's side
+  profiles (`top`, `belt`, `yb`), painted once per type in white and tinted by colour (windows, seams, arches, grille);
+  a crazed-glass copy swaps in on the first hard hit. Small parts are one vertex-coloured mesh, chrome one more.
+  Test hook `__fh.parkedCar(game, x, z, yaw, color, { type })`.
+- Fire rules (props.js Breakable): rams ('crash') never light anything. A damaged car/drum catches only from
+  `FIERY` causes (fire, blast, gun, train 'ram') or a burning truck touching it; wood/hay/cloth light only from heat.
+  An explosive rammed to bits calls `onDud` (cars: glass out, radiator steam) unless `ramBlast` (fuel drum, propane,
+  gas pump, tankers).
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.

@@ -265,7 +265,7 @@ export const lake = {
       lbm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, lbm, 2, 1.8, .2, { name: 'Derby leaderboard', points: 180, release: { mass: 60 } });
       // pickups parked on the shore, a plow pile, a snowman
       const cols = ['#c4161c', '#2f6fb0', '#3a3a3a', '#6a8a4a', '#c9b05a', '#e8e0cc'];
-      for (let k = 0; k < 9; k++) if (Math.random() < .7) P.junkCar(g, 60 + k * 4.2, -60, Math.PI + rnd(-.1, .1), pick(cols));
+      for (let k = 0; k < 9; k++) if (Math.random() < .7) P.junkCar(g, 60 + k * 4.2, -60, Math.PI + rnd(-.1, .1), pick(cols), { mix: { pickup: 6, suv: 4, wagon: 1 } });
       for (let k = 0; k < 6; k++) P.lampPost(g, -80 + k * 30, -54, Math.PI, 7);
       P.hydrant(g, 10, -58); P.hydrant(g, 70, -50);
       for (let i = 0; i < 4; i++) P.trashCan(g, tx + 12 + i * 2, tz + 6);

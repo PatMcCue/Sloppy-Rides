@@ -579,7 +579,7 @@ export const camp = {
       signpost(g, ARCHERY.x - 12, ARCHERY.z + 6, .4, ['ARCHERY RANGE', 'ARROWS POINT AT TARGETS', 'NOT AT COUNSELORS', 'OR FOOD TRUCKS'], { bw: 2.4, bh: 1.4, title: 38, sub: 16 });
       signpost(g, 7.2, -91.8, 0, ['SUMMIT TRAIL ↑', 'THE BIG ONE · 2.1 MI', 'BRING WATER · BEARS LIVE HERE', 'BACK BY SUNDOWN'], { bw: 2.4, bh: 1.5, title: 40, sub: 16, name: 'Trail sign' });
       latrine(g, -105.6, -21.1, Math.PI / 2); latrine(g, -105.6, -18.4, Math.PI / 2);
-      P.junkCar(g, -21.6, -55.2, .4, '#e8e0cc'); P.junkCar(g, 26.4, -40.6, -.3, '#2f5a3a'); // the camp nurse's wagon and the maintenance pickup
+      P.junkCar(g, -21.6, -55.2, .4, '#e8e0cc', { type: 'wagon' }); P.junkCar(g, 26.4, -40.6, -.3, '#2f5a3a', { type: 'pickup' }); // the camp nurse's wagon and the maintenance pickup
       for (const [x, z] of [[-6, -35], [6, -37], [-28.8, -26], [33.6, -28.4]]) P.oilDrum(g, x, z, { kind: 'water' });
       for (let k = 0; k < 4; k++) P.propaneTank(g, -13 + k * .8, MESS.z - 9.5); // out back of the kitchen
       // trees round camp you can knock over: kept clear of the lanes, the buildings and the water

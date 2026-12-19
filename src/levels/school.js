@@ -352,7 +352,7 @@ export const school = {
     for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
     for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new Cone(1.6, 1, 4), new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 })); sk.rotation.y = Math.PI / 4; sk.position.set(52 + k * 0, 9.5, -42 - k * 5.5); g.add(sk); g.solid(null, [[1.1, .5, 1.1]], { pos: sk.position, quat: new THREE.Quaternion() }); }
     for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
-    { const car = P.junkCar(g, 90, -38, .4, '#c4161c'); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
+    { const car = P.junkCar(g, 90, -38, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
       const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(68, 8.4, -64.4); bm.rotation.y = Math.PI; g.add(bm); }
     for (let i = 0; i < 4; i++) P.crate(g, 22 + i * 1.3, -26, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
     for (const c of g.breakables.slice(-4)) { c.body.position.y += 4.5; }
