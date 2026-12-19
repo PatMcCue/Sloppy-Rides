@@ -33,7 +33,8 @@ function shaper(amount) {
 // Everything that keeps running between sounds, so a reboot can stop it and the game can rebuild it.
 const engines = new Set();
 let watch = null, lastReboot = -1e9, clockWas = -1, clockStuck = 0;
-export const audioHealth = { reboots: 0, lastReason: '', resumes: 0, stalls: 0, log: [] };
+export const audioHealth = { reboots: 0, lastReason: '', resumes: 0, stalls: 0, underruns: 0, underrunMs: 0, log: [] };
+let urWas = null; // last AudioContext.playbackStats reading: underruns are moments the sound card ran dry (heard as a click or a gap)
 function note(msg) { const l = audioHealth.log; l.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); if (l.length > 40) l.shift(); }
 function stall(msg) { audioHealth.stalls++; if (audioHealth.stalls < 200) note(msg); }
 let dbgPanel = null;
@@ -42,7 +43,7 @@ export function toggleAudioPanel(on = !dbgPanel) {
   dbgPanel = document.createElement('pre'); Object.assign(dbgPanel.style, { position: 'fixed', right: '8px', top: '8px', margin: 0, padding: '6px 8px', background: 'rgba(0,0,0,.72)', color: '#9f9', font: '11px monospace', zIndex: 99999, pointerEvents: 'none', maxWidth: '46ch', whiteSpace: 'pre-wrap' });
   document.body.appendChild(dbgPanel);
   const tick = () => { if (!dbgPanel) return; const m = meterRead(), h = audioHealth;
-    dbgPanel.textContent = `AUDIO  ${AC ? AC.state : 'none'}  clock ${AC ? AC.currentTime.toFixed(1) : '-'}s\nout peak ${m ? m.peak.toFixed(3) : '-'}  voices ${voices}  live ${live}  dropped ${dropped}\nreboots ${h.reboots}  resumes ${h.resumes}  stalls ${h.stalls}\n` + h.log.slice(-8).join('\n');
+    dbgPanel.textContent = `AUDIO  ${AC ? AC.state : 'none'}  clock ${AC ? AC.currentTime.toFixed(1) : '-'}s\nout peak ${m ? m.peak.toFixed(3) : '-'}  voices ${voices}  live ${live}  dropped ${dropped}\nreboots ${h.reboots}  resumes ${h.resumes}  stalls ${h.stalls}  underruns ${h.underruns} (${h.underrunMs.toFixed(0)} ms)\n` + h.log.slice(-8).join('\n');
     setTimeout(tick, 250); }; tick();
 }
 if (typeof location !== 'undefined' && /[?&]audio/.test(location.search)) addEventListener('load', () => toggleAudioPanel(true));
@@ -86,6 +87,10 @@ function watchdog() {
   // makes a sound again: total silence until reload. Spot it on the output and rebuild the whole graph.
   if (meter && !finite(meter)) { const bad = Object.entries(bus.probes).filter(([, a]) => !finite(a)).map(([k]) => k); return reboot('non-finite audio' + (bad.length ? ' from ' + bad.join('+') : '')); }
   // The audio clock stopping while the context claims to be running: the output device went away under us.
+  const ps = AC.playbackStats; if (ps && ps.underrunEvents != null) { // Chrome 2025+: count the glitches we cause by asking too much of the audio thread
+    if (urWas) { const n = ps.underrunEvents - urWas.n, ms = (ps.underrunDuration - urWas.d) * 1000; if (n > 0) { audioHealth.underruns += n; audioHealth.underrunMs += ms; note(`glitch: ${n} underrun${n > 1 ? 's' : ''}, ${ms.toFixed(0)} ms (live ${live}, voices ${voices})`); } }
+    urWas = { n: ps.underrunEvents, d: ps.underrunDuration };
+  }
   if (document.visibilityState === 'visible') { clockStuck = AC.currentTime === clockWas ? clockStuck + 1 : 0; clockWas = AC.currentTime; if (clockStuck >= 6) reboot('audio clock stalled'); }
 }
 // Throw the old context away and build a fresh one. Music and ambience restart from the app's frame loop, truck engines
@@ -102,12 +107,13 @@ function reboot(reason) {
   if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
   if (amb) { clearInterval(amb.timer); amb = null; }
   wx = null;
-  skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1;
+  skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1; urWas = null;
   const old = AC; AC = null; bus = null; meter = null; try { old.onstatechange = null; old.close(); } catch (e) { /* already gone */ }
   unlockAudio();
 }
 const ok = () => AC && AC.state === 'running' && bus;
 export const audioReady = ok;
+export const _graph = () => ({ AC, bus, engines, mus, amb, wx }); // tests: poke at the live graph
 // tests only: push one Infinity through a filter into the sfx bus, which is what poisons the graph
 export function _poisonForTest() { if (!ok()) return; const b = AC.createBuffer(1, 128, AC.sampleRate); b.getChannelData(0)[5] = 1e38; const s = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type = 'peaking'; f.gain.value = 40; f.Q.value = .0001; s.buffer = b; s.connect(f).connect(bus.sfx); s.start(); }
 // loudness right now (0..1 peak, rms), for the debug overlay and tests
@@ -142,7 +148,8 @@ function out(at, { wet = .18, range = 1, dur = 1, room = 0, busName = 'sfx', min
   return { node: inp, t: AC.currentTime + p.delay + .005, g: p.g };
 }
 let live = 0, dropped = 0;
-function track(src) { live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
+let offline = false; // true while a song is being built into an OfflineAudioContext: those notes aren't live sounds
+function track(src) { if (offline) return; live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
 function busy(key, gap, prio = 0) {
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
   if (voices > 70 - prio * 20 || live > 220 - prio * 50) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
@@ -986,26 +993,47 @@ export const SONGS = {
     heat: { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', mel: 'x..x..x.x..x.x..', melOct: 74, melType: 'sawtooth', fiddle: true } },
 };
 
+// Each song is rendered once, off the audio thread, into two looping buffers (calm, heat) and played back as plain
+// loops. It used to be sequenced live, two seconds ahead: thousands of oscillators, filters and envelopes sitting in the
+// graph at once. In a busy fight that alone ran Chrome's audio thread past its budget, and the whole mix crackled and
+// dropped out (measured: 79% of a core with the game paused, 20% without the music). It also counted against the
+// sound-effect budget, so crashes and shots were being skipped.
+const SONG_BARS = 16, songBufs = new Map(); let songBufsFor = null;
+function songBuffers(name) {
+  if (songBufsFor !== AC) { songBufs.clear(); songBufsFor = AC; }
+  if (!songBufs.has(name)) {
+    while (songBufs.size >= 3) songBufs.delete(songBufs.keys().next().value); // keep a few levels' worth, not every one
+    const ctx = AC, S = SONGS[name], s16 = 60 / S.bpm / 4, steps = SONG_BARS * 16, sr = ctx.sampleRate, len = Math.round(steps * s16 * sr), tail = Math.round(2.5 * sr);
+    const render = layer => {
+      if (!S[layer]) return Promise.resolve(null);
+      const oc = new OfflineAudioContext(1, len + tail, sr), dst = oc.createGain(); dst.connect(oc.destination);
+      const seq = { song: S, bar: 0, seed: 1, rnd: Music.prototype.rnd };
+      AC = oc; offline = true;
+      try { for (let step = 0; step < steps; step++) { const i = step % 16; if (i === 0) { seq.bar = step / 16; if (seq.bar % 8 === 0) seq.seed = 1 + (seq.bar / 8 % 4) * 977; }
+        Music.prototype.play.call(seq, S[layer], dst, i, step * s16 + (i % 2 ? S.swing * s16 : 0), s16, layer === 'heat'); } }
+      finally { AC = ctx; offline = false; }
+      return oc.startRendering().then(b => { // fold the tail that rings past the loop's end back onto its start, so it loops without a seam
+        const d = b.getChannelData(0); for (let k = 0; k < tail; k++) d[k] += d[len + k];
+        const out = ctx.createBuffer(1, len, sr); out.copyToChannel(d.subarray(0, len), 0); return out;
+      });
+    };
+    songBufs.set(name, Promise.all([render('calm'), render('heat')]).then(([calm, heat]) => ({ calm, heat })).catch(e => { console.warn('[audio] could not render song', name, e); return null; }));
+  }
+  return songBufs.get(name);
+}
 class Music {
   constructor(name) {
-    this.song = SONGS[name]; this.name = name; this.heat = 0; this.heatTarget = 0; this.step = 0; this.bar = 0; this.next = AC.currentTime + .1; this.stopped = false;
-    this.out = AC.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(1, AC.currentTime + 1.5); this.out.connect(bus.music);
+    this.song = SONGS[name]; this.name = name; this.heat = 0; this.heatTarget = 0; this.stopped = false; this.srcs = []; const ctx = AC;
+    this.out = AC.createGain(); this.out.gain.value = 0; this.out.connect(bus.music);
     this.calmG = AC.createGain(); this.heatG = AC.createGain(); this.heatG.gain.value = 0; this.calmG.connect(this.out); this.heatG.connect(this.out);
-    this.seed = 1; this.timer = setInterval(() => this.tick(), 25);
+    songBuffers(name).then(b => {
+      if (this.stopped || AC !== ctx || !b) return; const t = AC.currentTime + .05;
+      for (const [buf, g] of [[b.calm, this.calmG], [b.heat, this.heatG]]) if (buf) { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start(t); this.srcs.push(s); }
+      this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(1, t + 1.5);
+    });
+    this.timer = setInterval(() => { if (this.stopped || !ok()) return; this.heat += (this.heatTarget - this.heat) * .1; this.heatG.gain.setTargetAtTime(this.heat, AC.currentTime, .3); }, 100);
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
-  tick() {
-    if (this.stopped || AC.state !== 'running') return;
-    this.heat += (this.heatTarget - this.heat) * .03; this.heatG.gain.setTargetAtTime(this.heat, AC.currentTime, .3);
-    const S = this.song, sixteenth = 60 / S.bpm / 4;
-    const now = AC.currentTime; if (this.next < now - .05) { const s16 = 60 / S.bpm / 4, miss = Math.ceil((now + .05 - this.next) / s16); this.next += miss * s16; this.step += miss; this.bar = Math.floor(this.step / 16); stall('music fell ' + (miss * s16).toFixed(2) + 's behind'); } // skip, don't cram
-    while (this.next < AC.currentTime + 2) { // two seconds of notes queued on the audio thread, so a hitching frame can't leave a hole in the music
-      const i = this.step % 16, t = this.next + (i % 2 ? S.swing * sixteenth : 0);
-      this.play(S.calm, this.calmG, i, t, sixteenth, false);
-      if (S.heat && this.heat > .02) this.play(S.heat, this.heatG, i, t, sixteenth, true);
-      this.next += sixteenth; this.step++; if (this.step % 16 === 0) { this.bar++; if (this.bar % 8 === 0) this.seed = 1 + (this.bar / 8 % 4) * 977; }
-    }
-  }
   play(L, dst, i, t, s16, heat) {
     const S = this.song, [root, q] = S.prog[this.bar % S.prog.length], chord = CH[q];
     for (const d of ['k', 's', 'h', 'o', 'b', 'c', 'r', 'w']) if (L[d] && at16(L[d], i) && !(d === 'c' && this.bar % 4)) drum(dst, d, t, d === 'k' ? 1 : .8);
@@ -1025,7 +1053,7 @@ class Music {
     }
   }
   setHeat(h) { this.heatTarget = Math.max(0, Math.min(1, h)); }
-  stop(fade = 1.2) { this.stopped = true; clearInterval(this.timer); const t = AC.currentTime; this.out.gain.cancelScheduledValues(t); this.out.gain.setValueAtTime(this.out.gain.value, t); this.out.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => this.out.disconnect(), fade * 1000 + 200); }
+  stop(fade = 1.2) { this.stopped = true; clearInterval(this.timer); const t = AC.currentTime; this.out.gain.cancelScheduledValues(t); this.out.gain.setValueAtTime(this.out.gain.value, t); this.out.gain.linearRampToValueAtTime(0, t + fade); for (const x of this.srcs) try { x.stop(t + fade + .05); } catch (e) { /* done */ } setTimeout(() => this.out.disconnect(), fade * 1000 + 200); }
 }
 // ---------- ambience: each level's bed of background sound, plus little events dropped in at random ----------
 // (waves and gulls at the pier, rain on the mall lot, crickets at the drive-in, the lake's ice singing)
@@ -1101,6 +1129,30 @@ export const ambience = {
 
 // ---------- weather: a storm's own bed (rain hiss, gusting wind) and thunder, on top of the level's ambience ----------
 let wx = null;
+// Rain as a recording would have it: thousands of separate drops (tiny clicks, some ringing "plip"s off puddles and car
+// roofs, a few fat splats) over a soft low wash. It used to be white noise through a high-pass, which just sounds like
+// radio static. Built once per audio context into a 7 s stereo loop, so it costs the audio thread nothing.
+let rainBuf = null;
+function rainBuffer() {
+  if (rainBuf?.ctx === AC) return rainBuf.b;
+  const sr = AC.sampleRate, len = Math.round(7 * sr), b = AC.createBuffer(2, len, sr);
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    // the wash: brown-ish noise, low-passed, very quiet (distant rain on everything)
+    let br = 0, lp = 0; for (let i = 0; i < len; i++) { br = br * .985 + (r() * 2 - 1) * .15; lp += (br - lp) * .25; d[i] = lp * .2; }
+    const drop = (at, dur, amp, f, ring) => { // one drop: a click through a resonator (f in Hz), decaying fast
+      const n = Math.round(dur * sr), w = 2 * Math.PI * f / sr, rr = Math.exp(-1 / (ring * sr)), c = 2 * rr * Math.cos(w); let y1 = 0, y2 = 0;
+      for (let k = 0; k < n; k++) { const x = k < 3 ? (r() * 2 - 1) * amp : (k < 40 ? (r() * 2 - 1) * amp * .3 * (1 - k / 40) : 0); const y = x + c * y1 - rr * rr * y2; y2 = y1; y1 = y; d[(at + k) % len] += y * (1 - rr) * 2; }
+    };
+    for (let i = 0; i < 7 * 1100; i++) drop(Math.floor(r() * len), .008, .05 + r() * r() * .9, 2500 + r() * 6000, .0015); // the fine patter
+    for (let i = 0; i < 7 * 120; i++) drop(Math.floor(r() * len), .06, .6 + r() * .6, 900 + r() * 2600, .008 + r() * .01); // plips: drops into puddles, onto metal
+    for (let i = 0; i < 7 * 12; i++) drop(Math.floor(r() * len), .05, 1.2 + r(), 300 + r() * 500, .006); // fat splats
+  }
+  let pk = 0; for (let ch = 0; ch < 2; ch++) for (const x of b.getChannelData(ch)) pk = Math.max(pk, Math.abs(x));
+  if (pk > 0) for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] *= .9 / pk; }
+  rainBuf = { ctx: AC, b }; return b;
+}
 export const weatherAudio = {
   get kind() { return wx?.kind; },
   // kind: 'rain' | 'snow' | 'dust' | 'indoor' (the Dome: just the roof drumming and far-off thunder)
@@ -1111,8 +1163,9 @@ export const weatherAudio = {
       const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = NB; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4;
       fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = g; s.connect(fl).connect(gn).connect(out); s.start(t, Math.random()); nodes.push(s); return { fl, gn };
     };
-    const hiss = kind === 'rain' ? bed('highpass', 3000, .4, .05) : kind === 'indoor' ? bed('bandpass', 1500, .6, .02) : null; // rain on everything; on the Dome, rain on the roof
-    const patter = kind === 'rain' ? bed('bandpass', 900, .7, .025) : null;
+    // rain: the drop recording, filtered a little (outdoors bright, on the Dome's roof dull and drummy)
+    const rain = (f, g) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = rainBuffer(); s.loop = true; fl.type = 'lowpass'; fl.frequency.value = f; gn.gain.value = g; s.connect(fl).connect(gn).connect(out); s.start(t, Math.random() * 6); nodes.push(s); return { fl, gn }; };
+    const hiss = kind === 'rain' ? rain(9000, .4) : kind === 'indoor' ? rain(1400, .2) : null, patter = null;
     const wind = kind === 'indoor' ? null : bed('bandpass', kind === 'dust' ? 520 : 380, 1.6, 0);
     const sand = kind === 'dust' ? bed('highpass', 5200, .6, 0) : null;
     wx = { kind, out, nodes, hiss, patter, wind, sand };
@@ -1122,7 +1175,7 @@ export const weatherAudio = {
     if (!wx || !ok()) return; const t = AC.currentTime;
     if (wx.wind) { wx.wind.gn.gain.setTargetAtTime(.012 + v * .06, t, .3); wx.wind.fl.frequency.setTargetAtTime((wx.kind === 'dust' ? 420 : 300) + v * 520, t, .4); }
     if (wx.sand) wx.sand.gn.gain.setTargetAtTime(.004 + v * .02, t, .3);
-    if (wx.hiss) wx.hiss.gn.gain.setTargetAtTime((wx.kind === 'indoor' ? .015 : .04) + v * .025, t, .5);
+    if (wx.hiss) wx.hiss.gn.gain.setTargetAtTime((wx.kind === 'indoor' ? .25 : .34) + v * .16, t, .5);
   },
   // a lightning strike's thunder: near is a crack then a slam; far is a long low roll
   thunder(near = .5) {
