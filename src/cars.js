@@ -443,3 +443,50 @@ export function parkedCar(g, x, z, yaw = 0, color, o = {}) {
   br.carType = T.id;
   return br;
 }
+
+// ---------- nothing parked inside a ramp ----------
+// Levels drop cars on a grid without knowing what else is there. Once the level is built, each car looks down its own
+// footprint: anything solid between its sill and its roof (a ramp, a rock, a kerb block, the next car) or ground that
+// tilts too much under it means it doesn't fit. It tries a few nearby spots, then gives up and is taken away.
+const _from = new CANNON.Vec3(), _to = new CANNON.Vec3();
+// how high the highest solid thing under the car's footprint reaches (between its sill and roof); -1 if clear,
+// Infinity if the ground itself tilts too much under it
+function under(g, br, x, y, z, yaw) {
+  const T = TYPES[br.carType], hl = T.L / 2 - .05, hw = T.W - .02, c = Math.cos(yaw), s = Math.sin(yaw), base = y - Y0, top = base + 1.95;
+  const own = br.body; let hi = -1;
+  const h0 = g.heightAt ? g.heightAt(x, z) : null;
+  for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++) {
+    const lz = -hl + i / 6 * hl * 2, lx = -hw + j / 3 * hw * 2, px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+    if (h0 != null && Math.abs(g.heightAt(px, pz) - h0) > .3) return Infinity;
+    _from.set(px, top + .6, pz); _to.set(px, base + .14, pz);
+    g.W.raycastAll(_from, _to, { collisionFilterMask: ~(2 | 4 | 8 | 16), skipBackfaces: false }, r => { if (r.body !== own && !r.body.userData?.ignoreDamage) hi = Math.max(hi, r.hitPointWorld.y); });
+  }
+  return hi;
+}
+// a spot is fine if it's clear, or if what's under it is low and flat enough to park on top of (a drive-in hump):
+// returns the height to put the car at, or null
+function spot(g, br, x, y, z, yaw) {
+  const hi = under(g, br, x, y, z, yaw); if (hi < 0) return y; if (!isFinite(hi)) return null;
+  const base = y - Y0; if (hi - base > .6) return null;
+  const ny = hi + Y0 + .04; return under(g, br, x, ny, z, yaw) < 0 ? ny : null;
+}
+export function vetCars(g) {
+  const cars = g.breakables.filter(b => b.carType && !b.broken); let moved = 0, dropped = 0;
+  for (const b of g.W.bodies) b.aabbNeedsUpdate = true; // levels nudge bodies into place after adding them (onGround)
+  for (const br of cars) {
+    const b = br.body, x = b.position.x, y = b.position.y, z = b.position.z, yaw = br.obj.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+    const y0 = spot(g, br, x, y, z, yaw);
+    if (y0 === y) continue;
+    if (y0 != null) { b.position.y = y0; b.aabbNeedsUpdate = true; br.obj.position.y = y0; b.wakeUp(); moved++; continue; } // parked up on a hump: let it settle
+    let ok = false;
+    for (const [dl, dw] of [[.6, 0], [-.6, 0], [1.2, 0], [-1.2, 0], [0, .4], [0, -.4], [.6, .4], [-.6, -.4], [1.8, 0], [-1.8, 0]]) {
+      const nx = x + dw * c + dl * s, nz = z - dw * s + dl * c, ny = g.heightAt ? y + g.heightAt(nx, nz) - g.heightAt(x, z) : y;
+      const sy = spot(g, br, nx, ny, nz, yaw);
+      if (sy != null) { b.position.set(nx, sy, nz); b.aabbNeedsUpdate = true; br.obj.position.set(nx, sy, nz); if (sy !== ny) b.wakeUp(); ok = true; moved++; break; }
+    }
+    if (ok) continue;
+    br.broken = true; br.obj.parent?.remove(br.obj); g.W.removeBody(b); dropped++;
+    g.dyn = g.dyn.filter(d => d.body !== b); const k = g.breakables.indexOf(br); if (k >= 0) g.breakables.splice(k, 1);
+  }
+  g.carVet = { cars: cars.length, moved, dropped };
+}

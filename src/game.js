@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
 import { dressLevel } from './dress.js';
+import { vetCars } from './cars.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
@@ -92,6 +93,7 @@ export class Game {
     const pre = new Set(S.children);
     initWater(this); // levels register their water with this.addWater (waterkit.js)
     level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
+    vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
     if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
