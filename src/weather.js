@@ -227,6 +227,7 @@ function tickStorm(g, W, dt) {
   W.gust += ((W.gustOn ? 1 : .15 + .1 * Math.sin(W.t * .7)) - W.gust) * Math.min(1, dt * (W.gustOn ? 1.2 : .6));
   W.windSpd = (W.kind === 'dust' ? 9 : W.kind === 'snow' ? 6 : 4) * (.4 + W.gust);
   weatherAudio.gust?.(W.gust);
+  if (W.kind !== 'indoor') { const k = W.windSpd * .6; g.fx.wind.x = Math.cos(W.ang) * k; g.fx.wind.z = Math.sin(W.ang) * k; } // smoke and fire lean with the storm
   if (W.kind !== 'indoor' && !g.hold) {
     const push = (W.kind === 'dust' ? 2.4 : 1.6) * Math.max(0, W.gust - .35), fx = Math.cos(W.ang) * push, fz = Math.sin(W.ang) * push;
     if (push > 0) for (const t of g.trucks) if (!t.dead) { const b = t.body; b.applyForce(new CANNON.Vec3(fx * b.mass, 0, fz * b.mass)); }
