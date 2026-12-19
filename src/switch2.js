@@ -173,6 +173,10 @@ export const sw2 = {
   // ---- helper window, for game frames that may not touch USB/Bluetooth ----
   // pad.html opens as its own small window (a user click is needed for that), connects, and posts the pad's state here
   helper(via) {
+    // the Claude artifact serves its files only inside its own frame: a window of its own gets "claude.ai is blocked"
+    if (/(^|\.)claude\.ai$|claudeusercontent|anthropic/.test(location.hostname)) {
+      this.status = 'The Claude page can\'t connect a Switch 2 controller. Open the downloaded Sloppy Rides.html in Chrome instead (it connects there with one click).'; return;
+    }
     const url = new URL('pad.html', location.href); url.searchParams.set('via', via);
     const w = window.open(url.href, 'sloppy-pad', 'popup,width=480,height=420');
     if (!w) { this.status = 'The browser blocked the helper window. Allow pop-ups for this site and click again, or play the downloaded Sloppy Rides.html.'; return; }
