@@ -246,6 +246,47 @@ html.narrow .postcard{width:min(220px,calc(44*var(--vw)))}
 html.narrow .postcard p{display:none}
 html.narrow .hints{display:none}
 @media (prefers-reduced-motion:reduce){#title .marquee::before,#title .marquee::after,#title .press,.meter.low i{animation:none}.postcard{transition:none}}
+/* progress: roster tags, sealed permits, mystery boxes, the results tally */
+.roster button.sealed{--c:#555;border-style:dashed;color:#f6ecd699!important;font-size:15px}.roster button.sealed small{display:block;font:600 9px Rubik,sans-serif;opacity:.8;margin-top:2px}
+.roster button .new{position:absolute;left:-4px;top:-10px;font:400 9px Bungee,sans-serif;font-style:normal;background:var(--ketchup);color:#fff;padding:1px 4px;transform:rotate(-8deg)}
+.roster button small.lv{position:absolute;right:3px;bottom:1px;font:600 9px Rubik,sans-serif;opacity:.7}
+.permit .photo.sealed{filter:brightness(0) contrast(1);opacity:.85}.permit .approved.sealed{color:#555;border-color:#555}
+.permit .rank{margin:4px 0 0;font:400 12px Bungee,sans-serif;color:var(--ketchup)}
+.pnext{margin:4px 0 0;font-size:12.5px}.pnext b{color:var(--ketchup)}.prog .pnext.drv{margin:0;padding-left:8px}
+.tickets .cat{grid-column:1/-1;font:600 12px Rubik,sans-serif;letter-spacing:.04em;color:#f6ecd6cc;margin:4px 0 -4px}.tickets .cat b{font:400 18px Bungee,sans-serif;color:var(--mustard);margin-right:10px;letter-spacing:0}
+.ticket .new{position:absolute;right:6px;top:6px;font:400 11px Bungee,sans-serif;font-style:normal;background:var(--ketchup);color:#fff;padding:1px 5px;transform:rotate(6deg)}.ticket .new.loan{background:#3a6ad8}
+.ticket.mystery{background:repeating-linear-gradient(45deg,#c9a46a 0 12px,#b8935c 12px 24px);color:#3a2410;text-align:center}
+.ticket.mystery b{color:#3a2410;padding:0}.ticket.mystery .box{display:block;margin:0 auto 4px;width:34px;height:30px;background:#7a4a1e;border:3px solid #3a2410;position:relative}
+.ticket.mystery .box i{font:400 22px/24px Bungee,sans-serif;font-style:normal;color:var(--mustard)}
+.ticket.mystery.focus .box{animation:jiggle .5s ease-in-out infinite}
+@keyframes jiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+.board .prog{display:flex;flex-direction:column;gap:8px;margin-top:12px}.board .prog:empty{display:none}
+.pcard{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:start;background:#0000000d;border-left:6px solid var(--c);padding:8px}
+.pcard .face{width:64px;height:64px;object-fit:cover;border:2px solid #0006;background:#fff}
+.pcard .pname{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pcard .pname b{font:400 15px Bungee,sans-serif}
+.pcard .plv{font:400 13px Bungee,sans-serif;background:var(--ink);color:var(--mustard);padding:1px 6px}.pcard .plv i{font-style:normal}
+.pcard .ptitle{font-size:12px;font-style:italic;opacity:.8}
+.pcard .pbar{position:relative;height:16px;background:#0002;border:2px solid #0007;margin:5px 0 4px}.pcard .pbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffd75a,#e8a820);width:0}
+.pcard .pnum{position:absolute;right:5px;top:-1px;font:700 11px "Courier Prime",monospace}
+.pcard .plines{list-style:none;margin:0;padding:0;font-size:13px;columns:2;column-gap:14px}.pcard .plines li{display:flex;justify-content:space-between;animation:popin .25s ease-out}
+.pcard .ptotal{font:400 22px Bungee,sans-serif;color:var(--green)}
+.pcard.up{animation:lvup .6s ease-out}.pcard.up .plv{animation:stamp .5s cubic-bezier(.2,1.6,.4,1)}
+.board .prog.many .pcard{grid-template-columns:40px 1fr auto;padding:5px}.board .prog.many .face{width:40px;height:40px}.board .prog.many .plines{display:none}
+@keyframes popin{from{opacity:0;transform:translateX(-8px)}}
+@keyframes lvup{0%{background:#ffd75a}100%{background:#0000000d}}
+@keyframes stamp{0%{transform:scale(2.4) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+.unlocks{position:absolute;left:calc(3*var(--vw));top:calc(8*var(--vh));display:flex;flex-direction:column;gap:12px;width:min(300px,calc(30*var(--vw)));pointer-events:none;z-index:3}
+#results.won .unlocks{left:auto;right:calc(4*var(--vw));top:calc(3*var(--vh))}
+.ucard{display:flex;gap:12px;align-items:center;background:var(--cream);color:var(--ink);border-top:8px solid var(--c);padding:10px 12px;box-shadow:8px 10px 0 #000a;animation:slidein .5s cubic-bezier(.2,1.4,.4,1)}
+.ucard .mbox{flex:none;width:58px;height:52px;display:grid;place-items:center;background:#7a4a1e;border:3px solid #3a2410;overflow:hidden}
+.ucard .mbox i{font:400 32px Bungee,sans-serif;font-style:normal;color:var(--mustard)}.ucard .mbox img{width:100%;height:100%;object-fit:cover;filter:brightness(0)}
+.ucard.box .mbox{animation:jiggle .22s ease-in-out infinite}.ucard.box .reveal{opacity:.25;filter:blur(3px)}
+.ucard.open .mbox{animation:burst .45s ease-out;background:var(--mustard)}.ucard.open .mbox i{color:var(--ketchup)}.ucard.open .mbox i::before{content:'★';}.ucard.open .mbox i{font-size:0}.ucard.open .mbox i::before{font-size:32px}
+.ucard.driver.open .mbox img{filter:none}.ucard.open .reveal{animation:popin .3s ease-out}
+.ucard small{display:block;font:600 11px Rubik,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.75}.ucard b{display:block;font:400 18px/1.1 Bungee,sans-serif;color:var(--ketchup);margin:2px 0}.ucard span{font:13px/1.25 "Courier Prime",monospace}
+@keyframes slidein{from{transform:translateX(-120%) rotate(-8deg)}}
+@keyframes burst{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
+html.short .pcard .plines{display:none}
 </style></head><body>
 <div id="loading">Heating the fryer…</div>
 <div id="stage"></div>
@@ -292,7 +333,7 @@ html.narrow .hints{display:none}
 </section>
 
 <section class="screen" id="loadout">
-  <div class="plank">Bolt on two weapons<small><span id="loStep">Step 3 of 3</span> · <span id="loWho"></span></small></div>
+  <div class="plank">Pick your weapons<small><span id="loStep">Step 3 of 3</span> · <span id="loWho"></span></small></div>
   <div class="tickets hit" id="tickets"></div>
   <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div><div class="blurb" id="blurb"></div></div>
   <button class="go hit" data-nav id="lGo" disabled>Fire it up</button>
@@ -339,10 +380,11 @@ html.narrow .hints{display:none}
   <div class="btns"><button data-nav id="cSw2">Connect Switch 2 Pro</button><button data-nav id="cBack">Back</button></div>
 </div></section>
 
-<section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="board hit">
+<section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="unlocks" id="rUnlocks"></div><div class="board hit">
   <h2 id="rTitle">Results</h2><p id="rLine" style="margin:0 0 10px"></p>
   <table><thead><tr><th>Truck</th><th>Wrecks</th><th>Wrecked</th><th>Score</th></tr></thead><tbody id="rBody"></tbody></table>
   <div class="tour" id="rTour"></div>
+  <div class="prog" id="rProg"></div>
   <div class="btns"><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
 </div></section>
 

@@ -132,7 +132,7 @@ export class Pickups {
         else if (p.kind === 'foil') { t.wrapFoil(9, foilShell(t)); if (f.isPlayer) g.say('Wrapped in foil: three-quarters off all damage for 9 seconds.'); }
         else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.'); }
         for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' || p.kind === 'java' ? 'fire' : 'spark', p.pos.clone().add(V(0, 1.2, 0)), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });
-        if (f.isPlayer) sfx.pickup(p.kind === 'oil' ? 'oil' : 'ammo'); break;
+        if (f.isPlayer) sfx.pickup(p.kind === 'oil' ? 'oil' : 'ammo'); t.feel?.(.08, .35, 110, 1); break;
       }
     }
   }

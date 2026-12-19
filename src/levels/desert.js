@@ -86,7 +86,7 @@ function setupRig(g) {
     R.x += R.dir * RIG_SPEED * dt; place();
     const me = g.truck?.center(), head = V(R.x + R.dir * 10, 2, lane());
     if (me) { const ahead = (me.x - R.x) * R.dir; if (ahead > 0 && ahead < 120 && R.horned < 2 && Math.abs(me.z - HWY_Z) < 40 && (R.horned === 0 || ahead < 60)) { if (!R.horned) g.say('Big rig coming down the highway', 2.5); R.horned++; sfx.trainHorn(head); } }
-    if ((R.rumbleT -= dt) <= 0) { R.rumbleT = .35; if (me && me.distanceTo(head) < 90) sfx.rumble(head); }
+    if ((R.rumbleT -= dt) <= 0) { R.rumbleT = .35; if (me && me.distanceTo(head) < 90) { sfx.rumble(head); g.quake?.(head, .3, 30, 500); } }
     if (Math.random() < dt * 10) g.fx.emit('smoke', V(R.x - R.dir * 9, .4, lane() + rnd(-1.2, 1.2)), { vel: V(-R.dir * 8, rnd(1, 3), rnd(-2, 2)), size: .7, grow: 3, life: 1.4, shade: .9, tint: '#e8cc98', opacity: .5 });
     const lo = Math.min(R.x - R.dir * 10, R.x + R.dir * 10.5) - .5, hi = Math.max(R.x - R.dir * 10, R.x + R.dir * 10.5) + .5;
     for (const t of g.trucks) {

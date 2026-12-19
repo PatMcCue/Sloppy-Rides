@@ -616,7 +616,7 @@ function setupTrain(g) {
       lamps.forEach((l, i) => l.material.color.copy((Math.floor(g.time * 2.4) + i) % 2 ? red : off));
       // two long, a short, a long for each crossing, the way they do it on 12th Street at all hours
       if (E.horned < 2 && Math.abs(E.z - (E.horned ? 50 : STATE.z)) < 120 && Math.sign((E.horned ? 50 : STATE.z) - E.z) === E.dir) { const hz = E.z; E.horned++; sfx.trainHorn(V(RX, 4, hz)); g.after(1.4, () => sfx.trainHorn(V(RX, 4, E.z))); }
-      if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) sfx.rumble(V(RX, 1, Math.max(Math.min(E.z, tail), Math.min(Math.max(E.z, tail), me.z)))); }
+      if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) { const at = V(RX, 1, Math.max(Math.min(E.z, tail), Math.min(Math.max(E.z, tail), me.z))); sfx.rumble(at); g.quake?.(at, .3, 30, 450); } }
       if (Math.random() < dt * 6) g.fx.emit('smoke', V(RX, top + 5.3, E.z - E.dir * 3), { vel: V(0, 3, -E.dir * 4), size: 1, grow: 3, life: 1.4, shade: .3, opacity: .5 });
       const lo = Math.min(E.z, tail) - 1.5, hi = Math.max(E.z, tail) + 1.5;
       for (const t of g.trucks) {

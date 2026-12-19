@@ -46,6 +46,12 @@ export const WEAPONS = [
     build() { const g = new THREE.Group(); const plate = box(2.2, .55, .15, '#3a3a3a'); g.add(plate); for (let i = 0; i < 5; i++) { const s = o(new THREE.Mesh(new Cone(.09, .55, 8).rotateX(Math.PI / 2), chrome())); s.position.set(-.9 + i * .45, 0, .32); g.add(s); } const spit = tube(.05, 2.3, '#8a5a2a'); spit.rotation.set(0, Math.PI / 2, 0); spit.position.set(0, .35, 0); g.add(spit); return g; } },
 ];
 export const weaponById = id => WEAPONS.find(w => w.id === id);
+// trigger feel per weapon: [strong motor, weak motor, ms, fade curve]; hold: a buzz for as long as it fires
+const KICK = {
+  fry: [.04, .3, 55], rocket: [.3, .45, 200], mine: [.22, .12, 160], mortar: [.55, .28, 240, 1.4], meatball: [.45, .3, 170],
+  harpoon: [.28, .5, 160], shotgun: [.7, .65, 210, 1.5], soda: [.25, .45, 260, 1], ram: [.8, .5, 380, 1.1],
+  flame: Object.assign([.05, .28], { hold: true }), freeze: Object.assign([0, .2], { hold: true }),
+};
 
 // Bolt the chosen weapons onto a built truck model. Returns the mounted groups (slot order).
 export function mountWeapons(model, ids, spots) {
@@ -183,7 +189,7 @@ export class Loadout {
         s.ammo -= cost; s.cd = s.w.cd; this.use(s, i, dt);
       }
     });
-    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { this.character.sig.fn(this); this.sigCd = this.sigMax; }
+    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { this.character.sig.fn(this); this.sigCd = this.sigMax; t.feel?.(.5, .55, 280, 1.4); }
     this.prev = { ...inp };
     // spinning saw blade animation
     this.sawTick(dt);
@@ -228,6 +234,15 @@ export class Loadout {
       }
       case 'ram': { const b = this.truck.body; sfx.launch(from); sfx.flame(from); b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
     }
+    this.kick(s.w.id);
+  }
+  // what pulling the trigger feels like on a player's pad (rumble.js): [strong, weak, ms] for a shot, or a buzz held
+  // while a hose-type weapon runs. The saw bites harder when it's in something.
+  kick(id) {
+    const t = this.truck; if (!t.feel) return;
+    if (id === 'saw') return t.feelHold(this.sawBite ? .3 : .06, this.sawBite ? .75 : .3);
+    const k = KICK[id]; if (!k) return;
+    if (k.hold) t.feelHold(k[0], k[1] * (.8 + Math.random() * .2)); else t.feel(k[0], k[1], k[2], k[3] || 1.8);
   }
   // ---- the Tortilla Saw: find what the teeth are in, then make it look and sound like it ----
   // What the blade is touching: a truck or a prop (the hittables, by ray), else the welded scenery (walls, trunks,
