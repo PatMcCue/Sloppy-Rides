@@ -319,21 +319,25 @@ fitOutlines();
 // the ladder for a graphics preset: [pixel ratio, shadow map size, bloom, MSAA cap]
 function buildRungs(q) {
   const top = Math.min(devicePixelRatio, q.pr), one = Math.min(top, 1), L = [];
-  for (let pr = top; pr > 1.01; pr = +(pr - .25).toFixed(2)) L.push({ pr, shadow: q.shadow, bloom: q.bloom, msaa: 4 });
-  L.push({ pr: one, shadow: q.shadow, bloom: q.bloom, msaa: 4 });
-  if (q.shadow > 2048) L.push({ pr: one, shadow: 2048, bloom: q.bloom, msaa: 4 });
-  L.push({ pr: Math.min(one, .85), shadow: Math.min(q.shadow, 2048), bloom: q.bloom, msaa: 2 });
-  L.push({ pr: Math.min(one, .75), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 2 });
-  L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 0 });
+  for (let pr = top; pr > 1.01; pr = +(pr - .25).toFixed(2)) L.push({ pr, shadow: q.shadow, bloom: q.bloom, msaa: 4, extras: true });
+  L.push({ pr: one, shadow: q.shadow, bloom: q.bloom, msaa: 4, extras: true });
+  // extras = the grass carpet and the ground's close-up detail: the first thing to go once the screen is at native size,
+  // before shadows, anti-aliasing or resolution
+  L.push({ pr: one, shadow: q.shadow, bloom: q.bloom, msaa: 4, extras: false });
+  if (q.shadow > 2048) L.push({ pr: one, shadow: 2048, bloom: q.bloom, msaa: 4, extras: false });
+  L.push({ pr: Math.min(one, .85), shadow: Math.min(q.shadow, 2048), bloom: q.bloom, msaa: 2, extras: false });
+  L.push({ pr: Math.min(one, .75), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 2, extras: false });
+  L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 0, extras: false });
   return L;
 }
 function setShadow(size) {
   const L = game?.sun; if (!L) return;
   L.castShadow = !!size; if (size && L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
 }
+function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
-  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow);
+  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); setExtras(r.extras !== false);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
 function adaptRes(rawDt) {

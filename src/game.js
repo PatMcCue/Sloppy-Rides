@@ -5,6 +5,7 @@ import { placeQuirks } from './quirks.js';
 import { dressLevel } from './dress.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { surfaceSampler, TyreMarks } from './tyremarks.js';
+import { GrassCarpet } from './grass.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
 import { Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
@@ -107,6 +108,7 @@ export class Game {
     this.pickups = new Pickups(this, this.pickupSpots);
     this.sauce = new Sauce(this); // meatball noodles and sauce trails (made after the bake so it stays live)
     if (this.surface) this.marks = new TyreMarks(this, this.surface, gq); // skid marks, ruts and torn turf: one draw call for the lot
+    if (this.surface && gq > .5) { this.grass = new GrassCarpet(this, this.surface, gq); const tr = this.trample; this.trample = (x, z, r) => { tr?.(x, z, r); this.grass.trample(x, z, r); }; } // blades standing up out of painted grass near each player
     for (const b of W.bodies) if (b.type === CANNON.Body.DYNAMIC && b.allowSleep) b.sleep(); // props wait to be hit
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
@@ -473,7 +475,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.marks?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.marks?.update(dt); this.grass?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;

@@ -141,7 +141,7 @@ const KINDS = { // rolling: how strong a mark plain rolling leaves (0 = only whe
 export class TyreMarks {
   constructor(g, sampler, quality = 1) {
     this.g = g; this.sampler = sampler;
-    this.max = Math.round(quality >= 1 ? 5000 : quality > .5 ? 3200 : 1600); this.n = 0; this.particles = quality > .5;
+    this.max = Math.round(quality >= 1 ? 8000 : quality > .5 ? 4500 : 2000); this.n = 0; this.particles = quality > .5;
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const mat = toon('#fff', { map: markTexture() }); mat.transparent = true; mat.depthWrite = false; mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -3;
     const head = this.head = { value: 0 }, maxU = { value: this.max };
@@ -200,7 +200,7 @@ export class TyreMarks {
         if (braking) slip = Math.max(slip, Math.min(1, (Math.abs(fwdSp) - 5) / 8) * .8);
         if (wi.skidInfo < .85) slip = Math.max(slip, (1 - wi.skidInfo) * 1.2);
         const surf = this.sampler.sample(hp.x, hp.z, hp.y), K = KINDS[surf.kind] || KINDS.hard;
-        const roll = K.rolling * Math.min(1, sp / 4), str = Math.max(roll, slip);
+        const roll = i < 2 && Math.abs(t.steer || 0) < .25 ? 0 : K.rolling * Math.min(1, sp / 4), str = Math.max(roll, slip); // driving straight the fronts' prints lie under the rears'
         if (str < .12 || (sp < .6 && !burn)) { s.on = false; continue; }
         const y = Math.max(hp.y, surf.y ?? hp.y);
         if (!s.on) { s.on = true; s.a.set(hp.x, y, hp.z); continue; }

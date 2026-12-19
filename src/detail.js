@@ -79,20 +79,22 @@ function patchGrain(mat, strength) {
         float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
         diffuseColor.rgb *= 1.0 + gUp * grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);
-        if (detailOn > 0.5 && gUp > 0.0) {
+        float gDist = length(vViewPosition);
+        if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0) { // far ground is a few pixels a metre: nothing to add there
           // what kind of ground this pixel is, from the colour the level painted (linear rgb)
           vec3 gc = diffuseColor.rgb; float gMx = max(max(gc.r, gc.g), gc.b), gMn = min(min(gc.r, gc.g), gc.b), gSat = (gMx - gMn) / (gMx + 1e-4);
           float wSnow = smoothstep(0.38, 0.6, gMx) * (1.0 - smoothstep(0.1, 0.22, gSat));
           float wGrass = smoothstep(0.18, 0.4, gSat) * smoothstep(0.0, 0.04, gc.g - max(gc.r, gc.b) * 0.92) * (1.0 - wSnow);
           float wHard = (1.0 - smoothstep(0.12, 0.26, gSat)) * (1.0 - wSnow);
           float wDirt = clamp(1.0 - wGrass - wSnow - wHard, 0.0, 1.0);
-          float gDist = length(vViewPosition), fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
-          vec4 dA = texture2D(detailMap, vGrainW * 0.085), dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
-          float crack = (1.0 - smoothstep(0.0, 0.09, dA.r)) * fMid, agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
+          float fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
+          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
+          float crack = wHard > 0.02 ? (1.0 - smoothstep(0.0, 0.09, texture2D(detailMap, vGrainW * 0.085).r)) * fMid : 0.0, // only blacktop pays for the crack lookup
+                agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
           float gM = 1.0;
           gM *= 1.0 + wHard * (agg * 0.4 - crack * 0.5);                                    // stone aggregate, hairline cracks
           gM *= 1.0 + wGrass * ((dC.b - 0.5) * 0.9 * fNear + (dB.b - 0.5) * 0.55 * fMid);       // a mat of blades
-          gM *= 1.0 + wDirt * (agg * 0.6 + (dA.a - 0.4) * 0.4 * fMid);                        // pebbles, damp patches
+          gM *= 1.0 + wDirt * (agg * 0.6 + (gB - 0.5) * 0.5 * fMid);                        // pebbles, damp patches
           gM *= 1.0 + wSnow * ((dB.a - 0.4) * 0.12 * fMid);                                     // wind-packed drifts
           diffuseColor.rgb *= mix(1.0, gM, gUp);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.8), wGrass * clamp(dC.b - 0.55, 0.0, 1.0) * 1.6 * fNear); // sunlit tips go yellow-green
@@ -187,7 +189,7 @@ export function scatter(g, quality = 1) {
   const props = g.breakables.map(b => { const c = b.center(); return [c.x, c.z, Math.min(b.radius, 3) * .7]; });
   const tufts = new Map(); g.trample = (x, z, r) => trample(tufts, x, z, r);
   for (let [kind, clusters, spread] of plan) {
-    const K = KIND[kind], geo = K.geo(), grassy = /grass|weeds/.test(kind) ? 1.6 : 1; clusters = Math.round(clusters * grassy); // fuller lawns and verges
+    const K = KIND[kind], geo = K.geo(), grassy = kind === 'grass' && quality > .5 ? .9 : /grass|weeds/.test(kind) ? 1.6 : 1; clusters = Math.round(clusters * grassy); // fuller lawns and verges (lawn grass is thinner where grass.js lays its carpet of blades near each player)
     const n = Math.round(clusters * quality * (spread > 1 ? spread * .8 : 1));
     const mat = toon('#fff', { vc: true, side: K.side ? THREE.DoubleSide : THREE.FrontSide });
     const im = new THREE.InstancedMesh(geo, mat, n); im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false;
