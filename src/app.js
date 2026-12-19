@@ -719,7 +719,7 @@ function playNow() {
   Object.assign(BATTLE, {
     time: pick([3, 5]), // the long shifts are for people who chose them
     weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 5), win: pick(opts('win')), tod: pick(opts('tod')),
-    weapons: pick(['all', 'all', 'all', 'power', 'power', 'ram']), // ramming only now and then: most people want guns
+    weapons: pick(['all', 'all', 'all', 'power', 'power']), // always guns: ramming only stays a Battle Settings choice (Pat got it on Play now and had nothing to shoot)
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
@@ -1335,6 +1335,7 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
@@ -1345,7 +1346,7 @@ function frame(ts) {
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
-  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
+  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? 'USB link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
@@ -1385,6 +1386,19 @@ function frame(ts) {
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
 }
+// F9: a corner readout of what the Switch 2 Pro sends back (and the rumble going out), for "the triggers stopped" reports
+function sw2Diag(dt) {
+  const S = sw2Diag; S.acc = (S.acc || 0) + dt; if (S.acc < .25) return;
+  const D = sw2.diag, el = S.el || (S.el = Object.assign(document.createElement('pre'), { id: 'sw2Diag' }));
+  if (!el.isConnected) { Object.assign(el.style, { position: 'fixed', right: '8px', bottom: '8px', zIndex: 99, margin: 0, padding: '6px 9px', font: '12px/1.35 ui-monospace, Menlo, monospace', color: '#eaffea', background: 'rgba(0,0,0,.7)', pointerEvents: 'none' }); document.body.append(el); }
+  const per = k => Math.round((D[k] - (S['p' + k] || 0)) / S.acc); const ids = Object.entries(D.ids).map(([k, v]) => `0x${(+k).toString(16)}:${v}`).join(' ');
+  const p = input.pads[0], q = input.ps[0];
+  el.textContent = `SW2 ${sw2.live ? 'live' : 'NOT live'} · in ${per('n')}/s (${ids}) len ${D.len}\nbytes b3 ${D.b3.toString(2).padStart(8, '0')} b4 ${D.b4.toString(2).padStart(8, '0')} (ZR=b3 0x20, ZL=b4 0x20)\n` +
+    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? 'USB link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
+  el.textContent += ` · re-woken ${D.rewakes}`;
+  S.pn = D.n; S.psent = D.sent; S.acc = 0;
+}
+addEventListener('keydown', e => { if (e.code === 'F9') { sw2Diag.on = !sw2Diag.on; e.preventDefault(); } });
 // match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
 const perfAcc = { n: 0, cpu: 0, calls: 0, gpu: 0, gn: 0 };
 setPerfSource(() => {

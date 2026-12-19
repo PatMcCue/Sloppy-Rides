@@ -8,6 +8,7 @@
 import { input } from './input.js';
 import { sw2 } from './switch2.js';
 
+export const SW2_RUMBLE = !/[?&]nosw2rumble\b/.test(location.search);
 const P = () => ({ hits: [], hs: 0, hw: 0, sent: { s: 0, w: 0, at: -1e9 }, pad: null });
 export const rumble = {
   level: 1,          // the Rumble setting: 1 on, .5 light, 0 off
@@ -55,7 +56,9 @@ function send(pad, s, w, p) {
   if (!pad) return;
   s = s < .03 ? 0 : s; w = w < .03 ? 0 : w;
   const o = p.sent, now = performance.now();
-  if (pad === sw2.pad) { sw2.rumble(s, w); o.s = s; o.w = w; return; } // switch2.js streams its own reports
+  // Switch 2 Pro (?nosw2rumble turns it off). Once on Pat's pad (2026-12-19) gas and brake died mid-match with rumble
+  // on; earlier matches were fine. switch2.js now re-wakes a pad that goes quiet, and F9 shows what it sends.
+  if (pad === sw2.pad) { if (SW2_RUMBLE) { sw2.rumble(s, w); o.s = s; o.w = w; } return; }
   const a = pad.vibrationActuator; if (!a) return;
   const off = !s && !w;
   if (off && !o.s && !o.w) return;
