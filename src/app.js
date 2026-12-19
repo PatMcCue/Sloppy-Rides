@@ -659,6 +659,15 @@ addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unloc
 // phones: a tap skips the fly-over; the sign at the top of a menu is the back button
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
 for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
+// every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
+const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+  drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
+for (const id of ['battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
+function paintBack(id) {
+  const to = BACK_TO[id]?.(); if (!to) return; const label = 'Back to ' + to;
+  const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
+  const h = [...$(id).querySelectorAll('.hints > span')].find(x => x.querySelector('.g-back')); if (h) h.lastChild.textContent = ' ' + label.toLowerCase();
+}
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
@@ -778,7 +787,7 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
 
 // ---------- level select ----------
 LEVELS.forEach((L, i) => {
@@ -1032,10 +1041,11 @@ function newGame() {
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
-function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
+function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
+function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
 function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
@@ -1230,7 +1240,7 @@ function results() {
   // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
   $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
   if (!T) {
-    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = 'Change it up'; rAction = { again: () => newGame(), menu: () => quit() };
+    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = `Back to ${st.quick ? 'Title' : 'Level Select'}`; rAction = { again: () => newGame(), menu: () => quit() };
     if (won && !g.player2) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
   } else if (!won) {
     $('rTitle').textContent = `Knocked out in round ${T.round + 1}`;
