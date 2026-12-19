@@ -19,6 +19,7 @@ import { geyserMesh } from './water.js';
 import { updateMud } from './mud.js';
 import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
+import { rumble } from './rumble.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -315,10 +316,10 @@ export class Game {
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
-    t.onRam = sev => this.rumble?.(Math.min(1, sev * .6), 160);
+    if (f.human) { const k = f.human - 1; t.feel = (s, w, ms, c, d) => rumble.hit(k, s, w, ms, c, d); t.feelHold = (s, w) => rumble.hold(k, s, w); } // this player's pad (rumble.js)
     t.onBoostRam = (victim, sev) => { // a boosted nose into someone: points for players, a word from the bots
       this.fx.shake = Math.max(this.fx.shake, .5); this.fx.light(victim.center().add(new THREE.Vector3(0, 1, 0)), 0xffa040, 4, .25, 18);
-      if (f.human) { this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); if (f.human === 1) this.rumble?.(1, 260); }
+      if (f.human) { this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); t.feel?.(.9, .7, 320, 1.4); }
       else if (victim.isPlayer && Math.random() < .5) this.shout(t, BOOST_LINES[Math.floor(Math.random() * BOOST_LINES.length)]);
     };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
@@ -334,10 +335,10 @@ export class Game {
       killer.kills++; killer.score += 1000;
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
-      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human === 1) this.rumble?.(1, 400); }
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
       if (killer.kills >= this.fragLimit && !this.rules.lives) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
-    if (f.human === 1) this.rumble?.(1, 600);
+    if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
     if (this.rules.lives && f.deaths >= this.rules.lives && !this.over) {
       f.out = true; f.respawnAt = null; this.say(`${name} is OUT`, 4, f.char.color);
@@ -357,6 +358,10 @@ export class Game {
   end(winner) { if (this.over) return; this.over = { winner, at: this.time }; }
 
   // ---------- explosions hit everything ----------
+  // the ground shaking near something big (a blast, a passing train): every player close enough feels it, less with distance
+  quake(at, s, range, ms = 400) {
+    for (const f of this.players) { const t = f.truck; if (!t || t.dead) continue; const d = t.body.position.distanceTo(at); if (d < range) { const k = 1 - d / range; rumble.hit(f.human - 1, s * k * k, s * .6 * k, ms, 1.4); } }
+  }
   blastAt(p, power, src, by, spare) {
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
@@ -390,7 +395,7 @@ export class Game {
         this.addFire(new THREE.Vector3(x, y + .05, z), .6 + Math.random() * .5 * power, 6 + Math.random() * 6 * power);
       }
     }
-    const pd = this.truck.body.position.distanceTo(P); if (pd < 20) this.rumble?.(Math.min(1, power * (1 - pd / 20)), 250);
+    this.quake(P, Math.min(1, power * .8), 26, 380); // a near miss still shakes the seat (a direct hit adds its own in Truck.blast)
   }
   // everything a weapon can hurt, minus the one shooting
   // built once per frame (per shooter) and reused by every weapon and shot that frame

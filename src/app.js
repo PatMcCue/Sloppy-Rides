@@ -24,6 +24,7 @@ import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
 import { touch, fitUI } from './touch.js';
 import { sw2 } from './switch2.js';
+import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
@@ -740,7 +741,7 @@ const GPU = (() => {
 })();
 // laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
 const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
-const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, rumble: 1, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
@@ -754,11 +755,11 @@ function applySettings() {
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
   // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
   const pct = v => Math.round(v * 100) + '%', cap = v => v[0].toUpperCase() + v.slice(1);
-  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Share stats', 'stats', [true, false], v => v ? 'On' : 'Off']];
+  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', [0, .15, .3, .5], pct], ['Effects', 'sfx', [0, .5, 1], pct], ['Rumble', 'rumble', [1, .5, 0], v => v >= 1 ? 'On' : v > 0 ? 'Light' : 'Off'], ['Share stats', 'stats', [true, false], v => v ? 'On' : 'Off']];
   document.querySelectorAll('.sets').forEach(row => {
     if (!row.children.length) for (const [, key, opts] of SETS) {
       const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.set = key;
-      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); };
+      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); if (key === 'rumble') { rumble.level = SET.rumble; rumble.test(); } };
       row.appendChild(b);
     }
     for (const b of [...row.children]) { const def = SETS.find(x => x[1] === b.dataset.set); if (!def) { b.remove(); continue; } const [label, key, , show] = def; b.textContent = `${label}: ${show(SET[key])}`; }
@@ -944,7 +945,7 @@ function newGame() {
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
   game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); if (game.players.some(f => f.truck === t)) noCull(t); addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
-  game.rumble = (s, ms, k = -1) => { input.rumble(s, ms, k); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
+  game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
@@ -1017,7 +1018,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); input.rumble(.6, 250); }
+    sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
@@ -1035,7 +1036,7 @@ function fitSun() {
   L.target.updateMatrixWorld();
 }
 function finaleCam(dt) {
-  const O = game.over; if (!O.cam) { const c = gameCam.position.clone().sub(O.pos); O.cam = { a: Math.atan2(c.x, c.z), t: 0 }; sfx.horn?.(); input.rumble(.9, 500); }
+  const O = game.over; if (!O.cam) { const c = gameCam.position.clone().sub(O.pos); O.cam = { a: Math.atan2(c.x, c.z), t: 0 }; sfx.horn?.(); game.players.forEach((_, k) => rumble.hit(k, .8, .5, 700, 1.2)); }
   O.cam.t += dt; O.cam.a += dt * .45;
   const r = 21 - Math.min(6, O.cam.t * 1.5), h = 8 - Math.min(3, O.cam.t), p = O.pos, at = V(p.x, p.y + .8, p.z);
   const want = V(p.x + Math.sin(O.cam.a) * r, p.y + h, p.z + Math.cos(O.cam.a) * r);
@@ -1219,6 +1220,7 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
@@ -1314,4 +1316,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels } };
+window.__fh = { cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels } };

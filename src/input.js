@@ -67,7 +67,7 @@ function drive(p, kb) {
     report: btn(B.BACK) || k('report'), // held: show the damage report
   };
 }
-let prevAll = [];
+let prevAll = [], activePad = null;
 
 export const input = {
   get padName() { return padName || (sw2.live ? sw2.pad.id : ''); },
@@ -92,6 +92,7 @@ export const input = {
     this.devs = seat.map(s => s.pad ? s.pad.id : s.kb === KB_P2 ? 'kb2' : s.kb ? 'kb' : 'none'); // what each player is holding, for the button labels
     this.ps = seat.map(s => drive(s.pad, s.kb));
     // one player: every pad drives, so a second listed device (a dongle, a raw duplicate) can't leave the real one dead
+    if (n === 1) for (const q of pads) if (q.buttons.some(b => b.pressed) || q.axes.some(v => Math.abs(v) > .4)) { activePad = q; break; }
     if (n === 1) for (const q of pads.slice(1)) { const o = this.ps[0], e = drive(q, null); for (const k in o) o[k] = typeof o[k] === 'number' ? (Math.abs(e[k]) > Math.abs(o[k]) ? e[k] : o[k]) : o[k] || e[k]; }
     const out = this.ps[0];
     const T = touch.read(); out.tap = touch.tap; // the on-screen kit (phones) adds to player one
@@ -109,8 +110,6 @@ export const input = {
     prevAll = pads.map(q => q.buttons.map(b => b.pressed)); prevBtn = p ? p.buttons.map(b => b.pressed) : [];
     return out;
   },
-  rumble(strength = .5, ms = 150, k = -1) {
-    const a = (k >= 0 ? this.seats?.[k]?.pad : lastPad)?.vibrationActuator; if (!a || strength < .05) return;
-    try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * .7) }); } catch (e) { /* not supported */ }
-  },
+  // the pad player k is holding, for rumble (rumble.js). One player: every pad drives, so it's the one last touched
+  padFor(k) { return k === 0 && this.players === 1 ? (this.pads.includes(activePad) ? activePad : this.seats?.[0]?.pad || null) : this.seats?.[k]?.pad || null; },
 };
