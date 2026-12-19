@@ -1248,6 +1248,7 @@ function results() {
       ${photo ? `<figure><img alt="" src="${photo}"><figcaption>${esc(me.char.truck)} at ${esc(g.level.name)}, moments after the final horn. (Staff photo; photographer's car is a total loss.)</figcaption></figure>` : ''}
       <div class="cols">${end.body.map(p => `<p>${esc(p)}</p>`).join('')}<p><i>${esc(g.level.place.toUpperCase())}: ${me.kills} wrecked, ${me.deaths} times towed. Story continues on A6.</i></p></div>`;
   }
+  $('results').classList.toggle('crowd', rows.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
   show_('results');
 }
@@ -1261,6 +1262,7 @@ const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.p
 async function tally(res) {
   const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
+  $('results').classList.toggle('unl', res.drivers.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
     const c = ROSTER.find(x => x.id === r.charId) || INSPECTOR, el = document.createElement('div'); el.className = 'pcard'; el.style.setProperty('--c', c.color);
     el.innerHTML = `<img class="face" alt="" src="${portraitURL(c.id)}"><div class="pin"><div class="pname"><b>${c.truck}</b><span class="plv">Lv <i>${r.lvA}</i></span><span class="ptitle">${PG.titleFor(r.lvA)}</span></div>

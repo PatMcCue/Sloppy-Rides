@@ -276,7 +276,12 @@ html.narrow .hints{display:none}
 @keyframes lvup{0%{background:#ffd75a}100%{background:#0000000d}}
 @keyframes stamp{0%{transform:scale(2.4) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
 .unlocks{position:absolute;left:calc(3*var(--vw));top:calc(8*var(--vh));display:flex;flex-direction:column;gap:12px;width:min(300px,calc(30*var(--vw)));pointer-events:none;z-index:3}
-#results.won .unlocks{left:auto;right:calc(4*var(--vw));top:calc(3*var(--vh))}
+#results.won .unlocks{left:calc(5*var(--vw));top:auto;bottom:calc(4*var(--vh))}
+/* unlocks on the way: the results card steps right and the new cards stack in the gap to its left, so they never cover it */
+#results.unl:not(.won) .board{left:calc(50% + 160px)}#results.unl:not(.won) .unlocks{left:calc(50% - 440px);top:50%;transform:translateY(-50%);width:300px}
+/* a short window or a full lot: the card squeezes instead of running off the bottom */
+#results .board{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
+#results.crowd .board{padding:14px 22px}#results.crowd .board h2{font-size:28px;margin-bottom:4px}#results.crowd .board td{padding:1px 6px}#results.crowd #rLine{font-size:13px;line-height:1.3}#results.crowd .board .btns{margin-top:10px}#results.crowd .board .btns button{min-height:40px}
 .ucard{display:flex;gap:12px;align-items:center;background:var(--cream);color:var(--ink);border-top:8px solid var(--c);padding:10px 12px;box-shadow:8px 10px 0 #000a;animation:slidein .5s cubic-bezier(.2,1.4,.4,1)}
 .ucard .mbox{flex:none;width:58px;height:52px;display:grid;place-items:center;background:#7a4a1e;border:3px solid #3a2410;overflow:hidden}
 .ucard .mbox i{font:400 32px Bungee,sans-serif;font-style:normal;color:var(--mustard)}.ucard .mbox img{width:100%;height:100%;object-fit:cover;filter:brightness(0)}
@@ -287,6 +292,7 @@ html.narrow .hints{display:none}
 @keyframes slidein{from{transform:translateX(-120%) rotate(-8deg)}}
 @keyframes burst{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
 html.short .pcard .plines{display:none}
+html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones: the chalkboard sat on the Battle Settings sign */
 </style></head><body>
 <div id="loading">Heating the fryer…</div>
 <div id="stage"></div>
