@@ -1335,6 +1335,7 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
@@ -1385,6 +1386,19 @@ function frame(ts) {
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
 }
+// F9: a corner readout of what the Switch 2 Pro sends back (and the rumble going out), for "the triggers stopped" reports
+function sw2Diag(dt) {
+  const S = sw2Diag; S.acc = (S.acc || 0) + dt; if (S.acc < .25) return;
+  const D = sw2.diag, el = S.el || (S.el = Object.assign(document.createElement('pre'), { id: 'sw2Diag' }));
+  if (!el.isConnected) { Object.assign(el.style, { position: 'fixed', right: '8px', bottom: '8px', zIndex: 99, margin: 0, padding: '6px 9px', font: '12px/1.35 ui-monospace, Menlo, monospace', color: '#eaffea', background: 'rgba(0,0,0,.7)', pointerEvents: 'none' }); document.body.append(el); }
+  const per = k => Math.round((D[k] - (S['p' + k] || 0)) / S.acc); const ids = Object.entries(D.ids).map(([k, v]) => `0x${(+k).toString(16)}:${v}`).join(' ');
+  const p = input.pads[0], q = input.ps[0];
+  el.textContent = `SW2 ${sw2.live ? 'live' : 'NOT live'} · in ${per('n')}/s (${ids}) len ${D.len}\nbytes b3 ${D.b3.toString(2).padStart(8, '0')} b4 ${D.b4.toString(2).padStart(8, '0')} (ZR=b3 0x20, ZL=b4 0x20)\n` +
+    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? 'USB link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
+  el.textContent += ` · re-woken ${D.rewakes}`;
+  S.pn = D.n; S.psent = D.sent; S.acc = 0;
+}
+addEventListener('keydown', e => { if (e.code === 'F9') { sw2Diag.on = !sw2Diag.on; e.preventDefault(); } });
 // match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
 const perfAcc = { n: 0, cpu: 0, calls: 0, gpu: 0, gn: 0 };
 setPerfSource(() => {

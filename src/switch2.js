@@ -122,9 +122,10 @@ export const sw2 = {
     };
     h.addEventListener('inputreport', e => {
       // with report ids the id comes separately; without, it's the first byte
-      const v = e.data; let o;
+      const v = e.data; let o; const D = this.diag; D.ids[e.reportId] = (D.ids[e.reportId] || 0) + 1; D.n++;
       if (e.reportId === REPORT_PRO) o = -1; else if (e.reportId === 0 && v.byteLength && v.getUint8(0) === REPORT_PRO) o = 0; else { this._other = e.reportId; return; }
       const b = i => i + o < v.byteLength ? v.getUint8(i + o) : 0;
+      D.b3 = b(3); D.b4 = b(4); D.len = v.byteLength;
       this._decode(pad, b); this._last = pad.timestamp = performance.now();
       if (!/Connected/.test(this.status)) this.status = 'Connected.';
     });
@@ -168,10 +169,11 @@ export const sw2 = {
     d[1] = hf & 0xff; d[2] = (ha >> 4 & 0xfc) | (hf >> 8 & 0x03); d[3] = (ha >> 12 | lf << 4) & 0xff; d[4] = (la & 0xc0) | (lf >> 4 & 0x3f); d[5] = la >> 8 & 0xff;
     d.copyWithin(0x10, 0, 6);
     const last = !ha && !la; if (last) { clearInterval(r.timer); r.timer = 0; }
-    r.busy = true;
+    r.busy = true; this.diag.sent++;
     h.sendReport(0x02, d).then(() => { r.fails = 0; this.rumbleOk = true; }, e => { r.fails++; this.rumbleErr = e.message || String(e); if (r.fails === 3) console.warn('Switch 2 rumble report refused:', this.rumbleErr); }).finally(() => { r.busy = false; });
   },
   rumbleOk: false, rumbleErr: '',
+  diag: { n: 0, ids: {}, b3: 0, b4: 0, len: 0, sent: 0, rewakes: 0 }, // for the test readout: input reports by id, last button bytes, rumble reports sent
 
   _drop(kind) {
     if (kind === 'usb') this._usb = null;
@@ -186,4 +188,13 @@ if (sw2.supported) {
   navigator.hid.addEventListener('connect', e => { if (match(e.device) && !sw2._hid) sw2._listen(e.device).catch(() => {}); });
   navigator.hid.addEventListener('disconnect', e => { if (match(e.device)) sw2._drop('hid'); });
   sw2.auto();
+  // a pad that was streaming and went quiet for over half a second (it happened once mid-match with rumble on, and
+  // gas and brake died): stop the rumble and send the wake-up sequence again, at most every 3 s
+  let lastWake = 0;
+  setInterval(() => {
+    const quiet = performance.now() - sw2._last;
+    if (!sw2._hid || !sw2._usb || sw2._busy || sw2._last < 0 || quiet < 600 || quiet > 60000 || performance.now() - lastWake < 3000) return;
+    lastWake = performance.now(); sw2.diag.rewakes++; sw2.rumble(0, 0); clearInterval(sw2._rum.timer); sw2._rum.timer = 0;
+    sw2._wake().catch(() => {});
+  }, 250);
 }
