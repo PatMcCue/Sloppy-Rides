@@ -146,7 +146,7 @@ touch.show = on => {
 };
 // Android: going full screen hides the address bar and pins landscape. Needs a tap, so it rides on the title buttons.
 addEventListener('click', e => {
-  if (!touch.on || document.fullscreenElement || !e.target.closest?.('#tSingle,#tMulti,#mQuick,#mTour')) return;
+  if (!touch.on || document.fullscreenElement || !e.target.closest?.('#tPlay,#tSingle,#tMulti,#mQuick,#mTour')) return;
   const el = document.documentElement; if (!el.requestFullscreen || !document.fullscreenEnabled) return;
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* iPhone Safari and framed pages can't */ });
 }, true);

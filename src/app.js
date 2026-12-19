@@ -566,7 +566,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id);
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { title: () => $('tSingle'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').children[0], drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -589,7 +589,7 @@ function nav(n) {
     if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
   }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
-  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tSingle').onclick();
+  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tPlay').onclick();
   // battle settings: left/right change the highlighted rule, confirm steps it on, Start goes
   if (screen === 'battle') {
     if (n.start) return $('bGo').onclick();
@@ -619,6 +619,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 
 // ---------- title ----------
 // title: one player or several, then quick match or tournament, then the battle settings, then Start
+$('tPlay').onclick = () => playNow();
 $('tSingle').onclick = () => { st.tour = null; st.players = 1; st.chosen = []; go('mode'); };
 $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.chosen = []; go('mode'); };
 $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
@@ -672,6 +673,24 @@ const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.ch
 // win any Tournament and the Health Inspector joins the roster
 if (champs.size) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
+// Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
+// borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
+function playNow() {
+  const pick = a => a[Math.floor(Math.random() * a.length)], opts = key => BATTLE_ROWS.find(r => r[0] === key)[2].map(o => o[0]);
+  if (!st.quick) st.quick = { ...BATTLE };
+  Object.assign(BATTLE, {
+    time: pick([3, 5]), // the long shifts are for people who chose them
+    weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 5), win: pick(opts('win')), tod: pick(opts('tod')),
+    weapons: pick(['all', 'all', 'all', 'power', 'power', 'ram']), // ramming only now and then: most people want guns
+    diff: st.quick.diff, // difficulty stays yours
+  });
+  st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
+  st.level = pick(LEVELS.map((L, i) => L.ready ? i : -1).filter(i => i >= 0)); st.driver = Math.floor(Math.random() * ROSTER.length);
+  const pool = WEAPONS.filter(w => allowedWeapon(w.id)).sort(() => Math.random() - .5);
+  st.picks = BATTLE.weapons === 'ram' ? [] : [pool[0].id, pool.find(w => w.where !== pool[0].where)?.id || pool[1].id];
+  startMatch();
+}
+function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.quick); st.quick = null; return true; }
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
@@ -905,14 +924,14 @@ function newGame() {
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
 function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
