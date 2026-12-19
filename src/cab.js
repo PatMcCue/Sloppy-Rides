@@ -203,7 +203,7 @@ function build(t, k, char) {
   for (const [x, l] of [[-.02, .09], [.025, .13]]) { const s = add(new THREE.Mesh(new Box(.003, l, .003), black), dice); s.position.set(x, -l / 2, 0); const d = add(new THREE.Mesh(new Box(.032, .032, .032), dieM), dice); d.position.set(x, -l - .016, 0); d.rotation.set(.4, .7, .2); }
   // the headliner: a roof over your head, so nothing on top of the truck shows through from inside
   const top = V(0, fh, 0).applyAxisAngle(V(1, 0, 0), G.tilt).add(G.c), roofL = back + .9;
-  add(new THREE.Mesh(new Box(G.w + .3, .05, roofL), trim)).position.set(G.c.x, top.y + .06, top.z - roofL / 2 + .05);
+  add(new THREE.Mesh(new Box(G.w + .3, .05, roofL), trim)).position.set(G.c.x, Math.max(top.y + .06, eye.y + .4), top.z - roofL / 2 + .05); // high enough that it doesn't sit in the view
   // window sills and door tops either side, so the cab has sides when you look out
   for (const s of [-1, 1]) { const sill = add(new THREE.Mesh(new Box(.08, .1, Math.max(.6, back + .4)), body)); sill.position.set(G.c.x + s * (fw + .1), gb.y - .02, gb.z - Math.max(.6, back + .4) / 2);
     const card = add(new THREE.Mesh(new Box(.03, .5, Math.max(.6, back + .4)), trim)); card.position.set(G.c.x + s * (fw + .08), gb.y - .32, gb.z - Math.max(.6, back + .4) / 2); }
@@ -211,17 +211,21 @@ function build(t, k, char) {
   // hide what's between the eye and the glass, from this player's camera only
   const topY = top.y, topZ = top.z, hidden = [], inv = G.inv, box = new THREE.Box3(), ray = new THREE.Ray(), hit = V(0, 0, 0);
   const targets = [[0, 0], [-.42, -.4], [.42, -.4], [-.42, .4], [.42, .4], [0, -.45]].map(([u, v]) => V(u * G.w, v * G.h, 0).applyAxisAngle(V(1, 0, 0), G.tilt).add(G.c));
+  const lamps = new Set();
   root.traverse(o => {
     if (!o.isMesh || o.layers.mask !== 1) return;
+    const m = o.material, glow = m?.isMeshBasicMaterial && m.color.r + m.color.g + m.color.b > 1.5;
     let hide = G.panes.some(p => { let q = o; while (q) { if (q === p.root) return true; q = q.parent; } return false; });
     if (!hide) {
       o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(inv.clone().multiply(o.matrixWorld)); box.expandByScalar(o.userData.outline ? .06 : .03);
       if (box.containsPoint(eye)) hide = true;
+      else if (glow && box.distanceToPoint(eye) < 1.1) hide = true; // a lamp's glow right by your head (roof spots): from behind it would only bloom over the view
       else if (box.min.y > Math.min(topY - .05, eye.y + .06) && box.max.z > eye.z - .6 && box.min.z < topZ + .8) hide = true; // on the roof over your head: lamps there bloomed through the headliner
       else for (const p of targets) { ray.origin.copy(eye); ray.direction.copy(p).sub(eye); const len = ray.direction.length(); ray.direction.normalize(); if (ray.intersectBox(box, hit) && hit.distanceTo(eye) < len - .06) { hide = true; break; } }
     }
-    if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); }
+    if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); if (glow && o.parent !== root) lamps.add(o.parent); }
   });
+  for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && o.layers.mask === 1) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); } }); // and the housing it sits in
   return { t, k, G, eye, grp, glass, wipers, wheel, needle, dice, drawGauge, warn: false, hidden, q: root.quaternion.clone(), swing: 0, swingV: 0, lastV: null, wipeT: -1 };
 }
 
