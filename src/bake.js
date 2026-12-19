@@ -76,3 +76,36 @@ export function bake(root, { keep = [], byIdentity = false, shadows = true } = {
 }
 // Groups left empty after baking are just bookkeeping for the renderer: drop them.
 function prune(o) { for (const c of [...o.children]) { prune(c); if (c.type === 'Group' && !c.children.length && !c.userData.keep) o.remove(c); } }
+
+// A multi-material mesh costs one draw per geometry group, even when several groups use the very same material
+// (a car cab with four body sides and two windows was six draws). collapseGroups() sorts each such geometry's faces
+// so that every material's faces sit together, one group per distinct material object. Nothing else changes: the
+// mesh, its material array and every reference to them stay as they were. Geometries shared by more than one mesh
+// with another multi-material mesh are left alone (it may map its groups to different materials).
+export function collapseGroups(root, scope = root) {
+  const users = new Map(), list = [];
+  scope.traverse(o => { if (o.isMesh && o.geometry && Array.isArray(o.material)) users.set(o.geometry, (users.get(o.geometry) || 0) + 1); }); // a single-material user (an ink hull) ignores groups
+  root.traverse(o => { if (o.isMesh && Array.isArray(o.material) && o.geometry?.groups.length > 1) list.push(o); });
+  let saved = 0;
+  for (const o of list) {
+    const g = o.geometry, mats = o.material, before = g.groups.length; if (users.get(g) !== 1 || g.morphAttributes?.position) continue;
+    const first = new Map(); let distinct = 0; // material object -> index of its first entry
+    for (const grp of g.groups) { const m = mats[grp.materialIndex]; if (m && !first.has(m)) { first.set(m, grp.materialIndex); distinct++; } }
+    if (distinct >= g.groups.length) continue; // every group already has its own material
+    const byMat = new Map();
+    for (const grp of g.groups) { const m = mats[grp.materialIndex]; if (!m) continue; const k = first.get(m); (byMat.get(k) || byMat.set(k, []).get(k)).push(grp); }
+    if (g.index) {
+      const src = g.index.array, out = new (src.constructor)(src.length); let w = 0; const groups = [];
+      for (const [mi, gs] of byMat) { const s0 = w; for (const grp of gs) { const a = grp.start, b = Math.min(src.length, grp.start + grp.count); out.set(src.subarray(a, b), w); w += b - a; } groups.push({ start: s0, count: w - s0, materialIndex: mi }); }
+      g.setIndex(new THREE.BufferAttribute(w === out.length ? out : out.slice(0, w), 1));
+      g.clearGroups(); for (const x of groups) g.addGroup(x.start, x.count, x.materialIndex);
+    } else {
+      // without an index only neighbouring groups can join
+      const gs = [...g.groups].sort((a, b) => a.start - b.start), merged = [];
+      for (const grp of gs) { const last = merged[merged.length - 1], mi = first.get(mats[grp.materialIndex]) ?? grp.materialIndex; if (last && last.materialIndex === mi && last.start + last.count === grp.start) last.count += grp.count; else merged.push({ start: grp.start, count: grp.count, materialIndex: mi }); }
+      if (merged.length === gs.length) continue; g.clearGroups(); for (const x of merged) g.addGroup(x.start, x.count, x.materialIndex);
+    }
+    saved += before - g.groups.length;
+  }
+  return saved;
+}

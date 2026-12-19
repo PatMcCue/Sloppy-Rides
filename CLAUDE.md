@@ -103,6 +103,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- Frame rate (`app.js` "Adaptive quality"): the graphics preset is the top rung of a ladder (`buildRungs`: pixel ratio, shadow
+  map size, bloom, MSAA cap); `adaptRes` steps down after 1.5 s under ~55 fps and back up after 4 calm s (a failed rung's
+  wait doubles), but not when the CPU (game + draw submit > `res.cpuGate` ms) is the limit. SwiftShader frames over 250 ms
+  don't count, so test it at a small viewport. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
+  `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
+  (700-2,200 a frame; each truck ~90 because its ~30 detachable parts are separate roots). match_end carries
+  gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
