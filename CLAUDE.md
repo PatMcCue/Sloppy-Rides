@@ -101,6 +101,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
   visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end.
   `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
+- Past the fence (`levels/backdrop.js` kit + `levels/horizons.js`, one function per level, called from `Game` right after
+  `level.build`; the pier builds its own in `pier.js` because its coastline also shapes the sea floor): land to the
+  horizon (`B.land`, hole = the level's floor; it continues the floor's texture tiling unless the floor is a painted map),
+  `B.ridge`/`B.hill` mountains and islands, instanced far kinds (`B.place('house', B.spots(...))`), `B.roads` (clipped
+  out of the level), `B.traffic`, `B.lights` (night/dusk only). Everything is flagged `userData.backdrop` (no shadows,
+  rays, wear, LOD, camera guard). Sky dome is now R = 1900 and the game cameras' far plane 2200; the dome's horizon
+  blends into the fog colour. Keep each level's backdrop under ~150k triangles (count them: `__fh.game.S.getObjectByName('backdrop')`).
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.

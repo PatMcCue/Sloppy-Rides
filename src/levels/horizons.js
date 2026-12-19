@@ -181,6 +181,7 @@ function rally(g, lv) {
   // pines over every hillside past the fence, thick enough to read as forest
   const out = (x, z) => Math.abs(x) > g.bounds.x + 14 || Math.abs(z) > g.bounds.z + 14;
   B.place('pine', B.spots(1100, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [.9, 1.7] }), { variants: 4, sink: .6 });
+  B.place('farpine', B.spots(1300, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8, scale: [1.1, 1.8] }), { variants: 2, sink: .6 }); // thicker on the bowl's walls
   B.place('farpine', B.spots(900, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => Math.abs(x) > 400 || Math.abs(z) > 380, scale: [1.2, 2] }), { variants: 2, sink: .6 });
   B.place('autumn', B.spots(140, { rect: [-700, -700, 700, 700], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 }), { variants: 2 });
   const farms = [[-330, 260, .4, 1], [380, -300, 2, 1], [-420, -260, 1, 1]]; B.place('farmhouse', farms, { variants: 1 }); B.place('barn', farms.map(([x, z, y]) => [x + 30, z + 10, y, 1]), { variants: 1 });
