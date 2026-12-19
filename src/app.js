@@ -110,18 +110,24 @@ cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // glint. Everything evaporates in a few seconds and the pass switches itself off when the lens is dry.
 // Trigger it with game.wetScreen(worldPos, strength 0..1).
 // In the cab view (cab.js) the water is cut to the windshield's outline on screen (q0..q3, counter-clockwise), so it
-// reads as rain and mud on the glass in front of you, and the wipers clear it.
-const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
+// reads as rain, mud and snow on the glass in front of you, and the wipers clear it.
+const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float useQ; uniform vec2 q[4]; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4]; varying vec2 vUv;
     float H(vec2 p){ return texture2D(wet, p).r; }
     float side(vec2 a, vec2 b){ vec2 d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), 1e-4); }
     void main(){
-      vec2 hm = texture2D(wet, vUv).rg; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.); // G/R: how much of it is mud
+      vec3 hm = texture2D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.), snow = clamp(hm.b / max(h, .02), 0., 1.); // G/R: how much of it is mud, B/R: snow
       vec4 base = texture2D(tDiffuse, vUv);
-      if (h < .03) { gl_FragColor = base; return; }
       float glassM = 1.;
       if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { gl_FragColor = base; return; } }
+      if (fog * glassM > .005) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out
+        vec2 cc = vUv - .5; float edge = smoothstep(.15, .75, length(cc * vec2(1.6, 1.)));
+        float f = clamp(fog * (.55 + .6 * edge), 0., .92) * glassM; vec2 o = vec2(.004, .007) * (1. + 2. * f);
+        vec3 bl = (texture2D(tDiffuse, vUv + o).rgb + texture2D(tDiffuse, vUv - o).rgb + texture2D(tDiffuse, vUv + vec2(o.y, -o.x)).rgb + texture2D(tDiffuse, vUv - vec2(o.y, -o.x)).rgb) * .25;
+        base.rgb = mix(base.rgb, mix(bl, vec3(.78, .84, .9), .55), f);
+      }
+      if (h < .03) { gl_FragColor = base; return; }
       vec2 e = texel * 1.5;
       vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
       vec2 E = texel * 6.; // the wide slope: still curved in the middle of a fat drop, where the map tops out
@@ -147,6 +153,14 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
         mc += spec * thick * .5;
         col = mix(col, mc, mud * mv * mix(.8, .97, thick));
       }
+      if (snow > .02) { // powder snow: white, opaque and crystalline where it's packed, a blue translucent slush where it's thin and melting
+        float thick = smoothstep(.1, .45, h), sv = smoothstep(.05, .11, h);
+        float grit = fract(sin(dot(floor(vUv / texel * .7), vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 sc = mix(vec3(.5, .62, .78), vec3(.9, .94, 1.), thick) * (.9 + .14 * grit);
+        sc *= clamp(1. + dot(g * 7. + G * 3., vec2(-.45, .8)), .7, 1.25);
+        sc += step(.985, grit) * thick * .7; // glints off the crystals
+        col = mix(col, sc, snow * sv * mix(.5, .94, thick));
+      }
       gl_FragColor = vec4(mix(base.rgb, col, glassM), base.a);
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
@@ -163,30 +177,30 @@ function paletteScene() { const S = game?.S; if (!S || !palOn) return;
   }
   if (S.fog && S.fog.far) { S.fog.near *= 1.5; S.fog.far *= 1.6; } }
 function wetGlass() {
-  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false };
+  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false, fog: 0 };
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
   W.view = document.createElement('canvas'); W.vx = W.view.getContext('2d');   // that plus the moving runners, this frame
   W.tex = new THREE.CanvasTexture(W.view); W.tex.colorSpace = THREE.NoColorSpace; W.tex.minFilter = W.tex.magFilter = THREE.LinearFilter; W.tex.generateMipmaps = false;
   W.size = aspect => { const w = Math.max(64, Math.round(W.H * aspect)); if (w === W.w) return; W.w = w; for (const c of [W.store, W.view]) { c.width = w; c.height = W.H; } W.reset(); };
-  W.reset = () => { W.runners.length = 0; W.live = false; W.dry = 0; for (const x of [W.sx, W.vx]) { x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W.w || 1, W.H); } };
+  W.reset = () => { W.runners.length = 0; W.live = false; W.dry = 0; W.fog = 0; for (const x of [W.sx, W.vx]) { x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W.w || 1, W.H); } };
   return W;
 }
 const lens = [wetGlass(), wetGlass(), wetGlass(), wetGlass()];
-function dab(x, cx, cy, r, a, mud = 0) { // one soft mound of water; overlapping mounds add up, and the shader cuts them at a level, so they merge
-  if (r < .4) return; const c = mud ? '255,255,0' : '255,0,0', g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.55, `rgba(${c},${a * .55})`); g.addColorStop(1, `rgba(${c},0)`);
+function dab(x, cx, cy, r, a, mud = 0) { // mud: 0 water, 1 mud, 2 snow // one soft mound of water; overlapping mounds add up, and the shader cuts them at a level, so they merge
+  if (r < .4) return; const c = mud === 2 ? '255,0,255' : mud ? '255,255,0' : '255,0,0', g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.55, `rgba(${c},${a * .55})`); g.addColorStop(1, `rgba(${c},0)`);
   x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill();
 }
-function splat(W, cx, cy, R, w, mud) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist. Mud: thicker, chunkier, fewer runs
-  const x = W.sx, M = mud ? 1 : 0; x.globalCompositeOperation = 'lighter';
-  for (let i = 0, n = 3 + Math.floor(Math.random() * 4) + M * 3; i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * (.55 + M * .3); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75, M); }
+function splat(W, cx, cy, R, w, mud, snow) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist. Mud: thicker, chunkier, fewer runs
+  const x = W.sx, M = mud || snow ? 1 : 0, C = snow ? 2 : M; x.globalCompositeOperation = 'lighter';
+  for (let i = 0, n = 3 + Math.floor(Math.random() * 4) + M * 3; i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * (.55 + M * .3); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75, C); }
   for (let i = 0, n = Math.round((6 + 16 * w * Math.random() + R * .6) * (mud ? .7 : 1)); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
     const a = Math.random() * 6.28, d = R * (1 + Math.random() * 2.2), r = Math.max(.8, R * (.06 + Math.random() * .18) * (1.4 - d / R / 3.2)) * (1 + M * .4), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
-    dab(x, px, py, r, .9, M); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, M); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, M);
+    dab(x, px, py, r, .9, C); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, C); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, C);
   }
-  for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, M); }
-  if (R > 7 && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
+  for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, C); }
+  if (!snow && R > 7 && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
   // a few more of the thicker spatter drops are heavy enough to crawl, too
-  for (let i = 0, n = Math.random() < w * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
+  for (let i = 0, n = snow ? 0 : Math.random() < w * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
   W.live = true; W.dry = 0;
 }
 function wetScreen(pos, strength = 1, kind = 'water') {
@@ -198,10 +212,11 @@ function wetScreen(pos, strength = 1, kind = 'water') {
     const w = Math.min(1, strength * Math.max(0, 1 - d / 8) * facing); if (w <= .02) return;
     const W = lens[k], now = game.time; if (W.at === now) return; W.at = now; // at most one burst a frame
     W.size(cam.aspect); if (W.runners.length > 26) W.runners.splice(0, W.runners.length - 26);
+    if (kind === 'snow') W.fog = Math.min(1, W.fog + w * .9); // the cold powder fogs the glass
     const Q = glassQ[k]; let x0 = 0, x1 = 1, y0 = .05, y1 = .85; // in the cab: aim at the windshield's box on screen
     if (Q) { x0 = Math.max(0, Math.min(...Q.map(p => p[0]))); x1 = Math.min(1, Math.max(...Q.map(p => p[0]))); y0 = Math.max(0, 1 - Math.max(...Q.map(p => p[1]))); y1 = Math.min(1, 1 - Math.min(...Q.map(p => p[1]))); }
     for (let i = Math.max(1, Math.round(w * 2.4 + Math.random() * w * 1.5)); i > 0; i--)
-      splat(W, W.w * (x0 + Math.random() * (x1 - x0)), W.H * (y0 + Math.random() * (y1 - y0)), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud');
+      splat(W, W.w * (x0 + Math.random() * (x1 - x0)), W.H * (y0 + Math.random() * (y1 - y0)), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud', kind === 'snow');
   });
 }
 const glassQ = [null, null, null, null]; // per player: the windshield on screen in the cab view, else null
@@ -240,7 +255,8 @@ function tickLens(dt) {
     const v = W.vx; v.globalCompositeOperation = 'source-over'; v.drawImage(W.store, 0, 0); v.globalCompositeOperation = 'lighter';
     for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85, q.mud); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy bottom, tapering tail
     W.tex.needsUpdate = true; P.uniforms.wet.value = W.tex; P.uniforms.texel.value.set(1 / W.w, 1 / H);
-    W.dry += dt; if (!R.length && W.dry > 5) W.reset(); // dry: switch off
+    W.fog = Math.max(0, W.fog - dt * (.22 + W.fog * .3)); P.uniforms.fog.value = W.fog; // demists in a few seconds
+    W.dry += dt; if (!R.length && W.dry > 5 && W.fog <= 0) W.reset(); // dry: switch off
     else if (R.length) W.dry = Math.min(W.dry, 1);
     P.enabled = W.live;
   });

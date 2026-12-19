@@ -35,10 +35,12 @@ export function buildSprinkles({ spots = true } = {}) {
   const KW = 2.2, KH = 2.0, KL = 3.6, KC = V(0, .55, -.7);
   const left = paint(1024, 560, (g, w, h) => {
     paintJob(g, w, h, 3);
-    letter(g, 'Mister', w * .36, h * .2, 64, BERRY, CREAM, { font: '"Brush Script MT", "Segoe Script", cursive', weight: 700, rot: -.06 });
-    letter(g, 'SPRINKLES', w * .5, h * .38, 120, CREAM, BERRY, { shadow: 'rgba(90,48,32,.5)' });
-    logo(g, w * .84, h * .25, .62);
-    g.font = '700 28px Rubik, Arial'; g.fillStyle = COCOA; g.textAlign = 'center'; g.fillText('SOFT SERVE · SLUSH · NOVELTIES · REGRET', w * .5, h * .55);
+    // the name sits in the clear middle of the box: the badge rides at the back end, well off the last S (Pat: it was covered)
+    letter(g, 'Mister', w * .27, h * .2, 64, BERRY, CREAM, { font: '"Brush Script MT", "Segoe Script", cursive', weight: 700, rot: -.06 });
+    g.font = '900 120px Bungee, Impact, "Arial Black", sans-serif'; const nw = g.measureText('SPRINKLES').width, ns = Math.min(108, 108 * w * .64 / nw);
+    letter(g, 'SPRINKLES', w * .43, h * .38, ns, CREAM, BERRY, { shadow: 'rgba(90,48,32,.5)' });
+    logo(g, w * .885, h * .3, .5);
+    g.font = '700 28px Rubik, Arial'; g.fillStyle = COCOA; g.textAlign = 'center'; g.fillText('SOFT SERVE · SLUSH · NOVELTIES · REGRET', w * .43, h * .55);
     arch(g, ux(WR, KC.z, KL / 2, 1) * w, h, 130, BERRY);
   });
   const right = paint(1024, 560, (g, w, h) => {
@@ -50,7 +52,8 @@ export function buildSprinkles({ spots = true } = {}) {
     for (let i = 0; i < 5; i++) { g.fillStyle = ['#ff5a7a', '#ffe14a', '#5ac8ff', '#7ae05a', '#c07aff'][i]; g.fillRect(cx - ww / 2 + 20 + i * 58, bot - 60, 40, 50); g.fillStyle = '#fff'; g.fillRect(cx - ww / 2 + 22 + i * 58, bot - 56, 36, 10); }
     menuBoard(g, 30, top - 10, cx - ww / 2 - 70, bot - top + 40, { bg: CREAM, frame: BERRY, title: 'TODAY', titleSize: 30, titleColor: BERRY, titleStroke: null, ink: COCOA, dots: '#d8a8b8', itemSize: 20,
       items: [['Rocket Pop', '$2.50'], ['Choco Cone', '$3'], ['Brain Freeze', '$4'], ['Banana Split', '$6'], ['Sprinkle Surprise', '???']] });
-    letter(g, 'NO REFUNDS', cx, bot + 50, 34, CREAM, BERRY);
+    letter(g, 'Mister SPRINKLES', cx + 30, bot + 50, 36, CREAM, BERRY, { shadow: 'rgba(90,48,32,.5)' }); // the serving side carries the name too
+    letter(g, 'NO REFUNDS', cx + ww / 2 - 70, top + 26, 20, BERRY, CREAM, { rot: .08 }); // sticker on the glass
     logo(g, w * .86, h * .3, .55);
     arch(g, ux(WR, KC.z, KL / 2, -1) * w, h, 130, BERRY);
   });

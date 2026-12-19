@@ -91,15 +91,63 @@ export function doors(v, { x, y, z, len, h, tex }) {
   for (const s of [1, -1]) {
     const door = panelBox(.05, h, len, [1, 6, 6], toon('#fff', { map: tex(s), vc: true }));
     door.position.set(s * x, y, z); if (s < 0) door.rotation.y = Math.PI;
+    door.add(doorInside(len, h, tex.glassH ?? .42, s));
     v.part(s > 0 ? 'doorL' : 'doorR', s > 0 ? 'Left door' : 'Right door', door, { hp: 45, mass: 22, pivot: V(s * x, y, z + len / 2), swing: { axis: 'y', angle: -s * 1.1 } });
   }
 }
+// The inside of a cab door, seen when a hit leaves it swinging (Pat 2026-12-14: "especially if we get to see the inside
+// of the door with some good detail"). A painted door card (window frame, stitched vinyl, map pocket, speaker grille,
+// a sticker or two) plus a real armrest, pull handle, chrome release lever and window crank. Built per door, on the
+// door's inner face (local -x on both sides, since the right-hand door is turned round).
+const CARD_COLS = [['#9a8068', '#76604c'], ['#7a808c', '#5a606a'], ['#a8443c', '#80322c'], ['#5a8a72', '#426a56'], ['#c4ac84', '#9a8462']]; // tan, grey, oxblood, green, cream vinyl
+const STICKERS = ['NO SMOKING\n(EXCEPT THE GRILL)', 'HONK IF\nHUNGRY', 'CASH ONLY', 'THIS DOOR\nSTICKS', 'SPEED LIMIT\nIS A SUGGESTION'];
+function doorInside(len, h, glassH, s) {
+  const [vinyl, dark] = CARD_COLS[Math.floor(Math.random() * CARD_COLS.length)], rear = s > 0 ? 0 : 1; // canvas side the latch is on
+  const map = paint(256, 272, (g, w, H) => {
+    const gy = H * glassH;
+    g.fillStyle = '#0d1b24'; g.fillRect(0, 0, w, gy); // the window, from inside
+    g.fillStyle = 'rgba(160,200,230,.18)'; g.beginPath(); g.moveTo(w * .15, 0); g.lineTo(w * .35, 0); g.lineTo(w * .1, gy); g.lineTo(0, gy); g.fill(); // a streak of reflection
+    g.fillStyle = '#1a1a1a'; g.fillRect(0, gy - 6, w, 12); g.fillStyle = '#888'; g.fillRect(0, gy - 2, w, 3); // the window seal and its chrome strip
+    g.fillStyle = vinyl; g.fillRect(0, gy + 6, w, H - gy - 6);
+    for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.06)'; g.fillRect(Math.random() * w, gy + 6 + Math.random() * (H - gy), 2, 2); } // vinyl grain
+    const px = w * .07, py = gy + 18, pw = w * .86, ph = (H - gy) * .5; // the stitched centre panel
+    g.fillStyle = dark; g.fillRect(px, py, pw, ph);
+    for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px, py + (k + .5) * ph / 6, pw, 2); } // pleats
+    g.setLineDash([4, 4]); g.strokeStyle = 'rgba(230,220,200,.45)'; g.lineWidth = 1.5; g.strokeRect(px + 4, py + 4, pw - 8, ph - 8); g.setLineDash([]);
+    const sx = rear ? w * .27 : w * .73, sy = H * .84; // speaker grille, front-low
+    g.fillStyle = '#151515'; g.beginPath(); g.arc(sx, sy, 24, 0, 7); g.fill(); g.fillStyle = '#3a3a3a';
+    for (let a = 0; a < 6; a += .7) for (let r = 5; r < 22; r += 6) { g.beginPath(); g.arc(sx + Math.cos(a + r) * r, sy + Math.sin(a + r) * r, 1.6, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(rear ? w * .45 : w * .05, H * .78, w * .5, H * .17); g.fillStyle = dark; g.fillRect(rear ? w * .45 : w * .05, H * .78, w * .5, 5); // map pocket, a parking ticket in it
+    g.fillStyle = '#f2e7a0'; g.save(); g.translate(rear ? w * .62 : w * .22, H * .79); g.rotate(-.15); g.fillRect(0, -10, 34, 14); g.restore();
+    const st = STICKERS[Math.floor(Math.random() * STICKERS.length)].split('\n'); // a sticker on the lower card
+    g.save(); g.translate(rear ? w * .7 : w * .3, gy + 30 + ph); g.rotate(rear ? .06 : -.06); g.fillStyle = '#f4efe2'; g.fillRect(-44, -8, 88, 12 + st.length * 12);
+    g.fillStyle = '#c41a1a'; g.font = '700 10px Rubik, Arial'; g.textAlign = 'center'; st.forEach((l, i) => g.fillText(l, 0, 6 + i * 12)); g.restore();
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, H - 4);
+  });
+  const grp = new THREE.Group();
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(len * .98, h * .98), toon('#fff', { map }));
+  card.rotation.y = -Math.PI / 2; card.position.x = -.027; grp.add(card);
+  const Y = f => h / 2 - f * h, Z = f => (f - .5) * len * (rear ? -1 : 1); // canvas fractions to door-local y/z (rear edge = canvas 0 for the left door)
+  const trim = toon(dark), metal = chrome(), armY = Y(glassH + (1 - glassH) * .5);
+  const arm = new THREE.Mesh(new Box(.07, .06, len * .55), trim); arm.position.set(-.06, armY, Z(.55)); grp.add(arm); // armrest
+  const pull = new THREE.Mesh(new Box(.03, .035, len * .2), toon('#1a1a1a')); pull.position.set(-.1, armY + .05, Z(.58)); grp.add(pull); // pull strap/grip
+  const lever = new THREE.Mesh(new Box(.02, .025, .09), metal); lever.position.set(-.04, Y(glassH + .08), Z(.1)); grp.add(lever); // chrome release lever at the latch end
+  const crank = new THREE.Group(); crank.position.set(-.04, armY - .09, Z(.62));
+  crank.add(new THREE.Mesh(new Cyl(.02, .02, .03, 10).rotateZ(Math.PI / 2), metal));
+  const crArm = new THREE.Mesh(new Box(.015, .1, .02), metal); crArm.position.set(-.02, -.04, 0); crank.add(crArm);
+  const knob = new THREE.Mesh(new Cyl(.016, .016, .04, 8).rotateZ(Math.PI / 2), toon('#222')); knob.position.set(-.04, -.085, 0); crank.add(knob);
+  crank.rotation.x = Math.random() * 6; grp.add(crank); // window crank, left wherever it was last wound
+  const lock = new THREE.Mesh(new Cyl(.01, .008, .05, 8), metal); lock.position.set(-.035, Y(glassH) + .03, Z(.12)); grp.add(lock); // door-lock button on the sill
+  grp.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.noOutline = true; } });
+  return grp;
+}
 export function doorTex(liveryFn, o = {}) {
-  return s => paint(256, 272, (g, w, h) => {
+  const f = s => paint(256, 272, (g, w, h) => {
     liveryFn(g, w, h, 29 + s); g.fillStyle = '#0d1b24'; g.fillRect(w * .08, h * .06, w * .84, h * (o.glassH || .42));
     if (o.decal) o.decal(g, w, h, s);
     g.strokeStyle = o.seam || 'rgba(0,0,0,.45)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#ccc'; g.fillRect(s > 0 ? w * .7 : w * .1, h * .55, w * .2, h * .04);
   });
+  f.glassH = o.glassH || .42; return f;
 }
 export function bumpers(v, zF, zR, y, w, mat = chrome(), depth = .24) {
   for (const [nm, lb, z] of [['bumperF', 'Front bumper', zF], ['bumperR', 'Rear bumper', zR]]) {
