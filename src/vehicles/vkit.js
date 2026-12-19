@@ -87,9 +87,32 @@ export function rearWindow(v, w, h, pos) {
   return v.part('rearGlass', 'Rear window', m, { hp: 16, mass: 5, glass: true });
 }
 // Cab doors that swing open on the front hinge, then tear off. tex(side) paints each door.
+// The door is cut from the cab side it sits in (Pat 2026-12-14: "make things realistic"): its paint is the same
+// stretch of livery as the cab around it, so stripes, lettering and art carry straight across the seam and go with
+// the door when it opens, like real decals. Then the truck's own door decal, glass and handle go on top.
+function cabUnder(v, x, y, z) {
+  let best = null, bd = 1e9;
+  for (const p of v.panels) {
+    const ms = p.material; if (!Array.isArray(ms) || p.rotation.x || p.rotation.y || p.rotation.z) continue;
+    p.geometry.computeBoundingBox(); const b = p.geometry.boundingBox, c = p.position;
+    const hw = (b.max.x - b.min.x) / 2, hh = (b.max.y - b.min.y) / 2, hd = (b.max.z - b.min.z) / 2;
+    if (Math.abs(z - c.z) > hd || Math.abs(y - c.y) > hh || Math.abs(Math.abs(x) - hw - c.x * Math.sign(x)) > .2) continue;
+    const d = Math.abs(z - c.z) / hd + Math.abs(y - c.y) / hh; if (d < bd) { bd = d; best = { p, c, hw, hh, hd }; }
+  }
+  return best;
+}
 export function doors(v, { x, y, z, len, h, tex }) {
+  const cab = cabUnder(v, x, y, z);
   for (const s of [1, -1]) {
-    const door = panelBox(.05, h, len, [1, 6, 6], toon('#fff', { map: tex(s), vc: true }));
+    let base = null;
+    const img = cab?.p.material[s > 0 ? 0 : 1]?.map?.image;
+    if (img?.width) { // the door's rectangle on the cab side's canvas (box UVs: +x face runs along -z, -x face along +z; v from the bottom)
+      const { c, hh, hd } = cab, u = zz => s > 0 ? (hd - (zz - c.z)) / (2 * hd) : (zz - c.z + hd) / (2 * hd);
+      const ua = u(z + len / 2 * (s > 0 ? 1 : -1)), ub = u(z - len / 2 * (s > 0 ? 1 : -1));
+      const vt = 1 - (y + h / 2 - (c.y - hh)) / (2 * hh), vb = 1 - (y - h / 2 - (c.y - hh)) / (2 * hh);
+      base = { img, sx: ua * img.width, sy: vt * img.height, sw: (ub - ua) * img.width, sh: (vb - vt) * img.height };
+    }
+    const door = panelBox(.05, h, len, [1, 6, 6], toon('#fff', { map: tex(s, base), vc: true }));
     door.position.set(s * x, y, z); if (s < 0) door.rotation.y = Math.PI;
     door.add(doorInside(len, h, tex.glassH ?? .42, s));
     v.part(s > 0 ? 'doorL' : 'doorR', s > 0 ? 'Left door' : 'Right door', door, { hp: 45, mass: 22, pivot: V(s * x, y, z + len / 2), swing: { axis: 'y', angle: -s * 1.1 } });
@@ -142,8 +165,9 @@ function doorInside(len, h, glassH, s) {
   return grp;
 }
 export function doorTex(liveryFn, o = {}) {
-  const f = s => paint(256, 272, (g, w, h) => {
-    liveryFn(g, w, h, 29 + s); g.fillStyle = '#0d1b24'; g.fillRect(w * .08, h * .06, w * .84, h * (o.glassH || .42));
+  const f = (s, base) => paint(256, 272, (g, w, h) => {
+    if (base) { liveryFn(g, w, h, 29 + s); g.drawImage(base.img, base.sx, base.sy, base.sw, base.sh, 0, 0, w, h); } // the cab's own paint under the door
+    else liveryFn(g, w, h, 29 + s); g.fillStyle = '#0d1b24'; g.fillRect(w * .08, h * .06, w * .84, h * (o.glassH || .42));
     if (o.decal) o.decal(g, w, h, s);
     g.strokeStyle = o.seam || 'rgba(0,0,0,.45)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#ccc'; g.fillRect(s > 0 ? w * .7 : w * .1, h * .55, w * .2, h * .04);
   });

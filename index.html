@@ -37,6 +37,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #title .menu,#mode .menu{display:flex;flex-direction:column;gap:10px;margin-top:22px}
 #title .menu .chip,#mode .menu .chip{font:400 clamp(16px,calc(1.7*var(--vw)),21px) Bungee,sans-serif;padding:12px 20px;min-height:58px;text-align:left;border-radius:10px;background:#140d18d9;border:3px solid #f6ecd655;box-shadow:4px 4px 0 #000a}
 #title .menu .chip small,#mode .menu .chip small{display:block;font:600 12px Rubik,sans-serif;opacity:.75;margin-top:2px;letter-spacing:.02em}
+#title .menu #tPlay{background:#5a1416e6;border-color:var(--mustard)}
 #title .menu #tControls,#mode .menu #mBack{font-size:14px;min-height:44px;padding:8px 20px}
 #title .menu .chip.focus,#mode .menu .chip.focus{border-color:var(--mustard);background:var(--ketchup);transform:translateX(8px);outline:none;box-shadow:4px 4px 0 #000a,0 0 0 3px var(--mustard)}
 #mode .menu{position:absolute;left:calc(3*var(--vw));bottom:calc(9*var(--vh));width:min(380px,calc(40*var(--vw)));margin:0}
@@ -253,7 +254,7 @@ html.narrow .hints{display:none}
 <section class="screen" id="title">
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
+  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
   <div class="pad" id="padTitle"></div>
 </section>
 
