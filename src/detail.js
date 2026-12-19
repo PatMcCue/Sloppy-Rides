@@ -23,32 +23,104 @@ export function grain() {
   for (let i = 0; i < 9000; i++) { const v = Math.random() < .5 ? 30 : 230; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * .22})`; g.fillRect(Math.random() * S, Math.random() * S, 1, 1); }
   grainTex = new THREE.CanvasTexture(c); grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.anisotropy = 8; return grainTex;
 }
+// ---------------- ground detail ----------------
+// A second tiling map that gives each kind of ground its own close-up texture, picked per pixel from the colour the
+// level painted there: hairline cracks and stone aggregate on blacktop and concrete, a fine mat of blades on grass,
+// pebbles and damp patches on dirt, glints in snow. One RGBA texture, made once at boot (see bootSteps):
+//   R: crack network (distance to the nearest Voronoi cell edge)   G: aggregate / pebbles (height)
+//   B: grass blades (bright = lit blade tips)                       A: sparkle seeds + soft mottling
+let detailTex = null;
+export function groundDetail() {
+  if (detailTex) return detailTex;
+  const S = 512, N = S * S, R = new Float32Array(N), G = new Float32Array(N).fill(.5), Bc = new Float32Array(N).fill(.5), A = new Float32Array(N);
+  const wrap = i => (i % S + S) % S;
+  // R: cracks. Jittered points on a wrapping 9x9 grid; per pixel, the gap between the nearest two (F2 - F1) is small along cell edges.
+  const C = 9, cs = S / C, pts = []; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) pts.push([(i + .15 + Math.random() * .7) * cs, (j + .15 + Math.random() * .7) * cs]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const ci = Math.floor(x / cs), cj = Math.floor(y / cs); let f1 = 1e9, f2 = 1e9;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = ci + di, jj = cj + dj, p = pts[((jj % C + C) % C) * C + ((ii % C + C) % C)], px = p[0] + Math.floor(ii / C) * S, py = p[1] + Math.floor(jj / C) * S;
+      const d = Math.hypot(px - x, py - y); if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+    }
+    R[y * S + x] = Math.min(1, (f2 - f1) / 14);
+  }
+  // only some edges are real cracks: fade the network out in big patches so it reads as old patched blacktop, not a grid
+  const patch = (x, y) => .5 + .5 * Math.sin(x / S * 6.283 * 2 + Math.sin(y / S * 6.283) * 1.3) * Math.sin(y / S * 6.283 * 3 + 1.1);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = y * S + x; if (patch(x, y) < .45) R[k] = 1; }
+  // G: aggregate. Hundreds of small stones (soft domes) plus fine grit
+  for (let n = 0; n < 2600; n++) {
+    const cx = Math.random() * S, cy = Math.random() * S, r = 1 + Math.random() * Math.random() * 4.5, h = (Math.random() < .7 ? 1 : -1) * (.25 + Math.random() * .3);
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot(x - cx, y - cy) / r; if (d < 1) { const k = wrap(y) * S + wrap(x); G[k] += h * (1 - d * d) ; } }
+  }
+  for (let k = 0; k < N; k++) G[k] += (Math.random() - .5) * .12;
+  // B: grass. Short strokes in every direction, lit tips over dark roots
+  for (let n = 0; n < 26000; n++) {
+    const x0 = Math.random() * S, y0 = Math.random() * S, a = Math.random() * 6.283, len = 2 + Math.random() * 5, v = Math.random() < .55 ? .3 + Math.random() * .25 : -(.15 + Math.random() * .2);
+    for (let t = 0; t < len; t++) { const k = wrap(Math.round(y0 + Math.sin(a) * t)) * S + wrap(Math.round(x0 + Math.cos(a) * t)); Bc[k] += v * (t / len) * .5; }
+  }
+  // A: sparkle seeds (a few pixels at 1) over soft mottling (0..0.8)
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) A[y * S + x] = .4 + .2 * Math.sin(x / S * 6.283 * 3 + Math.sin(y / S * 6.283 * 2) * 2) * Math.sin(y / S * 6.283 * 4 + Math.sin(x / S * 6.283 * 3));
+  for (let n = 0; n < 900; n++) A[Math.floor(Math.random() * N)] = 1;
+  const d = new Uint8Array(N * 4), c8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let k = 0; k < N; k++) { d[k * 4] = c8(R[k]); d[k * 4 + 1] = c8(G[k]); d[k * 4 + 2] = c8(Bc[k]); d[k * 4 + 3] = c8(A[k]); }
+  const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return (detailTex = t);
+}
+export const detailOn = { value: 1 }; // 0 on Low graphics
+
 function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
   const t = grain();
   mat.onBeforeCompile = sh => {
-    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky;
+    sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.detailMap = { value: groundDetail() }; sh.uniforms.detailOn = detailOn;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+        float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
-        diffuseColor.rgb *= 1.0 + grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);`)
+        diffuseColor.rgb *= 1.0 + gUp * grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);
+        float gDist = length(vViewPosition);
+        if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0) { // far ground is a few pixels a metre: nothing to add there
+          // what kind of ground this pixel is, from the colour the level painted (linear rgb)
+          vec3 gc = diffuseColor.rgb; float gMx = max(max(gc.r, gc.g), gc.b), gMn = min(min(gc.r, gc.g), gc.b), gSat = (gMx - gMn) / (gMx + 1e-4);
+          float wSnow = smoothstep(0.38, 0.6, gMx) * (1.0 - smoothstep(0.1, 0.22, gSat));
+          float wGrass = smoothstep(0.18, 0.4, gSat) * smoothstep(0.0, 0.04, gc.g - max(gc.r, gc.b) * 0.92) * (1.0 - wSnow);
+          float wHard = (1.0 - smoothstep(0.12, 0.26, gSat)) * (1.0 - wSnow);
+          float wDirt = clamp(1.0 - wGrass - wSnow - wHard, 0.0, 1.0);
+          float fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
+          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
+          float crack = wHard > 0.02 ? (1.0 - smoothstep(0.0, 0.09, texture2D(detailMap, vGrainW * 0.085).r)) * fMid : 0.0, // only blacktop pays for the crack lookup
+                agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
+          float gM = 1.0;
+          gM *= 1.0 + wHard * (agg * 0.4 - crack * 0.5);                                    // stone aggregate, hairline cracks
+          gM *= 1.0 + wGrass * ((dC.b - 0.5) * 0.9 * fNear + (dB.b - 0.5) * 0.55 * fMid);       // a mat of blades
+          gM *= 1.0 + wDirt * (agg * 0.6 + (gB - 0.5) * 0.5 * fMid);                        // pebbles, damp patches
+          gM *= 1.0 + wSnow * ((dB.a - 0.4) * 0.12 * fMid);                                     // wind-packed drifts
+          diffuseColor.rgb *= mix(1.0, gM, gUp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.8), wGrass * clamp(dC.b - 0.55, 0.0, 1.0) * 1.6 * fNear); // sunlit tips go yellow-green
+          gSpark = wSnow * step(0.985, dC.a) * fNear;                                           // snow glints, added after lighting
+        }`)
       .replace('#include <opaque_fragment>', `
       if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * smoothstep(0.52, 0.64, gB)); }
+      outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grain' + strength; mat.needsUpdate = true;
+  mat.customProgramCacheKey = () => 'grain2' + strength; mat.needsUpdate = true;
 }
 export function groundGrain(g, strength = .55) {
+  g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
   const box = new THREE.Box3(), size = new THREE.Vector3(); g.S.updateMatrixWorld(true);
   g.S.traverse(m => {
     if (!m.isMesh || !m.receiveShadow || m.isInstancedMesh || !m.material || Array.isArray(m.material) || m.material.transparent) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size);
-    if (size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25) patchGrain(m.material, strength);
+    // the floor, fields and lots: anything big and flat, plus the terrain (whose hills past the fence made it too tall
+    // for the flat test, so the rally and camp ground never got grain at all)
+    const big = size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25, lot = size.x > 10 && size.z > 10 && size.y < .6;
+    if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; patchGrain(m.material, strength); }
   });
 }
 
@@ -115,8 +187,9 @@ export function scatter(g, quality = 1) {
   const near = g.pickupSpots.length ? g.pickupSpots : null;
   // where we'll check against props so bits don't poke through them
   const props = g.breakables.map(b => { const c = b.center(); return [c.x, c.z, Math.min(b.radius, 3) * .7]; });
+  const tufts = new Map(); g.trample = (x, z, r) => trample(tufts, x, z, r);
   for (let [kind, clusters, spread] of plan) {
-    const K = KIND[kind], geo = K.geo(), grassy = /grass|weeds/.test(kind) ? 1.6 : 1; clusters = Math.round(clusters * grassy); // fuller lawns and verges
+    const K = KIND[kind], geo = K.geo(), grassy = kind === 'grass' && quality > .5 ? .9 : /grass|weeds/.test(kind) ? 1.6 : 1; clusters = Math.round(clusters * grassy); // fuller lawns and verges (lawn grass is thinner where grass.js lays its carpet of blades near each player)
     const n = Math.round(clusters * quality * (spread > 1 ? spread * .8 : 1));
     const mat = toon('#fff', { vc: true, side: K.side ? THREE.DoubleSide : THREE.FrontSide });
     const im = new THREE.InstancedMesh(geo, mat, n); im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false;
@@ -137,11 +210,36 @@ export function scatter(g, quality = 1) {
         const s = rnd(K.s[0], K.s[1]);
         Q.setFromEuler(E.set(K.side ? rnd(-.1, .1) : 0, rnd(0, 6.28), K.side ? rnd(-.1, .1) : 0));
         M.compose(P.set(x, y - (K.sink || 0) * s, z), Q, Sv.set(s, s * (K.flat || 1), s)); im.setMatrixAt(k, M);
+        if (TRAMPLE[kind]) { const key = Math.floor(x / TC) * 4096 + Math.floor(z / TC), cell = tufts.get(key); const e = [im, k, x, z, TRAMPLE[kind]]; if (cell) cell.push(e); else tufts.set(key, [e]); }
         im.setColorAt(k, pick(K.cols).clone().multiplyScalar(rnd(.85, 1.1))); k++;
       }
     }
     im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     if (k) { g.S.add(im); (g.noBake || (g.noBake = [])).push(im); }
+  }
+}
+
+// ---------------- trampling ----------------
+// A tyre rolling over grass, weeds or flowers flattens them into the rut (squashed, laid over, darkened as if muddied);
+// snow lumps get packed down. Each tuft goes down once and stays down. The scatter is bucketed into TC-metre cells
+// so a wheel only looks at the few tufts around it.
+const TC = 1.5, TRAMPLE = { grass: 'blade', weeds: 'blade', drygrass: 'blade', flowers: 'blade', snow: 'lump', sage: 'bush' };
+const _tm = new THREE.Matrix4(), _tp = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Color(), _te = new THREE.Euler(), _tq2 = new THREE.Quaternion();
+const MUD = new THREE.Color('#4a3a24');
+function trample(tufts, x, z, r) {
+  const cx = Math.floor(x / TC), cz = Math.floor(z / TC);
+  for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+    const cell = tufts.get(i * 4096 + j); if (!cell) continue;
+    for (let n = cell.length - 1; n >= 0; n--) {
+      const [im, k, tx, tz, how] = cell[n]; if ((tx - x) ** 2 + (tz - z) ** 2 > r * r) continue;
+      cell[n] = cell[cell.length - 1]; cell.pop(); // down for good
+      im.getMatrixAt(k, _tm); _tm.decompose(_tp, _tq, _ts);
+      if (how === 'lump') _ts.set(_ts.x * 1.25, _ts.y * .28, _ts.z * 1.25);
+      else { _ts.set(_ts.x * 1.15, _ts.y * (how === 'bush' ? .45 : .22), _ts.z * 1.15); _tq.multiply(_tq2.setFromEuler(_te.set(rnd(-.5, .5), 0, rnd(-.5, .5)))); }
+      im.setMatrixAt(k, _tm.compose(_tp, _tq, _ts));
+      if (im.instanceColor) { im.getColorAt(k, _tc); if (how === 'lump') _tc.multiplyScalar(.86); else _tc.lerp(MUD, .45).multiplyScalar(.8); im.setColorAt(k, _tc); im.instanceColor.addUpdateRange(k * 3, 3); im.instanceColor.needsUpdate = true; }
+      im.instanceMatrix.addUpdateRange(k * 16, 16); im.instanceMatrix.needsUpdate = true;
+    }
   }
 }
 

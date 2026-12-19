@@ -50,7 +50,17 @@ const box = (w, h, d, c, x = 0, y = 0, z = 0, ry = 0) => P(new THREE.BoxGeometry
 const cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, n = 8) => P(new THREE.CylinderGeometry(r0, r1, h, n), c, x, y + h / 2, z);
 const trunk = (r0, r1, h, c, x = 0, y = 0, z = 0) => P(new THREE.CylinderGeometry(r0, r1, h, 4, 1, true), c, x, y + h / 2, z); // open-ended: 8 triangles
 const cone = (r, h, c, x = 0, y = 0, z = 0, n = 7) => P(new THREE.ConeGeometry(r, h, n), c, x, y + h / 2, z);
-const blob = (r, c, x, y, z, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, sy, 1); return P(g, c, x, y, z); };
+// a far tree's crown: still 20 triangles, but smooth-shaded (round, not faceted), a lumpy outline, a flattened belly,
+// and painted light on top, dark underneath, the way an illustrator would block it in
+const blob = (r, c, x, y, z, sy = 1) => {
+  const g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position, nrm = g.attributes.normal, base = col(c), a = new Float32Array(p.count * 3), cc = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    let px = p.getX(i), py = p.getY(i), pz = p.getZ(i); const l = Math.hypot(px, py, pz) || 1; nrm.setXYZ(i, px / l, py / l, pz / l);
+    const k = 1 + .12 * Math.sin(px * 1.7 + pz * 1.3); px *= k; pz *= k; py = Math.max(py * sy, -r * .45 * sy); p.setXYZ(i, px, py, pz);
+    cc.copy(base).multiplyScalar(.68 + .5 * (py / (r * sy) * .5 + .5)); a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b;
+  }
+  g.translate(x, y, z); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); return g;
+};
 // a gable roof: a triangular prism along x, w wide (x), d deep (z), rising h
 function gable(w, d, h, c, y = 0, x = 0, z = 0) {
   const s = new THREE.Shape(); s.moveTo(-d / 2, 0); s.lineTo(d / 2, 0); s.lineTo(0, h); s.lineTo(-d / 2, 0);

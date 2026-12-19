@@ -465,6 +465,7 @@ export class Truck {
     const r = this.m.root, b = this.body; syncBody(r, b);
     // read ground contact before updateWheelTransform, which clears cannon's flag
     this.contacts = this.vehicle.wheelInfos.reduce((n, w, i) => n + (w.isInContact && !this.wheelLost[i] ? 1 : 0), 0);
+    const gr = this.grounded || (this.grounded = [false, false, false, false]); this.vehicle.wheelInfos.forEach((w, i) => { gr[i] = w.isInContact && !this.wheelLost[i]; }); // kept for tyre marks and puddle spray, which run after the flag is gone
     const inv = _sq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).invert();
     this.m.wheels.forEach((w, i) => {
       if (this.wheelLost[i]) return;
@@ -619,7 +620,7 @@ export class Truck {
       if (k > 0) {
         const tint = this.fx.tyre, rate = dt * 14 * k * ((this.fx.budget || 5200) < 2000 ? .5 : 1);
         for (const i of [2, 3]) {
-          const wi = this.vehicle.wheelInfos[i]; if (!wi.isInContact || this.wheelLost[i] || Math.random() > rate) continue;
+          const wi = this.vehicle.wheelInfos[i]; if (!this.grounded?.[i] || this.wheelLost[i] || Math.random() > rate) continue;
           const wp = wi.worldTransform.position;
           this.fx.emit('smoke', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-vel.x * .12 + (Math.random() - .5) * 2.4, .4 + Math.random() * .8, -vel.z * .12 + (Math.random() - .5) * 2.4),
             size: .6, grow: tint ? 3 : 4 + Math.random() * 1.5, life: tint ? 1.8 : 2.2 + Math.random() * 1.1, shade: tint ? .5 : .62 + Math.random() * .08, tint, rise: .3, opacity: tint ? .55 : .8 });

@@ -288,28 +288,73 @@ function curbCars(g) {
 // ---------- trees, bushes, lamps, benches ----------
 const LEAF = ['#4f7a2e', '#5d8a34', '#6a9a3a', '#c8a030', '#d89a2a', '#d0702a', '#b8442a', '#8a9a30'];
 const barkM = toon('#5a4232'), leafM = toon('#fff', { vc: true });
-function canopyGeo(s, base) {
-  const parts = [], c0 = new THREE.Color(base);
-  for (let i = 0; i < 6; i++) {
-    const r = rnd(1.3, 2) * s, geo = new THREE.IcosahedronGeometry(r, 1), a = i / 6 * Math.PI * 2, d = i ? rnd(.9, 1.6) * s : 0;
-    geo.translate(Math.cos(a) * d, (i ? rnd(-.4, .8) : 1) * s, Math.sin(a) * d);
-    const p = geo.attributes.position, col = [];
-    for (let k = 0; k < p.count; k++) { // darker underneath, sunlit on top, a little noise
-      const px = p.getX(k), py = p.getY(k), pz = p.getZ(k), n = 1 + .09 * Math.sin(px * 3.1 + py * 1.7 + i) * Math.cos(pz * 2.3 - py * 1.3); // the same nudge for the same point, so faces stay joined
-      p.setXYZ(k, px * n, py * n, pz * n);
-      const sh = .6 + .5 * Math.max(0, Math.min(1, (py / s + 1.5) / 3.5)), cc = c0.clone().multiplyScalar(sh * (.94 + .1 * Math.sin(px * 7 + pz * 5))); col.push(cc.r, cc.g, cc.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.deleteAttribute('normal'); geo.deleteAttribute('uv'); parts.push(geo);
+// ---------- trees ----------
+// Drawn the way an illustrator builds a storybook tree, not as a pile of faceted balls: a trunk that leans and curves
+// and flares at the roots, limbs that fork off and actually carry the foliage, and a crown of soft cloud-like clumps,
+// each sitting on a limb end, flat-bottomed, lit warm on top and cool and dark underneath and toward the middle.
+// Three habits (round shade tree, tall columnar, wide umbrella), so a row of them never looks stamped.
+const _tv = new THREE.Vector3();
+// a tapered, curving limb: a tube along a curve whose radius eases from r0 to r1 (root flare at the base if asked)
+function limb(pts, r0, r1, flare = 0, radial = 9, seg = 10) {
+  const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, seg, 1, radial, false), p = geo.attributes.position;
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, c = curve.getPointAt(t), r = THREE.MathUtils.lerp(r0, r1, Math.pow(t, .8)) * (1 + flare * Math.max(0, 1 - t * 7) ** 2);
+    for (let j = 0; j <= radial; j++) { const k = i * (radial + 1) + j; _tv.fromBufferAttribute(p, k).sub(c).multiplyScalar(r * (1 + .06 * Math.sin(j * 2.1 + i))); p.setXYZ(k, c.x + _tv.x, c.y + _tv.y, c.z + _tv.z); }
   }
-  const m = mergeVertices(mergeGeometries(parts), .001); m.computeVertexNormals();
-  return withLeaves(m, { count: Math.round(700 * s), size: .3 * s, up: .6, seed: Math.floor(rnd(0, 1e4)) });
+  geo.deleteAttribute('uv'); geo.computeVertexNormals(); return geo;
+}
+// one clump of foliage: a smooth sphere, squashed, its underside flattened like a painted cloud, its outline lumpy
+function clump(r, cx, cy, cz, seed) {
+  const geo = new THREE.SphereGeometry(r, 10, 7), p = geo.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    let x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+    const n = 1 + .13 * Math.sin(x / r * 2.7 + seed) * Math.cos(z / r * 2.3 - seed * .7) + .07 * Math.sin(y / r * 4.1 + x / r * 3 + seed * 1.3);
+    x *= n; z *= n; y *= n * .9; if (y < -r * .45) y = -r * .45 + (y + r * .45) * .35; // flat-ish bottom
+    p.setXYZ(k, x + cx, y + cy, z + cz);
+  }
+  geo.deleteAttribute('uv'); geo.computeVertexNormals(); return geo;
+}
+function treeShape(s, base) {
+  const habit = pick(['round', 'round', 'tall', 'spread']), c0 = new THREE.Color(base), lean = V(rnd(-.25, .25), 0, rnd(-.25, .25));
+  const hT = (habit === 'tall' ? rnd(3, 3.9) : habit === 'spread' ? rnd(2.2, 2.9) : rnd(2.4, 3.1)) * s;
+  // the trunk: leans a little, bends back, flares at the roots
+  const top = V(lean.x * s, hT, lean.z * s), mid = V(lean.x * .2 * s + rnd(-.15, .15) * s, hT * .5, lean.z * .2 * s + rnd(-.15, .15) * s);
+  const wood = [limb([V(0, -.2, 0), mid, top], .3 * s, .17 * s, .9, 10, 12)];
+  // limbs fork off the upper trunk toward where the clumps will sit
+  const n = habit === 'tall' ? 4 : habit === 'spread' ? 6 : 5, lobes = [], a0 = rnd(0, 6.28);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / n * 6.28 + rnd(-.35, .35), from = V(0, 0, 0).lerpVectors(mid, top, rnd(.35, .9));
+    const reach = (habit === 'spread' ? rnd(1.4, 2) : habit === 'tall' ? rnd(.45, .8) : rnd(.8, 1.25)) * s, rise = (habit === 'spread' ? rnd(.5, 1) : habit === 'tall' ? rnd(1, 3) : rnd(.8, 1.7)) * s;
+    const end = V(from.x + Math.cos(a) * reach, from.y + rise, from.z + Math.sin(a) * reach), knee = V(from.x + Math.cos(a) * reach * .45, from.y + rise * .65, from.z + Math.sin(a) * reach * .45);
+    wood.push(limb([from, knee, end], .1 * s, .045 * s, 0, 7, 6));
+    lobes.push([end, (habit === 'tall' ? rnd(1.05, 1.35) : habit === 'spread' ? rnd(1.2, 1.55) : rnd(1.15, 1.5)) * s]);
+  }
+  // smaller clumps tucked between the big ones, so the crown is one lumpy mass rather than a ring of caps
+  for (let i = 0, m = lobes.length; i < m; i++) { const [pa, ra] = lobes[i], [pb, rb] = lobes[(i + 1) % m]; lobes.push([V(0, 0, 0).lerpVectors(pa, pb, .5).add(V(0, rnd(.2, .7) * s, 0)), (ra + rb) * rnd(.32, .42)]); }
+  // the crown's own top clump (two stacked for the tall ones) and a filler in the middle so it reads as one mass
+  lobes.push([V(top.x, top.y + (habit === 'spread' ? .9 : 1.5) * s, top.z), (habit === 'spread' ? 1.5 : 1.45) * s]);
+  if (habit === 'tall') lobes.push([V(top.x + rnd(-.3, .3) * s, top.y + 3 * s, top.z + rnd(-.3, .3) * s), 1.1 * s]);
+  const cm = lobes.reduce((a, [p]) => a.add(p), V(0, 0, 0)).multiplyScalar(1 / lobes.length);
+  lobes.push([V(cm.x, cm.y - .1 * s, cm.z), (habit === 'spread' ? 1.7 : 1.35) * s]);
+  // the clumps, coloured like a painting: warm sunlit tops, cool shadowed bellies, darker toward the heart of the crown
+  const warm = c0.clone().lerp(new THREE.Color('#f2e27a'), .28).multiplyScalar(1.12), cool = c0.clone().lerp(new THREE.Color('#24405a'), .4).multiplyScalar(.76);
+  let ymin = Infinity, ymax = -Infinity; for (const [p, r] of lobes) { ymin = Math.min(ymin, p.y - r); ymax = Math.max(ymax, p.y + r); }
+  const crowns = lobes.map(([p, r], i) => {
+    const geo = clump(r, p.x - top.x, p.y - top.y, p.z - top.z, i * 1.7 + rnd(0, 9)), pa = geo.attributes.position, na = geo.attributes.normal, col = [], c = new THREE.Color();
+    for (let k = 0; k < pa.count; k++) {
+      const wy = pa.getY(k) + top.y, h = (wy - ymin) / Math.max(.1, ymax - ymin), up = na.getY(k), dx = pa.getX(k) + top.x - cm.x, dz = pa.getZ(k) + top.z - cm.z, out = Math.min(1, Math.hypot(dx, wy - cm.y, dz) / (2.4 * s));
+      c.copy(cool).lerp(c0, Math.min(1, h * 1.3)).lerp(warm, Math.max(0, up) * h * .9).multiplyScalar(.84 + .3 * out); col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return geo;
+  });
+  const crown = mergeGeometries(crowns); crown.computeBoundingBox();
+  return { wood: mergeGeometries(wood), crown: withLeaves(crown, { count: Math.round(640 * s), size: .28 * s, up: .65, seed: Math.floor(rnd(0, 1e4)) }), top, hT };
 }
 export function tree(g, x, z, s = 1, leaf = pick(LEAF)) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = rnd(0, 6.3);
-  const hT = rnd(3, 4) * s;
-  grp.add(PO(new THREE.Mesh(new Cyl(.2 * s, .34 * s, hT, 8), barkM), 0, hT / 2, 0));
-  for (const a of [0, 2.2, 4.1]) { const br = PO(new THREE.Mesh(new Cyl(.07 * s, .13 * s, 1.8 * s, 6), barkM), Math.cos(a) * .45 * s, hT * .85, Math.sin(a) * .45 * s); br.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); grp.add(br); }
-  const crown = PO(new THREE.Mesh(canopyGeo(s, leaf), leafM), 0, hT + 1.2 * s, 0); addOutline(crown, .035); grp.add(crown);
+  const T = treeShape(s, leaf), hT = T.hT;
+  grp.add(new THREE.Mesh(T.wood, barkM));
+  const crown = PO(new THREE.Mesh(T.crown, leafM), T.top.x, T.top.y, T.top.z); addOutline(crown, .035); grp.add(crown);
   shadows(grp);
   return topple(g, grp, .35 * s, 2.2 * s, .35 * s, { name: 'Park tree', mat: 'wood', points: 60, release: { mass: 380 * s },
     onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: leaf }); } });

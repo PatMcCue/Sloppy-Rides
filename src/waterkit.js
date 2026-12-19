@@ -63,7 +63,7 @@ export function bedTexture({ bed, y, rect, res = 256, max = 8, foam = [] }) {
   const d = new Uint8Array(w * h * 4);
   let fx0 = 1e9, fz0 = 1e9, fx1 = -1e9, fz1 = -1e9; for (const [fx, fz, fr] of foam) { fx0 = Math.min(fx0, fx - fr); fz0 = Math.min(fz0, fz - fr); fx1 = Math.max(fx1, fx + fr); fz1 = Math.max(fz1, fz + fr); }
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = x0 + (i + .5) / w * (x1 - x0), z = z0 + (j + .5) / h * (z1 - z0), dep = Math.max(0, Math.min(max, y - bed(x, z)));
+    const x = x0 + (i + .5) / w * (x1 - x0), z = z0 + (j + .5) / h * (z1 - z0), dep = Math.max(0, Math.min(max, (typeof y === 'function' ? y(x, z) : y) - bed(x, z)));
     let f = 0; if (x > fx0 && x < fx1 && z > fz0 && z < fz1) for (const [fx, fz, fr] of foam) { const q = Math.hypot(x - fx, z - fz) / fr; if (q < 1) f = Math.max(f, (1 - q) ** 1.5); }
     const k = (j * w + i) * 4; d[k] = Math.sqrt(dep / max) * 255; d[k + 1] = f * 255; d[k + 3] = 255;
   }
