@@ -142,6 +142,9 @@ export class TruckBatch {
     const n = B.uses.get(e.gid) - 1;
     if (n > 0) B.uses.set(e.gid, n);
     else { B.uses.delete(e.gid); for (const [d, gid] of B.geos) if (gid === e.gid) { B.geos.delete(d); break; } B.mesh.deleteGeometry(e.gid); B.holes++; }
+    if (!B.uses.size && !this.disposing) { // last piece of that look gone (a towed wreck's livery): the batch goes too
+      this.batches.delete(B.key); this.scene.remove(B.mesh); B.mesh.dispose(); if (B.own) B.mat.dispose(); batchStats.batches = this.batches.size;
+    }
   }
   leave(h, why) {
     for (const e of h.ents) this.drop(e);
@@ -182,7 +185,7 @@ export class TruckBatch {
     batchStats.hosts = this.hosts.size;
   }
   dispose() {
-    for (const h of [...this.hosts.values()]) this.leave(h, 'dispose');
+    this.disposing = true; for (const h of [...this.hosts.values()]) this.leave(h, 'dispose'); this.disposing = false;
     for (const B of this.batches.values()) { this.scene.remove(B.mesh); B.mesh.dispose(); if (B.own) B.mat.dispose(); }
     this.batches.clear(); this.hosts.clear(); this.roots.clear(); this.waitFor.length = 0; batchStats.batches = 0;
   }
