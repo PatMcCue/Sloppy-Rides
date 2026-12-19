@@ -30,6 +30,9 @@ export const STYLES = {
   western: { walls: ['#9a4e3a', '#a85a40', '#8a4434', '#b8664a', '#d8c8a8', '#c8b490', '#e0d4bc', '#7a5a4a', '#c08a60', '#e8dcc0', '#b8c0c4'],
     roofs: ['#3a3a40', '#4a3e36', '#5a4a3e', '#2e3438', '#6a3a30', '#4e5052'], shingle: ['#3a3a40'], flats: ['#6a6a6a', '#7a7470', '#8a8680'],
     trims: ['#f0e8d8', '#d8c8a8', '#3a3030'], awn: ['#7a2a24', '#2a3a5a', '#3a5a3a', '#c89a40'], roofT: { gable: 5, hip: 3, flat: 1.5 }, two: .5, tile: .1 },
+  // a big city: limestone, brick, glass, dark steel; flat roofs
+  city: { walls: ['#c8bca8', '#b8a890', '#8a96a6', '#6a7a8a', '#a88a70', '#9aa4ae', '#d8d0c0', '#7a5a4a', '#5a6a78', '#b0a090'], roofs: ['#4a4a50'], shingle: ['#4a4a50'], flats: ['#7a7a7a', '#8a8680'],
+    trims: ['#e0d8c8', '#5a5a62', '#3a3a40'], awn: ['#2a3a5a', '#7a2a24', '#2a4a3a'], roofT: { flat: 1 }, two: .5, tile: 0, tall: 1.3 },
   // farm and prairie: white and red, tin roofs
   prairie: { walls: ['#f0ece0', '#e8e0cc', '#c8d0d4', '#d8c8a8', '#a8322a', '#e8dcc0'], roofs: ['#5a5a60', '#4a4a50', '#7a7a80', '#5a2a24'], shingle: ['#4a4a50'], flats: ['#8a8a8a'],
     trims: ['#ffffff'], awn: ['#9a2a2a'], roofT: { gable: 7, hip: 1 }, two: .35, tile: 0 },
@@ -93,11 +96,11 @@ class Shell {
   windows(cx, cz, w, d, y0, floors, fh, r, { per = 3, lit = .45, pw = 1.2, ph = 1.3, sides = [0, 1, 2, 3], ry = 0, sill = .9 } = {}) {
     if (!this.glow) return;
     for (const side of sides) {
-      const L = side % 2 ? d : w, n = Math.max(1, Math.min(per, Math.floor(L / 3.2)));
+      const L = side % 2 ? d : w, band = floors > 8, n = band ? 1 : Math.max(1, Math.min(per, Math.floor(L / 3.2)));
       for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
         if (r() < .12) continue;
         const on = r() < lit, c = on ? (r() < .3 ? '#ffe9b8' : '#ffc870') : (r() < .5 ? '#28303e' : '#38404e');
-        this.glow.paneR(cx, cz, w, d, side, -L / 2 + L * (k + .5) / n, y0 + f * fh + sill, pw, ph, c, ry);
+        this.glow.paneR(cx, cz, w, d, side, -L / 2 + L * (k + .5) / n, y0 + f * fh + sill, band ? L * .86 : pw, ph, c, ry); // tall towers: a ribbon of glass a floor
       }
     }
   }

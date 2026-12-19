@@ -124,16 +124,23 @@ function school(g) {
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(300, 1200, d) * 60 * fbm(x / 260, z / 260, 3, 5), tint });
   // the neighbourhood all round the school, lit windows and street lamps, downtown to the north-east
   const keep = (x, z) => !(Math.abs(x) < 130 && Math.abs(z) < 105);
-  const homes = town(B, { x0: -620, x1: 620, z0: -560, z1: 560, p: .66, test: (x, z) => keep(x, z) && Math.hypot(x, z) < 640 && !(x > 160 && z < -160 && x < 420 && z > -420) });
-  B.place('house', homes, { variants: 7 });
-  const streets = streetsOf({ x0: -660, x1: 660, z0: -600, z1: 600 }); B.roads(streets, { w: 8 });
-  B.place('autumn', B.spots(160, { rOut: 700, clear: 22, test: keep }), { variants: 3 }); B.place('tree', B.spots(220, { rOut: 900, clear: 22, test: keep }), { variants: 3 });
-  B.place('store', B.spots(8, { rect: [180, -400, 400, -180], clear: 20, yaw: 0 }), { variants: 3 });
-  B.place('tower', B.spots(6, { rect: [220, -380, 380, -220], clear: 20, yaw: 0, scale: [.6, .8] }), { variants: 3 });
-  const lamps = []; for (const [[ax, az], [bx, bz]] of streets) for (let t = 0; t <= 1; t += 40 / Math.hypot(bx - ax, bz - az)) { const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (keep(x, z) && Math.hypot(x, z) < 700) lamps.push([x + 5, z + 5, 6]); }
+  // two arterials with traffic, a curving collector round the school, and the subdivisions' streets winding off them
+  const T = townKit(B), lamps = [];
+  const art1 = [], art2 = []; for (let t = -900; t <= 900; t += 45) { art1.push([t, 300 + Math.sin(t / 260) * 40]); art2.push([-300 + Math.sin(t / 300) * 50, t]); }
+  const loop = []; for (let a = 0; a <= TAU + .01; a += TAU / 40) loop.push([Math.cos(a) * 190 * (1 + .08 * Math.sin(a * 3)), Math.sin(a) * 160 * (1 + .08 * Math.cos(a * 2))]);
+  const main = [[200, -120], [260, -200], [300, -280], [330, -380], [350, -480]];
+  for (const p of [art1, art2, loop, main]) { T.roads.push(p); T.mark(p, 10); } B.roads([art1, art2, loop, main], { w: 10 });
+  T.lots([main], { style: 'suburb', mix: { block: 6, apartments: 1 }, setback: [1, 3], gap: [0, 3], w: 10, p: 1, test: keep, trees: true, treeK: .3, lights: lamps });
+  T.one('tower', 300, -330, .4, { style: 'city', scale: .8 }); T.one('tower', 360, -420, .3, { style: 'city', scale: .7 });
+  const seeds = []; for (const p of [loop, art1, art2]) for (let i = 2; i < p.length - 1; i += 2) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; const h = Math.atan2(bz - az, bx - ax); seeds.push([bx, bz, h + Math.PI / 2], [bx, bz, h - Math.PI / 2]); }
+  const inTown = (x, z) => keep(x, z) && Math.hypot(x, z) < 720 && Math.hypot(x, z * 1.15) > 175;
+  const streets = T.streets({ seeds, test: inTown, n: 150, step: 14, len: [100, 320], gap: 42, branch: .16, fill: 40, rect: [-720, -720, 720, 720] });
+  B.roads(streets, { w: 8 });
+  T.lots([...streets, art1, art2, loop], { style: 'suburb', mix: { house: 10, apartments: .4 }, test: inTown, p: .86, trees: true, treeK: .7, lights: lamps, max: 900 });
+  T.done({ tree: ['autumn', 'oak', 'tree', 'autumn'], treeVariants: 3 });
+  B.place('autumn', B.spots(160, { rOut: 900, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 }); B.place('tree', B.spots(220, { rOut: 1000, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 });
   B.lights(lamps, { color: '#ffd890', size: 3.2 });
-  B.lights(homes.filter(() => B.rnd() < .45).map(([x, z]) => [x + 4, z + 4, 3.5]), { color: '#ffc070', size: 2.4 });
-  B.traffic([[-900, 300], [900, 300]], { n: 10, speed: 18 }); B.traffic([[-300, -900], [-300, 900]], { n: 8, speed: 18 });
+  B.traffic(art1, { n: 10, speed: 18 }); B.traffic(art2, { n: 8, speed: 18 });
   B.ridge({ r: B.sight(.8), h: 60, rough: .2, freq: 4, c: '#2a3a3a', top: '#3a4a4a', seed: 6 });
 }
 
@@ -155,7 +162,12 @@ function drivein(g) {
   B.lights(farms.map(([x, z]) => [x - 2, z, 3]), { color: '#ffc070', size: 2.5 });
   const road = [[-2000, 160], [-400, 150], [0, 145], [400, 150], [2000, 170]]; B.roads([road, [[260, -2000], [260, 150]]], { w: 8 }); B.traffic(road, { n: 8, speed: 22 });
   // the town over the hill: a cluster of lights and a water tower
-  const twn = B.spots(90, { rect: [700, -500, 1100, -150], clear: 10 }); B.place('house', twn, { variants: 4 }); B.place('watertower', [[760, -260, 0, 1.4]], { variants: 1, sink: 0 });
+  const T = townKit(B), mainSt = [[650, -150], [760, -230], [880, -300], [1000, -340], [1120, -360]]; T.roads.push(mainSt); T.mark(mainSt, 10); B.roads([mainSt], { w: 10 });
+  T.lots([mainSt], { style: 'prairie', mix: { block: 5, house: 2 }, setback: [1, 3], w: 10, p: 1, trees: true, treeK: .3 });
+  const ts = T.streets({ seeds: mainSt.slice(1).flatMap(([x, z]) => [[x, z, Math.PI / 2 + .6], [x, z, -Math.PI / 2 + .6]]), test: (x, z) => x > 620 && x < 1250 && z > -650 && z < -40, n: 30, len: [100, 260], gap: 40, branch: .15, fill: 8, rect: [650, -600, 1200, -80] });
+  B.roads(ts, { w: 7 }); T.lots(ts, { style: 'prairie', mix: { house: 8, apartments: .3 }, test: (x, z) => x > 620 && z < -40, p: .85, trees: true, treeK: .6 });
+  T.done({ tree: ['tree', 'oak'] }); const twn = []; T.roads.forEach(p => p.forEach(([x, z]) => { if (x > 620 && B.rnd() < .5) twn.push([x, z]); }));
+  B.place('watertower', [[760, -300, 0, 1.4]], { variants: 1, sink: 0 });
   B.lights(twn.map(([x, z]) => [x, z, 5]), { color: '#ffcf80', size: 7 }); B.lights(Array.from({ length: 80 }, () => [650 + B.rnd() * 500, -600 + B.rnd() * 500, 8]), { color: '#fff0c0', size: 7 });
   // the radio mast on the ridge, its red light the brightest thing out there
   B.place('mast', [[-520, -380, 0, 1]], { variants: 1, sink: 0 }); B.lights([[-520, -380, 62], [-520, -380, 32]], { color: '#ff2a1a', size: 10 });
@@ -176,12 +188,17 @@ function mall(g) {
   // the interstate on a raised bed, both ways busy, then houses, the office park and the city's towers
   const hwy = [[-2000, 430], [-500, 420], [0, 415], [500, 420], [2000, 440]]; B.roads([hwy], { w: 22, color: '#3a3a40' }); B.traffic(hwy, { n: 34, speed: 34 });
   const ramp = [[0, 415], [60, 300], [80, 140]]; B.roads([ramp], { w: 9 });
-  const homes = town(B, { x0: -900, x1: 900, z0: -900, z1: 900, p: .4, test: (x, z) => Math.hypot(x, z) > 440 && Math.hypot(x, z) < 820 && Math.abs(z - 420) > 40 });
-  B.place('house', homes, { variants: 6 }); B.lights(homes.filter(() => B.rnd() < .5).map(([x, z]) => [x + 4, z + 4, 3.5]), { color: '#ffc070', size: 2.6 });
-  B.place('tree', B.spots(260, { rIn: 380, rOut: 1000, clear: 30 }), { variants: 3 });
-  B.place('tower', B.spots(9, { rect: [-600, -560, -400, -440], clear: 10, yaw: 0, scale: [.7, .9] }), { variants: 3 });
-  const city = B.spots(40, { rect: [-200, -900, 500, -640], clear: 10, yaw: 0, scale: [1.3, 2.2] }); B.place('tower', city, { variants: 6 });
-  B.lights(city.map(([x, z]) => [x, z, 90]), { color: '#ff4030', size: 4 }); // aircraft warning lights on top
+  const T = townKit(B), homeLamps = []; T.roads.push(hwy); T.mark(hwy, 26);
+  const inSub = (x, z) => Math.hypot(x, z) > 440 && Math.hypot(x, z) < 860 && Math.abs(z - 420) > 30 && !(z < -600);
+  const seeds = []; for (let a = 0; a < TAU; a += TAU / 16) seeds.push([Math.cos(a) * 470, Math.sin(a) * 470, a + (B.rnd() - .5) * .6]);
+  const streets = T.streets({ seeds, test: inSub, n: 120, len: [100, 300], gap: 42, branch: .16, fill: 30, rect: [-860, -860, 860, 860] });
+  B.roads(streets, { w: 8 }); T.lots(streets, { style: 'suburb', mix: { house: 10, apartments: .6 }, test: inSub, p: .8, trees: true, treeK: .6, lights: homeLamps, max: 700 });
+  // the office park and the city: every tower its own, setbacks and rooftop gear, a grid of avenues downtown
+  for (const [x, z] of B.spots(8, { rect: [-600, -560, -400, -440], clear: 10 })) T.one('tower', x, z, 0, { style: 'city', scale: .8 });
+  const city = []; for (let x = -200; x <= 520; x += 62) for (let z = -900; z <= -650; z += 62) if (B.rnd() < .8) { city.push([x, z]); T.one('tower', x + (B.rnd() - .5) * 8, z + (B.rnd() - .5) * 8, 0, { style: 'city', scale: 1.1 + B.rnd() * .9 }); }
+  T.done({ tree: ['tree', 'oak'] }); B.lights(homeLamps, { color: '#ffd890', size: 3 });
+  B.place('tree', B.spots(200, { rIn: 380, rOut: 1000, clear: 30, test: (x, z) => T.free(x, z, 4) }), { variants: 3 });
+  B.lights(city.map(([x, z]) => [x, z, 110]), { color: '#ff4030', size: 4 }); // aircraft warning lights on top
   B.ridge({ r: B.sight(.8), h: 70, rough: .25, freq: 4, c: '#1a2028', top: '#283038', seed: 9, a0: -.5, a1: 3.8 });
 }
 
@@ -300,7 +317,7 @@ function park(g) {
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, tint: (x, z, d) => mix('#fff', '#c0c4c8', smooth(100, 600, d)), hills: (x, z, d) => smooth(500, 1300, d) * 80 * fbm(x / 300, z / 300, 3, 9) });
   // block after block of towers, taller toward downtown in the north-east, then the river and the hills
   const blocks = []; for (let x = -1000; x <= 1000; x += 70) for (let z = -1000; z <= 1000; z += 70) { const r = Math.max(Math.abs(x), Math.abs(z)); if (r < 440 || r > 1050 || B.rnd() < .3) continue; blocks.push([x + (B.rnd() - .5) * 20, z + (B.rnd() - .5) * 20, 0, (x > 0 && z < 0 ? 1.4 : .9) * (.8 + B.rnd() * .7)]); }
-  B.place('tower', blocks, { variants: 8 });
+  const T = townKit(B); for (const [x, z, , sc] of blocks) T.one('tower', x, z, 0, { style: 'city', scale: Math.min(1.8, sc * 1.1) }); T.done({ tree: null });
   const streets = []; for (let k = -1050; k <= 1050; k += 140) streets.push([[k, -1050], [k, 1050]], [[-1050, k], [1050, k]]); B.roads(streets, { w: 12, color: '#3a3a3e', lift: .05 });
   B.place('tree', B.spots(200, { rIn: 420, rOut: 1050, clear: 20 }), { variants: 3 });
   B.lights(blocks.filter(() => B.rnd() < .4).map(([x, z, , s]) => [x, z, 40 * s + 30]), { color: '#ff4030', size: 4 });
@@ -317,11 +334,19 @@ function campus(g) {
     hills: (x, z, d) => river(x, z) ? -.4 : (x < -900 ? smooth(-900, -1150, x) * 120 * fbm(x / 200, z / 200, 3, 2) : smooth(200, 1100, d) * 30 * fbm(x / 260, z / 260, 3, 4)) });
   // Salem's blocks fill the lawn round campus (clear of the capitol, the hospital and the streets the level lays)
   const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 280) || Math.abs(z + 74) < 16 || Math.abs(z - 111) < 16 || (Math.abs(x + 130) < 14 && Math.abs(z) < 350) || (Math.abs(x - 62) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;
-  const homes = town(B, { x0: -1100, x1: 1100, z0: -1100, z1: 1100, p: .62, test: (x, z) => !busy(x, z) && B.rnd() < 1 - .85 * smooth(450, 950, Math.hypot(x, z)) });
-  B.place('house', homes, { variants: 7 });
-  const segs = []; for (let x = -840; x <= 1100; x += 120) for (let z = -1100; z < 1100; z += 100) if (!busy(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
-  for (let z = -1100; z <= 1100; z += 100) for (let x = -840; x < 1100; x += 120) if (!busy(x + 60, z)) segs.push([[x, z], [x + 120, z]]);
+  // downtown Salem keeps its grid close in (it really is one); past it the neighbourhoods' streets wander
+  const T = townKit(B), segs = [], lamps = [];
+  for (let x = -840; x <= 600; x += 120) for (let z = -600; z < 600; z += 100) if (!busy(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
+  for (let z = -600; z <= 600; z += 100) for (let x = -840; x < 600; x += 120) if (!busy(x + 60, z)) segs.push([[x, z], [x + 120, z]]);
+  for (const p of segs) { T.roads.push(p); T.mark(p, 10); }
   B.roads(segs, { w: 9, lift: .12, clip: false });
+  const near = (x, z) => !busy(x, z) && Math.max(Math.abs(x), Math.abs(z)) < 620;
+  T.lots(segs, { style: 'western', mix: { house: 6, block: 2, apartments: 1.5 }, test: near, p: .85, w: 9, trees: true, treeK: .6, lights: lamps, max: 700 });
+  const far = (x, z) => !busy(x, z) && Math.max(Math.abs(x), Math.abs(z)) > 600 && Math.hypot(x, z) < 1150;
+  const seeds = []; for (const p of segs) { const [[ax, az], [bx, bz]] = p; if (Math.max(Math.abs(bx), Math.abs(bz)) >= 590) seeds.push([bx, bz, Math.atan2(bz, bx) + (B.rnd() - .5)]); }
+  const streets = T.streets({ seeds, test: far, n: 110, len: [100, 300], gap: 44, branch: .16, fill: 20, rect: [-1150, -1150, 1150, 1150] });
+  B.roads(streets, { w: 8, clip: false }); T.lots(streets, { style: 'suburb', mix: { house: 10, apartments: .4 }, test: far, p: .75, trees: true, treeK: .6, lights: lamps, max: 500 });
+  T.done({ tree: ['oak', 'tree', 'oak'] }); B.lights(lamps, { color: '#ffd890', size: 3 });
   B.place('tree', B.spots(450, { rIn: 200, rOut: 1300, clear: 10, test: (x, z) => !busy(x, z) || (x < -860 && !river(x, z)) }), { variants: 3 }); B.place('farpine', B.spots(300, { rIn: 760, rOut: 1500, clear: 10, test: (x, z) => !river(x, z) }), { variants: 2 });
   B.roads([[[-900, -1600], [-860, 0], [-880, 1600]]], { w: 1, color: '#4a6a86' }); // (the river itself is in the land's colours)
   B.ridge({ r: 1250, h: 90, rough: .3, freq: 5, c: '#4a6a3a', top: '#6a7a4a', seed: 14, a0: 2.2, a1: 4.1 }); // the Eola Hills
