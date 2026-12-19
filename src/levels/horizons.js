@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { backdrop, fbm, gridPlane } from './backdrop.js';
 import { WY as CAMP_WY } from './camp.js';
+import { bedTexture } from '../waterkit.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const C = c => new THREE.Color(c);
@@ -193,26 +194,31 @@ function rally(g, lv) {
 // The lake runs on past camp to a far shore under forested hills, the valley walls carry the forest round,
 // and a range of snow-capped peaks stands behind the Big One's mountain.
 function camp(g) {
-  const B = backdrop(g, { seed: 18 }), h0 = g.heightAt, X0 = -200, X1 = 200, Z0 = -440, Z1 = 220; reach(g, 760);
+  const B = backdrop(g, { seed: 18 }), h0 = g.heightAt, X0 = -200, X1 = 200, Z0 = -440, Z1 = 220; reach(g, 1000);
   const cx = x => Math.max(X0, Math.min(X1, x)), cz = z => Math.max(Z0, Math.min(Z1, z));
-  const lakeE = (x, z) => (x / 430) ** 2 + ((z - 300) / 380) ** 2; // the whole lake: camp's end is the north tip
-  // beside camp the valley walls carry on as they are; past camp's south edge the lake opens out to its far shore
-  const base = (x, z) => { const e = lakeE(x, z), edge = h0(cx(x), cz(z)), t = smooth(Z1, Z1 + 90, z);
-    const k = smooth(1, 1.12, e), open = (CAMP_WY - 7 * smooth(1, .75, e)) * (1 - k) + Math.max(edge, CAMP_WY + .6) * k; return edge * (1 - t) + open * t; };
-  // (camp's ground texture is a painted map of camp itself, so the land past it takes the plain grain and its own colours)
-  B.land({ hole: [X0 + 1, Z0 + 1, X1 - 1, Z1 - 1], R: 2000, base,
-    hills: (x, z, d) => smooth(1.02, 1.4, lakeE(x, z)) * smooth(0, 400, d) * (20 + 70 * fbm(x / 180, z / 180, 4, 3)), cell: 14, grow: 1.08,
-    tint: (x, z, d) => base(x, z) < CAMP_WY ? C('#c8b890') : mix('#4e7a3a', '#5a7a48', smooth(0, 300, d)).multiplyScalar(.8 + .4 * fbm(x / 90, z / 90, 3, 6)) }); // forest floor
+  // the land carries on as camp's edges leave it: where the lake runs off the edge it carries on as a bay that
+  // shelves up to a shore a few hundred metres out; everywhere else the valley walls rise into forested hills
+  const dOut = (x, z) => Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Z0 - z, 0, z - Z1));
+  const base = (x, z) => { const e = h0(cx(x), cz(z)); return e < CAMP_WY ? Math.min(CAMP_WY + 1, e + Math.max(0, dOut(x, z) - 40) * .03) : e; };
+  const landK = (x, z) => smooth(CAMP_WY - .2, CAMP_WY + 1.5, base(x, z));
+  B.land({ hole: [X0 + 1, Z0 + 1, X1 - 1, Z1 - 1], R: 2000, base, cell: 14, grow: 1.08,
+    hills: (x, z, d) => landK(x, z) * smooth(0, 400, d) * (20 + 70 * fbm(x / 180, z / 180, 4, 3)),
+    tint: (x, z, d) => base(x, z) < CAMP_WY ? C('#b8a880') : mix('#4e7a3a', '#3e6a36', smooth(0, 300, d)).multiplyScalar(.8 + .4 * fbm(x / 90, z / 90, 3, 6)) }); // forest floor
   // the lake to the horizon (the old sheet stopped in a square): coarse cells, no swell on a lake
   if (g.waterMesh) { g.waterMesh.geometry.dispose(); g.waterMesh.geometry = gridPlane([-450, -200, 450, 500], 60, 1600, 1.15); g.waterMesh.position.set(0, CAMP_WY, 0); }
-  const dry = (x, z) => lakeE(x, z) > 1.04 && (x < X0 - 4 || x > X1 + 4 || z < Z0 - 4 || z > Z1 + 4);
+  // ...and its depth map over the whole new lake, not just camp's end: past the old map the water read as open deep water,
+  // a hard line where the colour changed. Shallows, foam and the bed now follow the far shores too.
+  const U = g.waterMesh?.material.userData.u;
+  if (U?.uBed.value) { const d = bedTexture({ bed: (x, z) => B.at(x, z), y: CAMP_WY, rect: [-760, -200, 760, 1000], res: 768, max: 10 }); U.uBed.value.dispose(); U.uBed.value = d.tex; U.uBedRect.value.set(...d.rect); U.uBedMax.value = d.max; }
+  const dry = (x, z) => B.at(x, z) > CAMP_WY + 1 && (x < X0 - 4 || x > X1 + 4 || z < Z0 - 4 || z > Z1 + 4);
   B.place('pine', B.spots(900, { rect: [-600, -700, 600, 800], clear: -400, test: dry, scale: [1.3, 2.3] }), { variants: 3, sink: .6 });
   B.place('farpine', B.spots(1500, { rect: [-900, -900, 900, 1100], clear: -400, test: (x, z) => dry(x, z) && (Math.abs(x) > 380 || z < -560 || z > 600), scale: [1.4, 2.4] }), { variants: 2, sink: .6 });
   B.place('farpine', B.spots(700, { rect: [-1400, -1400, 1400, 1500], clear: -400, test: (x, z) => dry(x, z) && (Math.abs(x) > 800 || z < -800 || z > 1000), scale: [2, 3] }), { variants: 3, sink: .6 });
-  B.place('cabin', B.spots(10, { rect: [-500, 300, 500, 800], clear: -400, test: (x, z) => dry(x, z) && lakeE(x, z) < 1.3 }), { variants: 2 });
-  B.place('boat', B.spots(5, { rect: [-300, 260, 300, 600], clear: -400, test: (x, z) => lakeE(x, z) < .8 }), { variants: 1, y: CAMP_WY + .5, sink: 0 });
-  B.ridge({ r: 1150, h: 330, rough: .8, freq: 6, c: '#4a5a66', top: '#7a8896', snow: 190, seed: 21 });
-  B.ridge({ r: 820, h: 150, rough: .5, freq: 7, c: '#2e4a36', top: '#4a6046', seed: 22, a0: .3, a1: 2.85 });
+  B.place('cabin', B.spots(8, { rect: [-600, -300, 600, 600], clear: -400, test: (x, z) => dry(x, z) && B.at(x, z) < CAMP_WY + 12 }), { variants: 2 });
+  // the range (Pat's reference: the Missions over a Montana marsh): dark forest up to a ragged tree line, grey rock,
+  // snow on the jagged tops and down the gullies; forested foothills in front, all of it close enough to read clearly
+  B.ridge({ r: 1050, h: 420, w: 850, rough: .6, freq: 4.5, c: '#17352a', top: '#7a7c80', rock: '#4a4e56', tree: 190, snow: 235, seed: 21, real: true, seg: 220 });
+  B.ridge({ r: 760, h: 170, w: 380, rough: .35, freq: 5, c: '#183628', top: '#2e4a36', rock: '#2a4032', tree: 400, seed: 22, real: true, a0: .25, a1: 2.9 });
 }
 
 // ---------- Central Spork: the city goes on ----------

@@ -207,8 +207,13 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
   // h: crest height, w: how far the slopes spread, rough: 0 smooth downs .. 1 jagged peaks, snow: height of the snow line
-  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12 }) => {
-    const full = Math.abs(a1 - a0) >= TAU - 1e-3, W = w || h * 2.2, rows = [[-1, 0], [-.55, .42], [-.18, .86], [0, 1], [.3, .7], [1, 0]];
+  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false }) => {
+    // real: a mountain range with a tree line: dense dark forest up the lower slopes, bare grey rock above, snow on the
+    // peaks reaching down the gullies; more rows across the slope so spurs and gullies break up the faces
+    const full = Math.abs(a1 - a0) >= TAU - 1e-3, W = w || h * 2.2, rows = real
+      ? [[-1, 0], [-.8, .16], [-.62, .32], [-.46, .48], [-.32, .63], [-.19, .77], [-.08, .9], [0, 1], [.2, .78], [.5, .45], [1, 0]]
+      : [[-1, 0], [-.55, .42], [-.18, .86], [0, 1], [.3, .7], [1, 0]];
+    const CR = col(rock);
     const crest = [], pos = [], cols = [], idx = [], C0 = col(c), C1 = col(top), CS = snow != null ? col(snowC) : null, tmp = new THREE.Color();
     for (let i = 0; i <= seg; i++) {
       const u = i / seg, a = a0 + (a1 - a0) * u, ph = full ? u : u * (a1 - a0) / TAU;
@@ -222,18 +227,27 @@ export function backdrop(g, { seed = 7 } = {}) {
     for (let i = 0; i <= seg; i++) {
       const [a, H, off] = crest[i], ca = Math.cos(a), sa = Math.sin(a);
       for (const [f, hf] of rows) {
-        const jag = (hash2(i, f * 10, s) - .5) * H * .12 * rough;
-        const rr = r + off + f * W * (.6 + .4 * hf), yy = y0 + (H - y0) * hf + (hf > 0 && hf < 1 ? jag : 0), rzz = rz ? rz / r : 1;
+        const jag = (hash2(i, f * 10, s) - .5) * H * (real ? .07 : .12) * rough;
+        const gully = real && hf > 0 && hf < 1 ? (fbm(i * .35, f * 3, 2, s + 11) - .5) * W * .35 : 0; // spurs and gullies down the face
+        const rr = r + off + gully + f * W * (.6 + .4 * hf), yy = y0 + (H - y0) * hf + (hf > 0 && hf < 1 ? jag : 0), rzz = rz ? rz / r : 1;
         pos.push(cx + ca * rr, yy, cz + sa * rr * rzz);
-        const t = Math.max(0, yy) / Math.max(1, h); tmp.copy(C0).lerp(C1, Math.min(1, t * 1.25));
-        if (CS && yy > snow + jag * 2) tmp.copy(CS); cols.push(tmp.r, tmp.g, tmp.b);
+        if (real) {
+          const n = fbm(i * .21, f * 2 + 3, 3, s + 5), tl = (tree ?? h * .45) + (n - .5) * h * .25; // a ragged tree line
+          if (yy < tl) tmp.copy(C0).multiplyScalar(.8 + .45 * n); else tmp.copy(CR).lerp(C1, n).multiplyScalar(.85 + .3 * hash2(i, f * 7, s));
+          if (CS && yy > snow + (gully > 0 ? -1 : 1) * Math.abs(gully) * .6 + (n - .5) * h * .2) tmp.copy(CS).multiplyScalar(.92 + .08 * n);
+        } else {
+          const t = Math.max(0, yy) / Math.max(1, h); tmp.copy(C0).lerp(C1, Math.min(1, t * 1.25));
+          if (CS && yy > snow + jag * 2) tmp.copy(CS);
+        }
+        cols.push(tmp.r, tmp.g, tmp.b);
       }
     }
     const nr = rows.length;
     for (let i = 0; i < seg; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = (i + 1) * nr + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
     geo = geo.toNonIndexed(); geo.computeVertexNormals();
-    const m = quiet(new THREE.Mesh(geo, farToon({ flat: true }))); m.material.side = THREE.DoubleSide; root.add(m); return m;
+    const mat = real ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : farToon({ flat: true });
+    const m = quiet(new THREE.Mesh(geo, mat)); m.material.side = THREE.DoubleSide; root.add(m); return m;
   };
 
   // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
