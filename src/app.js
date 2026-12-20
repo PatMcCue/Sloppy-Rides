@@ -10,7 +10,7 @@ import { addCull, tickCull, cullStats } from './cull.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
-import { persist, onCloudChange, cloud } from './cloudsave.js';
+import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -1240,7 +1240,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
+  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   if (!g.awarded) { // points for each human's driver; the card below plays them back
     g.awarded = true;
@@ -1366,6 +1366,7 @@ function frame(ts) {
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
+  cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
@@ -1479,7 +1480,7 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
+  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
   requestAnimationFrame(frame);
 })();
 applySettings();

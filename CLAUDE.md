@@ -24,7 +24,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   its data module is the save (account-synced when signed in), pulled into localStorage before app.js runs; every save
   write goes through `persist(key, value)` (keys in `SAVE_KEYS`; add new saved keys there). First run copies older
   browser saves up once (`sloppy.cgMigrated`). Needs "Progress Save" ticked on the CrazyGames submission, else the SDK
-  throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. `__fh.cloud` = { on, env, error }.
+  throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. Game events: `loadingStart` at SDK init,
+  `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
+  not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
