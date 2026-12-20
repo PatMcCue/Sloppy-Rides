@@ -105,9 +105,9 @@ export const pops = {
   // the rival your guns point at: four corner brackets that pinch in when you line up, red while your shots land
   bracket(c, x, y, k, aim) {
     const r = (46 + 8 * Math.sin(performance.now() / 160)) * k * (1.25 - aim.dot * .35), L = 12 * k, hot = aim.hit;
-    c.save(); c.translate(x, y); c.lineWidth = 4 * Math.max(.7, k); c.lineCap = 'round'; c.strokeStyle = '#000a'; c.globalAlpha = .9;
+    c.save(); c.translate(x, y); c.lineWidth = 6 * Math.max(.7, k); c.lineCap = 'round'; c.strokeStyle = '#000a'; c.globalAlpha = .9;
     for (const pass of [0, 1]) {
-      if (pass) { c.lineWidth = 2.4 * Math.max(.7, k); c.strokeStyle = hot ? '#ff5a3a' : '#ffd23a'; }
+      if (pass) { c.lineWidth = 3.4 * Math.max(.7, k); c.strokeStyle = hot ? '#ff5a3a' : '#ffd23a'; }
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * r, sy * (r - L)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - L), sy * r); c.stroke(); }
     }
     c.restore(); this.dirty = true;

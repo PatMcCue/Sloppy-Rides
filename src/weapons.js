@@ -164,6 +164,7 @@ function sawSpray(g, B, dt, tv, L) {
   }
 }
 
+const AIMED = { fry: 1, shotgun: 1, harpoon: 1, freeze: 1, meatball: 1, flame: 1 };
 export class Loadout {
   constructor(game, truck, ids, character) {
     Object.assign(this, { game, truck, character });
@@ -173,6 +174,14 @@ export class Loadout {
     this.sigCd = 0; this.sigMax = character.sig.cd || 12; this.prev = {}; this.ropes = []; this.jets = []; this.vapAcc = 0;
     this.ramSlot = this.slots.find(s => s.w.id === 'ram');
     truck.ram = this.ramSlot; // the truck asks this when it takes a hit on the nose
+    // the spikes stick out past the bumper: give them a collider, so the spike tips touch first (not the grille behind them)
+    const ri = this.slots.indexOf(this.ramSlot), rm = this.mounts[ri];
+    if (rm && rm.userData.spot === 'front' && truck.body) {
+      const tip = rm.position.z + .6, back = rm.position.z - .1, hz = (tip - back) / 2;
+      const B = truck.body, I = B.inertia.clone(), iI = B.invInertia.clone(); // same handling as without it: keep the old inertia
+      B.addShape(new CANNON.Box(new CANNON.Vec3(1.05, .22, hz)), new CANNON.Vec3(0, rm.position.y + .05, back + hz));
+      B.inertia.copy(I); B.invInertia.copy(iI); B.updateInertiaWorld(true); truck._noseZ = Math.max(truck.noseZ, tip);
+    }
   }
   nose(off = 3.9, up = .35) { return this.truck.m.root.localToWorld(V(0, up, off)); }
   fwd() { return V(0, 0, 1).applyQuaternion(this.truck.m.root.quaternion); }
@@ -202,7 +211,11 @@ export class Loadout {
   }
 
   use(s, i, dt) {
-    const g = this.game, f = this.fwd(), from = this.mountPos(i).add(f.clone().multiplyScalar(.8));
+    const g = this.game, f0 = this.fwd(), from = this.mountPos(i).add(f0.clone().multiplyScalar(.8));
+    // aim help: guns on a tall roof fired dead level and sailed over a low truck up close. With a rival in the brackets
+    // (Game.aimOf: a narrow cone ahead), straight-shooting weapons point at its middle instead.
+    let f = f0;
+    if (AIMED[s.w.id]) { const tg = g.aimOf?.({ truck: this.truck, loadout: this }); if (tg) { const d = tg.truck.center().sub(from).normalize(); if (d.dot(f0) > .9) f = d; } }
     switch (s.w.id) {
       case 'fry': { const d = f.clone(); d.x += rnd(-.02, .02); d.y += rnd(-.01, .02); d.normalize(); this.shot(fryGeo, fryMat, from, d, 70, { life: .8, dmg: 5, trail: 'spark', trailK: .5 }); this.muzzle(from, f, .7); sfx.gun(from); break; }
       case 'rocket': this.rocket(from, f); break;
@@ -212,7 +225,7 @@ export class Loadout {
         if (g.sauce) { g.sauce.track(dball); const nn = 2 + (Math.random() < .5); for (let k = 0; k < nn; k++) g.sauce.fling(from, v.clone().multiplyScalar(rnd(.45, .8)).add(V(rnd(-2.5, 2.5), rnd(0, 3), rnd(-2.5, 2.5)))); }
         for (let k = 0; k < 7; k++) g.fx.emit('sauce', from.clone(), { vel: v.clone().multiplyScalar(rnd(.3, .7)).add(V(rnd(-2, 2), rnd(0, 2.5), rnd(-2, 2))), size: rnd(.12, .22), grow: .3, life: rnd(.4, .7) });
         break; }
-      case 'harpoon': this.shot(dogGeo, dogMat, from, f.clone().setY(.03).normalize(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at, d) }); this.muzzle(from, f, .6); sfx.whoosh(from); sfx.gun(from); break;
+      case 'harpoon': this.shot(dogGeo, dogMat, from, f === f0 ? f.clone().setY(.03).normalize() : f.clone(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at, d) }); this.muzzle(from, f, .6); sfx.whoosh(from); sfx.gun(from); break;
       case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140, trail: k % 3 ? null : 'fire', trailK: .6 }); } this.muzzle(from, f, 1.4); sfx.boom(.25, from); sfx.gun(from); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
       case 'flame': {
         for (let k = 0; k < 4; k++) g.fx.emit('fire', from.clone(), { vel: f.clone().multiplyScalar(rnd(17, 24)).add(V(rnd(-2.3, 2.3), rnd(-.5, 1.8), rnd(-2.3, 2.3))).add(V().copy(this.truck.body.velocity)), size: .48, grow: 2.7, life: .5 });
@@ -227,7 +240,7 @@ export class Loadout {
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
         for (let q = 0; q < 2; q++) g.fx.emit('mist', from.clone().lerp(end, Math.random()), { vel: V(rnd(-.6, .6), rnd(-.2, .6), rnd(-.6, .6)), size: .3, grow: .9, life: .45, tint: '#cfefff', opacity: .7 }); // frost hanging along the beam
         if (hit && Math.random() < .5) g.fx.emit('flash', end.clone(), { size: .9, grow: .5, life: .06, tint: '#bff0ff', opacity: .8 });
-        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 34 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); }
+        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 34 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); if (Math.random() < .5) g.fx.emit('mist', tr.center().add(V(rnd(-1.2, 1.2), 1.8, rnd(-1.2, 1.2))), { vel: V(rnd(-.5, .5), rnd(1, 2.2), rnd(-.5, .5)), size: .5, grow: 1.6, life: .9, tint: '#dff6ff', opacity: .8 }); } // frost steams off the roof of whoever you're freezing
         const br = hit?.object.userData.breakable; if (br) { br.hit(end, f, 30 * dt, .05, 'freeze'); br.frozen = (br.frozen || 0) + dt; if (br.frozen > 1.2 && !br.broken) { br.hp -= 25; br.frozen = 0; sfx.glass(); for (let k = 0; k < 8; k++) g.fx.chunk(end.clone(), V(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)), true); if (br.hp <= 0) br.smash(); } }
         break;
       }
@@ -343,6 +356,7 @@ export class Loadout {
         const fall = (1 - along / (R + 3)) * surge, v = t.body.velocity, pushed = v.x * f.x + v.z * f.z; t.body.wakeUp();
         if (pushed < 15) { const add = Math.min(15 - pushed, 55 * fall * dt); v.x += f.x * add; v.z += f.z * add; }
         v.y = Math.max(v.y, 1.2 * fall); t.slipT = Math.max(t.slipT || 0, .9); t.hit(c, f, 9 * fall * dt, .05, 'crash', me);
+        if (Math.random() < .6) g.fx.emit('water', t.center().add(V(rnd(-1, 1), 1.6, rnd(-1, 1))), { vel: V(rnd(-3, 3), rnd(4, 8), rnd(-3, 3)), size: .35, grow: .8, life: .8, tint: '#6a300e' }); // cola fountains up off the roof: readable over your own cab
         if (!J.hits.has(t)) { J.hits.add(t); sfx.splash(c); if (me.isPlayer) g.say(`${t.name} got fizzed`); else if (t.isPlayer) g.say('FIZZED. No grip!'); }
       }
       for (const d of [...g.dyn, ...g.debris]) {

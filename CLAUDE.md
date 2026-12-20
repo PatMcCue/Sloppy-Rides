@@ -157,7 +157,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   ammo); a tip retires after it's been done in 2 matches (`sloppy.coach`, in SAVE_KEYS); Settings Tips On/Off, `?notips`,
   `__fh.resetCoach()`. `Game.aimOf(f)` = the rival in your sights; hitfx draws corner brackets on it (red while hits land).
   Ramming (`Truck.onCollide`): the truck that brought the closing speed takes ~0.4x, the one it hit ~1.3x, nose-into-side
-  better still (`t.ramShare`). `mountWeapons`: saw/ram claim the bumper before nozzles/barrels.
+  better still (`t.ramShare`). `mountWeapons`: saw/ram claim the bumper before nozzles/barrels; a front Rotisserie Ram adds
+  its own box collider out to the spike tips (inertia kept) and moves `noseZ` there. Aim help: `AIMED` weapons fire at the
+  bracketed rival's middle (roof guns used to sail over low trucks up close). `chaseCam` `s.aimK`: while aiming/firing the
+  camera rises 2.2 m and looks 5 m further ahead so the player's own roof sign doesn't hide the target.
   Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6).
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver

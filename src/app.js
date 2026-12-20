@@ -1255,7 +1255,11 @@ function chaseCam(dt, inp, k = 0) {
   let dy = yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (!t.dead) s.yaw += dy * Math.min(1, dt * (t.up().y < .5 ? .8 : 3.2)); // lag behind spins and flips
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
-  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08), hgt = (t.dead ? 7 : 3.9) - s.pitch * 2.5;
+  // combat framing: with a rival in your sights or a gun going, the camera rises and looks further ahead, so your own
+  // roof sign (taco bowl, ice-cream cone, popcorn machine) stops hiding the truck you're shooting at
+  const L = game.players[k].loadout, busy = !t.dead && (!!game.aimOf(game.players[k]) || L?.slots.some(q => q.on || game.time - (q.firedT ?? -9) < 1.2));
+  s.aimK = (s.aimK || 0) + ((busy ? 1 : 0) - (s.aimK || 0)) * Math.min(1, dt * (busy ? 2.2 : 1.2));
+  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8, hgt = (t.dead ? 7 : 3.9 + s.aimK * 2.2) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6));
   // keep the camera out of hills, walls, shop interiors and scenery: walk the line from the truck to the camera (camguard.js)
@@ -1264,7 +1268,7 @@ function chaseCam(dt, inp, k = 0) {
   cam.position.copy(pullIn(s, from, safe, dt));
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
   const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
-  cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
+  cam.lookAt(p.clone().add(V(0, 1.3 - s.aimK * .3, 0)).addScaledVector(f, t.dead ? 0 : 3 + s.aimK * 5));
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
 
