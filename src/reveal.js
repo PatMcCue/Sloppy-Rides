@@ -1,8 +1,8 @@
-// Unlock reveals: anything earned on the results card (a weapon, a lot, a driver) first flashes up in front of
-// everything as a big card. A sealed "?" crate flies in and rattles while a riser climbs, then a white flash,
-// the card flips to show what it is over spinning rays and confetti, with a hit and a coin-shower chime that
-// climbs a step for every reveal in a row. It holds a moment (any button skips), then shrinks into its spot
-// in the stack beside the results card.
+// Unlock reveals: anything earned on the results card (a weapon, a lot, a driver) comes out of a takeout box in
+// front of everything. A white three-compartment clamshell (Pat's photo) drops in and rattles, lid jumping and steam
+// leaking, while a riser climbs; then the lid pops open, a white flash, light pours out of the compartments and the
+// card rises out of the box over spinning rays and confetti, with a hit and a coin-shower chime that climbs a step for
+// every reveal in a row. It holds a moment (any button skips), then shrinks into its spot in the stack.
 import { sfx } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -12,10 +12,33 @@ let busy = 0, skipFn = null, combo = 0, comboAt = 0;
 export const revealing = () => busy > 0;
 export function revealSkip() { const f = skipFn; skipFn = null; f?.(); }
 
+const RIBS = (x0, x1, yTop, yBot, n, cls) => { let d = ''; for (let i = 1; i < n; i++) { const u = i / n; d += `M${(x0[0] + (x0[1] - x0[0]) * u).toFixed(1)},${yTop}L${(x1[0] + (x1[1] - x1[0]) * u).toFixed(1)},${yBot}`; } return `<path class="${cls}" d="${d}"/>`; };
+// the box, drawn in three pieces: the tray (with its compartments, seen when the lid is up), the closed lid, the open lid
+const CLAM = `<svg class="rv-clam-svg" viewBox="0 -40 400 320" aria-hidden="true">
+<defs><linearGradient id="rvW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6d5cf"/></linearGradient>
+<linearGradient id="rvL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfbf8"/><stop offset="1" stop-color="#e4e3dd"/></linearGradient>
+<radialGradient id="rvG" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff6c0"/><stop offset=".45" stop-color="#ffc928" stop-opacity=".85"/><stop offset="1" stop-color="#ffc928" stop-opacity="0"/></radialGradient></defs>
+<g class="rv-open-lid"><path d="M56,78 L344,78 L374,-30 L26,-30 Z" fill="#e9e8e2" stroke="#b9b8b0" stroke-width="3"/>
+ <path d="M80,66 L320,66 L338,0 L62,0 Z" fill="#f4f3ee" stroke="#c9c8c0" stroke-width="2"/>${RIBS([56, 344], [26, 374], 74, -26, 16, 'rv-rib')}</g>
+<g class="rv-tray"><path d="M22,152 L70,80 L330,80 L378,152 Z" fill="#d8d6ce" stroke="#b9b8b0" stroke-width="3"/>
+ <path d="M42,144 L80,90 L320,90 L358,144 Z" fill="#c9c6bc"/><path class="rv-glow" d="M42,144 L80,90 L320,90 L358,144 Z" fill="url(#rvG)"/>
+ <path d="M58,118 L342,118" stroke="#efeee8" stroke-width="9" stroke-linecap="round"/><path d="M200,118 L200,148" stroke="#efeee8" stroke-width="9" stroke-linecap="round"/>
+ <path d="M26,162 L374,162 L360,262 Q358,272 346,272 L54,272 Q42,272 40,262 Z" fill="url(#rvW)" stroke="#b9b8b0" stroke-width="3"/>
+ ${RIBS([26, 374], [40, 360], 170, 266, 15, 'rv-rib')}
+ <path d="M12,148 L388,148 L390,166 L10,166 Z" fill="#f6f6f2" stroke="#b9b8b0" stroke-width="3"/>
+ <rect x="122" y="160" width="30" height="12" rx="3" fill="#ecebe5" stroke="#b9b8b0" stroke-width="2"/><rect x="248" y="160" width="30" height="12" rx="3" fill="#ecebe5" stroke="#b9b8b0" stroke-width="2"/></g>
+<g class="rv-lid"><path d="M12,150 L388,150 L356,104 L44,104 Z" fill="url(#rvL)" stroke="#b9b8b0" stroke-width="3" stroke-linejoin="round"/>
+ ${RIBS([16, 384], [48, 352], 148, 106, 16, 'rv-rib')}
+ <path d="M44,104 L356,104 L330,56 L70,56 Z" fill="#f6f6f2" stroke="#c4c3bb" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M98,97 L302,97 L288,61 L112,61 Z" fill="#ffffff" stroke="#c9c8c0" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M100,99 L300,99" stroke="#d4d3cb" stroke-width="3"/>
+ <path d="M10,148 L390,148 L392,158 L8,158 Z" fill="#f2f1ec" stroke="#b9b8b0" stroke-width="2"/></g>
+</svg><i class="rv-steam"></i><i class="rv-steam"></i><i class="rv-steam"></i>`;
+
 function overlay() {
   let o = $('reveal'); if (o) return o;
   o = document.createElement('div'); o.id = 'reveal';
-  o.innerHTML = '<div class="rv-dim"></div><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-bits"></div><div class="rv-card"><div class="rv-face rv-box"><i>?</i></div><div class="rv-face rv-open"></div></div><p class="rv-skip">Press any button</p>';
+  o.innerHTML = `<div class="rv-dim"></div><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-bits"></div><div class="rv-clam">${CLAM}</div><div class="rv-card"><div class="rv-face rv-open"></div></div><p class="rv-skip">Press any button</p>`;
   o.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); revealSkip(); });
   ($('ui') || document.body).append(o); return o;
 }
@@ -46,22 +69,30 @@ export async function reveal(item, target) {
     o.style.setProperty('--c', item.color || '#ffc928'); o.className = 'on ' + item.kind; card.className = 'rv-card shut';
     open.innerHTML = `<div class="rv-art"></div><small>${item.kicker}</small><b>${item.name}</b><span>${item.line || ''}</span>`;
     if (item.art) open.querySelector('.rv-art').append(item.art); else open.querySelector('.rv-art').innerHTML = '<em>★</em>';
-    for (const a of card.getAnimations()) a.cancel();
+    const clam = o.querySelector('.rv-clam'), lid = o.querySelector('.rv-lid'), steam = [...o.querySelectorAll('.rv-steam')];
+    for (const el of [card, clam, lid, ...steam]) for (const a of el.getAnimations()) a.cancel();
+    clam.className = 'rv-clam'; card.style.opacity = 0;
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' });
-    // the crate flies in and lands with a bump
+    // the takeout box drops onto the counter with a bounce
     sfx.whoosh?.();
-    await card.animate([{ transform: 'translateY(70vh) rotate(-28deg) scale(.25)' }, { transform: 'translateY(-14px) rotate(4deg) scale(1.06)', offset: .7 }, { transform: 'none' }],
-      { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' }).finished;
-    // it rattles harder and harder while the riser climbs (skip jumps straight to the flash)
+    await clam.animate([{ transform: 'translateY(-75vh) rotate(-14deg) scale(.7)' }, { transform: 'translateY(16px) rotate(2deg) scale(1.04, .94)', offset: .72 }, { transform: 'none' }],
+      { duration: 460, easing: 'cubic-bezier(.4,0,.6,1)' }).finished;
+    // something in there wants out: the box rattles, the lid jumps, steam leaks round the edge (skip jumps to the pop)
     sfx.unlockRise(step);
-    const rattle = card.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg) scale(1.02)' }, { transform: 'rotate(5deg) scale(1.04)' }, { transform: 'rotate(0) scale(1.05)' }],
-      { duration: 110, iterations: Infinity });
-    await hold(560); rattle.cancel();
-    // the reveal
+    const shake = [clam.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg) translateX(-4px)' }, { transform: 'rotate(3deg) translateX(4px)' }, { transform: 'rotate(0) scale(1.02)' }], { duration: 120, iterations: Infinity }),
+      lid.animate([{ transform: 'none' }, { transform: 'translateY(-10px) rotate(-2deg)' }, { transform: 'none' }, { transform: 'translateY(-6px) rotate(2deg)' }, { transform: 'none' }], { duration: 260, iterations: Infinity })];
+    steam.forEach((p, i) => shake.push(p.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.4)' }, { opacity: .85, offset: .3 }, { opacity: 0, transform: `translate(calc(-50% + ${(i - 1) * 40}px), -90px) scale(1.6)` }],
+      { duration: 700, delay: i * 180, iterations: Infinity, easing: 'ease-out' })));
+    await hold(620); shake.forEach(a => a.cancel());
+    // POP: the lid flips up and back, light pours out, the card rises out of the box
     sfx.unlockHit(item.kind, step);
-    fl.animate([{ opacity: .95 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
-    card.className = 'rv-card shown';
-    card.animate([{ transform: 'scale(1.3) rotateY(70deg)' }, { transform: 'scale(.96) rotateY(-8deg)', offset: .6 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    fl.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    clam.className = 'rv-clam open';
+    o.querySelector('.rv-open-lid').animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.15)', offset: .6 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+    clam.animate([{ transform: 'scale(1.08, .9)' }, { transform: 'scale(.97, 1.04)', offset: .5 }, { transform: 'none' }], { duration: 320 });
+    card.className = 'rv-card shown'; card.style.opacity = '';
+    card.animate([{ transform: 'translateY(30%) scale(.2)', opacity: 0 }, { transform: 'translateY(-8%) scale(1.06)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 200, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'backwards' });
+    clam.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(46vh) scale(.9)', opacity: 0 }], { duration: 520, delay: 650, easing: 'ease-in', fill: 'forwards' });
     rays.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 500, fill: 'forwards', easing: 'ease-out' });
     confetti(o.querySelector('.rv-bits'), item.color || '#ffc928');
     o.classList.add('lit');
