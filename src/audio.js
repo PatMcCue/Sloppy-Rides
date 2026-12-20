@@ -413,6 +413,17 @@ export const sfx = {
     nz(node, t, 1.1, .35, 2600, 500, 'bandpass', 1.2, { att: .02 }); osc(node, t + .1, 'sawtooth', 160, 70, .9, .1, { curve: 'lin' }); osc(node, t, 'square', 120, 40, .4, .05);
   },
   inflate(at) { if (!ok() || busy('inflate', .3)) return; const o = out(at, { wet: .1, range: .9, dur: 1.4 }); if (!o) return; nz(o.node, o.t, 1.2, .18, 400, 2400, 'bandpass', 1.4, { att: .5, shape: 'lin' }); },
+  // your own hit landed (game.js hitFeel): a tight low punch and a crisp knock, close up and centred because it's yours.
+  // A run of hits climbs a whole step each, so a long burst sounds like it's winding up. v 0..1, chain 0..8.
+  confirm(v = .5, chain = 0) {
+    if (!ok() || busy('confirm', .05)) return; const o = out(null, { wet: .05, dur: .7 }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
+    const node = AC.createGain(); node.gain.value = .5; node.connect(o.node);
+    osc(node, t, 'sine', 160, 52, .13 + v * .06, .75 * v + .15, { att: .001 });              // the punch
+    nz(node, t, .03, .45 * v + .12, 5200, 2600, 'bandpass', 1.1, { att: .0004 });           // the knock
+    if (has('metal-heavy')) layer(node, t, 'metal-heavy', .18 + .22 * v, 1.2 * Math.min(1.6, up));
+    if (has('debris') && v > .8) layer(node, t + .03, 'debris', .18);
+    osc(node, t + .004, 'triangle', 520 * up, 520 * up, .08, .03 + .03 * v);                 // a faint ping that rises with the run
+  },
   ding(at) { // the strongman bell
     if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);
   },

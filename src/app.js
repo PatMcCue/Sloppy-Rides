@@ -12,6 +12,7 @@ const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for
 import { collapseGroups } from './bake.js';
 import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
+import { pops } from './hitfx.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -98,7 +99,7 @@ const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-per
 initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
-$('stage').appendChild(R.domElement); R.info.autoReset = false;
+$('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('stage')); // damage pops, WRECKED stamps, speech bubbles (hitfx.js)
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
@@ -1101,7 +1102,7 @@ function newGame() {
   const c = st.config;
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S;
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1237,6 +1238,7 @@ function chaseCam(dt, inp, k = 0) {
   if (safe.y > s.pos.y) s.pos.y += (safe.y - s.pos.y) * Math.min(1, dt * 8); // lifted over a hill: the chase point rises too, so it doesn't drag along under it
   cam.position.copy(pullIn(s, from, safe, dt));
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
@@ -1275,7 +1277,7 @@ function hud() {
   const g = game, me = g.player;
   const lives = g.rules.lives, pts = g.rules.win === 'points';
   $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
-  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  $('hFeed').innerHTML = g.feed.filter(x => !x.bubble?.seen).map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
   if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} note for Claude · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
@@ -1308,6 +1310,7 @@ function hudFor(me, x, hs) {
   if (me === game.players[0] && touch.shown) { L.slots.forEach((s, i) => touch.label(i ? 'fire2' : 'fire1', `${s.w.name} ${s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(s.ammo / s.w.max * 100) + '%'}`, s.ammo < (s.w.cost || 1))); touch.label('special', L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : me.char.sig.name, L.sigCd > 0); }
   if (g.rules.weapons === 'ram' && me === game.players[0] && touch.shown) { touch.label('fire1', 'Ram only', true); touch.label('fire2', '', true); }
   if (g.rules.weapons === 'ram') $$('hWpn').innerHTML = `<div class="wslot sig"><span class="glyph">${glyphFor('boost', k)}</span><span class="nm">Ramming only</span><span class="amt">${t.truckHitScale}×</span><span class="bar"><i style="width:100%;background:#ff7a6a"></i></span></div>`;
+  if (me.score - (hs.score ?? me.score) >= 40) $$('hScore').animate([{ transform: 'scale(1.22)', color: '#ffd23a' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); hs.score = me.score; // it counts up when you land one
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
   if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
@@ -1484,7 +1487,7 @@ function frame(ts) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
@@ -1515,6 +1518,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }

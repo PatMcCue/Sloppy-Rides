@@ -54,8 +54,8 @@ function oilJug() {
   const g = new THREE.Group(), W = .78, D = .6, H = 1.12, FILL = .76, Y0 = -.62;
   const M = jugMats ??= {
     wallBack: new THREE.MeshStandardMaterial({ color: '#f4efe2', roughness: .45, transparent: true, opacity: .2, side: THREE.BackSide, depthWrite: false }),
-    tint: new THREE.MeshBasicMaterial({ color: '#ffb000', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, fog: false }),
-    oil: new THREE.MeshStandardMaterial({ color: '#eaa800', roughness: .3, transparent: true, opacity: .5, depthWrite: false, emissive: '#7a4a00', emissiveIntensity: .4 }),
+    tint: new THREE.MeshBasicMaterial({ color: '#f29a00', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, fog: false }),
+    oil: new THREE.MeshStandardMaterial({ color: '#eaa800', roughness: .3, transparent: true, opacity: .66, depthWrite: false, emissive: '#7a4a00', emissiveIntensity: .4 }),
     head: new THREE.MeshStandardMaterial({ color: '#fbf8ef', roughness: .5, transparent: true, opacity: .5, depthWrite: false }),
     wall: new THREE.MeshStandardMaterial({ color: '#fbf7ea', roughness: .22, transparent: true, opacity: .16, depthWrite: false }),
     grip: new THREE.MeshStandardMaterial({ color: '#f6f2e6', roughness: .5 }),
@@ -71,14 +71,16 @@ function oilJug() {
   add(shell, M.wall, 4, 0, Y0);
   g.renderOrder = 2; // sorted as one with the other see-through things, children keep their own order
   // the moulded top: a raised deck across the back with the carry grip, finger bumps under the bar
+  // the top of a real jug is thicker moulded plastic: a thin opaque milky lid the grip and neck grow out of
+  const crown = add(jugSlab(W + .006, D + .006, .11, .08, .05), M.grip, 0, 0, Y0 + H - .11); crown.castShadow = true; addOutline(crown, .012);
   const top = Y0 + H, gx = -.1, gz = -.13, grip = (geo, x, y, z) => { const m = add(geo, M.grip, 0, x, y, z); m.castShadow = true; addOutline(m, .01); return m; };
-  grip(new Box(.6, .07, .22), gx, top - .01, gz);
-  for (const sx of [-1, 1]) grip(new Box(.08, .2, .1), gx + sx * .25, top + .11, gz);
+  grip(new Box(.6, .08, .22), gx, top - .02, gz);
+  for (const sx of [-1, 1]) grip(new Box(.08, .24, .1), gx + sx * .25, top + .1, gz);
   grip(new Box(.58, .07, .1), gx, top + .23, gz);
   for (let i = 0; i < 3; i++) add(new Ball(.03, 10, 8), M.grip, 0, gx + (i - 1) * .11, top + .19, gz);
   // ribbed screw cap on a short neck, front corner
   const cx = .23, cz = .15;
-  add(new Cyl(.12, .14, .1, 20), M.grip, 0, cx, top + .03, cz);
+  add(new Cyl(.12, .15, .14, 20), M.grip, 0, cx, top + .01, cz);
   add(new THREE.TorusGeometry(.13, .018, 6, 20).rotateX(Math.PI / 2), M.cap, 0, cx, top + .09, cz);
   const cap = add(new Cyl(.15, .15, .14, 24), M.cap, 0, cx, top + .17, cz); addOutline(cap, .012);
   for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; const rib = add(new THREE.BoxGeometry(.025, .12, .02), M.cap, 0, cx + Math.cos(a) * .15, top + .17, cz + Math.sin(a) * .15); rib.rotation.y = -a; }
