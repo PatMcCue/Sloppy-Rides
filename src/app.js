@@ -31,6 +31,7 @@ import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
+import { notes } from './notes.js';
 import { school } from './levels/school.js';
 import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
@@ -377,9 +378,10 @@ const GLYPH = {
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad ↑', ps: 'D-pad ↑', nin: 'D-pad ↑', kb: 'H' }, view: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'V' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  note: { xb: 'D-pad ↓', ps: 'D-pad ↓', nin: 'D-pad ↓', kb: 'N' },
 };
 // phones: what the on-screen kit calls each thing
-for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', view: '—', boost: 'Boost', pause: 'II', report: '—' })) GLYPH[a].touch = t;
+for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', view: '—', boost: 'Boost', pause: 'II', report: '—', note: '—' })) GLYPH[a].touch = t;
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
 const KB2 = { honk: 'Num 0', view: ';', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
@@ -653,7 +655,7 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => go('battle'), drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
@@ -670,7 +672,7 @@ addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unloc
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
 for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
 for (const id of ['battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
@@ -685,6 +687,36 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tPlay').onclick = () => playNow();
 $('tSingle').onclick = () => { st.tour = null; st.players = 1; st.chosen = []; go('mode'); };
 $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.chosen = []; go('mode'); };
+// Free drive (Pat, 2026-12-20): every lot with no fight on, to look things over and leave notes. The rivals come
+// along but stay parked, your truck can't be wrecked, there's no clock. Borrows the Battle Settings like Play now;
+// they come back when you leave for the title.
+const NOTES_ON = import.meta.env.MODE !== 'crazygames';
+if (!NOTES_ON) $('tFree').remove();
+$('tFree') && ($('tFree').onclick = () => startFree());
+function startFree() {
+  if (!st.freeSaved) st.freeSaved = { ...BATTLE };
+  Object.assign(BATTLE, { time: 20, weather: 'calm', rivals: 5, win: 'wrecks', weapons: 'ram', tod: 'native' });
+  st.free = true; st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick'; go('levels');
+}
+// the note card (notes.js): where you are, pausing under it, driving to a note, Free drive's own buttons
+const TODS = ['native', 'day', 'sunset', 'night'], TOD_NAME = { native: "Lot's own", day: 'Day', sunset: 'Sunset', night: 'Night' };
+function freeReload(place) { const f = game?.player, t = f?.truck; st.place = place || (t && !t.dead ? { pos: t.center().toArray(), yaw: truckYaw(t) } : null); newGame(); }
+const truckYaw = t => { const q = t.body.quaternion, f = q.vmult(new CANNON.Vec3(0, 0, 1)); return Math.atan2(f.x, f.z); };
+if (NOTES_ON) { notes.init(); notes.setHooks({
+  where: () => { if (!game) return {}; const t = game.player.truck, c = gameCam.position, d = new THREE.Vector3(); gameCam.getWorldDirection(d); const r = v => Math.round(v * 10) / 10, L = st.config.level;
+    return { level: L.id, levelName: L.name, pos: t.center().toArray().map(r), yaw: r(truckYaw(t)), cam: c.toArray().map(r), look: c.clone().addScaledVector(d, 10).toArray().map(r), tod: game.atmo?.tod || BATTLE.tod, storm: !!game.storm, driver: game.player.char.id, cab: !!cabOn[0], mode: st.free ? 'free' : 'match', build: __BUILD__ }; },
+  paused: on => { if (on) { notes.prevPaused = paused; paused = true; } else paused = screen === 'pause' ? true : !!notes.prevPaused && screen === 'pause'; },
+  goto: n => { if (!game) return; const i = LEVELS.findIndex(L => L.id === n.level); if (i < 0) return;
+    if (i === st.level) { game.placeTruck(game.player, n.pos, n.yaw || 0); camStates = []; if (screen === 'pause') pause(false); return; }
+    if (!st.free) return; st.level = i; if (n.tod && TODS.includes(n.tod)) BATTLE.tod = n.tod; st.config.level = LEVELS[i]; freeReload({ pos: n.pos, yaw: n.yaw || 0 }); },
+  freeButtons: () => st.free && game ? [['tod', `Time: ${TOD_NAME[BATTLE.tod] || BATTLE.tod} ▸`], ['storm', `Storm: ${BATTLE.weather === 'storm' ? 'on' : 'off'}`], ['fix', 'Fix truck']] : [],
+  button: a => { if (!game) return;
+    if (a === 'fix') { game.player.truck.repair(100); return; }
+    if (a === 'tod') BATTLE.tod = TODS[(TODS.indexOf(BATTLE.tod) + 1) % TODS.length];
+    if (a === 'storm') BATTLE.weather = BATTLE.weather === 'storm' ? 'calm' : 'storm';
+    if (a === 'tod' || a === 'storm') { notes.close(); freeReload(); } },
+}); }
+function endFree() { if (!st.freeSaved) return false; Object.assign(BATTLE, st.freeSaved); st.freeSaved = null; st.free = false; return true; }
 $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
 $('mTour').onclick = () => { st.mode = 'tour'; go('battle'); };
 $('mBack').onclick = () => go('title');
@@ -806,6 +838,7 @@ function applySettings() {
   });
 }
 function go(id) {
+  if (id === 'loadout' && st.free) { st.picks = []; startMatch(); return; } // Free drive: no weapons to pick
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
@@ -1030,7 +1063,10 @@ function newGame() {
   endGame();
   const c = st.config;
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; game.wetScreen = wetScreen; lens.forEach(W => W.reset());
+  if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S;
+  if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
+  $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
   game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
@@ -1060,15 +1096,16 @@ function newGame() {
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
+$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
 function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; notes.close(); const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') { st.tour = null; endFree(); } go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -1092,6 +1129,7 @@ function forecast() {
 function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
 function introCam(dt) {
   const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
+  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, FLY - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
   I.t += dt;
   if (I.phase === 'fly') {
     const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
@@ -1202,6 +1240,7 @@ function hud() {
   $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
   $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
+  if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} note for Claude · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
 }
 // the boost tank under the health bar: drains while you hold it, refills after a breath; dry means wait for a quarter
@@ -1387,8 +1426,9 @@ function frame(ts) {
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
+  if (NOTES_ON) { const on = !!inp.note; if (on && !frame.notePrev) { if (notes.open) notes.save(); else if (game && screen === 'hud' && !intro && !game.over) notes.request(); } frame.notePrev = on; }
   const n = { ...inp.nav, select: inp.nav.select, y: false };
-  if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (notes.open) { /* the note card has the controls */ } else if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
@@ -1425,7 +1465,7 @@ function frame(ts) {
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
-  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }

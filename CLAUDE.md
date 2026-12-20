@@ -56,6 +56,20 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
 
+## Free drive and Pat's notes
+- Title → Free drive (`startFree` in app.js): lot → driver → straight in (no loadout, no countdown). `rules.free`: no clock
+  or score, rivals are `PARKED` (game.js), the player's `t.damage` is a no-op (dents/parts still come off). Borrows
+  BATTLE like Play now (`st.freeSaved`, restored by `endFree` on the way to the title). `game.placeTruck(f, pos, yaw)`.
+- `src/notes.js`: N / D-pad down in any match pauses, grabs the canvas (HUD left out) and opens a note card. Free drive
+  adds Time / Storm (reload at the same spot, `st.place`) and Fix truck. Not in the CrazyGames build (`NOTES_ON`).
+- In the artifact the notes go to its `db` collection `notes` (doc id `n-YYYYMMDDhhmmss-xxxx`: text, at, level,
+  levelName, pos, yaw, cam, look, tod, storm, driver, cab, build, status, reply, shot = asset id). Read them with
+  `db_query` (slug above, collection `notes`, orderBy -at) and the screenshot with `read_asset`. Answer by writing the
+  note back with `status` ('seen' | 'fixed' | 'question' | 'wontfix') and `reply`: Pat sees it in All notes in-game.
+  The artifact declares `capabilities: { db: {}, assets: {} }`; keep them when republishing.
+- Offline copy / localhost: notes live in IndexedDB `sloppy-notes`; All notes → Download notes gives one .json with
+  the screenshots inlined (Pat drops it in the project files).
+
 ## Map of the code
 - `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
 - `camguard.js`: keeps chase/death/finale cameras out of scenery. `camGuard()` = terrain line walk + fat physics ray
