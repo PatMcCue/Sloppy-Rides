@@ -23,6 +23,7 @@ import { updateMud } from './mud.js';
 import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 import { rumble } from './rumble.js';
+import { pops } from './hitfx.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -324,7 +325,7 @@ export class Game {
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot); } };
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
@@ -348,7 +349,7 @@ export class Game {
       killer.kills++; killer.score += 1000;
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
-      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
       if (killer.kills >= this.fragLimit && !this.rules.lives) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
@@ -446,11 +447,40 @@ export class Game {
     this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
     const mult = Math.min(5, this.combo.n), total = pts * mult;
     who.score += total;
+    if (pts && at) { pops.points(what, pts, at, who.human - 1, mult); return; } // it rises off the thing you smashed (hitfx.js), so the corner list stays for news
     this.feed.unshift({ s: (this.player2 ? `P${who.human} ` : '') + (pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what), t: 2.6 });
     this.feed.length = Math.min(this.feed.length, 5);
   }
+  // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
+  // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
+  dealt(by, victim, lost, dot) {
+    const k = by.human - 1, at = victim.hitAt && victim.time - (victim.hitAtT ?? -9) < .15 ? victim.hitAt : null;
+    pops.damage(victim, k, lost * 10, at, this.time);
+    const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot) h[k].acc += lost; h[k].at = at || victim.center();
+  }
+  hitFeel(dt) {
+    if (!this.hits) return;
+    this.hits.forEach((h, k) => {
+      h.cd -= dt; h.punch = Math.max(0, h.punch - dt * 6);
+      if (h.acc < 1.2 || h.cd > 0) { if (this.time - h.lastT > 1.2) h.acc = Math.min(h.acc, 1.1); return; }
+      const a = h.acc; h.acc = 0; h.cd = .07; h.chain = this.time - h.lastT < 1 ? Math.min(8, h.chain + 1) : 0; h.lastT = this.time;
+      const v = Math.min(1, .25 + a / 14);
+      sfx.confirm?.(v, h.chain, h.at);
+      rumble.hit(k, Math.min(1, .2 + a / 18), Math.min(1, .35 + a / 12), 60 + Math.min(160, a * 12), 1.6);
+      h.punch = Math.max(h.punch, Math.min(1, .25 + a / 12));
+      if (a >= 7 && this.players.length === 1 && !this.over) this.stopT = Math.max(this.stopT || 0, Math.min(.085, .03 + a * .004)); // a big one: the world catches for a beat
+    });
+  }
+  // game speed this frame (app.js frame): hit-stop freezes, wreck slow-motion eases back in
+  timeK(raw) {
+    if (this.over) { this.stopT = this.slowT = 0; return 1; } // the finale has its own slow-motion
+    if (this.stopT > 0) { this.stopT -= raw; return .05; }
+    if (this.slowT > 0) { this.slowT -= raw; const k = 1 - Math.max(0, this.slowT) / .9; return .3 + .7 * k * k; }
+    return 1;
+  }
+  punch(k) { return this.hits?.[k]?.punch || 0; }
   say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
-  shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
+  shout(truck, line) { const f = truck?.fighter; if (!f) return; const who = f.char.driver.replace(/.*"(.*)".*/, '$1'); this.feed.unshift({ who, s: line, t: 3, color: f.char.color, bubble: truck.dead ? null : pops.bubble(truck, who, line, f.char.color) }); this.feed.length = Math.min(this.feed.length, 5); }
 
   // Free drive: put a player's truck down at a spot (a note's "Drive there", or back where you were after a reload)
   placeTruck(f, pos, yaw = 0) {
@@ -494,6 +524,7 @@ export class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
+    this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) this.end(this.leader());

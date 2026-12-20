@@ -102,7 +102,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   into player one in `input.poll`; shown only in a live match, hidden when a pad is connected. `?touch` forces it on desktop.
   `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
   are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
-  `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
+  `lots6` (laptop-height level grid: three rows of four, cropped postcards, no blurbs), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
 - Tortilla Saw (`weapons.js` `sawFind`/`sawTick`/`sawSpray`): finds what the blade is in (truck/prop by ray, welded scenery
   by physics ray: static bodies carry `userData.mat` ('metal', 'pine'; default concrete 'stone'), crushables carry `mat`)
   and sprays per material: streaked sparks (`streak` option on fx particles), `fx.chip` flakes/needles, dust, slats;
@@ -146,12 +146,23 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
+  the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
+  off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles
+  (`shout`; the corner list hides a line whose bubble was on screen; `?nobubbles` = off). Attacker side in
+  `Game.hitFeel`: one `sfx.confirm` per frame (pitch climbs a step per hit in a run), rumble, `game.punch(k)` camera
+  lean-in (chaseCam), hit-stop `stopT` on big chunks and wreck slow-mo `slowT` (single player only) via `game.timeK(raw)`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
   Points per match (`award`) → level + title; results card plays the tally (`tally` in app.js: lines, bar, level-up stamp,
   mystery box → weapon card, new driver card). `HIDDEN` drivers (wurst/lobster/curry after 1/5/10 played, brunch after 3 wins)
   show as ??? + black silhouette. Sealed drivers still fight as rivals. Hook: `__fh.progress` (`resetProgress()`).
+  Sealed lots (`LOCKED_LOTS`): the level select's bottom row (camp: play 3, stadium: wreck 15 (`P.wrecks` = human
+  wrecks), park: win 1, campus: win 4) shows as a blacked-out "?" postcard with the goal; Play now / Free drive skip
+  them, the Tournament still visits them. Unlocks (weapons, then lots, then drivers) play after the tally through
+  `reveal.js`: a "?" crate flies in front, rattles over `sfx.unlockRise`, flashes into the card (`sfx.unlockHit`,
+  a tone higher per reveal in a row), then shrinks into its small card in the stack. Any key/button skips.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first

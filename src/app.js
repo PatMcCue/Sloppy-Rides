@@ -12,6 +12,7 @@ const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for
 import { collapseGroups } from './bake.js';
 import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
+import { pops } from './hitfx.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -48,6 +49,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
+import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
@@ -97,7 +99,7 @@ const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-per
 initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
-$('stage').appendChild(R.domElement); R.info.autoReset = false;
+$('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('stage')); // damage pops, WRECKED stamps, speech bubbles (hitfx.js)
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
@@ -625,7 +627,7 @@ function show_(id) {
 const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
-const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>Mystery box</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
+const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
 function move(dx, dy) { // spatial navigation: the nearest focusable thing in that direction
   const items = [...$(screen).querySelectorAll('[data-nav]')].filter(e => !e.disabled && e.offsetParent);
   if (!focused || !items.includes(focused)) return setFocus(items[0]);
@@ -659,6 +661,7 @@ function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mod
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
+  if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
   if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { skipIntro(); e.preventDefault(); return; }
@@ -782,7 +785,7 @@ function playNow() {
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
-  st.level = pick(LEVELS.map((L, i) => L.ready ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
+  st.level = pick(LEVELS.map((L, i) => lotOpen(i) ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }
@@ -842,18 +845,40 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
 
 // ---------- level select ----------
+// Three rows of four. The bottom row starts sealed (PG.LOCKED_LOTS): a blacked-out postcard with a question mark
+// and what opens it, like the sealed drivers. lotOpen() is false for a lot under construction too.
+const lotOpen = i => LEVELS[i].ready && PG.lotOpen(LEVELS[i].id);
 LEVELS.forEach((L, i) => {
-  const b = document.createElement('button'); b.className = 'postcard' + (L.ready ? '' : ' locked'); b.dataset.nav = '';
-  b.setAttribute('aria-label', `${L.name}, ${L.place}${L.ready ? '' : ', coming soon'}`);
+  const b = document.createElement('button'); b.className = 'postcard'; b.dataset.nav = '';
   const c = document.createElement('canvas'); c.width = 600; c.height = 400; b.append(c);
-  b.insertAdjacentHTML('beforeend', `<h3>${L.place}</h3><p>${L.blurb}</p>${L.ready ? '' : '<span class="stamp">Under construction</span>'}`);
-  b.onclick = () => { if (!L.ready) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } st.level = i; go('drivers'); };
-  $('levelCards').append(b); L.canvas = c;
+  b.insertAdjacentHTML('beforeend', `<h3></h3><p></p>`);
+  b.onclick = () => { if (!lotOpen(i)) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } PG.seeLot(L.id); st.level = i; go('drivers'); };
+  $('levelCards').append(b); L.canvas = c; L.card = b;
 });
-const paintPostcards = () => LEVELS.forEach(L => L.art(L.canvas.getContext('2d'), 600, 400));
+// a sealed postcard: the real picture under a near-black wash (a hint of what's there) and one big question mark
+function sealedArt(g, w, h, L) {
+  L.art(g, w, h); g.save();
+  g.fillStyle = 'rgba(14,9,16,.95)'; g.fillRect(0, 0, w, h);
+  const r = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); r.addColorStop(0, 'rgba(255,201,40,.16)'); r.addColorStop(1, 'rgba(255,201,40,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h);
+  g.font = `400 ${h * .62}px Bungee, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 16; g.strokeStyle = '#3a1a10'; g.strokeText('?', w / 2, h * .54); g.fillStyle = '#ffc928'; g.fillText('?', w / 2, h * .54);
+  g.restore();
+}
+function paintLots() {
+  LEVELS.forEach((L, i) => {
+    const open = lotOpen(i), b = L.card, soon = !L.ready, key = open ? 'open' : 'sealed';
+    b.classList.toggle('sealed', !open && !soon); b.classList.toggle('locked', soon);
+    b.setAttribute('aria-label', open ? `${L.name}, ${L.place}` : soon ? `${L.name}, coming soon` : `Sealed lot: ${PG.lotHint(L.id)}`);
+    b.querySelector('h3').textContent = open || soon ? L.place : '? ? ?';
+    const p = b.querySelector('p'); p.className = open || soon ? '' : 'need'; p.textContent = open || soon ? L.blurb : PG.lotHint(L.id);
+    b.querySelector('.new')?.remove(); if (open && PG.lotIsNew(L.id)) b.insertAdjacentHTML('beforeend', '<i class="new">NEW</i>');
+    if (L.painted !== key && L.canvas) { const g = L.canvas.getContext('2d'); open || soon ? L.art(g, 600, 400) : sealedArt(g, 600, 400, L); L.painted = key; }
+  });
+}
+const paintPostcards = () => { LEVELS.forEach(L => (L.painted = null)); paintLots(); };
 
 // ---------- driver select ----------
 const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -942,7 +967,7 @@ function buildLoadoutScreen() {
     list.forEach(o => {
       const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.w = o.id; b.dataset.at = o.at;
       if (!o.open && !o.loan) {
-        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>Mystery box</b>Level ${o.at} with ${c.truck}`;
+        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>? ? ?</b>Lv ${o.at}`;
         b.onclick = () => { sfx.horn(); shake(b); };
       } else {
         const w = o.w; b.className = 'ticket' + (o.ok ? '' : ' off'); b.disabled = !o.ok;
@@ -1064,7 +1089,7 @@ function newGame() {
   const c = st.config;
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S;
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1200,6 +1225,7 @@ function chaseCam(dt, inp, k = 0) {
   if (safe.y > s.pos.y) s.pos.y += (safe.y - s.pos.y) * Math.min(1, dt * 8); // lifted over a hill: the chase point rises too, so it doesn't drag along under it
   cam.position.copy(pullIn(s, from, safe, dt));
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
@@ -1238,7 +1264,7 @@ function hud() {
   const g = game, me = g.player;
   const lives = g.rules.lives, pts = g.rules.win === 'points';
   $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
-  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  $('hFeed').innerHTML = g.feed.filter(x => !x.bubble?.seen).map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
   if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} note for Claude · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
@@ -1271,6 +1297,7 @@ function hudFor(me, x, hs) {
   if (me === game.players[0] && touch.shown) { L.slots.forEach((s, i) => touch.label(i ? 'fire2' : 'fire1', `${s.w.name} ${s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(s.ammo / s.w.max * 100) + '%'}`, s.ammo < (s.w.cost || 1))); touch.label('special', L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : me.char.sig.name, L.sigCd > 0); }
   if (g.rules.weapons === 'ram' && me === game.players[0] && touch.shown) { touch.label('fire1', 'Ram only', true); touch.label('fire2', '', true); }
   if (g.rules.weapons === 'ram') $$('hWpn').innerHTML = `<div class="wslot sig"><span class="glyph">${glyphFor('boost', k)}</span><span class="nm">Ramming only</span><span class="amt">${t.truckHitScale}×</span><span class="bar"><i style="width:100%;background:#ff7a6a"></i></span></div>`;
+  if (me.score - (hs.score ?? me.score) >= 40) $$('hScore').animate([{ transform: 'scale(1.22)', color: '#ffd23a' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); hs.score = me.score; // it counts up when you land one
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
   if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
@@ -1339,7 +1366,7 @@ const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.p
 async function tally(res) {
   const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
-  $('results').classList.toggle('unl', res.drivers.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
+  $('results').classList.toggle('unl', res.drivers.length > 0 || res.lots?.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
     const c = ROSTER.find(x => x.id === r.charId) || INSPECTOR, el = document.createElement('div'); el.className = 'pcard'; el.style.setProperty('--c', c.color);
     el.innerHTML = `<img class="face" alt="" src="${portraitURL(c.id)}"><div class="pin"><div class="pname"><b>${c.truck}</b><span class="plv">Lv <i>${r.lvA}</i></span><span class="ptitle">${PG.titleFor(r.lvA)}</span></div>
@@ -1366,26 +1393,37 @@ async function tally(res) {
     }
   }));
   if (!live()) return;
-  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next mystery box at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
+  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next ? at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
   const nd = PG.nextDriver(); if (nd) box.insertAdjacentHTML('beforeend', `<p class="pnext drv">Next sealed driver: <b>${nd.replace(/ \(/, '</b> (')}</p>`);
-  for (const id of res.drivers) { if (!live()) return; await wait(500); driverCard(id); await wait(900); }
+  // the unlocks: each flashes up in front as a big card, then drops into the stack beside the results card
+  const show = [...cards.flatMap(x => x.r.weapons.map(w => () => weaponCard(x.c, w))), ...(res.lots || []).map(id => () => lotCard(id)), ...res.drivers.map(id => () => driverCard(id))];
+  for (const f of show) { if (!live()) break; await wait(350); const it = f(); if (!it) continue; if (live()) await reveal(it.item, it.el); it.el.style.visibility = ''; }
   paintRoster();
   function levelUp(x, lv) {
     x.el.querySelector('.plv i').textContent = lv; x.el.querySelector('.ptitle').textContent = PG.titleFor(lv);
     x.el.classList.remove('up'); void x.el.offsetWidth; x.el.classList.add('up'); sfx.ding();
-    for (const w of x.r.weapons.filter(w => w.level === lv)) weaponCard(x.c, w);
+  }
+  // each builds its small card in the stack (hidden until the big one lands on it) and what the big one shows
+  function stackCard(cls, color, mbox, kicker, name, line) {
+    const el = document.createElement('div'); el.className = 'ucard open ' + cls; el.style.setProperty('--c', color); el.style.visibility = 'hidden';
+    el.innerHTML = `<div class="mbox">${mbox}</div><div class="reveal"><small>${kicker}</small><b>${name}</b><span>${line}</span></div>`; un.append(el); return el;
   }
   function weaponCard(c, w) {
-    const W = weaponById(w.id), el = document.createElement('div'); el.className = 'ucard box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><i>?</i></div><div class="reveal"><small>New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}</small><b>${W.name}</b><span>${W.blurb.split('. ')[0]}.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.pickup('ammo'); }, 1100);
+    const W = weaponById(w.id), kicker = `New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}`, line = W.blurb.split('. ')[0] + '.';
+    const art = document.createElement('div'); art.className = 'rv-wpn'; art.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><em>${PG.SLOTS[w.slot].name}</em>`;
+    return { el: stackCard('', c.color, '<i>?</i>', kicker, W.name, line), item: { kind: 'weapon', color: c.color, kicker: `New ${PG.SLOTS[w.slot].name} weapon`, name: W.name, line: `${line} Lv ${w.level} with ${c.truck}.`, art } };
+  }
+  function lotCard(id) {
+    const L = LEVELS.find(l => l.id === id); if (!L) return null;
+    const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
+    const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
+    el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${L.name}. ${L.blurb.split('. ')[0]}.`, art } };
   }
   function driverCard(id) {
-    const c = ROSTER.find(x => x.id === id), el = document.createElement('div'); if (!c) return; el.className = 'ucard driver box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><img alt="" src="${portraitURL(c.id)}"></div><div class="reveal"><small>New driver unsealed</small><b>${c.truck}</b><span>${c.driver} is in the lot.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.fanfare(true); }, 1300);
+    const c = ROSTER.find(x => x.id === id); if (!c) return null;
+    const art = document.createElement('img'); art.alt = ''; art.src = portraitURL(c.id);
+    return { el: stackCard('driver', c.color, `<img alt="" src="${portraitURL(c.id)}">`, 'New driver unsealed', c.truck, `${c.driver} is in the lot.`), item: { kind: 'driver', color: c.color, kicker: 'New driver unsealed', name: c.truck, line: `${c.driver} is in the lot.`, art } };
   }
 }
 
@@ -1428,6 +1466,7 @@ function frame(ts) {
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
   if (NOTES_ON) { const on = !!inp.note; if (on && !frame.notePrev) { if (notes.open) notes.save(); else if (game && screen === 'hud' && !intro && !game.over) notes.request(); } frame.notePrev = on; }
   const n = { ...inp.nav, select: inp.nav.select, y: false };
+  if (revealing()) { if (n.ok || n.back || n.start || n.select || inp.fire1) revealSkip(); for (const k in n) n[k] = false; } // an unlock card is up: buttons skip it, nothing reaches the results card behind
   if (notes.open) { /* the note card has the controls */ } else if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
@@ -1435,7 +1474,7 @@ function frame(ts) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
@@ -1466,6 +1505,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
