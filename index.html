@@ -518,14 +518,14 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
     }
   };
   const tick = () => {
-    if (!truck.isConnected) return; const t = performance.now(), dt = Math.min(50, t - last); last = t;
-    let aim = target; for (const f of foods) if (f.fired && !f.hit) aim = Math.min(aim, f.hx - .006); // hold back for a shot in the air: it lands first
-    if (pos < aim) { pos = Math.min(aim, pos + dt * Math.max(1 / 3400, (aim - pos) / 900) * mult); place(pos); truck.classList.add('rolling'); } else truck.classList.remove('rolling');
+    if (!truck.isConnected) return; const t = performance.now(), dt = finish ? Math.min(400, t - last) : Math.min(50, t - last); last = t; // the final run keeps wall-clock pace even on a slow first title frame
+    let aim = target; if (!finish) for (const f of foods) if (f.fired && !f.hit) aim = Math.min(aim, f.hx - .006); // hold back for a shot in the air: it lands first
+    if (pos < aim) { pos = Math.min(aim, pos + dt * (finish ? 1 / 1300 : Math.max(1 / 3400, (aim - pos) / 900) * mult)); place(pos); truck.classList.add('rolling'); } else truck.classList.remove('rolling');
     pct.textContent = Math.round(pos * 100) + '%';
     for (const f of foods) {
       if (f.hit) continue;
       if (pos >= f.hx) { smash(f); (f.shots || []).forEach(e => e.remove()); } // the bumper got there first
-      else if (f.shot && !f.fired && pos >= f.hx - .17) fire(f);
+      else if (f.shot && !f.fired && !finish && pos >= f.hx - .17) fire(f);
     }
     if (finish && pos >= 1) { finish(); finish = null; }
     requestAnimationFrame(tick);
@@ -538,7 +538,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   window.__loadDone = () => new Promise(res => {
     real = true; go(1, 2.2); const el = $('loading'); if (!el) return res();
     const out = () => setTimeout(() => { el.style.transition = 'opacity .35s'; el.style.opacity = 0; setTimeout(() => { el.remove(); res(); }, 360); }, 380);
-    finish = out; setTimeout(() => { if (finish) { finish = null; out(); } }, 4000); // a stalled tab still gets its title
+    finish = out; setTimeout(() => { if (finish) { finish = null; out(); } }, 7000); // a stalled tab still gets its title
   });
 })();
 </script>
