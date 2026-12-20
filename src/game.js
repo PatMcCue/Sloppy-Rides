@@ -23,6 +23,7 @@ import { updateMud } from './mud.js';
 import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 import { rumble } from './rumble.js';
+import { pops } from './hitfx.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -69,10 +70,16 @@ export const LIGHT = 32; // collision group for light props a truck shoves aside
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 // what a rival yells after boosting into you
 const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order up, express lane!', 'Sorry! Not sorry!', 'Beep beep, comin\' in!', 'That\'s a rush order.', 'Fast food, baby!'];
+// Free drive's rivals: parked where they spawned, engines idling, never firing
+const PARKED_OUT = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, boost: false };
+const PARKED = { think: () => PARKED_OUT };
+
+const _cv = new CANNON.Vec3();
 export class Game {
   constructor({ level, player, player2 = null, players = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0, rules = {} }) {
     this.skillBoost = skillBoost; this.rules = rules; this.cleanups = [];
     if (rules.fragLimit) fragLimit = rules.fragLimit; if (rules.timeLimit) timeLimit = rules.timeLimit;
+    if (rules.free) { fragLimit = Infinity; timeLimit = Infinity; } // Free drive: no clock, no score to reach
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
     const S = (this.S = new THREE.Scene());
     const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
@@ -115,6 +122,9 @@ export class Game {
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
     for (const b of this.liteProps) b.collisionFilterMask = ~16;
+    // heavy ones (parked cars, released poles) do collide with the heightfield, but a box corner can push through it on a
+    // slope and the car sits half sunk (Pat's note, 2026-12-20): settleHeavy lifts any corner it finds under the ground
+    this.heavyProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass >= 200 && !b.userData?.truck && b.collisionFilterGroup !== 4) : [];
     // light props (drums, crates, benches, picnic tables, split-rail fence: under 200 kg) are things a truck shoves,
     // smashes or rolls over, never something it perches on. They get their own group: the wheels' rays don't climb
     // them, and one that ends up under the chassis is squeezed out the side (squeezeProps). Heavy stuff (junk cars,
@@ -134,8 +144,8 @@ export class Game {
     this.fighters = [...players, ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
-    this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
-    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
+    this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#ffe9c8', 0, 36, .5, .9, 1.2); S.add(L, L.target); return L; }); // soft-edged: the shaped low-beam pool on the road comes from weather.js
+    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer && this.rules.free) f.bot = PARKED; else if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
     contactShadows(this);
   }
   get truck() { return this.player.truck; }
@@ -210,6 +220,20 @@ export class Game {
     };
     for (const d of this.debris) one(d.body);
     for (const b of this.liteProps) one(b);
+    for (const b of this.heavyProps) this.settleHeavy(b);
+  }
+  settleHeavy(b) {
+    if (b.sleepState === 2 || b.type !== CANNON.Body.DYNAMIC || !b.world) return;
+    let pen = 0; const q = b.quaternion, p = b.position;
+    for (let i = 0; i < b.shapes.length; i++) {
+      const s = b.shapes[i]; if (!s.halfExtents) continue; const h = s.halfExtents, o = b.shapeOffsets[i];
+      for (let c = 0; c < 8; c++) {
+        _cv.set(o.x + (c & 1 ? h.x : -h.x), o.y + (c & 2 ? h.y : -h.y), o.z + (c & 4 ? h.z : -h.z)); q.vmult(_cv, _cv);
+        const x = p.x + _cv.x, y = p.y + _cv.y, z = p.z + _cv.z, d = this.heightAt(x, z) - y; if (d > pen) pen = d;
+      }
+    }
+    if (pen < .06) return;
+    p.y += pen - .03; b.aabbNeedsUpdate = true; const v = b.velocity; if (v.y < 0) v.y = 0; // up out of the ground; the contacts take it from there
   }
   removeDebris(d) { const i = this.debris.indexOf(d); if (i >= 0) this.debris.splice(i, 1); this.S.remove(d.obj); this.W.removeBody(d.body); }
   onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };
@@ -309,6 +333,7 @@ export class Game {
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
       spots: false, name: c.truck, engine: c.engine, grip: c.grip });
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
+    if (this.rules.free && f.isPlayer) t.damage = function () { this.hurtT = this.time; }; // Free drive: dents and lost parts still happen, the truck never wrecks
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
@@ -318,7 +343,7 @@ export class Game {
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) by.score += Math.round(lost * 10); };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot); } };
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
@@ -342,7 +367,7 @@ export class Game {
       killer.kills++; killer.score += 1000;
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
-      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
       if (killer.kills >= this.fragLimit && !this.rules.lives) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
@@ -440,12 +465,48 @@ export class Game {
     this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
     const mult = Math.min(5, this.combo.n), total = pts * mult;
     who.score += total;
+    if (pts && at) { pops.points(what, pts, at, who.human - 1, mult); return; } // it rises off the thing you smashed (hitfx.js), so the corner list stays for news
     this.feed.unshift({ s: (this.player2 ? `P${who.human} ` : '') + (pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what), t: 2.6 });
     this.feed.length = Math.min(this.feed.length, 5);
   }
+  // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
+  // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
+  dealt(by, victim, lost, dot) {
+    const k = by.human - 1, at = victim.hitAt && victim.time - (victim.hitAtT ?? -9) < .15 ? victim.hitAt : null;
+    pops.damage(victim, k, lost * 10, at, this.time);
+    const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot) h[k].acc += lost; h[k].at = at || victim.center();
+  }
+  hitFeel(dt) {
+    if (!this.hits) return;
+    this.hits.forEach((h, k) => {
+      h.cd -= dt; h.punch = Math.max(0, h.punch - dt * 6);
+      if (h.acc < 1.2 || h.cd > 0) { if (this.time - h.lastT > 1.2) h.acc = Math.min(h.acc, 1.1); return; }
+      const a = h.acc; h.acc = 0; h.cd = .07; h.chain = this.time - h.lastT < 1 ? Math.min(8, h.chain + 1) : 0; h.lastT = this.time;
+      const v = Math.min(1, .25 + a / 14);
+      sfx.confirm?.(v, h.chain, h.at);
+      rumble.hit(k, Math.min(1, .2 + a / 18), Math.min(1, .35 + a / 12), 60 + Math.min(160, a * 12), 1.6);
+      h.punch = Math.max(h.punch, Math.min(1, .25 + a / 12));
+      if (a >= 7 && this.players.length === 1 && !this.over) this.stopT = Math.max(this.stopT || 0, Math.min(.085, .03 + a * .004)); // a big one: the world catches for a beat
+    });
+  }
+  // game speed this frame (app.js frame): hit-stop freezes, wreck slow-motion eases back in
+  timeK(raw) {
+    if (this.over) { this.stopT = this.slowT = 0; return 1; } // the finale has its own slow-motion
+    if (this.stopT > 0) { this.stopT -= raw; return .05; }
+    if (this.slowT > 0) { this.slowT -= raw; const k = 1 - Math.max(0, this.slowT) / .9; return .3 + .7 * k * k; }
+    return 1;
+  }
+  punch(k) { return this.hits?.[k]?.punch || 0; }
   say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
-  shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
+  shout(truck, line) { const f = truck?.fighter; if (!f) return; const who = f.char.driver.replace(/.*"(.*)".*/, '$1'); this.feed.unshift({ who, s: line, t: 3, color: f.char.color, bubble: truck.dead ? null : pops.bubble(truck, who, line, f.char.color) }); this.feed.length = Math.min(this.feed.length, 5); }
 
+  // Free drive: put a player's truck down at a spot (a note's "Drive there", or back where you were after a reload)
+  placeTruck(f, pos, yaw = 0) {
+    const t = f.truck; if (!t || t.dead) return; const b = t.body;
+    b.position.set(pos[0], Math.max(pos[1], this.heightAt(pos[0], pos[2])) + 1.2, pos[2]);
+    b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
+    t.trail = []; t.ghostFor(1.2); t.upsideT = 0; t.sync(); f.stuckT = 0;
+  }
   // ---------- frame ----------
   update(dt, input, inputs = []) { // inputs[k]: player k+1's controls in split screen (player 1 uses input)
     this.time += dt;
@@ -481,6 +542,7 @@ export class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
+    this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) this.end(this.leader());
@@ -494,7 +556,7 @@ export class Game {
       // tipped over, the beams point at the sky and shade garbage into the bloom: switch them off
       if (!pt || pt.state === 'gone' || t.dead || t.up().y < .35) { L.intensity = 0; return; }
       pt.root.getWorldPosition(L.position); L.target.position.copy(m.localToWorld(L.target.position.set(pt.root.position.x * 1.4, -1.6, 14)));
-      L.intensity = pt.cracked ? 7 : 20;
+      L.intensity = pt.cracked ? 5 : 12;
     });
   }
   // the edge of the map: no wall to stall against and no spin-around. Drift past it and you get bumped back in and

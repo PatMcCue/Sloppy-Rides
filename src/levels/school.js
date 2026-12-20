@@ -109,6 +109,30 @@ function cooler(g, x, z) {
     onBreak() { g.geyser(grp.position.clone().setY(.2), 3); for (let i = 0; i < 30; i++) g.fx.emit('water', grp.position.clone(), { vel: V(rnd(-4, 4), rnd(2, 7), rnd(-4, 4)), size: .35, grow: 1, life: 1, tint: '#ff9a3a' }); g.say('Fry-Ade shower!'); } });
 }
 // tall things that topple when rammed: a static collider that lets go (see Breakable.letGo)
+// A pyramid skylight on the main roof. Pat's note (2026-12-20): trucks got hung up on them; they should shatter
+// under you and leave a hole a tyre just bumps over. The glass is a trigger, not a wall: any truck touching it
+// bursts it (shards, tinkle), and what's left is the metal curb round a dark hole, a 10 cm static lip to roll over.
+function skylight(g, x, z) {
+  const y = 9, grp = new THREE.Group(); grp.position.set(x, y, z); g.add(grp);
+  const glassM = g._skyGlass || (g._skyGlass = new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 }));
+  const frameM = g._skyFrame || (g._skyFrame = toon('#8a8f96'));
+  const pyr = new THREE.Mesh(new Cone(1.6, 1, 4), glassM); pyr.rotation.y = Math.PI / 4; pyr.position.y = .5 + .1; grp.add(pyr);
+  // the curb it sits on, and the room below seen through the hole once it's gone
+  for (const [w, d, px, pz] of [[2.4, .14, 0, 1.13], [2.4, .14, 0, -1.13], [.14, 2.1, 1.13, 0], [.14, 2.1, -1.13, 0]]) { const c = new THREE.Mesh(new Box(w, .12, d), frameM); c.position.set(px, .06, pz); c.castShadow = true; grp.add(c); }
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2), g._skyHole || (g._skyHole = new THREE.MeshBasicMaterial({ color: '#1a1612' }))); hole.position.y = .02; hole.visible = false; grp.add(hole);
+  g.solid(null, [[1.2, .06, 1.2]], { pos: V(x, y + .06, z), quat: new THREE.Quaternion(), userData: { mat: 'metal' } }); // the lip: a little bump
+  const pb = new CANNON.Body({ mass: 0 }); pb.addShape(new CANNON.Box(new CANNON.Vec3(1.1, .5, 1.1))); pb.position.set(x, y + .6, z); pb.collisionResponse = false; g.W.addBody(pb);
+  (g.noBake || (g.noBake = [])).push(pyr, hole);
+  const br = new Breakable(g, { obj: grp, body: pb, hp: 4, name: 'Skylight', mat: 'glass', points: 80, size: 1.1, keep: [grp] });
+  br.noBlob = true;
+  br.onBreak = () => {
+    const at = V(x, y + .6, z); g.W.removeBody(pb); pyr.visible = false; hole.visible = true; sfx.glass(at); sfx.glass(at.clone().add(V(.8, 0, 0)));
+    for (let i = 0; i < 40; i++) g.fx.chip(V(x + rnd(-1, 1), y + rnd(.2, .9), z + rnd(-1, 1)), V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), pick(['#cfe4f0', '#9ac0d8', '#e8f4fa']), { size: rnd(.6, 1.1), life: rnd(1.5, 3) });
+    for (let i = 0; i < 10; i++) g.fx.emit('spark', at.clone().add(V(rnd(-1, 1), rnd(-.3, .3), rnd(-1, 1))), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .1, grow: .02, life: .35 });
+  };
+  pb.addEventListener('collide', e => { if (e.body.collisionFilterGroup === 4 && !br.broken) queueMicrotask(() => br.smash()); });
+  return br;
+}
 export function topple(g, grp, hx, hy, hz, o) {
   g.add(grp); const b = g.solid(null, [[hx, hy, hz, V(0, hy, 0)]], { pos: grp.position, quat: grp.quaternion }); g.dyn.push({ obj: grp, body: b });
   return new Breakable(g, { obj: grp, body: b, hp: 999, size: .5, centerOff: V(0, 1, 0), ...o });
@@ -350,7 +374,7 @@ export const school = {
     g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '1>2': up2, '2>0': down2, '2>1': down2, '1>0': down1 };
     // things on the roofs
     for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
-    for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new Cone(1.6, 1, 4), new THREE.MeshStandardMaterial({ color: '#8ab4d8', metalness: .3, roughness: .1, transparent: true, opacity: .8 })); sk.rotation.y = Math.PI / 4; sk.position.set(52 + k * 0, 9.5, -42 - k * 5.5); g.add(sk); g.solid(null, [[1.1, .5, 1.1]], { pos: sk.position, quat: new THREE.Quaternion() }); }
+    for (let k = 0; k < 4; k++) skylight(g, 52, -42 - k * 5.5);
     for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
     { const car = P.junkCar(g, 90, -38, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
       const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(68, 8.4, -64.4); bm.rotation.y = Math.PI; g.add(bm); }

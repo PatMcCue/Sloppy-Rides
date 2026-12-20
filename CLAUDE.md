@@ -19,6 +19,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Offline copy: `npm run build:single` → `dist-single/Sloppy Rides.html`, one file to open in Chrome. Needed for the
   Switch 2 Pro Controller (the artifact frame blocks WebUSB). Rebuild it into `/mnt/project-files/game/` when you republish.
 - Settings live in localStorage `fryhard.settings` (old name kept so saves survive).
+- CrazyGames upload: `npm run build:crazygames` → `dist-crazygames/` + `sloppy-rides-crazygames.zip` (copy it to
+  `/mnt/project-files/crazygames/`). Only that build loads the CrazyGames SDK (`src/boot-crazygames.js` → `cloudsave.js`):
+  its data module is the save (account-synced when signed in), pulled into localStorage before app.js runs; every save
+  write goes through `persist(key, value)` (keys in `SAVE_KEYS`; add new saved keys there). First run copies older
+  browser saves up once (`sloppy.cgMigrated`). Needs "Progress Save" ticked on the CrazyGames submission, else the SDK
+  throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. Game events: `loadingStart` at SDK init,
+  `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
+  not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
@@ -47,6 +55,20 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
+
+## Free drive and Pat's notes
+- Title → Free drive (`startFree` in app.js): lot → driver → straight in (no loadout, no countdown). `rules.free`: no clock
+  or score, rivals are `PARKED` (game.js), the player's `t.damage` is a no-op (dents/parts still come off). Borrows
+  BATTLE like Play now (`st.freeSaved`, restored by `endFree` on the way to the title). `game.placeTruck(f, pos, yaw)`.
+- `src/notes.js`: N / D-pad down in any match pauses, grabs the canvas (HUD left out) and opens a note card. Free drive
+  adds Time / Storm (reload at the same spot, `st.place`) and Fix truck. Not in the CrazyGames build (`NOTES_ON`).
+- In the artifact the notes go to its `db` collection `notes` (doc id `n-YYYYMMDDhhmmss-xxxx`: text, at, level,
+  levelName, pos, yaw, cam, look, tod, storm, driver, cab, build, status, reply, shot = asset id). Read them with
+  `db_query` (slug above, collection `notes`, orderBy -at) and the screenshot with `read_asset`. Answer by writing the
+  note back with `status` ('seen' | 'fixed' | 'question' | 'wontfix') and `reply`: Pat sees it in All notes in-game.
+  The artifact declares `capabilities: { db: {}, assets: {} }`; keep them when republishing.
+- Offline copy / localhost: notes live in IndexedDB `sloppy-notes`; All notes → Download notes gives one .json with
+  the screenshots inlined (Pat drops it in the project files).
 
 ## Map of the code
 - `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
@@ -80,7 +102,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   into player one in `input.poll`; shown only in a live match, hidden when a pad is connected. `?touch` forces it on desktop.
   `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
   are `var(--vw)`/`var(--vh)` (write new ones that way). Classes on `<html>`: `touch`, `short` (phone landscape),
-  `lots6` (6-wide level grid), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
+  `lots6` (laptop-height level grid: three rows of four, cropped postcards, no blurbs), `narrow` (portrait). Portrait phones get a turn-sideways screen. Phones default to Low graphics.
 - Tortilla Saw (`weapons.js` `sawFind`/`sawTick`/`sawSpray`): finds what the blade is in (truck/prop by ray, welded scenery
   by physics ray: static bodies carry `userData.mat` ('metal', 'pine'; default concrete 'stone'), crushables carry `mat`)
   and sprays per material: streaked sparks (`streak` option on fx particles), `fx.chip` flakes/needles, dust, slats;
@@ -111,8 +133,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   files in `dist/assets/` must go up too.
 - Frame rate (`app.js` "Adaptive quality"): the graphics preset is the top rung of a ladder (`buildRungs`: pixel ratio, shadow
   map size, bloom, MSAA cap); `adaptRes` steps down after 1.5 s under ~55 fps and back up after 4 calm s (a failed rung's
-  wait doubles), but not when the CPU (game + draw submit > `res.cpuGate` ms) is the limit. SwiftShader frames over 250 ms
-  don't count, so test it at a small viewport. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  wait doubles; under ~16 fps it drops four at once). It holds only when game logic alone (`perf.upd`) fills the frame
+  and the GPU timer shows spare time: draw-submit time waits on a slow GPU, and counting it as CPU kept Windows laptops
+  on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
+  shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
+  Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
+  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour
@@ -120,12 +146,23 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
+  the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
+  off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles
+  (`shout`; the corner list hides a line whose bubble was on screen; `?nobubbles` = off). Attacker side in
+  `Game.hitFeel`: one `sfx.confirm` per frame (pitch climbs a step per hit in a run), rumble, `game.punch(k)` camera
+  lean-in (chaseCam), hit-stop `stopT` on big chunks and wreck slow-mo `slowT` (single player only) via `game.timeK(raw)`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
   Points per match (`award`) → level + title; results card plays the tally (`tally` in app.js: lines, bar, level-up stamp,
   mystery box → weapon card, new driver card). `HIDDEN` drivers (wurst/lobster/curry after 1/5/10 played, brunch after 3 wins)
   show as ??? + black silhouette. Sealed drivers still fight as rivals. Hook: `__fh.progress` (`resetProgress()`).
+  Sealed lots (`LOCKED_LOTS`): the level select's bottom row (camp: play 3, stadium: wreck 15 (`P.wrecks` = human
+  wrecks), park: win 1, campus: win 4) shows as a blacked-out "?" postcard with the goal; Play now / Free drive skip
+  them, the Tournament still visits them. Unlocks (weapons, then lots, then drivers) play after the tally through
+  `reveal.js`: a white takeout clamshell (Pat's photo, SVG in reveal.js) drops in front and rattles over `sfx.unlockRise`, its lid pops open and the card rises out (`sfx.unlockHit`,
+  a tone higher per reveal in a row), then shrinks into its small card in the stack. Any key/button skips.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first

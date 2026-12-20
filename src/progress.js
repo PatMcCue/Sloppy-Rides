@@ -2,17 +2,19 @@
 // Everything is saved through `store` alone, so a cloud save (e.g. a portal SDK's data module) can replace
 // localStorage later: call setStore({ load() -> object|null, save(obj) }) before the menus are built.
 
+import { persist } from './cloudsave.js';
+
 // ---------- the save ----------
 const KEY = 'sloppy.progress';
 let store = {
   load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } },
-  save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode: progress lasts this visit */ } },
+  save(d) { persist(KEY, JSON.stringify(d)); }, // browser, plus the CrazyGames account on that build (cloudsave.js)
 };
-const blank = () => ({ v: 1, played: 0, wins: 0, pts: {}, seen: { drivers: [], weapons: {} } });
+const blank = () => ({ v: 1, played: 0, wins: 0, wrecks: 0, pts: {}, seen: { drivers: [], weapons: {}, lots: [] } });
 let P = blank();
 export function loadProgress(seed) {
   const d = store.load();
-  P = d && d.v === 1 ? { ...blank(), ...d, seen: { drivers: [], weapons: {}, ...(d.seen || {}) } } : blank();
+  P = d && d.v === 1 ? { ...blank(), ...d, seen: { drivers: [], weapons: {}, lots: [], ...(d.seen || {}) } } : blank();
   if (!d && seed) { P.played = seed.played || 0; P.wins = seed.wins || 0; markDriversSeen(); store.save(P); } // older saves (tournament champs) skip the early drivers
   return P;
 }
@@ -81,11 +83,31 @@ export const seeDriver = id => { if (driverIsNew(id)) { P.seen.drivers.push('loo
 export const weaponIsNew = (id, w) => weaponOpen(id, w) && opensAt(id, w) > 1 && !(P.seen.weapons[id] || []).includes(w);
 export const seeWeapon = (id, w) => { if (weaponIsNew(id, w)) { (P.seen.weapons[id] ??= []).push(w); store.save(P); } };
 
+// ---------- sealed lots ----------
+// The bottom row of the level select (the last four lots) starts sealed: question marks until you earn them.
+// Each asks for something different: show up, win, wreck. The Tournament still drives through them.
+export const LOCKED_LOTS = [
+  { id: 'camp', played: 3 },
+  { id: 'stadium', wrecks: 15 },
+  { id: 'park', wins: 1 },
+  { id: 'campus', wins: 4 },
+];
+const lot = id => LOCKED_LOTS.find(h => h.id === id);
+const goal = h => h.played ? ['played', h.played, n => `Play ${n} match${n > 1 ? 'es' : ''}`, n => `play ${n}`]
+  : h.wrecks ? ['wrecks', h.wrecks, n => `Wreck ${n} trucks`, n => `wreck ${n}`]
+  : ['wins', h.wins, n => `Win ${n} match${n > 1 ? 'es' : ''}`, n => `win ${n}`];
+export const lotOpen = id => { const h = lot(id); if (!h) return true; const [k, n] = goal(h); return (P[k] || 0) >= n; };
+export const lotHint = id => { const h = lot(id); if (!h) return ''; const [k, n, say] = goal(h); return `${say(n)} (${Math.min(P[k] || 0, n)} of ${n})`; };
+export const lotShort = id => { const h = lot(id); if (!h) return ''; const [, n, , say] = goal(h); return say(n); };
+export const lotIsNew = id => !!lot(id) && lotOpen(id) && !P.seen.lots.includes(id);
+export const seeLot = id => { if (lotIsNew(id)) { P.seen.lots.push(id); store.save(P); } };
+export function nextLot() { const h = LOCKED_LOTS.find(h => !lotOpen(h.id)); return h ? h.id : null; }
+
 // ---------- the payout ----------
 // f: { charId, kills, score, place (1-based), won, round? } → the tally the results card plays back.
 export function award(list) {
-  const out = [], driversBefore = HIDDEN.filter(h => driverOpen(h.id)).map(h => h.id);
-  P.played++; if (list.some(f => f.won)) P.wins++;
+  const out = [], driversBefore = HIDDEN.filter(h => driverOpen(h.id)).map(h => h.id), lotsBefore = LOCKED_LOTS.filter(h => lotOpen(h.id)).map(h => h.id);
+  P.played++; if (list.some(f => f.won)) P.wins++; P.wrecks = (P.wrecks || 0) + list.reduce((a, f) => a + (f.kills || 0), 0);
   for (const f of list) {
     const lines = [['Showed up', 100]];
     if (f.kills) lines.push([`${f.kills} wreck${f.kills > 1 ? 's' : ''}`, f.kills * 60]);
@@ -101,6 +123,7 @@ export function award(list) {
     out.push({ charId: f.charId, lines, before, after, lvA, lvB, weapons });
   }
   const drivers = HIDDEN.filter(h => driverOpen(h.id) && !driversBefore.includes(h.id)).map(h => h.id);
+  const lots = LOCKED_LOTS.filter(h => lotOpen(h.id) && !lotsBefore.includes(h.id)).map(h => h.id);
   markDriversSeen(); store.save(P);
-  return { players: out, drivers };
+  return { players: out, drivers, lots };
 }

@@ -138,7 +138,7 @@ export function markTexture() {
 
 const SOIL = new THREE.Color('#3a2818');
 const KINDS = { // rolling: how strong a mark plain rolling leaves (0 = only when sliding); dark: how much darker than the ground
-  hard: { rolling: 0, width: .85 }, grass: { rolling: .5, width: 1.05 }, dirt: { rolling: .55, width: 1.1 }, sand: { rolling: .6, width: 1.15 }, snow: { rolling: .75, width: 1.15 },
+  hard: { rolling: 0, width: .85 }, grass: { rolling: .2, width: 1.05 }, dirt: { rolling: .26, width: 1.1 }, sand: { rolling: .3, width: 1.15 }, snow: { rolling: .45, width: 1.15 },
 };
 
 export class TyreMarks {
@@ -203,7 +203,9 @@ export class TyreMarks {
         // slide across the tyre: the contact's velocity against the wheel's own sideways axis (fronts steer)
         const st = i < 2 ? (t.steer || 0) : 0, cs = Math.cos(st), sn = Math.sin(st), fx_ = fwd.x * cs + fwd.z * sn, fz_ = -fwd.x * sn + fwd.z * cs;
         const lat = Math.abs(vel.x * fz_ - vel.z * fx_) - Math.abs(b.angularVelocity.y) * .4;
-        let slip = Math.max(0, Math.min(1, (lat - 1.6) / 4.5));
+        let slip = Math.max(0, Math.min(1, (lat - 1.1) / 3.6));
+        // cornering loads the tyres: hard turns at speed scrub a mark even before the truck really slides (Pat: more in turns, less straight)
+        const corner = Math.min(1, Math.abs(b.angularVelocity.y) * sp / 13); if (i >= 2 || Math.abs(t.steer || 0) > .25) slip = Math.max(slip, (corner - .15) * .85);
         if (t.drifting && i >= 2) slip = Math.max(slip, .85);
         if (burn && i >= 2) slip = 1;
         if (braking) slip = Math.max(slip, Math.min(1, (Math.abs(fwdSp) - 5) / 8) * .8);
@@ -230,7 +232,7 @@ export class TyreMarks {
           if (surf.kind === 'grass') col.copy(_c).lerp(SOIL, .6 + slip * .25).multiplyScalar(.85);
           else if (surf.kind === 'snow') col.copy(_c).multiply(_snow).multiplyScalar(.82 - slip * .12);
           else col.copy(_c).multiplyScalar(surf.kind === 'sand' ? .62 - slip * .1 : .5 - slip * .12);
-          alpha = .45 + str * .45; if (slip > .5 && surf.kind !== 'snow') tread = false; // a wheelspin smears the tread out
+          alpha = .2 + roll * .45 + slip * .6; if (slip > .5 && surf.kind !== 'snow') tread = false; // a wheelspin smears the tread out
         }
         _n.set(hn.x, hn.y, hn.z); if (_n.y < .3) _n.set(0, 1, 0);
         this.lay(s.a, end, _n, width, col, alpha, tread);

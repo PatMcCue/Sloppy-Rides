@@ -151,6 +151,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .wslot .bar{grid-column:2/4;height:4px;background:#000}.wslot .bar i{display:block;height:100%;background:var(--mustard);transition:width .15s}
 .wslot.empty{opacity:.55}.wslot.fire{border-color:var(--mustard)}
 .wslot.sig .nm{color:#ff9a8a}
+#hud.free .rivals,#hud.free .timer,#hud.free .scr,#hud.free .wpn,#hud.free .meter{display:none}
+#hud .freetag{display:none;position:absolute;right:14px;top:14px;padding:6px 11px;border-radius:9px;background:#140d18cc;border:2px solid var(--mustard);font:600 13px Rubik,sans-serif;color:var(--cream);text-align:right}#hud.free .freetag{display:block}#hud .freetag b{font:400 15px Bungee,sans-serif;color:var(--mustard);display:block}
 #hud .rivals{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:3px;width:min(170px,calc(26*var(--vw)))}
 .rv{display:grid;grid-template-columns:0 1fr auto;gap:2px 6px;align-items:center;background:#140d18b8;padding:2px 6px;border-left:4px solid}
 .rv .n{font:600 11px Rubik,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv .k{font:400 12px Bungee,sans-serif}
@@ -211,7 +213,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud.quad>.timer{top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:2;font-size:13px}#hud.quad .rivals{display:none}
 #hud.trio .rivals::before{content:'Scoreboard';font:400 22px Bungee,sans-serif;color:var(--mustard);margin-bottom:6px}#hud.trio .rivals{display:flex;left:calc(50% + calc(6*var(--vw)));right:calc(6*var(--vw));top:calc(50% + calc(6*var(--vh)));width:auto;opacity:1}#hud.trio .rivals .rv{font-size:14px}
 #hud.quad>.feed{top:calc(50% + 22px);bottom:auto;width:min(360px,calc(40*var(--vw)));z-index:2}#hud.quad .feed div{font-size:12px}
-#hud .scr{position:absolute;left:156px;bottom:14px;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
+#hud .scr{position:absolute;left:156px;bottom:14px;transform-origin:left bottom;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
 /* ---------- pause / results ---------- */
 .board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-.6deg);width:min(560px,calc(92*var(--vw)));background:var(--paper);color:var(--ink);padding:22px 26px;box-shadow:10px 12px 0 #000a;font:15px/1.4 "Courier Prime",monospace}
@@ -298,6 +300,58 @@ html.narrow .hints{display:none}
 .ucard.driver.open .mbox img{filter:none}.ucard.open .reveal{animation:popin .3s ease-out}
 .ucard small{display:block;font:600 11px Rubik,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.75}.ucard b{display:block;font:400 18px/1.1 Bungee,sans-serif;color:var(--ketchup);margin:2px 0}.ucard span{font:13px/1.25 "Courier Prime",monospace}
 @keyframes slidein{from{transform:translateX(-120%) rotate(-8deg)}}
+.ucard.lot .mbox{width:72px;background:#222}.ucard.lot .mbox canvas{width:100%;height:100%;object-fit:cover}
+/* the big unlock reveal (src/reveal.js) */
+#reveal{position:absolute;inset:0;z-index:60;display:none;perspective:900px;overflow:hidden}
+#reveal.on{display:block}
+#reveal .rv-dim{position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#2a1408cc,#0a0508f2 70%);opacity:0}
+#reveal .rv-rays{position:absolute;left:50%;top:48%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 55%,#ffc928 45%) 0 7deg,transparent 7deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 4%,#0008 22%,transparent 46%);mask:radial-gradient(circle,#000 4%,#0008 22%,transparent 46%)}
+#reveal.lit .rv-rays{animation:rvspin 9s linear infinite}
+@keyframes rvspin{from{rotate:0deg}to{rotate:360deg}}
+#reveal .rv-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+#reveal .rv-bits{position:absolute;left:50%;top:48%;width:0;height:0}
+#reveal .rv-bits i{position:absolute;left:0;top:0;width:12px;height:8px;border-radius:2px}
+#reveal .rv-bits i.star{width:14px;height:14px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+#reveal .rv-card{position:absolute;left:50%;top:48%;width:min(420px,calc(40*var(--vw)));margin-left:calc(min(420px,calc(40*var(--vw))) / -2);translate:0 -50%;transform-style:preserve-3d}
+#reveal .rv-face{background:var(--cream);color:var(--ink);border-top:14px solid var(--c);box-shadow:0 0 0 4px #000,14px 18px 0 #000b,0 0 80px color-mix(in srgb,var(--c) 60%,transparent);padding:18px 22px 20px;text-align:center}
+#reveal .rv-open{display:none}
+#reveal .shown .rv-open{display:block}
+#reveal .rv-clam{position:absolute;left:50%;top:50%;width:min(460px,calc(46*var(--vw)),calc(70*var(--vh)));translate:-50% -45%;filter:drop-shadow(10px 16px 0 #0009) drop-shadow(0 0 30px #fff3)}
+#reveal .rv-clam-svg{display:block;width:100%;overflow:visible}
+#reveal .rv-rib{stroke:#c2c1b8;stroke-width:8;opacity:.6;fill:none;stroke-linecap:round}
+#reveal .rv-lid{transform-box:view-box;transform-origin:50% 35%}
+#reveal .rv-open-lid{display:none;transform-box:view-box;transform-origin:50% 37%}
+#reveal .rv-glow{opacity:0;transition:opacity .2s}
+#reveal .rv-clam.open .rv-lid{display:none}#reveal .rv-clam.open .rv-open-lid{display:inline}#reveal .rv-clam.open .rv-glow{opacity:1}
+#reveal .rv-steam{position:absolute;left:50%;top:38%;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,#fffe,#fff0 70%);opacity:0;pointer-events:none}
+#reveal .rv-steam:nth-of-type(1){left:30%}#reveal .rv-steam:nth-of-type(3){left:70%}
+#reveal .rv-art{margin:0 auto 12px;display:grid;place-items:center}
+#reveal .rv-art canvas{display:block;width:100%;aspect-ratio:3/2;box-shadow:0 0 0 3px #000}
+#reveal .rv-art > img{width:min(220px,calc(34*var(--vh)));aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 5px var(--c),0 0 0 9px #000;background:#2a1a10}
+#reveal .rv-art em{font:400 90px/1 Bungee,sans-serif;font-style:normal;color:var(--mustard);-webkit-text-stroke:4px #3a2410;paint-order:stroke}
+#reveal .rv-wpn{position:relative}
+#reveal .rv-wpn img{width:min(170px,calc(26*var(--vh)));aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 5px var(--c),0 0 0 9px #000;background:#2a1a10}
+#reveal .rv-wpn em{position:absolute;right:-34px;bottom:-4px;padding:4px 10px;background:var(--ketchup);color:#fff;font:400 16px Bungee,sans-serif;font-style:normal;transform:rotate(-8deg);box-shadow:3px 3px 0 #000}
+#reveal .rv-open small{display:block;font:600 13px Rubik,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+#reveal .rv-open b{display:block;font:400 clamp(26px,calc(4.4*var(--vh)),40px)/1.05 Bungee,sans-serif;color:var(--ketchup);margin:6px 0 8px}
+#reveal .rv-open span{display:block;font:15px/1.3 "Courier Prime",monospace}
+#reveal.lit .rv-open b{animation:rvglint 1.2s ease-in-out infinite alternate}
+@keyframes rvglint{from{text-shadow:0 0 0 transparent}to{text-shadow:0 0 18px color-mix(in srgb,var(--c) 70%,#ffc928)}}
+#reveal .rv-skip{position:absolute;left:0;right:0;bottom:calc(5*var(--vh));text-align:center;font:400 14px Bungee,sans-serif;color:#fff8;opacity:0;transition:opacity .3s}
+#reveal.lit .rv-skip{opacity:1}
+html.short #reveal .rv-card{width:min(340px,calc(40*var(--vw)));margin-left:calc(min(340px,calc(40*var(--vw))) / -2)}html.short #reveal .rv-face{padding:12px 16px 14px}html.short #reveal .rv-art{margin-bottom:6px}
+html.short #reveal .rv-art canvas{width:80%;margin:0 auto}
+/* level select: sealed postcards (the bottom row) */
+.postcard.sealed{background:#2a1c14;color:#ffc928}
+.postcard.sealed h3{color:var(--mustard);letter-spacing:.2em}
+.postcard p.need{font:600 12.5px/1.25 Rubik,sans-serif;color:#efe3c8;display:block;-webkit-line-clamp:unset}
+.postcard.sealed.focus canvas{animation:jiggle .5s ease-in-out infinite}
+.postcard .new{position:absolute;left:-6px;top:-10px;font:400 13px Bungee,sans-serif;font-style:normal;background:var(--ketchup);color:#fff;padding:2px 7px;transform:rotate(-8deg);box-shadow:2px 2px 0 #000a}
+.postcard:nth-child(9){transform:rotate(1.5deg)}.postcard:nth-child(10){transform:rotate(-2deg) translateY(-4px)}.postcard:nth-child(11){transform:rotate(1deg) translateY(3px)}.postcard:nth-child(12){transform:rotate(-1.5deg)}
+#levels .postcard.focus{transform:rotate(0) scale(1.06) translateY(-14px)}
+
 @keyframes burst{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
 html.short .pcard .plines{display:none}
 html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones: the chalkboard sat on the Battle Settings sign */
@@ -309,7 +363,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="title">
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
+  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tFree">Free drive<small>no fights, rivals parked · N leaves a note for the developer</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
   <div class="pad" id="padTitle"><span id="padName"></span><div id="sw2Title"><span>Switch 2 Pro Controller?</span> <button class="chip sm" id="tSw2Usb">USB-C</button><button class="chip sm" id="tSw2Bt">Bluetooth</button><div id="sw2TStatus"></div></div></div>
 </section>
 
@@ -369,6 +423,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="scr" id="hScore"></div>
   <canvas class="radar" id="hRadar" width="264" height="264"></canvas>
   <div class="timer" id="hTimer"></div>
+  <div class="freetag" id="hFree"></div>
   <div class="wpn" id="hWpn"></div>
   <div class="p2" id="hud2">
     <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div><div class="nitro" id="hNitro2"><i id="hNitroBar2"></i><b id="hNitroLbl2"></b></div></div>
@@ -381,7 +436,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="pause"><div class="board hit">
   <h2>Paused</h2><dl class="ctl" id="ctlList"></dl>
   <div class="btns sets"></div>
-  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pQuit">Quit to menu</button></div>
+  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pNotes">Notes for the developer</button><button data-nav id="pQuit">Quit to menu</button></div>
 </div></section>
 
 <section class="screen" id="controls"><div class="board hit">

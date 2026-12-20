@@ -1,19 +1,19 @@
 // Things worth driving to: jugs of fry oil (repairs) and restock crates (ammo + weapon meters).
 // They hover over a glowing ring with a column of light so you can spot them across the map.
 import * as THREE from 'three';
-import { Box, Cyl } from './shape.js';
+import { Box, Cyl, Ball } from './shape.js';
 import { toon, paint, addOutline } from './kit.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 let looks;
 function makeLooks() {
-  const label = paint(512, 256, (g, w, h) => {
-    g.fillStyle = '#fff6dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161c'; g.fillRect(0, 0, w, h * .22); g.fillRect(0, h * .84, w, h * .16);
-    g.font = '900 44px Bungee, Impact'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GOLDEN DROP', w / 2, h * .11);
-    g.fillStyle = '#e8a020'; g.beginPath(); g.moveTo(w * .5, h * .3); g.quadraticCurveTo(w * .62, h * .5, w * .5, h * .7); g.quadraticCurveTo(w * .38, h * .5, w * .5, h * .3); g.fill();
-    g.font = '700 30px Rubik, Arial'; g.fillStyle = '#3a2a10'; g.fillText('100% PURE FRY OIL', w / 2, h * .76);
-    g.font = '700 22px Rubik, Arial'; g.fillStyle = '#fff'; g.fillText('35 L · NOT FOR SALADS', w / 2, h * .92);
+  const label = paint(256, 160, (g, w, h) => { // the hang tag on the jug's grip
+    g.fillStyle = '#fff6dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161c'; g.fillRect(0, 0, w, h * .3);
+    g.font = '900 30px Bungee, Impact'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GOLDEN DROP', w / 2, h * .16);
+    g.fillStyle = '#e8a020'; g.beginPath(); g.moveTo(w * .14, h * .4); g.quadraticCurveTo(w * .22, h * .56, w * .14, h * .72); g.quadraticCurveTo(w * .06, h * .56, w * .14, h * .4); g.fill();
+    g.font = '700 22px Rubik, Arial'; g.fillStyle = '#3a2a10'; g.fillText('PURE FRY OIL', w * .58, h * .5);
+    g.font = '700 17px Rubik, Arial'; g.fillText('35 L · NOT FOR SALADS', w * .58, h * .7);
   });
   const crate = paint(256, 256, (g, w, h) => {
     g.fillStyle = '#8a5a30'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#7a4e28' : '#94623a'; g.fillRect(0, i * h / 5, w, h / 5 - 3); }
@@ -37,16 +37,57 @@ function makeLooks() {
   return { label, crate, cup, foilBox, tag, beamSpare: beam('#7aff8a'), beamOil: beam('#ffcf40'), beamAmmo: beam('#ff5a3a'), beamJava: beam('#e8883a'), beamFoil: beam('#bcd8ff') };
 }
 
+// The fry oil: a 35 L cube jug like the real ones behind every fryer. Thin milky HDPE you can see through, golden oil
+// up to the shoulder, a clear headspace above it, a moulded grip with finger bumps and a ribbed screw cap.
+// The oil tints whatever is behind it (a multiply pass, so the lot, sky or a truck shows through gold) and adds a
+// little lit colour of its own on top; draw order inside the jug is back wall, tint, oil, headspace, front wall.
+// No outline on the see-through parts: an inverted-hull outline would show black through the oil.
+function jugSlab(w, d, h, r, bev) { // rounded-rectangle block, bevelled top and bottom, base at y = 0
+  const s = new THREE.Shape(), x = w / 2 - bev - r, z = d / 2 - bev - r;
+  s.moveTo(-x, -z - r); s.lineTo(x, -z - r); s.quadraticCurveTo(x + r, -z - r, x + r, -z); s.lineTo(x + r, z); s.quadraticCurveTo(x + r, z + r, x, z + r);
+  s.lineTo(-x, z + r); s.quadraticCurveTo(-x - r, z + r, -x - r, z); s.lineTo(-x - r, -z); s.quadraticCurveTo(-x - r, -z - r, -x, -z - r);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 6 });
+  geo.rotateX(-Math.PI / 2); geo.translate(0, bev, 0); geo.computeVertexNormals(); return geo;
+}
+let jugMats;
 function oilJug() {
-  const g = new THREE.Group(), L = looks;
-  const plastic = new THREE.MeshStandardMaterial({ color: '#f2c033', roughness: .25, metalness: 0, transparent: true, opacity: .85, emissive: '#5a3a00', emissiveIntensity: .6 });
-  const body = new THREE.Mesh(new Box(.9, 1.1, .6, 2, 2, 2), plastic); body.castShadow = true; addOutline(body, .02); g.add(body);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.66, .4), toon('#fff', { map: L.label })); lab.position.set(0, -.05, .305); g.add(lab);
-  const lab2 = lab.clone(); lab2.rotation.y = Math.PI; lab2.position.z = -.305; g.add(lab2);
-  const neck = new THREE.Mesh(new Cyl(.13, .16, .2, 14), plastic); neck.position.set(.22, .65, 0); g.add(neck);
-  const cap = new THREE.Mesh(new Cyl(.15, .15, .14, 14), toon('#c4161c')); cap.position.set(.22, .8, 0); addOutline(cap, .015); g.add(cap);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 8, 16, Math.PI), plastic); handle.position.set(-.18, .55, 0); g.add(handle);
-  const oil = new THREE.Mesh(new Box(.82, .7, .52), new THREE.MeshBasicMaterial({ color: '#ffb000', transparent: true, opacity: .4 })); oil.position.y = -.17; g.add(oil);
+  const g = new THREE.Group(), W = .78, D = .6, H = 1.12, FILL = .76, Y0 = -.62;
+  const M = jugMats ??= {
+    wallBack: new THREE.MeshStandardMaterial({ color: '#f4efe2', roughness: .45, transparent: true, opacity: .2, side: THREE.BackSide, depthWrite: false }),
+    tint: new THREE.MeshBasicMaterial({ color: '#f29a00', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, fog: false }),
+    oil: new THREE.MeshStandardMaterial({ color: '#eaa800', roughness: .3, transparent: true, opacity: .66, depthWrite: false, emissive: '#7a4a00', emissiveIntensity: .4 }),
+    head: new THREE.MeshStandardMaterial({ color: '#fbf8ef', roughness: .5, transparent: true, opacity: .5, depthWrite: false }),
+    wall: new THREE.MeshStandardMaterial({ color: '#fbf7ea', roughness: .22, transparent: true, opacity: .16, depthWrite: false }),
+    grip: new THREE.MeshStandardMaterial({ color: '#f6f2e6', roughness: .5 }),
+    cap: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .55 }),
+  };
+  const add = (geo, mat, order, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = order; g.add(m); return m; };
+  const shell = jugSlab(W, D, H, .08, .09);
+  add(shell, M.wallBack, 0, 0, Y0);
+  const oilH = (H - .06) * FILL, oilGeo = jugSlab(W - .05, D - .05, oilH, .07, .06);
+  add(oilGeo, M.tint, 1, 0, Y0 + .03).castShadow = true;
+  add(oilGeo, M.oil, 2, 0, Y0 + .03);
+  add(jugSlab(W - .05, D - .05, H - .06 - oilH + .02, .07, .06), M.head, 3, 0, Y0 + .03 + oilH - .02);
+  add(shell, M.wall, 4, 0, Y0);
+  g.renderOrder = 2; // sorted as one with the other see-through things, children keep their own order
+  // the moulded top: a raised deck across the back with the carry grip, finger bumps under the bar
+  // the top of a real jug is thicker moulded plastic: a thin opaque milky lid the grip and neck grow out of
+  const crown = add(jugSlab(W + .006, D + .006, .11, .08, .05), M.grip, 0, 0, Y0 + H - .11); crown.castShadow = true; addOutline(crown, .012);
+  const top = Y0 + H, gx = -.1, gz = -.13, grip = (geo, x, y, z) => { const m = add(geo, M.grip, 0, x, y, z); m.castShadow = true; addOutline(m, .01); return m; };
+  grip(new Box(.6, .08, .22), gx, top - .02, gz);
+  for (const sx of [-1, 1]) grip(new Box(.08, .24, .1), gx + sx * .25, top + .1, gz);
+  grip(new Box(.58, .07, .1), gx, top + .23, gz);
+  for (let i = 0; i < 3; i++) add(new Ball(.03, 10, 8), M.grip, 0, gx + (i - 1) * .11, top + .19, gz);
+  // ribbed screw cap on a short neck, front corner
+  const cx = .23, cz = .15;
+  add(new Cyl(.12, .15, .14, 20), M.grip, 0, cx, top + .01, cz);
+  add(new THREE.TorusGeometry(.13, .018, 6, 20).rotateX(Math.PI / 2), M.cap, 0, cx, top + .09, cz);
+  const cap = add(new Cyl(.15, .15, .14, 24), M.cap, 0, cx, top + .17, cz); addOutline(cap, .012);
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; const rib = add(new THREE.BoxGeometry(.025, .12, .02), M.cap, 0, cx + Math.cos(a) * .15, top + .17, cz + Math.sin(a) * .15); rib.rotation.y = -a; }
+  // a paper hang tag on the grip so it still says what it is (the jug itself stays clear)
+  const tag = add(new THREE.PlaneGeometry(.3, .19), toon('#fff', { map: looks.label, side: THREE.DoubleSide }), 0, gx - .14, top + .07, gz + .07);
+  tag.rotation.set(0, 0, .1); // hangs off the front of the bar on a string
+  add(new THREE.BoxGeometry(.008, .08, .008), M.cap, 0, gx - .13, top + .19, gz + .065);
   return g;
 }
 function spareTire() { // a fat tire on a steel rim with a paper tag zip-tied to it, and the lug wrench

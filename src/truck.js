@@ -207,6 +207,7 @@ export class Truck {
     if (this.dead || this.ghost > 0) return;
     if (by && by !== this) this.lastHit = { by, t: this.time };
     if (this.shieldT > 0) { sev *= .35; dmg *= .4; } // the foil takes it
+    this.hitAt = at.clone(); this.hitAtT = this.time; // where the damage pop rises from (hitfx.js)
     const p = this.world2local(at), d = this.dir2local(dir);
     if (sev > .05) this.dent(p, d, .35 + sev * .6, Math.min(.35, .04 + sev * .18), cause === 'blast' ? 1 : .5);
     this.hitParts(p, .8 + sev, dmg * 1.6, dir);
@@ -264,6 +265,7 @@ export class Truck {
     this.impact(pW, dirW, sev, other.userData?.isFloor ? 'ground' : 'ram', snd);
   }
   impact(pW, dirW, sev, kind, snd = null) {
+    this.hitAt = pW.clone(); this.hitAtT = this.time;
     const p = this.world2local(pW), dir = this.dir2local(dirW);
     const radius = Math.min(1.9, .8 + sev * .6), depth = Math.min(.6, .1 + sev * .3);
     this.dent(p, dir, radius, depth, kind === 'ground' ? .9 : .65);
@@ -284,6 +286,7 @@ export class Truck {
     const fall = Math.max(0, 1 - dist / (radius + 3));
     const push = c.clone().sub(pW).normalize(); push.y = Math.max(push.y, .45); push.normalize();
     if (this.ghost > 0) return;
+    this.hitAt = c.clone().addScaledVector(push, -1.3); this.hitAtT = this.time;
     const kick = power * fall; this.knock(push, Math.min(6, 4.2 * kick), kick > 1 ? 4.3 + (kick - 1) * 2 : kick > .65 ? 2.4 + kick * 1.1 : kick * 1.5); // past 1: onto your side
     // find the nearest point on the body to dent: cast from the blast toward the truck
     const p = this.closestSurface(pW), dir = this.dir2local(c.clone().sub(pW).normalize());
@@ -550,7 +553,7 @@ export class Truck {
     if (this.righting) this.stepRighting(dt);
     else if (!this.dead && this.up().y < .5 && b.velocity.length() < 6) { if ((this.upsideT += dt) > .6) this.selfRight(); } else this.upsideT = 0;
     if (this.burnT > 0 && !this.dead) {
-      this.burnT -= dt; this.damage(dt * 5, 'Burned');
+      this.burnT -= dt; this.dot = true; this.damage(dt * 5, 'Burned'); this.dot = false; // still burning: a slow tick, no hit confirm
       const at = this.m.root.localToWorld(new THREE.Vector3((Math.random() - .5) * 1.8, 1, (Math.random() - .5) * 3));
       if (Math.random() < dt * 26) this.fx.emit('tongue', at, { vel: new THREE.Vector3(0, 2.5, 0), size: .7, grow: .25, life: .4 + Math.random() * .2 });
       if (Math.random() < dt * 4) this.fx.emit('smoke', at.setY(at.y + .8), { vel: new THREE.Vector3(0, 1.8, 0), size: .5, grow: 2.6, life: 2.4, shade: .07 });

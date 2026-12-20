@@ -117,12 +117,49 @@ function sunbeams(g) {
     m.rotateY(rnd(0, 6.3)); m.position.set(x, g.heightAt(x, z), z).addScaledVector(dir, L * .42); m.userData.camThrough = true; m.renderOrder = 5; g.add(m); n++; }
 }
 // ---------- props ----------
+// Pat's note (2026-12-20): bales should look frayed, wear orange twine, and shed a little hay when hit.
+// One painted texture (straw grain, cut ends, twine lines) shared by every bale; loose straws stick out of the
+// edges as one merged mesh per bale; two orange twine loops wrap round it. A knock sprays straw needles.
+const HAY = ['#d8b25a', '#e8c878', '#c09040', '#f0d690', '#b08838'];
+function hayTex(g) {
+  if (g._hayTex) return g._hayTex;
+  g._hayTex = paint(256, 128, (c, w, h) => { c.fillStyle = '#d4ad58'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { c.strokeStyle = pick(['#c09040', '#e8c878', '#a87a30', '#f2da98', '#8a6a2a']); c.globalAlpha = rnd(.4, 1); c.lineWidth = rnd(.6, 1.6); c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h), a = rnd(-.5, .5); c.moveTo(x0, y0); c.lineTo(x0 + Math.cos(a) * rnd(4, 14), y0 + Math.sin(a) * rnd(1, 5)); c.stroke(); }
+    c.globalAlpha = 1; for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(90,60,20,.25)'; c.fillRect(rnd(0, w), rnd(0, h), rnd(2, 6), rnd(1, 3)); } // shadowy gaps between flakes
+    for (const tx of [.3, .7]) { c.fillStyle = 'rgba(60,40,10,.35)'; c.fillRect(w * tx - 3, 0, 9, h); c.fillStyle = '#e8641a'; c.fillRect(w * tx, 0, 3, h); c.fillStyle = '#ff9a4a'; c.fillRect(w * tx, 0, 1, h); } });
+  return g._hayTex;
+}
+function hayStraws(n, hx, hy, hz) { // loose straws poking out of the faces and edges
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const L = rnd(.12, .32), geo = new THREE.BoxGeometry(.012, .012, L); geo.translate(0, 0, L / 2);
+    const face = Math.floor(rnd(0, 6)), p = V(rnd(-hx, hx), rnd(-hy, hy), rnd(-hz, hz)), n3 = V(0, 0, 0);
+    if (face === 0) { p.x = hx; n3.x = 1; } else if (face === 1) { p.x = -hx; n3.x = -1; } else if (face === 2) { p.y = hy; n3.y = 1; } else if (face === 3) { p.y = -hy * .6; n3.x = rnd(-1, 1); n3.y = -.2; } else if (face === 4) { p.z = hz; n3.z = 1; } else { p.z = -hz; n3.z = -1; }
+    n3.add(V(rnd(-.7, .7), rnd(-.3, .6), rnd(-.7, .7))).normalize();
+    const m = new THREE.Matrix4().lookAt(V(0, 0, 0), n3, Math.abs(n3.y) > .9 ? V(1, 0, 0) : V(0, 1, 0)); m.setPosition(p); geo.applyMatrix4(m);
+    const col = new THREE.Color(pick(HAY)), cnt = geo.attributes.position.count, arr = new Float32Array(cnt * 3); for (let k = 0; k < cnt; k++) col.toArray(arr, k * 3); geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    parts.push(geo);
+  }
+  return mergeGeometries(parts);
+}
 function hayBale(g, x, z, yaw = 0, y0 = 0) {
-  const t = paint(128, 64, (c, w, h) => { c.fillStyle = '#d8b25a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.strokeStyle = pick(['#c09040', '#e8c878', '#a87a30']); c.lineWidth = 1; c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-6, 6), y0 + rnd(-3, 3)); c.stroke(); } c.fillStyle = '#7a4a2a'; c.fillRect(w * .3, 0, 3, h); c.fillRect(w * .7, 0, 3, h); });
-  const grp = new THREE.Group(); const m = deformable(new THREE.Mesh(new Box(1.4, .7, .8, 4, 2, 2), toon('#fff', { map: t, vc: true }))); grp.add(m); grp.rotation.y = yaw;
+  const grp = new THREE.Group();
+  // a little lumpy, not a perfect box: corners pulled in, faces bulged
+  const geo = new Box(1.4, .7, .8, 6, 3, 3), pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) { const px = pa.getX(i), py = pa.getY(i), pz = pa.getZ(i), cx = Math.abs(px) / .7, cy = Math.abs(py) / .35, cz = Math.abs(pz) / .4;
+    const k = 1 - .05 * cx * cy * cz + .025 * Math.sin(px * 9 + pz * 7); pa.setXYZ(i, px * (1 + rnd(-.01, .02)) * k, py * k, pz * k); }
+  geo.computeVertexNormals();
+  const m = deformable(new THREE.Mesh(geo, toon('#fff', { map: hayTex(g), vc: true }))); m.castShadow = true; grp.add(m);
+  const straws = new THREE.Mesh(hayStraws(26, .7, .35, .4), g._strawMat || (g._strawMat = toon('#fff', { vc: true }))); grp.add(straws);
+  const twine = g._twineMat || (g._twineMat = toon('#e8641a'));
+  for (const tx of [-.28, .28]) { const loop = new THREE.Mesh(new THREE.TorusGeometry(1, .012, 4, 4, Math.PI * 2).rotateY(Math.PI / 2).rotateX(Math.PI / 4), twine); loop.scale.set(1, .37 * 1.415, .42 * 1.415); loop.position.x = tx; grp.add(loop); }
+  grp.rotation.y = yaw;
   const b = new CANNON.Body({ mass: 45, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.7, .35, .4))); b.position.set(x, .36 + y0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
-  return new Breakable(g, { obj: grp, body: b, deform: [m], hp: 30, name: 'Hay bale', points: 15, size: .8, burn: true, burnTime: 18,
-    onBreak() { for (let i = 0; i < 24; i++) g.fx.emit('dust', grp.position.clone().add(V(0, .4, 0)), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.5, life: 1.4, tint: '#e0c070' }); } });
+  const spray = (at, n, sp) => { for (let i = 0; i < n; i++) g.fx.chip(at, V(rnd(-sp, sp), rnd(1, 2.5) + sp * .4, rnd(-sp, sp)), pick(HAY), { needle: true, flutter: 1.4, size: rnd(.7, 1.2), life: rnd(2, 4) }); };
+  let last = -9;
+  return new Breakable(g, { obj: grp, body: b, deform: [m], hp: 30, name: 'Hay bale', points: 15, size: .8, burn: true, burnTime: 18, mat: 'hay',
+    onHit(sev, at) { if (g.time - last < .2) return; last = g.time; spray(at || grp.position, Math.min(22, 5 + sev * 12), 1.5 + sev * 2); g.fx.emit('dust', at || grp.position, { vel: V(0, 1, 0), size: .4, grow: 1.2, life: 1, tint: '#e0c070' }); },
+    onBreak() { spray(grp.position.clone().add(V(0, .4, 0)), 40, 3.5); for (let i = 0; i < 24; i++) g.fx.emit('dust', grp.position.clone().add(V(0, .4, 0)), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.5, life: 1.4, tint: '#e0c070' }); } });
 }
 function roundBale(g, x, z, yaw = 0) {
   const t = paint(256, 64, (c, w, h) => { c.fillStyle = '#c8a050'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.strokeStyle = pick(['#b08838', '#e0c070', '#987028']); c.beginPath(); const x0 = rnd(0, w), y0 = rnd(0, h); c.moveTo(x0, y0); c.lineTo(x0 + rnd(-10, 10), y0 + rnd(-1, 1)); c.stroke(); } });
@@ -213,6 +250,32 @@ function canopy(g, x, z, yaw, col, label) {
   const b = new CANNON.Body({ mass: 40, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.7, .2, 1.7)), new CANNON.Vec3(0, 2.3, 0)); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .4, .4)), new CANNON.Vec3(0, .5, 0));
   b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Pop-up tent', points: 50, size: 1.6, centerOff: V(0, 1.5, 0) });
+}
+// Pat's note (2026-12-20): the windmill should go over "in a clumsy way". It stands until a truck rams a leg, then:
+// a slow lean, a leg buckles with a lurch and a twist, the rotor races in the wind, and it only really goes once the top
+// weight takes over (gravity torque about the foot, the body's origin), landing in a cloud of dust with a groan
+function windmillTopple(g, wm) {
+  const br = topple(g, wm, 1, 6, 1, { name: 'Windmill', points: 400, mat: 'metal', release: { mass: 700 }, centerOff: V(0, 4, 0), onRelease() {
+    const b = br.body; b.velocity.scale(.3, b.velocity); b.angularVelocity.scale(.35, b.angularVelocity); b.angularDamping = .1; b.linearDamping = .05;
+    // the weight is up top: move the body's centre to half height (it was at the foot, where nothing tips it)
+    const lift = b.quaternion.vmult(new CANNON.Vec3(0, 6, 0)); b.position.vadd(lift, b.position); b.shapeOffsets[0].set(0, 0, 0); b.updateMassProperties(); b.aabbNeedsUpdate = true;
+    for (const c of wm.children) c.position.y -= 6; br.centerOff = V(0, -2, 0);
+    sfx.crunch(1.1, wm.position); g.windmillSpin = 5;
+    let t = 0, lurched = false, landed = false; const u = new CANNON.Vec3(), up = new CANNON.Vec3(0, 1, 0);
+    (g.tickers || (g.tickers = [])).push(dt => {
+      if (landed) { g.windmillSpin *= Math.pow(.6, dt); return; }
+      t += dt; b.quaternion.vmult(up, u); const tilt = Math.acos(Math.min(1, u.y)); b.wakeUp();
+      if (tilt < .3) { b.angularVelocity.x += u.z * dt * 1.2; b.angularVelocity.z -= u.x * dt * 1.2; } // creaks over slowly until a leg goes
+      if (!lurched && tilt > .3) { lurched = true; // a leg folds: it drops a little and swings round on what's left
+        b.velocity.y -= 1.5; b.angularVelocity.y += rnd(-1.2, 1.2); b.angularVelocity.x *= .5; b.angularVelocity.z *= .5;
+        sfx.crunch(1.3, wm.position); g.fx.sparks(V(b.position.x, b.position.y + .5, b.position.z), 18); g.windmillSpin = 9; }
+      if (tilt > 1.25 || t > 8) { landed = true; sfx.treeFall(wm.position, 1.3); g.quake?.(V(b.position.x, 0, b.position.z), .5, 30);
+        const base = V(b.position.x - u.x * 6, 0, b.position.z - u.z * 6), tip = V(base.x + u.x * 12, 1, base.z + u.z * 12);
+        for (let i = 0; i < 30; i++) { const s = rnd(0, 1), at = V(base.x + u.x * 12 * s, .5, base.z + u.z * 12 * s); g.fx.emit('dust', at, { vel: V(rnd(-2, 2), rnd(1, 4), rnd(-2, 2)), size: .8, grow: 2, life: 2.2, tint: '#b89a70' }); }
+        g.fx.sparks(tip, 20); }
+    });
+  } });
+  return br;
 }
 function fuelTank(g, x, z) { // farm diesel tank up on a stand: the farm's own bomb
   const t = paint(256, 128, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); words(c, 'FARM DIESEL', w / 2, h * .4, 30, '#fff'); words(c, 'NO SMOKING · NO FOOD TRUCKS', w / 2, h * .7, 14, '#ffd84a', null, 'Rubik, Arial', 800); grime(c, w, h, 400, .25); });
@@ -310,12 +373,12 @@ export const rally = {
       const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
       const dome = new THREE.Mesh(new Ball(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
       // windmill (its blades turn in update)
-      { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); g.add(wm); const st = toon('#8a8f96');
+      { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); const st = toon('#8a8f96');
         for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = new THREE.Mesh(new Cyl(.07, .07, 12.4), st); leg.position.set(a * .9, 6, b * .9); leg.rotation.set(-b * .08, 0, a * .08); wm.add(leg); }
-        g.solid(null, [[1, 6, 1, V(0, 6, 0)]], { pos: wm.position, quat: new THREE.Quaternion(), userData: { mat: 'metal' } });
         const head = new THREE.Group(); head.position.y = 12.4; head.userData.noBake = true; wm.add(head); const hub = new THREE.Mesh(new Cyl(.25, .25, .4).rotateX(Math.PI / 2), st); head.add(hub);
         const rotor = new THREE.Group(); rotor.userData.noBake = true; head.add(rotor); for (let k = 0; k < 16; k++) { const bl = new THREE.Mesh(new Box(.3, 2.2, .03), toon('#c8ccd2')); bl.userData.noBake = true; const a = k / 16 * Math.PI * 2; bl.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, .25); bl.rotation.z = -a; bl.rotation.y = .4; rotor.add(bl); }
-        const tail = new THREE.Mesh(new Box(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; }
+        const tail = new THREE.Mesh(new Box(.05, 1.2, 2), toon('#c4161c')); tail.position.z = -2; head.add(tail); g.windmill = rotor; g.windmillSpin = 1.6;
+        windmillTopple(g, wm); }
       fuelTank(g, FARM.x - 4, FARM.z + 10);
       for (const [dx, dz] of [[-20, 4], [-24, 10], [-18, 14], [-28, -2], [-12, 22], [-30, 18]]) roundBale(g, FARM.x + dx, FARM.z + dz, rnd(0, 3));
       for (let i = 0; i < 8; i++) hayBale(g, FARM.x + 2 + (i % 4) * 1.5, FARM.z + 12 + Math.floor(i / 4) * .9, 0);
@@ -351,7 +414,7 @@ export const rally = {
   },
   update(g, dt) {
     followLight(g);
-    if (g.windmill) g.windmill.rotation.z += dt * 1.6;
+    if (g.windmill) g.windmill.rotation.z += dt * (g.windmillSpin ?? 1.6);
     // dust behind every truck on the dirt, and spray in the creek
     for (const t of g.trucks) {
       if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 6) continue;

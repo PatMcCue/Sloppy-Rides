@@ -10,7 +10,9 @@ import { addCull, tickCull, cullStats } from './cull.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
+import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
+import { pops } from './hitfx.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -30,6 +32,7 @@ import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
+import { notes } from './notes.js';
 import { school } from './levels/school.js';
 import { rally } from './levels/rally.js';
 import { railyard } from './levels/railyard.js';
@@ -46,6 +49,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
+import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
@@ -95,7 +99,7 @@ const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-per
 initModels(R);
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
-$('stage').appendChild(R.domElement); R.info.autoReset = false;
+$('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('stage')); // damage pops, WRECKED stamps, speech bubbles (hitfx.js)
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
@@ -187,7 +191,7 @@ function paletteScene() { const S = game?.S; if (!S || !palOn) return;
   }
   if (S.fog && S.fog.far) { S.fog.near *= 1.5; S.fog.far *= 1.6; } }
 function wetGlass() {
-  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false, fog: 0 };
+  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false, fog: 0, air: 0 }; // air: 0..1, how hard driving forward blows the water back
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
   W.view = document.createElement('canvas'); W.vx = W.view.getContext('2d');   // that plus the moving runners, this frame
   W.tex = new THREE.CanvasTexture(W.view); W.tex.colorSpace = THREE.NoColorSpace; W.tex.minFilter = W.tex.magFilter = THREE.LinearFilter; W.tex.generateMipmaps = false;
@@ -208,9 +212,9 @@ function splat(W, cx, cy, R, w, mud, snow) { // one hit: lumpy middle, spatter t
     dab(x, px, py, r, .9, C); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, C); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, C);
   }
   for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, C); }
-  if (!snow && R > 7 && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
+  if (!snow && R > 7 - 4.5 * W.air && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
   // a few more of the thicker spatter drops are heavy enough to crawl, too
-  for (let i = 0, n = snow ? 0 : Math.random() < w * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
+  for (let i = 0, n = snow ? 0 : Math.random() < Math.max(w, W.air) * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * (2 + W.air * 3)) : 0; i < n; i++) { /* the wind tears more of them loose */ const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
   W.live = true; W.dry = 0;
 }
 function wetScreen(pos, strength = 1, kind = 'water') {
@@ -241,6 +245,12 @@ function tickLens(dt) {
     if (!W.live || !dt) { P.enabled = W.live; return; }
     dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
     const x = W.sx, H = W.H;
+    // the wind of driving forward: the air hits the glass low in the middle and streams up and out over it, so the
+    // faster you go the more the water is shoved up the screen and out toward the edges (reversing: it just drips)
+    const me = game.players?.[k]?.truck, fs = me && !me.dead ? me.speed() : 0;
+    W.air += (Math.min(1, Math.max(0, (fs - 3) / 24)) - W.air) * Math.min(1, dt * 4);
+    let cx = W.w * .5, cy = H * .78; // where the air meets the glass: low centre of the view, or of the windshield in the cab
+    if (Q) { cx = W.w * (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4; cy = H * (1 - Math.min(...Q.map(p => p[1]))) * .85 + H * (1 - Math.max(...Q.map(p => p[1]))) * .15; }
     // drying: take a little off everywhere, evenly, so thin streaks bead up and vanish first and fat blobs last
     W.acc += dt * 62; const off = Math.floor(W.acc); W.acc -= off;
     if (off > 0) { x.globalCompositeOperation = 'difference'; x.fillStyle = `rgb(${off},${off},${off})`; x.fillRect(0, 0, W.w, H); }
@@ -249,21 +259,28 @@ function tickLens(dt) {
     for (let i = R.length - 1; i >= 0; i--) {
       const q = R[i];
       if (q.wait > 0) { q.wait -= dt; continue; }
-      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * (q.mud ? 1.6 : .9)) q.stall = .08 + Math.random() * (q.mud ? .9 : .5); // catches on the glass, then lets go
+      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * (q.mud ? 1.6 : .9) * (1 - W.air * .85)) q.stall = .08 + Math.random() * (q.mud ? .9 : .5); // catches on the glass, then lets go
       const sp = q.stall > 0 ? 0 : Math.max(0, q.m - 2.2) * H * .045 * (1 + Math.random() * .4) * (q.mud ? .35 : 1); // heavier runs faster
-      q.vx += (Math.random() - .5) * dt * 90 - q.vx * dt * 3; // wanders side to side
-      const dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0), dist = Math.hypot(dx, dy);
+      q.vx += (Math.random() - .5) * dt * 90 * (1 - W.air * .75) - q.vx * dt * (3 + W.air * 6); // wanders side to side (the wind straightens it)
+      let dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0);
+      if (W.air > .02 && !(q.mud && W.air < .5)) { // blown back: up the glass and out, harder on big drops, gusty; even a stalled one creeps
+        const ox = (q.x - cx) / (W.w * .5), oy = Math.max(0, cy - q.y) / H; // across from the middle; how far up it's got
+        let ux = ox * (.9 + oy * 2.2) + Math.sign(ox) * .12, uy = -1; const l = Math.hypot(ux, uy); ux /= l; uy /= l;
+        const ws = W.air * W.air * H * (.55 + .45 * Math.min(1, q.m / 7)) * (.75 + Math.random() * .5) * (q.stall > 0 ? .35 : 1) * (q.mud ? .4 : 1);
+        dx += ux * ws * dt; dy = dy * (1 - W.air * .9) + uy * ws * dt; // the wind beats gravity at speed
+      }
+      const dist = Math.hypot(dx, dy); if (dist > .01) { q.ux = dx / dist; q.uy = dy / dist; }
       for (let s = 0, n = Math.ceil(dist / Math.max(.6, q.m * .3)); s < n; s++) { // leave a wet streak behind (thinner than the drop)
         const t = (s + 1) / n; dab(x, q.x + dx * t, q.y + dy * t, q.m * (.34 + Math.random() * .1 + q.mud * .12), .6, q.mud);
         if (Math.random() < .04) dab(x, q.x + dx * t, q.y + dy * t, q.m * .6, .8, q.mud); // the odd bead left behind
       }
-      q.x += dx; q.y += dy; q.m -= dist * (q.mud ? .045 : .022); // loses water as it goes
+      q.x += dx; q.y += dy; q.m -= dist * (q.mud ? .045 : .022) * (1 - W.air * .45); // loses water as it goes
       for (let j = i - 1; j >= 0; j--) { const o = R[j]; if (Math.abs(o.x - q.x) < (o.m + q.m) * .6 && Math.abs(o.y - q.y) < (o.m + q.m) * .6) { q.m = Math.hypot(q.m, o.m) * 1.05; q.mud = Math.max(q.mud || 0, o.mud || 0); R.splice(j, 1); i--; } } // two meet: one bigger drop
-      if (q.y > H + q.m) { R.splice(i, 1); continue; }
+      if (q.y > H + q.m || q.y < -q.m || q.x < -q.m || q.x > W.w + q.m) { R.splice(i, 1); continue; } // off the glass
       if (q.m < 2.4) { dab(x, q.x, q.y, q.m * 1.1, .8, q.mud); R.splice(i, 1); } // too little left to move: it stays as a bead
     }
     const v = W.vx; v.globalCompositeOperation = 'source-over'; v.drawImage(W.store, 0, 0); v.globalCompositeOperation = 'lighter';
-    for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85, q.mud); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy bottom, tapering tail
+    for (const q of R) { const ux = q.ux || 0, uy = q.uy ?? 1; dab(v, q.x + ux * q.m * .12, q.y + uy * q.m * .12, q.m, .85, q.mud); dab(v, q.x - ux * q.m * .5, q.y - uy * q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy front, tapering tail behind the way it's going
     W.tex.needsUpdate = true; P.uniforms.wet.value = W.tex; P.uniforms.texel.value.set(1 / W.w, 1 / H);
     W.fog = Math.max(0, W.fog - dt * (.22 + W.fog * .3)); P.uniforms.fog.value = W.fog; // demists in a few seconds
     W.dry += dt; if (!R.length && W.dry > 5 && W.fog <= 0) W.reset(); // dry: switch off
@@ -329,6 +346,11 @@ function buildRungs(q) {
   L.push({ pr: Math.min(one, .85), shadow: Math.min(q.shadow, 2048), bloom: q.bloom, msaa: 2, extras: false });
   L.push({ pr: Math.min(one, .75), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 2, extras: false });
   L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 0, extras: false });
+  // the rescue rungs, for laptops that still crawl at the bottom of the ladder (players on Intel/AMD built-in graphics ran
+  // whole matches at 5-15 fps and quit): the shadow map redrawn every third frame only (switching shadows off would
+  // rebuild every shader, a freeze of seconds on exactly these machines), small pieces dropped from further in, fewer pixels
+  if (q.shadow) L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), shadowEvery: 3, bloom: false, msaa: 0, extras: false, cull: 2 });
+  L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
   return L;
 }
 function setShadow(size) {
@@ -338,21 +360,25 @@ function setShadow(size) {
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
-  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); setExtras(r.extras !== false);
+  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
 function adaptRes(rawDt) {
-  if (document.hidden || rawDt > .25 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count
+  if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
   res.acc += rawDt; res.n++; if (res.acc < .5) return;
   const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
-  const now = performance.now(), cpu = perf.upd + perf.ren, gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  const now = performance.now(), gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
+  // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
+  // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
+  const cpuBound = perf.upd > res.cpuGate && perf.upd > ms * .6 && GPUQ?.ms > 0 && GPUQ.ms < ms * .5;
   // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
-  if (ms > 18.5 && res.rung < res.rungs.length - 1 && cpu < res.cpuGate) {
+  if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
     if (++res.slow >= 3) {
       res.slow = 0;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + res.wait; applyRung(res.rung + (ms > 30 ? 2 : 1));
+      res.capRung = res.rung; res.capUntil = now + res.wait; applyRung(res.rung + (ms > 60 ? 4 : ms > 30 ? 2 : 1)); // under ~16 fps: four rungs at once
     }
   } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil)) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
     res.slow = 0; if (++res.calm >= 8) { applyRung(res.rung - 1); res.calm = 0; }
@@ -367,9 +393,10 @@ const GLYPH = {
   lr: { xb: '◀ ▶', ps: '◀ ▶', nin: '◀ ▶', kb: '← →' }, gas: { xb: 'RT', ps: 'R2', nin: 'ZR', kb: 'W' }, brake: { xb: 'LT', ps: 'L2', nin: 'ZL', kb: 'S' }, steer: { xb: 'Left stick', ps: 'Left stick', nin: 'Left stick', kb: 'A / D' },
   look: { xb: 'Right stick', ps: 'Right stick', nin: 'Right stick', kb: '—' }, fire1: { xb: 'RB', ps: 'R1', nin: 'X', kb: 'Space' }, fire2: { xb: 'LB', ps: 'L1', nin: 'Y', kb: 'E' },
   sig: { xb: 'Y', ps: '△', nin: 'B', kb: 'F' }, hand: { xb: 'A', ps: '✕', nin: 'L', kb: 'Shift' }, flip: { xb: 'X', ps: '□', nin: 'R', kb: 'R' }, honk: { xb: 'D-pad ↑', ps: 'D-pad ↑', nin: 'D-pad ↑', kb: 'H' }, view: { xb: 'D-pad →', ps: 'D-pad →', nin: 'D-pad →', kb: 'V' }, boost: { xb: 'B', ps: '○', nin: 'A', kb: 'Q' }, pause: { xb: 'Menu', ps: 'Options', nin: '+', kb: 'Esc' }, report: { xb: 'View', ps: 'Share', nin: '−', kb: 'Tab' },
+  note: { xb: 'D-pad ↓', ps: 'D-pad ↓', nin: 'D-pad ↓', kb: 'N' },
 };
 // phones: what the on-screen kit calls each thing
-for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', view: '—', boost: 'Boost', pause: 'II', report: '—' })) GLYPH[a].touch = t;
+for (const [a, t] of Object.entries({ ok: 'Tap', back: '‹', y: '?', start: 'Tap', lr: 'Tap', gas: 'Stick ↑', brake: 'Stick ↓', steer: 'Stick ← →', look: '—', fire1: 'Fire', fire2: 'Fire 2', sig: 'Special', hand: 'Drift', flip: 'Flip', honk: '—', view: '—', boost: 'Boost', pause: 'II', report: '—', note: '—' })) GLYPH[a].touch = t;
 const G = a => `<span class="glyph${padKind() === 'kb' ? ' k' : ''}">${GLYPH[a][padKind()]}</span>`;
 // in split screen each player's labels follow their own controller (player 2 on the keyboard uses the right-hand keys)
 const KB2 = { honk: 'Num 0', view: ';', fire1: ',', fire2: '.', sig: '/', report: '\\', hand: 'R-Shift', flip: "'", boost: 'Enter' };
@@ -613,7 +640,7 @@ function show_(id) {
 const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
-const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>Mystery box</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
+const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
 function move(dx, dy) { // spatial navigation: the nearest focusable thing in that direction
   const items = [...$(screen).querySelectorAll('[data-nav]')].filter(e => !e.disabled && e.offsetParent);
   if (!focused || !items.includes(focused)) return setFocus(items[0]);
@@ -643,10 +670,11 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => go('battle'), drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
+  if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
   if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { skipIntro(); e.preventDefault(); return; }
@@ -660,7 +688,7 @@ addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unloc
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
 for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
 for (const id of ['battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
@@ -675,6 +703,36 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 $('tPlay').onclick = () => playNow();
 $('tSingle').onclick = () => { st.tour = null; st.players = 1; st.chosen = []; go('mode'); };
 $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.chosen = []; go('mode'); };
+// Free drive (Pat, 2026-12-20): every lot with no fight on, to look things over and leave notes. The rivals come
+// along but stay parked, your truck can't be wrecked, there's no clock. Borrows the Battle Settings like Play now;
+// they come back when you leave for the title.
+const NOTES_ON = import.meta.env.MODE !== 'crazygames';
+if (!NOTES_ON) $('tFree').remove();
+$('tFree') && ($('tFree').onclick = () => startFree());
+function startFree() {
+  if (!st.freeSaved) st.freeSaved = { ...BATTLE };
+  Object.assign(BATTLE, { time: 20, weather: 'calm', rivals: 5, win: 'wrecks', weapons: 'ram', tod: 'native' });
+  st.free = true; st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick'; go('levels');
+}
+// the note card (notes.js): where you are, pausing under it, driving to a note, Free drive's own buttons
+const TODS = ['native', 'day', 'sunset', 'night'], TOD_NAME = { native: "Lot's own", day: 'Day', sunset: 'Sunset', night: 'Night' };
+function freeReload(place) { const f = game?.player, t = f?.truck; st.place = place || (t && !t.dead ? { pos: t.center().toArray(), yaw: truckYaw(t) } : null); newGame(); }
+const truckYaw = t => { const q = t.body.quaternion, f = q.vmult(new CANNON.Vec3(0, 0, 1)); return Math.atan2(f.x, f.z); };
+if (NOTES_ON) { notes.init(); notes.setHooks({
+  where: () => { if (!game) return {}; const t = game.player.truck, c = gameCam.position, d = new THREE.Vector3(); gameCam.getWorldDirection(d); const r = v => Math.round(v * 10) / 10, L = st.config.level;
+    return { level: L.id, levelName: L.name, pos: t.center().toArray().map(r), yaw: r(truckYaw(t)), cam: c.toArray().map(r), look: c.clone().addScaledVector(d, 10).toArray().map(r), tod: game.atmo?.tod || BATTLE.tod, storm: !!game.storm, driver: game.player.char.id, cab: !!cabOn[0], mode: st.free ? 'free' : 'match', build: __BUILD__ }; },
+  paused: on => { if (on) { notes.prevPaused = paused; paused = true; } else paused = screen === 'pause' ? true : !!notes.prevPaused && screen === 'pause'; },
+  goto: n => { if (!game) return; const i = LEVELS.findIndex(L => L.id === n.level); if (i < 0) return;
+    if (i === st.level) { game.placeTruck(game.player, n.pos, n.yaw || 0); camStates = []; if (screen === 'pause') pause(false); return; }
+    if (!st.free) return; st.level = i; if (n.tod && TODS.includes(n.tod)) BATTLE.tod = n.tod; st.config.level = LEVELS[i]; freeReload({ pos: n.pos, yaw: n.yaw || 0 }); },
+  freeButtons: () => st.free && game ? [['tod', `Time: ${TOD_NAME[BATTLE.tod] || BATTLE.tod} ▸`], ['storm', `Storm: ${BATTLE.weather === 'storm' ? 'on' : 'off'}`], ['fix', 'Fix truck']] : [],
+  button: a => { if (!game) return;
+    if (a === 'fix') { game.player.truck.repair(100); return; }
+    if (a === 'tod') BATTLE.tod = TODS[(TODS.indexOf(BATTLE.tod) + 1) % TODS.length];
+    if (a === 'storm') BATTLE.weather = BATTLE.weather === 'storm' ? 'calm' : 'storm';
+    if (a === 'tod' || a === 'storm') { notes.close(); freeReload(); } },
+}); }
+function endFree() { if (!st.freeSaved) return false; Object.assign(BATTLE, st.freeSaved); st.freeSaved = null; st.free = false; return true; }
 $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
 $('mTour').onclick = () => { st.mode = 'tour'; go('battle'); };
 $('mBack').onclick = () => go('title');
@@ -722,11 +780,12 @@ $('bGo').onclick = () => { if (st.mode === 'tour') startTour(); else go('levels'
 // ---------- tournament: one driver, every lot in a row, the newspaper ending at the end ----------
 const TOUR = [0, 1, 2, 4, 5, 3, 10, 11, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, the college campus, summer camp, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
-const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
+const saveChamp = id => { champs.add(id); persist('fryhard.champs', JSON.stringify([...champs])); };
 // win any Tournament and the Health Inspector joins the roster
 if (champs.size) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
 PG.loadProgress(champs.size ? { played: 10, wins: 3 } : null); // a Tournament champion from before the save existed skips the early drivers
+onCloudChange(() => PG.loadProgress()); // signed in or out of CrazyGames mid-visit: that account's progress
 // Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
 // borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
 function playNow() {
@@ -739,7 +798,7 @@ function playNow() {
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
-  st.level = pick(LEVELS.map((L, i) => L.ready ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
+  st.level = pick(LEVELS.map((L, i) => lotOpen(i) ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }
@@ -779,7 +838,7 @@ function applySettings() {
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(game ? res.rung : 0); // a new preset starts at its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
-  try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
   // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
@@ -795,21 +854,44 @@ function applySettings() {
   });
 }
 function go(id) {
+  if (id === 'loadout' && st.free) { st.picks = []; startMatch(); return; } // Free drive: no weapons to pick
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
 
 // ---------- level select ----------
+// Three rows of four. The bottom row starts sealed (PG.LOCKED_LOTS): a blacked-out postcard with a question mark
+// and what opens it, like the sealed drivers. lotOpen() is false for a lot under construction too.
+const lotOpen = i => LEVELS[i].ready && PG.lotOpen(LEVELS[i].id);
 LEVELS.forEach((L, i) => {
-  const b = document.createElement('button'); b.className = 'postcard' + (L.ready ? '' : ' locked'); b.dataset.nav = '';
-  b.setAttribute('aria-label', `${L.name}, ${L.place}${L.ready ? '' : ', coming soon'}`);
+  const b = document.createElement('button'); b.className = 'postcard'; b.dataset.nav = '';
   const c = document.createElement('canvas'); c.width = 600; c.height = 400; b.append(c);
-  b.insertAdjacentHTML('beforeend', `<h3>${L.place}</h3><p>${L.blurb}</p>${L.ready ? '' : '<span class="stamp">Under construction</span>'}`);
-  b.onclick = () => { if (!L.ready) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } st.level = i; go('drivers'); };
-  $('levelCards').append(b); L.canvas = c;
+  b.insertAdjacentHTML('beforeend', `<h3></h3><p></p>`);
+  b.onclick = () => { if (!lotOpen(i)) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } PG.seeLot(L.id); st.level = i; go('drivers'); };
+  $('levelCards').append(b); L.canvas = c; L.card = b;
 });
-const paintPostcards = () => LEVELS.forEach(L => L.art(L.canvas.getContext('2d'), 600, 400));
+// a sealed postcard: the real picture under a near-black wash (a hint of what's there) and one big question mark
+function sealedArt(g, w, h, L) {
+  L.art(g, w, h); g.save();
+  g.fillStyle = 'rgba(14,9,16,.95)'; g.fillRect(0, 0, w, h);
+  const r = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); r.addColorStop(0, 'rgba(255,201,40,.16)'); r.addColorStop(1, 'rgba(255,201,40,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h);
+  g.font = `400 ${h * .62}px Bungee, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 16; g.strokeStyle = '#3a1a10'; g.strokeText('?', w / 2, h * .54); g.fillStyle = '#ffc928'; g.fillText('?', w / 2, h * .54);
+  g.restore();
+}
+function paintLots() {
+  LEVELS.forEach((L, i) => {
+    const open = lotOpen(i), b = L.card, soon = !L.ready, key = open ? 'open' : 'sealed';
+    b.classList.toggle('sealed', !open && !soon); b.classList.toggle('locked', soon);
+    b.setAttribute('aria-label', open ? `${L.name}, ${L.place}` : soon ? `${L.name}, coming soon` : `Sealed lot: ${PG.lotHint(L.id)}`);
+    b.querySelector('h3').textContent = open || soon ? L.place : '? ? ?';
+    const p = b.querySelector('p'); p.className = open || soon ? '' : 'need'; p.textContent = open || soon ? L.blurb : PG.lotHint(L.id);
+    b.querySelector('.new')?.remove(); if (open && PG.lotIsNew(L.id)) b.insertAdjacentHTML('beforeend', '<i class="new">NEW</i>');
+    if (L.painted !== key && L.canvas) { const g = L.canvas.getContext('2d'); open || soon ? L.art(g, 600, 400) : sealedArt(g, 600, 400, L); L.painted = key; }
+  });
+}
+const paintPostcards = () => { LEVELS.forEach(L => (L.painted = null)); paintLots(); };
 
 // ---------- driver select ----------
 const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -898,7 +980,7 @@ function buildLoadoutScreen() {
     list.forEach(o => {
       const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.w = o.id; b.dataset.at = o.at;
       if (!o.open && !o.loan) {
-        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>Mystery box</b>Level ${o.at} with ${c.truck}`;
+        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>? ? ?</b>Lv ${o.at}`;
         b.onclick = () => { sfx.horn(); shake(b); };
       } else {
         const w = o.w; b.className = 'ticket' + (o.ok ? '' : ' off'); b.disabled = !o.ok;
@@ -1019,7 +1101,10 @@ function newGame() {
   endGame();
   const c = st.config;
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; game.wetScreen = wetScreen; lens.forEach(W => W.reset());
+  if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
+  if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
+  $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
   game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
@@ -1049,15 +1134,16 @@ function newGame() {
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
+$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
 function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; notes.close(); const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') { st.tour = null; endFree(); } go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -1081,6 +1167,7 @@ function forecast() {
 function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
 function introCam(dt) {
   const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
+  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, FLY - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
   I.t += dt;
   if (I.phase === 'fly') {
     const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
@@ -1151,6 +1238,7 @@ function chaseCam(dt, inp, k = 0) {
   if (safe.y > s.pos.y) s.pos.y += (safe.y - s.pos.y) * Math.min(1, dt * 8); // lifted over a hill: the chase point rises too, so it doesn't drag along under it
   cam.position.copy(pullIn(s, from, safe, dt));
   const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
   cam.lookAt(p.clone().add(V(0, 1.3, 0)).addScaledVector(f, t.dead ? 0 : 3));
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
@@ -1189,8 +1277,9 @@ function hud() {
   const g = game, me = g.player;
   const lives = g.rules.lives, pts = g.rules.win === 'points';
   $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
-  $('hFeed').innerHTML = g.feed.map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  $('hFeed').innerHTML = g.feed.filter(x => !x.bubble?.seen).map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
+  if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} leave a note for the developer · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
 }
 // the boost tank under the health bar: drains while you hold it, refills after a breath; dry means wait for a quarter
@@ -1221,6 +1310,7 @@ function hudFor(me, x, hs) {
   if (me === game.players[0] && touch.shown) { L.slots.forEach((s, i) => touch.label(i ? 'fire2' : 'fire1', `${s.w.name} ${s.w.kind === 'ammo' ? Math.floor(s.ammo) : Math.round(s.ammo / s.w.max * 100) + '%'}`, s.ammo < (s.w.cost || 1))); touch.label('special', L.sigCd > 0 ? Math.ceil(L.sigCd) + 's' : me.char.sig.name, L.sigCd > 0); }
   if (g.rules.weapons === 'ram' && me === game.players[0] && touch.shown) { touch.label('fire1', 'Ram only', true); touch.label('fire2', '', true); }
   if (g.rules.weapons === 'ram') $$('hWpn').innerHTML = `<div class="wslot sig"><span class="glyph">${glyphFor('boost', k)}</span><span class="nm">Ramming only</span><span class="amt">${t.truckHitScale}×</span><span class="bar"><i style="width:100%;background:#ff7a6a"></i></span></div>`;
+  if (me.score - (hs.score ?? me.score) >= 40) $$('hScore').animate([{ transform: 'scale(1.22)', color: '#ffd23a' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); hs.score = me.score; // it counts up when you land one
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
   if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
@@ -1238,7 +1328,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
+  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   if (!g.awarded) { // points for each human's driver; the card below plays them back
     g.awarded = true;
@@ -1289,7 +1379,7 @@ const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.p
 async function tally(res) {
   const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
-  $('results').classList.toggle('unl', res.drivers.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
+  $('results').classList.toggle('unl', res.drivers.length > 0 || res.lots?.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
     const c = ROSTER.find(x => x.id === r.charId) || INSPECTOR, el = document.createElement('div'); el.className = 'pcard'; el.style.setProperty('--c', c.color);
     el.innerHTML = `<img class="face" alt="" src="${portraitURL(c.id)}"><div class="pin"><div class="pname"><b>${c.truck}</b><span class="plv">Lv <i>${r.lvA}</i></span><span class="ptitle">${PG.titleFor(r.lvA)}</span></div>
@@ -1316,26 +1406,37 @@ async function tally(res) {
     }
   }));
   if (!live()) return;
-  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next mystery box at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
+  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next ? at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
   const nd = PG.nextDriver(); if (nd) box.insertAdjacentHTML('beforeend', `<p class="pnext drv">Next sealed driver: <b>${nd.replace(/ \(/, '</b> (')}</p>`);
-  for (const id of res.drivers) { if (!live()) return; await wait(500); driverCard(id); await wait(900); }
+  // the unlocks: each flashes up in front as a big card, then drops into the stack beside the results card
+  const show = [...cards.flatMap(x => x.r.weapons.map(w => () => weaponCard(x.c, w))), ...(res.lots || []).map(id => () => lotCard(id)), ...res.drivers.map(id => () => driverCard(id))];
+  for (const f of show) { if (!live()) break; await wait(350); const it = f(); if (!it) continue; if (live()) await reveal(it.item, it.el); it.el.style.visibility = ''; }
   paintRoster();
   function levelUp(x, lv) {
     x.el.querySelector('.plv i').textContent = lv; x.el.querySelector('.ptitle').textContent = PG.titleFor(lv);
     x.el.classList.remove('up'); void x.el.offsetWidth; x.el.classList.add('up'); sfx.ding();
-    for (const w of x.r.weapons.filter(w => w.level === lv)) weaponCard(x.c, w);
+  }
+  // each builds its small card in the stack (hidden until the big one lands on it) and what the big one shows
+  function stackCard(cls, color, mbox, kicker, name, line) {
+    const el = document.createElement('div'); el.className = 'ucard open ' + cls; el.style.setProperty('--c', color); el.style.visibility = 'hidden';
+    el.innerHTML = `<div class="mbox">${mbox}</div><div class="reveal"><small>${kicker}</small><b>${name}</b><span>${line}</span></div>`; un.append(el); return el;
   }
   function weaponCard(c, w) {
-    const W = weaponById(w.id), el = document.createElement('div'); el.className = 'ucard box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><i>?</i></div><div class="reveal"><small>New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}</small><b>${W.name}</b><span>${W.blurb.split('. ')[0]}.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.pickup('ammo'); }, 1100);
+    const W = weaponById(w.id), kicker = `New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}`, line = W.blurb.split('. ')[0] + '.';
+    const art = document.createElement('div'); art.className = 'rv-wpn'; art.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><em>${PG.SLOTS[w.slot].name}</em>`;
+    return { el: stackCard('', c.color, '<i>?</i>', kicker, W.name, line), item: { kind: 'weapon', color: c.color, kicker: `New ${PG.SLOTS[w.slot].name} weapon`, name: W.name, line: `${line} Lv ${w.level} with ${c.truck}.`, art } };
+  }
+  function lotCard(id) {
+    const L = LEVELS.find(l => l.id === id); if (!L) return null;
+    const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
+    const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
+    el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${L.name}. ${L.blurb.split('. ')[0]}.`, art } };
   }
   function driverCard(id) {
-    const c = ROSTER.find(x => x.id === id), el = document.createElement('div'); if (!c) return; el.className = 'ucard driver box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><img alt="" src="${portraitURL(c.id)}"></div><div class="reveal"><small>New driver unsealed</small><b>${c.truck}</b><span>${c.driver} is in the lot.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.fanfare(true); }, 1300);
+    const c = ROSTER.find(x => x.id === id); if (!c) return null;
+    const art = document.createElement('img'); art.alt = ''; art.src = portraitURL(c.id);
+    return { el: stackCard('driver', c.color, `<img alt="" src="${portraitURL(c.id)}">`, 'New driver unsealed', c.truck, `${c.driver} is in the lot.`), item: { kind: 'driver', color: c.color, kicker: 'New driver unsealed', name: c.truck, line: `${c.driver} is in the lot.`, art } };
   }
 }
 
@@ -1354,16 +1455,18 @@ function renderSplit() {
 
 // ---------- main loop ----------
 const clock = new THREE.Timer(); clock.connect(document);
-const sim = { dtMax: 1 / 30, sub: 4 };
+const sim = { dtMax: 1 / 20, sub: 4 }; // a frame never moves the game more than 50 ms (3 physics steps): below 20 fps it slows down rather than tunnelling
 const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs: 0 };
 let hudT = 0, menuT = 0;
 const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
+frame.n = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
+  cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
@@ -1373,16 +1476,18 @@ function frame(ts) {
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status; if (screen === 'title') paintSw2Title();
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
-    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
+    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
+  if (NOTES_ON) { const on = !!inp.note; if (on && !frame.notePrev) { if (notes.open) notes.save(); else if (game && screen === 'hud' && !intro && !game.over) notes.request(); } frame.notePrev = on; }
   const n = { ...inp.nav, select: inp.nav.select, y: false };
-  if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (revealing()) { if (n.ok || n.back || n.start || n.select || inp.fire1) revealSkip(); for (const k in n) n[k] = false; } // an unlock card is up: buttons skip it, nothing reaches the results card behind
+  if (notes.open) { /* the note card has the controls */ } else if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt, inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
@@ -1411,10 +1516,12 @@ function frame(ts) {
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
-  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
+  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
-  if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
+  if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
 }
 // F9: a corner readout of what the Switch 2 Pro sends back (and the rumble going out), for "the triggers stopped" reports
 function sw2Diag(dt) {
@@ -1430,11 +1537,11 @@ function sw2Diag(dt) {
 }
 addEventListener('keydown', e => { if (e.code === 'F9') { sw2Diag.on = !sw2Diag.on; e.preventDefault(); } });
 // match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
-const perfAcc = { n: 0, cpu: 0, calls: 0, gpu: 0, gn: 0 };
+const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
 setPerfSource(() => {
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
-    cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
-  A.n = A.cpu = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
+    cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
+  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
 });
 
 // ---------- F3: performance readout ----------
@@ -1477,8 +1584,8 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
+  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

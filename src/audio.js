@@ -413,6 +413,17 @@ export const sfx = {
     nz(node, t, 1.1, .35, 2600, 500, 'bandpass', 1.2, { att: .02 }); osc(node, t + .1, 'sawtooth', 160, 70, .9, .1, { curve: 'lin' }); osc(node, t, 'square', 120, 40, .4, .05);
   },
   inflate(at) { if (!ok() || busy('inflate', .3)) return; const o = out(at, { wet: .1, range: .9, dur: 1.4 }); if (!o) return; nz(o.node, o.t, 1.2, .18, 400, 2400, 'bandpass', 1.4, { att: .5, shape: 'lin' }); },
+  // your own hit landed (game.js hitFeel): a tight low punch and a crisp knock, close up and centred because it's yours.
+  // A run of hits climbs a whole step each, so a long burst sounds like it's winding up. v 0..1, chain 0..8.
+  confirm(v = .5, chain = 0) {
+    if (!ok() || busy('confirm', .05)) return; const o = out(null, { wet: .05, dur: .7 }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
+    const node = AC.createGain(); node.gain.value = .5; node.connect(o.node);
+    osc(node, t, 'sine', 160, 52, .13 + v * .06, .75 * v + .15, { att: .001 });              // the punch
+    nz(node, t, .03, .45 * v + .12, 5200, 2600, 'bandpass', 1.1, { att: .0004 });           // the knock
+    if (has('metal-heavy')) layer(node, t, 'metal-heavy', .18 + .22 * v, 1.2 * Math.min(1.6, up));
+    if (has('debris') && v > .8) layer(node, t + .03, 'debris', .18);
+    osc(node, t + .004, 'triangle', 520 * up, 520 * up, .08, .03 + .03 * v);                 // a faint ping that rises with the run
+  },
   ding(at) { // the strongman bell
     if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);
   },
@@ -674,6 +685,24 @@ export const sfx = {
     seq.forEach((f, i) => { metal(o.node, o.t + i * .14, f, .6, .07, 3); });
   },
   countdown(final) { if (!ok()) return; const o = out(null, { wet: .2, dur: 1 }); const f = final ? 880 : 440; osc(o.node, o.t, 'square', f, f, final ? .5 : .18, .07); osc(o.node, o.t, 'sine', f * 2, f * 2, .3, .05); },
+  // the unlock reveal (reveal.js): a riser while the crate rattles, then the hit. `step` counts reveals in a row:
+  // each one lands a whole tone higher, so a pile of unlocks climbs like a jackpot
+  unlockRise(step = 0) {
+    if (!ok()) return; const o = out(null, { wet: .25, dur: 1.2 }); if (!o) return; const k = Math.pow(2, Math.min(step, 6) * 2 / 12), t = o.t;
+    nz(o.node, t, .62, .16, 300, 6000, 'bandpass', 2.5, { att: .5 });
+    osc(o.node, t, 'sawtooth', 110 * k, 440 * k, .6, .05, { att: .5 }); osc(o.node, t, 'sawtooth', 111 * k, 446 * k, .6, .04, { att: .5 });
+    for (let i = 0, x = 0; i < 9; i++) { x += .1 * Math.pow(.82, i); nz(o.node, t + x, .03, .05 + i * .02, 4000, 1800, 'bandpass', 2); } // a drum roll that speeds up
+  },
+  unlockHit(kind = 'weapon', step = 0) {
+    if (!ok()) return; const o = out(null, { wet: .4, dur: 3 }); if (!o) return; const k = Math.pow(2, Math.min(step, 6) * 2 / 12), t = o.t; duck(.55);
+    if (has('sub')) layer(o.node, t, 'sub', .75);
+    osc(o.node, t, 'sine', 130, 36, .8, .7); nz(o.node, t, .09, .5, 8000, 1200, 'lowpass', .8, { att: .0005 }); // the slam
+    const sh = shaper(2.5); sh.connect(o.node);
+    for (const f of [523, 659, 784, 1047]) { osc(sh, t, 'sawtooth', f * k, f * k, .55, .035, { att: .004 }); osc(sh, t, 'sawtooth', f * k * 1.004, f * k * 1.004, .55, .025, { att: .004 }); } // the stab
+    [1047, 1319, 1568, 2093, 2637, 3136, 4186].forEach((f, i) => { osc(o.node, t + .06 + i * .045, 'triangle', f * k, f * k, .3, .075); osc(o.node, t + .06 + i * .045, 'sine', f * k * 2, f * k * 2, .18, .03); }); // the coin shower
+    sprinkle(o.node, t + .1, 1.3, 55, 4000, 11000, .1, 8);
+    if (kind !== 'weapon') for (const [f, d] of [[392, .28], [523, .28], [659, .28], [784, .5], [1047, .5]]) osc(sh, t + d, 'sawtooth', f * k, f * k, .9, .04, { att: .02 }); // brass for the big ones
+  },
   fanfare(win) { // results sting
     if (!ok()) return; const o = out(null, { wet: .3, dur: 4 }); const sh = shaper(2); sh.connect(o.node);
     const seq = win ? [[392, 0], [523, .15], [659, .3], [784, .45], [1047, .7]] : [[392, 0], [370, .3], [349, .6], [262, 1]];

@@ -65,36 +65,89 @@ function timeOfDay(g, which) {
 }
 
 // ---------- night: headlights for everyone ----------
-let beamTex = null, poolTex = null;
-function grad(stops, radial) {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const gr = radial ? x.createRadialGradient(32, 32, 0, 32, 32, 32) : x.createLinearGradient(0, 0, 0, 64);
-  for (const [o, col] of stops) gr.addColorStop(o, col); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// Pat's note (2026-12-20): the headlights didn't look like real ones. What real lamps do, and what's here now:
+//  - the beam in the air is only seen edge-on through haze: a soft cone, brightest near the lamp, fading with
+//    distance and toward its silhouette (fresnel), stronger in rain/snow/dust where there's more to scatter off;
+//  - on the road a low beam isn't a round spot: wide and dim near the bumper, a hot zone a few metres out, a sharp
+//    top cutoff, and a kick-up that throws further on the kerb side (right), with faint stripes from the lens flutes;
+//  - looking into a lamp you see glare: an over-bright core, a soft halo and a few thin streaks from the glass.
+// The player's own truck keeps its real spotlights (they light props); everyone, player included, gets the rest.
+let poolTex = null, glareTex = null, beamMat = null;
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function lowBeamTex() { // top of the canvas = at the bumper, bottom = 16 m out; canvas left = the right-hand (kerb) side
+  return canvasTex(128, 256, (x, W, H) => {
+    const img = x.createImageData(W, H), D = img.data;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const d = 1 + py / H * 16, u = (px / W - .5) * 9; // metres ahead, metres across (+ = left)
+      const half = Math.min(4.3, .9 + d * .24), side = Math.max(0, Math.abs(u) / half);
+      const lateral = Math.max(0, 1 - side * side) ** 1.4;
+      const cut = u < 0 ? 15.5 + Math.min(1.5, -u * .9) : 12.5; // the kick-up on the right reaches further
+      const along = Math.min(1, (d - .8) / 3.5) * (.35 + .65 * Math.exp(-(((d - 7.5) / 4.2) ** 2))) * (1 - Math.min(1, Math.max(0, (d - cut) / .9)));
+      const flutes = .9 + .1 * Math.cos(u * 7);
+      const edge = Math.min(1, (4.5 - Math.abs(u)) / .6, (17 - d) / .8), a = Math.max(0, Math.min(1, lateral * along * flutes * edge)) * .75, o = (py * W + px) * 4;
+      D[o] = 255; D[o + 1] = 236 + 14 * a; D[o + 2] = 200 + 30 * a; D[o + 3] = 255 * a;
+    }
+    x.putImageData(img, 0, 0);
+  });
+}
+function glareTexture() {
+  return canvasTex(128, 128, (x, W, H) => {
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.08, 'rgba(255,250,235,.95)'); g.addColorStop(.22, 'rgba(255,235,200,.35)'); g.addColorStop(.5, 'rgba(255,220,170,.08)'); g.addColorStop(1, 'rgba(255,210,160,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter';
+    const streak = (a, len, wdt, al) => { x.save(); x.translate(64, 64); x.rotate(a); const s = x.createLinearGradient(-len, 0, len, 0); s.addColorStop(0, 'rgba(255,240,215,0)'); s.addColorStop(.5, `rgba(255,248,235,${al})`); s.addColorStop(1, 'rgba(255,240,215,0)'); x.fillStyle = s; x.fillRect(-len, -wdt / 2, len * 2, wdt); x.restore(); };
+    streak(0, 64, 3, .9); streak(0, 50, 7, .25); // the long sideways flare off the lens
+    for (const a of [.5, -.5, Math.PI / 2 + .12]) streak(a, 34, 1.5, .45); // a few thin rays from the glass
+  });
+}
+function beamMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: new THREE.Color('#ffe8c4') }, uK: { value: .22 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uK; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float rim = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); // faces seen square-on are thick with haze; the silhouette fades out
+        float along = pow(vUv.y, 1.8) * smoothstep(1.0, .94, vUv.y);  // brightest by the lamp, gone by the far end, no seam at the glass
+        float far = 1.0 - smoothstep(30.0, 90.0, length(vV)); // additive: fade out with distance instead of fogging toward a colour
+        gl_FragColor = vec4(uCol * uK * rim * along * far, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
 }
 function nightLights(g) {
-  beamTex ??= grad([[0, 'rgba(255,240,200,.55)'], [.35, 'rgba(255,230,180,.18)'], [1, 'rgba(255,220,160,0)']]);
-  poolTex ??= grad([[0, 'rgba(255,240,205,.9)'], [.45, 'rgba(255,230,185,.35)'], [1, 'rgba(255,220,170,0)']], true);
-  const beamM = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true });
+  poolTex ??= lowBeamTex(); glareTex ??= glareTexture(); beamMat ??= beamMaterial();
   const poolM = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
-  beamM.userData.noBake = poolM.userData.noBake = true;
-  const beamG = new THREE.CylinderGeometry(.18, 1.6, 12, 12, 1, true).translate(0, -6, 0).rotateX(-Math.PI / 2 - .09); // a soft cone, tipped down a touch
-  const poolG = new THREE.PlaneGeometry(7, 11).rotateX(-Math.PI / 2);
-  const kit = new WeakMap();
+  const glareM = new THREE.SpriteMaterial({ map: glareTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  poolM.userData.noBake = beamMat.userData.noBake = glareM.userData.noBake = true;
+  const beamG = new THREE.CylinderGeometry(.12, 2.2, 14, 16, 1, true).translate(0, -7, 0).rotateX(-Math.PI / 2 - .06); // a soft cone, tipped down a touch
+  const poolG = new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2);
+  const kit = new WeakMap(), cam = V(), fw = V(), to = V(), lp = V();
   (g.tickers || (g.tickers = [])).push(() => {
+    beamMat.uniforms.uK.value = g.storm ? (g.storm.kind === 'snow' || g.storm.kind === 'dust' ? .55 : .4) : .16; // more in the air to light up in a storm
+    const camPos = g.cam?.position || cam;
     for (const f of g.fighters) {
-      const t = f.truck; if (!t || f.human === 1) continue; // player 1 has the real spotlights
+      const t = f.truck; if (!t) continue; const me = f.human === 1;
       let k = kit.get(t);
       if (!k) {
         const root = t.m.root, heads = ['headL', 'headR'].map(n => t.parts.find(p => p.name === n)).filter(Boolean); root.updateMatrixWorld(true);
-        const beams = heads.map(pt => { const m = new THREE.Mesh(beamG, beamM); m.position.copy(root.worldToLocal(pt.root.getWorldPosition(V()))); m.renderOrder = 2; root.add(m); return { m, pt }; });
+        const beams = heads.map(pt => { const m = new THREE.Mesh(beamG, beamMat); m.position.copy(root.worldToLocal(pt.root.getWorldPosition(V()))); m.renderOrder = 2; m.frustumCulled = false; root.add(m);
+          const glare = new THREE.Sprite(glareM); glare.renderOrder = 3; g.S.add(glare); return { m, pt, glare }; });
         const pool = new THREE.Mesh(poolG, poolM); pool.renderOrder = 1; g.S.add(pool);
-        k = { beams, pool }; kit.set(t, k); t.onDispose = [...(t.onDispose || []), () => pool.parent?.remove(pool)];
+        k = { beams, pool }; kit.set(t, k); t.onDispose = [...(t.onDispose || []), () => { pool.parent?.remove(pool); for (const b of beams) b.glare.parent?.remove(b.glare); }];
       }
-      const on = !t.dead && t.up().y > .4, lit = k.beams.filter(b => b.pt.state !== 'gone');
-      for (const b of k.beams) b.m.visible = on && b.pt.state !== 'gone';
-      k.pool.visible = on && lit.length > 0 && !t.disposed;
-      if (k.pool.visible) { const r = t.m.root, f3 = V(0, 0, 1).applyQuaternion(r.quaternion).setY(0).normalize(), p = r.position; k.pool.position.set(p.x + f3.x * 9, g.heightAt(p.x + f3.x * 9, p.z + f3.z * 9) + .06, p.z + f3.z * 9); k.pool.rotation.y = Math.atan2(f3.x, f3.z); k.pool.material.opacity = lit.length / 2; }
+      const on = !t.dead && t.up().y > .4 && !t.disposed, lit = k.beams.filter(b => b.pt.state !== 'gone');
+      for (const b of k.beams) {
+        const ok = on && b.pt.state !== 'gone', dim = b.pt.cracked ? .45 : 1; b.m.visible = ok;
+        b.glare.visible = false; if (!ok) continue;
+        // glare: only when you're looking into the lamp
+        b.pt.root.getWorldPosition(lp); fw.set(0, 0, 1).applyQuaternion(t.m.root.quaternion); to.copy(camPos).sub(lp); const dist = to.length(); to.divideScalar(dist || 1);
+        const face = Math.max(0, fw.dot(to)); if (face < .15 || dist < 2) continue;
+        const k2 = Math.pow((face - .15) / .85, 2.2) * dim, s = (.5 + 2.6 * k2) * Math.min(1.6, .6 + dist / 25);
+        b.glare.visible = true; b.glare.position.copy(lp).addScaledVector(fw, .18); b.glare.scale.set(s * 1.6, s, 1); b.glare.material.opacity = Math.min(1, .35 + k2);
+      }
+      k.pool.visible = on && lit.length > 0;
+      if (k.pool.visible) { const r = t.m.root, f3 = V(0, 0, 1).applyQuaternion(r.quaternion).setY(0).normalize(), p = r.position; k.pool.position.set(p.x + f3.x * 9, g.heightAt(p.x + f3.x * 9, p.z + f3.z * 9) + .06, p.z + f3.z * 9); k.pool.rotation.y = Math.atan2(f3.x, f3.z); k.pool.material.opacity = (me ? .45 : .8) * lit.length / 2; }
     }
   });
 }
@@ -246,5 +299,5 @@ function tickStorm(g, W, dt) {
   if (W.kind !== 'indoor') { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
   if (W.wetSky0) wetSky.value.copy(W.wetSky0).lerp(new THREE.Color('#c8d0e8'), Math.min(.5, f * .5));
   // rain on the lens, now and then, while the camera's out in it
-  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9); for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
+  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / (1 + Math.max(0, g.truck?.speed?.() || 0) / 15); /* driving into it: more drops hit the glass */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
 }
