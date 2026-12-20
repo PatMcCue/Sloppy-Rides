@@ -13,7 +13,7 @@
 
 const IDB = 'sloppy-notes', STORE = 'notes';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const STATUS = { new: 'Sent', seen: 'Claude has seen it', fixed: 'Fixed', question: 'Claude has a question', wontfix: 'Left as is', local: 'On this computer' };
+const STATUS = { new: 'Sent', seen: 'Seen', fixed: 'Fixed', question: 'Question back', wontfix: 'Left as is', local: 'On this computer' };
 
 // ---------- local store (IndexedDB: notes + their screenshots as blobs) ----------
 let idbP = null;
@@ -94,8 +94,8 @@ export const notes = {
     const blob = shot || await shotP; shot = null; this.close(); // the shot may still be encoding if Enter came quickly
     toast('Saving note…');
     if (cloud.db) {
-      try { await sendUp(rec, blob); toast('Note sent to Claude ✓'); return; } catch (e) { console.warn('note send', e); }
-      await localPut({ ...rec, blob, unsent: true }).catch(() => {}); toast('Couldn’t reach Claude: kept on this computer, will send later'); refreshLocal(); return;
+      try { await sendUp(rec, blob); toast('Note sent ✓'); return; } catch (e) { console.warn('note send', e); }
+      await localPut({ ...rec, blob, unsent: true }).catch(() => {}); toast('Couldn’t send it: kept on this computer, will send later'); refreshLocal(); return;
     }
     try { await localPut({ ...rec, blob, local: true }); toast(`Note saved on this computer (${(await localAll()).length} so far)`); } catch (e) { toast('Couldn’t save the note'); }
     refreshLocal();
@@ -140,7 +140,7 @@ function build() {
 #notesToast.on{opacity:1;transform:translate(-50%,0)}`;
   document.head.append(css);
   el = document.createElement('div'); el.id = 'notes'; el.hidden = true;
-  el.innerHTML = `<div class="card"><h2><span id="nTitle">Note for Claude</span><small id="nWhere"></small></h2><div id="nBody"></div></div>`;
+  el.innerHTML = `<div class="card"><h2><span id="nTitle">Note for the developer</span><small id="nWhere"></small></h2><div id="nBody"></div></div>`;
   document.body.append(el);
   ui.toast = Object.assign(document.createElement('div'), { id: 'notesToast' }); document.body.append(ui.toast);
   ui.title = el.querySelector('#nTitle'); ui.where = el.querySelector('#nWhere'); ui.body = el.querySelector('#nBody');
@@ -178,23 +178,23 @@ function whereLine(w) {
   return `${w.levelName || w.level || ''}${p}${w.tod ? ' · ' + w.tod : ''}${w.storm ? ' · storm' : ''}`;
 }
 function cloudLine() {
-  return cloud.state === 'on' ? 'Notes go straight to Claude (this artifact’s notes inbox). Claude’s answers show up in All notes.'
-    : cloud.state === 'looking' ? 'Looking for Claude’s notes inbox…'
-    : 'Offline copy: notes stay on this computer. Use All notes → Download notes and drop the file into the project for Claude.';
+  return cloud.state === 'on' ? 'Notes go straight to the developer. Answers show up in All notes.'
+    : cloud.state === 'looking' ? 'Connecting to the notes inbox…'
+    : 'Offline copy: notes stay on this computer. Use All notes → Download notes to send them.';
 }
 
 function paint() {
   if (!el || el.hidden) return;
   ui.where.textContent = whereLine(where);
   if (view === 'write') {
-    ui.title.textContent = 'Note for Claude';
+    ui.title.textContent = 'Note for the developer';
     if (ui.body.firstChild !== ui.write) ui.body.replaceChildren(ui.write);
     if (shotUrl) ui.img.src = shotUrl; ui.img.style.visibility = shotUrl ? '' : 'hidden';
     ui.free.innerHTML = (hooks.freeButtons?.() || []).map(([a, label]) => `<button data-a="${esc(a)}">${esc(label)}</button>`).join('');
     ui.cloud.textContent = cloudLine();
     return;
   }
-  ui.title.textContent = 'Notes for Claude';
+  ui.title.textContent = 'Notes for the developer';
   const mine = [...cloud.notes.map(n => ({ ...n, _url: n.shotUrl && /^(https:\/\/|\/_blob\/)/.test(n.shotUrl) ? n.shotUrl : n.shot ? '/_blob/' + n.shot : '' })),
     ...localList.map(n => ({ ...n, status: n.unsent ? 'unsent' : 'local' }))].sort((a, b) => b.at < a.at ? -1 : 1);
   const open = mine.filter(n => n.status !== 'fixed').length;
@@ -202,7 +202,7 @@ function paint() {
     const st = n.status || 'new', when = new Date(n.at);
     return `<div class="item">${n._url ? `<img src="${esc(n._url)}" alt="">` : '<div></div>'}<div>
       <div class="meta"><span class="nchip ${esc(st)}">${esc(st === 'unsent' ? 'Waiting to send' : STATUS[st] || st)}</span>${esc(when.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(whereLine(n))}</div>
-      <div class="txt">${esc(n.text)}</div>${n.reply ? `<div class="reply"><b>Claude:</b> ${esc(n.reply)}</div>` : ''}
+      <div class="txt">${esc(n.text)}</div>${n.reply ? `<div class="reply"><b>Reply:</b> ${esc(n.reply)}</div>` : ''}
       <div class="row">${n.pos && hooks.goto ? `<button data-a="goto" data-id="${esc(n.id)}">Drive there</button>` : ''}<button data-a="del" data-id="${esc(n.id)}">Delete</button></div></div></div>`;
   }).join('');
   ui.listV.innerHTML = `<div class="row"><button class="ngo" data-a="write">${draft ? 'Back to my note' : 'New note'}</button><button data-a="close">Back to driving</button><span class="grow"></span>${localList.length ? '<button data-a="download">Download notes</button>' : ''}<span class="hint">${mine.length} notes · ${open} open</span></div>

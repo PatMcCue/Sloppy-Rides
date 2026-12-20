@@ -74,6 +74,7 @@ const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order
 const PARKED_OUT = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, boost: false };
 const PARKED = { think: () => PARKED_OUT };
 
+const _cv = new CANNON.Vec3();
 export class Game {
   constructor({ level, player, player2 = null, players = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0, rules = {} }) {
     this.skillBoost = skillBoost; this.rules = rules; this.cleanups = [];
@@ -121,6 +122,9 @@ export class Game {
     // on rolling terrain, light props use the cheap ground check too (heavy ones keep real terrain collision)
     this.liteProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass < 200) : [];
     for (const b of this.liteProps) b.collisionFilterMask = ~16;
+    // heavy ones (parked cars, released poles) do collide with the heightfield, but a box corner can push through it on a
+    // slope and the car sits half sunk (Pat's note, 2026-12-20): settleHeavy lifts any corner it finds under the ground
+    this.heavyProps = this.terrainBody ? W.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.mass >= 200 && !b.userData?.truck && b.collisionFilterGroup !== 4) : [];
     // light props (drums, crates, benches, picnic tables, split-rail fence: under 200 kg) are things a truck shoves,
     // smashes or rolls over, never something it perches on. They get their own group: the wheels' rays don't climb
     // them, and one that ends up under the chassis is squeezed out the side (squeezeProps). Heavy stuff (junk cars,
@@ -140,7 +144,7 @@ export class Game {
     this.fighters = [...players, ...rivals].map((f, i) => ({ ...f, human: i < humans ? i + 1 : 0, isPlayer: i < humans, kills: 0, deaths: 0, score: 0, truck: null, loadout: null, respawnAt: null, index: i }));
     this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
-    this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
+    this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#ffe9c8', 0, 36, .5, .9, 1.2); S.add(L, L.target); return L; }); // soft-edged: the shaped low-beam pool on the road comes from weather.js
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer && this.rules.free) f.bot = PARKED; else if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
     contactShadows(this);
   }
@@ -216,6 +220,20 @@ export class Game {
     };
     for (const d of this.debris) one(d.body);
     for (const b of this.liteProps) one(b);
+    for (const b of this.heavyProps) this.settleHeavy(b);
+  }
+  settleHeavy(b) {
+    if (b.sleepState === 2 || b.type !== CANNON.Body.DYNAMIC || !b.world) return;
+    let pen = 0; const q = b.quaternion, p = b.position;
+    for (let i = 0; i < b.shapes.length; i++) {
+      const s = b.shapes[i]; if (!s.halfExtents) continue; const h = s.halfExtents, o = b.shapeOffsets[i];
+      for (let c = 0; c < 8; c++) {
+        _cv.set(o.x + (c & 1 ? h.x : -h.x), o.y + (c & 2 ? h.y : -h.y), o.z + (c & 4 ? h.z : -h.z)); q.vmult(_cv, _cv);
+        const x = p.x + _cv.x, y = p.y + _cv.y, z = p.z + _cv.z, d = this.heightAt(x, z) - y; if (d > pen) pen = d;
+      }
+    }
+    if (pen < .06) return;
+    p.y += pen - .03; b.aabbNeedsUpdate = true; const v = b.velocity; if (v.y < 0) v.y = 0; // up out of the ground; the contacts take it from there
   }
   removeDebris(d) { const i = this.debris.indexOf(d); if (i >= 0) this.debris.splice(i, 1); this.S.remove(d.obj); this.W.removeBody(d.body); }
   onDebrisGone = (body) => { const d = this.debris.find(x => x.body === body); if (d) this.debris.splice(this.debris.indexOf(d), 1); if (body.world) this.W.removeBody(body); };
@@ -538,7 +556,7 @@ export class Game {
       // tipped over, the beams point at the sky and shade garbage into the bloom: switch them off
       if (!pt || pt.state === 'gone' || t.dead || t.up().y < .35) { L.intensity = 0; return; }
       pt.root.getWorldPosition(L.position); L.target.position.copy(m.localToWorld(L.target.position.set(pt.root.position.x * 1.4, -1.6, 14)));
-      L.intensity = pt.cracked ? 7 : 20;
+      L.intensity = pt.cracked ? 5 : 12;
     });
   }
   // the edge of the map: no wall to stall against and no spin-around. Drift past it and you get bumped back in and

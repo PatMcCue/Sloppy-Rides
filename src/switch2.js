@@ -175,7 +175,7 @@ export const sw2 = {
   helper(via) {
     // the Claude artifact serves its files only inside its own frame: a window of its own gets "claude.ai is blocked"
     if (/(^|\.)claude\.ai$|claudeusercontent|anthropic/.test(location.hostname)) {
-      this.status = 'The Claude page can\'t connect a Switch 2 controller. Open the downloaded Sloppy Rides.html in Chrome instead (it connects there with one click).'; return;
+      this.status = 'This page can\'t connect a Switch 2 controller. Open the downloaded Sloppy Rides.html in Chrome instead (it connects there with one click).'; return;
     }
     const url = new URL('pad.html', location.href); url.searchParams.set('via', via);
     const w = window.open(url.href, 'sloppy-pad', 'popup,width=480,height=420');

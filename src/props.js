@@ -106,6 +106,7 @@ export class Breakable {
     }
     // heat: flamethrowers and blasts set flammable things alight, and they stay lit
     if (this.flammable && !this.burning && !this.burntOut) {
+      if (at && !this.heatFrom) this.heatFrom = at.clone?.() || null;
       if (cause === 'fire') this.heat += dmg * .4 + .6;
       else if (cause === 'blast' && Math.random() < .35 + sev * .4) this.heat = 99;
       if (this.heat > 5) this.ignite();
@@ -129,6 +130,7 @@ export class Breakable {
       // the truck had going in: it ploughs on through, the post goes over in front of it.
       if (pre) { other.velocity.set(pre.v.x * .85, Math.min(pre.v.y, other.velocity.y), pre.v.z * .85); other.angularVelocity.copy(pre.w); }
       b.type = CANNON.Body.DYNAMIC; b.mass = this.release.mass; b.updateMassProperties(); b.wakeUp();
+      if (this.game.terrainBody && b.mass >= 200) this.game.heavyProps?.push(b); // on hills: keep it out of the ground (Game.settleHeavy)
       const ov = pre?.v || other?.velocity;
       if (ov) b.velocity.set(ov.x * .6, 1.5, ov.z * .6); else b.velocity.set(0, 1, 0);
       // tip it over the way the truck was going (a 140 kg pole a truck is still leaning on would otherwise pin it)
@@ -179,8 +181,10 @@ export class Breakable {
     if (!this.burning) return;
     const g = this.game, fx = g.fx;
     const big = (this.fireSize || Math.max(.7, Math.min(2.2, this.radius * .55))) * (this.flammable ? .6 + .6 * Math.min(1, (this.burnT0 - this.burnT) / 4) : 1);
-    const top = this.center().add(this.fireOff || V(0, this.flammable ? this.radius * .25 : .6, 0));
-    fx.fireAt(top, big, dt, SMOKE[this.mat] ?? .06, this.flammable ? .35 + this.radius * .12 : .3);
+    let top = this.center().add(this.fireOff || V(0, this.flammable ? this.radius * .25 : .6, 0));
+    const run = this.flammable && this.burnRun();
+    if (run) top = this.crawl(run, big, dt); // a long thing (a fence section, a bench) burns from one end to the other
+    else fx.fireAt(top, big, dt, SMOKE[this.mat] ?? .06, this.flammable ? .35 + this.radius * .12 : .3);
     if (Math.random() < dt * 1.2) sfx.crackle(top, big);
     if (this.flammable) {
       const k = 1 - this.burnT / this.burnT0; this.setChar(Math.min(1, k * 1.4), (.25 + .25 * Math.sin(g.time * 9 + this.radius * 7)) * Math.min(1, k * 3));
@@ -191,7 +195,7 @@ export class Breakable {
         for (const b of g.breakables) {
           if (b === this || !b.flammable || b.burning || b.burntOut || b.broken) continue;
           const d = b.center().distanceTo(top); if (d > r + b.radius * .5) continue;
-          b.heat += 2.2 * (1 - d / (r + b.radius)) + .4; if (b.heat > 5) b.ignite();
+          b.heat += 2.2 * (1 - d / (r + b.radius)) + .4; if (b.heat > 5) { b.heatFrom = top.clone(); b.ignite(); }
         }
       }
     }
@@ -201,6 +205,40 @@ export class Breakable {
       if (this.explosive) this.smash(); else if (this.flammable) this.burnDown();
       else if (this.charList) this.setChar(this.char, 0);
     }
+  }
+  // Pat's note (2026-12-20): a row of fence sections all burning as one even ball each "looks like a computer told each
+  // piece to be on fire". A long flammable thing now catches at the end nearest whatever lit it and the fire crawls
+  // along it: flames along the burnt stretch, tallest just behind the front, dying back to embers where it started,
+  // each lick a little different. Fire spreads on from the front, so a fence line burns along like a fuse.
+  burnRun() {
+    if (this._run !== undefined) return this._run;
+    const o = this.obj, q = o.quaternion.clone(); o.quaternion.identity(); o.updateMatrixWorld(true);
+    const box = new THREE.Box3(); o.traverse(m => { if (m.isMesh && !m.userData.outline) box.expandByObject(m); });
+    o.quaternion.copy(q); o.updateMatrixWorld(true);
+    if (box.isEmpty()) return (this._run = null);
+    const sz = box.getSize(V(0, 0, 0)), alongX = sz.x >= sz.z, L = Math.max(sz.x, sz.z), w = Math.min(sz.x, sz.z);
+    if (L < 2.4 || L < w * 2) return (this._run = null);
+    const mid = o.worldToLocal(box.getCenter(V(0, 0, 0)));
+    return (this._run = { L, axis: alongX ? V(1, 0, 0) : V(0, 0, 1), mid, y: sz.y * .45, seed: Math.random() * 10, n: Math.max(2, Math.min(5, Math.ceil(L / 1.1))) });
+  }
+  crawl(run, big, dt) {
+    const g = this.game, fx = g.fx, o = this.obj, ax = run.axis.clone().applyQuaternion(o.quaternion);
+    const c = o.localToWorld(run.mid.clone()); c.y += run.y;
+    if (run.dir == null) { const from = this.heatFrom; run.dir = from ? (from.clone().sub(c).dot(ax) > 0 ? -1 : 1) : (Math.random() < .5 ? 1 : -1); } // start at the end nearest the heat
+    const age = this.burnT0 - this.burnT, speed = run.L / Math.max(2, this.burnT0 * .45), front = Math.min(run.L, age * speed);
+    const life = Math.max(3, this.burnT0 * .6), smoke = SMOKE[this.mat] ?? .06;
+    let lead = null;
+    for (let i = 0; i < run.n; i++) {
+      const s = (i + .5) / run.n * run.L; if (s > front) break; // not reached yet
+      const t = (front - s) / speed + (front >= run.L ? age - run.L / speed : 0), k = t < 1.5 ? t / 1.5 : t > life ? Math.max(0, 1 - (t - life) / 3) : 1; // grows in, burns, dies back
+      const flick = .75 + .35 * Math.sin(g.time * (3 + i) + run.seed + i * 2.3) * Math.sin(g.time * 1.7 + i);
+      const size = big * .62 * k * flick; if (size < .08) { if (Math.random() < dt * 2) fx.emit('ember', c.clone().addScaledVector(ax, run.dir * (s - run.L / 2)), { vel: V(rnd(-.4, .4), rnd(1, 2), rnd(-.4, .4)), size: .1, grow: .03, life: 1.2 }); continue; }
+      const p = c.clone().addScaledVector(ax, run.dir * (s - run.L / 2) + rnd(-.15, .15));
+      fx.fireAt(p, size, dt, smoke, .25 + size * .15); lead = p;
+    }
+    // the flame front itself: a fresh lick right where it's catching
+    if (front < run.L) { const p = c.clone().addScaledVector(ax, run.dir * (front - run.L / 2)); fx.fireAt(p, big * .35 * (.7 + Math.random() * .5), dt, smoke, .2); lead = p; }
+    return lead || c;
   }
   // it's done: what's left caves in, goes black and smoulders for a while
   burnDown() {

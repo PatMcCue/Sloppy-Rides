@@ -194,11 +194,28 @@ export function lamp(r, square, lensMat) {
   }
   return { lens, ring };
 }
+// What the glass looks like lit (Pat's note, 2026-12-20: headlights should look like real ones). A round sealed beam
+// is a fluted lens over a chrome reflector: a white-hot core, rings of prisms, faint spokes. A square lamp is a grid
+// of little prism blocks with the hot spot in the middle. One texture each, shared by every truck.
+let lensTex = null, slabTex = null;
+function lensTexture(square) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), W = 128, H = 128;
+  const img = x.createImageData(W, H), D = img.data;
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    let r, ring, cell;
+    if (square) { const u = px / W - .5, v = py / H - .5; r = Math.hypot(u * 1.2, v * 1.9) * 2; cell = (Math.abs(Math.sin(u * Math.PI * 14)) < .12 || Math.abs(Math.sin(v * Math.PI * 8)) < .12) ? .78 : 1; ring = 1; }
+    else { r = Math.min(1, (py / H) / .29); ring = Math.abs(Math.sin(r * Math.PI * 6)) < .14 ? .72 : 1; cell = Math.abs(Math.sin(px / W * Math.PI * 40)) < .1 ? .85 : 1; } // rows: centre → rim; columns: around
+    const hot = Math.exp(-r * r * 9), body = .55 + .45 * (1 - r), k = Math.min(1, (hot * 1.4 + body * .6) * ring * cell), o = (py * W + px) * 4;
+    D[o] = 255 * k; D[o + 1] = (238 + 17 * hot) * k; D[o + 2] = (196 + 59 * hot) * k; D[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 // Headlights: real spotlights that go dark when smashed (spots: false for rivals, to keep it fast)
 export function headlights(v, x, y, z, { spots = true, r = .15, square = false } = {}) {
   for (const s of [1, -1]) {
     const h = new THREE.Group(); h.position.set(s * x, y, z);
-    const lensMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff0c0', emissiveIntensity: 3 });
+    const tex = square ? (slabTex ??= lensTexture(true)) : (lensTex ??= lensTexture(false));
+    const lensMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', map: tex, emissive: '#fff0c0', emissiveMap: tex, emissiveIntensity: 3.2, roughness: .08, metalness: .2 });
     const { lens, ring } = lamp(r, square, lensMat); h.add(lens, ring);
     let L = null; if (spots) { L = new THREE.SpotLight('#fff0cc', 18, 30, .45, .5, 1.2); L.position.set(0, 0, .1); L.target.position.set(0, -1.2, 10); h.add(L, L.target); v.lights.push(L); }
     v.part(s > 0 ? 'headL' : 'headR', s > 0 ? 'Left headlight' : 'Right headlight', h, { hp: 12, mass: 3, glass: true, light: L });
