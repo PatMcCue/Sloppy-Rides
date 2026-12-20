@@ -48,6 +48,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
+import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
@@ -616,7 +617,7 @@ function show_(id) {
 const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
-const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>Mystery box</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
+const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
 function move(dx, dy) { // spatial navigation: the nearest focusable thing in that direction
   const items = [...$(screen).querySelectorAll('[data-nav]')].filter(e => !e.disabled && e.offsetParent);
   if (!focused || !items.includes(focused)) return setFocus(items[0]);
@@ -650,6 +651,7 @@ function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mod
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
+  if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
   if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { skipIntro(); e.preventDefault(); return; }
@@ -773,7 +775,7 @@ function playNow() {
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
-  st.level = pick(LEVELS.map((L, i) => L.ready ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
+  st.level = pick(LEVELS.map((L, i) => lotOpen(i) ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }
@@ -833,18 +835,40 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
 
 // ---------- level select ----------
+// Three rows of four. The bottom row starts sealed (PG.LOCKED_LOTS): a blacked-out postcard with a question mark
+// and what opens it, like the sealed drivers. lotOpen() is false for a lot under construction too.
+const lotOpen = i => LEVELS[i].ready && PG.lotOpen(LEVELS[i].id);
 LEVELS.forEach((L, i) => {
-  const b = document.createElement('button'); b.className = 'postcard' + (L.ready ? '' : ' locked'); b.dataset.nav = '';
-  b.setAttribute('aria-label', `${L.name}, ${L.place}${L.ready ? '' : ', coming soon'}`);
+  const b = document.createElement('button'); b.className = 'postcard'; b.dataset.nav = '';
   const c = document.createElement('canvas'); c.width = 600; c.height = 400; b.append(c);
-  b.insertAdjacentHTML('beforeend', `<h3>${L.place}</h3><p>${L.blurb}</p>${L.ready ? '' : '<span class="stamp">Under construction</span>'}`);
-  b.onclick = () => { if (!L.ready) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } st.level = i; go('drivers'); };
-  $('levelCards').append(b); L.canvas = c;
+  b.insertAdjacentHTML('beforeend', `<h3></h3><p></p>`);
+  b.onclick = () => { if (!lotOpen(i)) { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); return; } PG.seeLot(L.id); st.level = i; go('drivers'); };
+  $('levelCards').append(b); L.canvas = c; L.card = b;
 });
-const paintPostcards = () => LEVELS.forEach(L => L.art(L.canvas.getContext('2d'), 600, 400));
+// a sealed postcard: the real picture under a near-black wash (a hint of what's there) and one big question mark
+function sealedArt(g, w, h, L) {
+  L.art(g, w, h); g.save();
+  g.fillStyle = 'rgba(14,9,16,.95)'; g.fillRect(0, 0, w, h);
+  const r = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); r.addColorStop(0, 'rgba(255,201,40,.16)'); r.addColorStop(1, 'rgba(255,201,40,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h);
+  g.font = `400 ${h * .62}px Bungee, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 16; g.strokeStyle = '#3a1a10'; g.strokeText('?', w / 2, h * .54); g.fillStyle = '#ffc928'; g.fillText('?', w / 2, h * .54);
+  g.restore();
+}
+function paintLots() {
+  LEVELS.forEach((L, i) => {
+    const open = lotOpen(i), b = L.card, soon = !L.ready, key = open ? 'open' : 'sealed';
+    b.classList.toggle('sealed', !open && !soon); b.classList.toggle('locked', soon);
+    b.setAttribute('aria-label', open ? `${L.name}, ${L.place}` : soon ? `${L.name}, coming soon` : `Sealed lot: ${PG.lotHint(L.id)}`);
+    b.querySelector('h3').textContent = open || soon ? L.place : '? ? ?';
+    const p = b.querySelector('p'); p.className = open || soon ? '' : 'need'; p.textContent = open || soon ? L.blurb : PG.lotHint(L.id);
+    b.querySelector('.new')?.remove(); if (open && PG.lotIsNew(L.id)) b.insertAdjacentHTML('beforeend', '<i class="new">NEW</i>');
+    if (L.painted !== key && L.canvas) { const g = L.canvas.getContext('2d'); open || soon ? L.art(g, 600, 400) : sealedArt(g, 600, 400, L); L.painted = key; }
+  });
+}
+const paintPostcards = () => { LEVELS.forEach(L => (L.painted = null)); paintLots(); };
 
 // ---------- driver select ----------
 const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -933,7 +957,7 @@ function buildLoadoutScreen() {
     list.forEach(o => {
       const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.w = o.id; b.dataset.at = o.at;
       if (!o.open && !o.loan) {
-        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>Mystery box</b>Level ${o.at} with ${c.truck}`;
+        b.className = 'ticket mystery'; b.innerHTML = `<span class="box"><i>?</i></span><b>? ? ?</b>Lv ${o.at}`;
         b.onclick = () => { sfx.horn(); shake(b); };
       } else {
         const w = o.w; b.className = 'ticket' + (o.ok ? '' : ' off'); b.disabled = !o.ok;
@@ -1330,7 +1354,7 @@ const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.p
 async function tally(res) {
   const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
-  $('results').classList.toggle('unl', res.drivers.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
+  $('results').classList.toggle('unl', res.drivers.length > 0 || res.lots?.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
     const c = ROSTER.find(x => x.id === r.charId) || INSPECTOR, el = document.createElement('div'); el.className = 'pcard'; el.style.setProperty('--c', c.color);
     el.innerHTML = `<img class="face" alt="" src="${portraitURL(c.id)}"><div class="pin"><div class="pname"><b>${c.truck}</b><span class="plv">Lv <i>${r.lvA}</i></span><span class="ptitle">${PG.titleFor(r.lvA)}</span></div>
@@ -1357,26 +1381,37 @@ async function tally(res) {
     }
   }));
   if (!live()) return;
-  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next mystery box at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
+  cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next ? at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
   const nd = PG.nextDriver(); if (nd) box.insertAdjacentHTML('beforeend', `<p class="pnext drv">Next sealed driver: <b>${nd.replace(/ \(/, '</b> (')}</p>`);
-  for (const id of res.drivers) { if (!live()) return; await wait(500); driverCard(id); await wait(900); }
+  // the unlocks: each flashes up in front as a big card, then drops into the stack beside the results card
+  const show = [...cards.flatMap(x => x.r.weapons.map(w => () => weaponCard(x.c, w))), ...(res.lots || []).map(id => () => lotCard(id)), ...res.drivers.map(id => () => driverCard(id))];
+  for (const f of show) { if (!live()) break; await wait(350); const it = f(); if (!it) continue; if (live()) await reveal(it.item, it.el); it.el.style.visibility = ''; }
   paintRoster();
   function levelUp(x, lv) {
     x.el.querySelector('.plv i').textContent = lv; x.el.querySelector('.ptitle').textContent = PG.titleFor(lv);
     x.el.classList.remove('up'); void x.el.offsetWidth; x.el.classList.add('up'); sfx.ding();
-    for (const w of x.r.weapons.filter(w => w.level === lv)) weaponCard(x.c, w);
+  }
+  // each builds its small card in the stack (hidden until the big one lands on it) and what the big one shows
+  function stackCard(cls, color, mbox, kicker, name, line) {
+    const el = document.createElement('div'); el.className = 'ucard open ' + cls; el.style.setProperty('--c', color); el.style.visibility = 'hidden';
+    el.innerHTML = `<div class="mbox">${mbox}</div><div class="reveal"><small>${kicker}</small><b>${name}</b><span>${line}</span></div>`; un.append(el); return el;
   }
   function weaponCard(c, w) {
-    const W = weaponById(w.id), el = document.createElement('div'); el.className = 'ucard box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><i>?</i></div><div class="reveal"><small>New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}</small><b>${W.name}</b><span>${W.blurb.split('. ')[0]}.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.pickup('ammo'); }, 1100);
+    const W = weaponById(w.id), kicker = `New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}`, line = W.blurb.split('. ')[0] + '.';
+    const art = document.createElement('div'); art.className = 'rv-wpn'; art.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><em>${PG.SLOTS[w.slot].name}</em>`;
+    return { el: stackCard('', c.color, '<i>?</i>', kicker, W.name, line), item: { kind: 'weapon', color: c.color, kicker: `New ${PG.SLOTS[w.slot].name} weapon`, name: W.name, line: `${line} Lv ${w.level} with ${c.truck}.`, art } };
+  }
+  function lotCard(id) {
+    const L = LEVELS.find(l => l.id === id); if (!L) return null;
+    const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
+    const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
+    el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${L.name}. ${L.blurb.split('. ')[0]}.`, art } };
   }
   function driverCard(id) {
-    const c = ROSTER.find(x => x.id === id), el = document.createElement('div'); if (!c) return; el.className = 'ucard driver box'; el.style.setProperty('--c', c.color);
-    el.innerHTML = `<div class="mbox"><img alt="" src="${portraitURL(c.id)}"></div><div class="reveal"><small>New driver unsealed</small><b>${c.truck}</b><span>${c.driver} is in the lot.</span></div>`;
-    un.append(el); sfx.clank();
-    setTimeout(() => { if (!live()) return; el.classList.remove('box'); el.classList.add('open'); sfx.fanfare(true); }, 1300);
+    const c = ROSTER.find(x => x.id === id); if (!c) return null;
+    const art = document.createElement('img'); art.alt = ''; art.src = portraitURL(c.id);
+    return { el: stackCard('driver', c.color, `<img alt="" src="${portraitURL(c.id)}">`, 'New driver unsealed', c.truck, `${c.driver} is in the lot.`), item: { kind: 'driver', color: c.color, kicker: 'New driver unsealed', name: c.truck, line: `${c.driver} is in the lot.`, art } };
   }
 }
 
@@ -1418,6 +1453,7 @@ function frame(ts) {
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
   if (NOTES_ON) { const on = !!inp.note; if (on && !frame.notePrev) { if (notes.open) notes.save(); else if (game && screen === 'hud' && !intro && !game.over) notes.request(); } frame.notePrev = on; }
   const n = { ...inp.nav, select: inp.nav.select, y: false };
+  if (revealing()) { if (n.ok || n.back || n.start || n.select || inp.fire1) revealSkip(); for (const k in n) n[k] = false; } // an unlock card is up: buttons skip it, nothing reaches the results card behind
   if (notes.open) { /* the note card has the controls */ } else if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });

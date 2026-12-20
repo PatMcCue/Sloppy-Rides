@@ -68,8 +68,11 @@ css.textContent = `
 html.touch #hud .wpn{display:none}
 html.touch #hud .rhint:not(.ping){display:none}
 html.touch .hints{display:none}
-html.lots6 #levels .cards{grid-template-columns:repeat(6,auto);top:57%;gap:18px 14px}
-html.lots6 .postcard{width:min(calc(14.2*var(--vw)),calc(32*var(--vh)),250px)}
+html.lots6 #levels .cards{top:calc(50% + 34px);gap:10px 18px}
+html.lots6 .postcard{width:min(calc(17*var(--vw)),calc((100*var(--vh) - 330px) * .6),250px);padding:7px 7px 9px}
+html.lots6 .postcard canvas{aspect-ratio:16/9;object-fit:cover}
+html.lots6 .postcard h3{font-size:15px;margin-top:5px}
+html.lots6 .postcard p{display:none}html.lots6 .postcard p.need{display:block;font-size:11.5px;margin-top:2px}
 html.short .postcard{padding:7px 7px 9px}
 html.short .postcard h3{font-size:14px;margin-top:5px}
 html.short .postcard p{display:none}
@@ -173,7 +176,7 @@ export function fitUI() {
   ui.style.cssText = `left:${l}px;top:${t}px;width:${vw}px;height:${vh}px;transform:${s < 1 ? `scale(${s})` : 'none'}`;
   html.classList.toggle('narrow', vw < vh); // portrait desktop windows stack the menus
   html.classList.toggle('short', vh < 640 && vw / vh > 1.6); // phone landscape: wider, shorter menu grids
-  html.classList.toggle('lots6', vh < 1000 && vw / vh > 1.45); // 11 postcards in rows of 4 ran off a laptop screen: rows of 6
+  html.classList.toggle('lots6', vh < 1000 && vw / vh > 1.2); // three rows of four on a laptop screen: smaller, wider-cropped postcards without the blurbs
   touch.uiScale = s;
 }
 addEventListener('resize', fitUI); addEventListener('orientationchange', () => setTimeout(fitUI, 300));
