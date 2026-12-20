@@ -1257,8 +1257,9 @@ function chaseCam(dt, inp, k = 0) {
   s.look += ((inp.camX || 0) * 2.6 - s.look) * Math.min(1, dt * 6); s.pitch += ((inp.camY || 0) - s.pitch) * Math.min(1, dt * 6);
   // combat framing: with a rival in your sights or a gun going, the camera rises and looks further ahead, so your own
   // roof sign (taco bowl, ice-cream cone, popcorn machine) stops hiding the truck you're shooting at
-  const L = game.players[k].loadout, busy = !t.dead && (!!game.aimOf(game.players[k]) || L?.slots.some(q => q.on || game.time - (q.firedT ?? -9) < 1.2));
-  s.aimK = (s.aimK || 0) + ((busy ? 1 : 0) - (s.aimK || 0)) * Math.min(1, dt * (busy ? 2.2 : 1.2));
+  const L = game.players[k].loadout, busyNow = !t.dead && (!!game.aimOf(game.players[k]) || L?.slots.some(q => q.on || game.time - (q.firedT ?? -9) < 1.2));
+  if (busyNow) s.busyT = game.time; const busy = !t.dead && game.time - (s.busyT ?? -9) < 2; // held 2 s, so a rival flicking in and out of the sights doesn't bob the camera
+  s.aimK = (s.aimK || 0) + ((busy ? 1 : 0) - (s.aimK || 0)) * Math.min(1, dt * (busy ? 1.6 : .9));
   const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8, hgt = (t.dead ? 7 : 3.9 + s.aimK * 2.2) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6));
@@ -1266,9 +1267,15 @@ function chaseCam(dt, inp, k = 0) {
   const from = V(p.x, p.y + 1.3, p.z), safe = camGuard(game, from, s.pos);
   if (safe.y > s.pos.y) s.pos.y += (safe.y - s.pos.y) * Math.min(1, dt * 8); // lifted over a hill: the chase point rises too, so it doesn't drag along under it
   cam.position.copy(pullIn(s, from, safe, dt));
-  const sh = game.fx.shake; cam.position.add(V((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh));
+  // shake: a smooth wobble (a few out-of-step sines, ~8-13 Hz), not a new random spot every frame, which read as glitching
+  // and buzzed harder the higher the frame rate. Capped so a pile-up can't throw the camera around.
+  const sh = Math.min(.45, game.fx.shake * .75), tt = performance.now() / 1000 + k * 7.3;
+  if (sh > .002) cam.position.add(V(Math.sin(tt * 53) + Math.sin(tt * 81 + 1.7) * .5, Math.sin(tt * 67 + .6) + Math.sin(tt * 47 + 2.9) * .5, Math.sin(tt * 59 + 4.1) + Math.sin(tt * 73 + .3) * .5).multiplyScalar(sh * .42));
   const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
-  cam.lookAt(p.clone().add(V(0, 1.3 - s.aimK * .3, 0)).addScaledVector(f, t.dead ? 0 : 3 + s.aimK * 5));
+  // look at a point that follows the truck closely but not rigidly: suspension chatter and bumps no longer judder the whole view
+  const aim = p.clone().add(V(0, 1.3 - s.aimK * .3, 0)).addScaledVector(f, t.dead ? 0 : 3 + s.aimK * 5);
+  if (!s.aim || s.aim.distanceToSquared(aim) > 100) s.aim = aim; else s.aim.lerp(aim, 1 - Math.exp(-dt * 16));
+  cam.lookAt(s.aim);
   const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
 }
 
