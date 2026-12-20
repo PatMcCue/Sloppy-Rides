@@ -6,8 +6,8 @@
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 export const SAVE_KEYS = ['sloppy.progress', 'fryhard.settings', 'fryhard.battle', 'fryhard.champs'];
 const MIGRATED = 'sloppy.cgMigrated'; // set in the cloud once this player's older browser saves were copied up
-export const cloud = { on: false, env: 'none', error: '' };
-let data = null;
+export const cloud = { on: false, sdk: false, env: 'none', error: '', playing: false };
+let data = null, game = null;
 const changed = [];
 export const onCloudChange = fn => changed.push(fn);
 
@@ -46,6 +46,8 @@ export async function initCloud() {
     await Promise.race([SDK.init(), timeout(9000)]); // off CrazyGames the SDK gives up after ~7 s and turns 'disabled'
     cloud.env = SDK.environment;
     if (cloud.env !== 'crazygames' && cloud.env !== 'local') return cloud;
+    game = SDK.game; cloud.sdk = true;
+    sdkCall('loadingStart'); // the menus' boot (fonts, showroom) is still to come: app.js calls cgLoaded() at the title
     data = SDK.data;
     sync(); // throws dataModuleDisabled if "Progress Save" isn't ticked on the CrazyGames submission
     cloud.on = true;
@@ -54,3 +56,10 @@ export async function initCloud() {
   } catch (e) { cloud.on = false; cloud.error = e?.code || e?.message || String(e); }
   return cloud;
 }
+
+// CrazyGames' game events (no ads involved): loading done at the title screen, gameplay start/stop around live play
+// (menus, pause, results count as breaks), happy time when a player wins. Every call is a no-op off the CrazyGames build.
+function sdkCall(f) { if (!cloud.sdk) return; try { game[f](); } catch (e) { cloud.error = e?.code || String(e); } }
+export const cgLoaded = () => sdkCall('loadingStop');
+export function cgPlaying(on) { if (on === cloud.playing || !cloud.sdk) return; cloud.playing = on; sdkCall(on ? 'gameplayStart' : 'gameplayStop'); }
+export const cgHappy = () => sdkCall('happytime');
