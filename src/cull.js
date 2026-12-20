@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 const MESH_PX = 3, OUTLINE_PX = 6, REF_LINES = 1080, MAX_R = .8, HYST = 1.15;
 const _w = new THREE.Vector3();
-export const cullStats = { list: 0, culled: 0, on: true }; // on: false draws everything (A/B tests)
+export const cullStats = { list: 0, culled: 0, on: true, scale: 1 }; // on: false draws everything (A/B tests); scale: the bottom quality rungs drop pieces from further in
 
 function wants(o) {
   if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.baked || o.userData.noCull) return false;
@@ -50,7 +50,7 @@ export function tickCull(scene, cams) {
     list[w++] = e;
     _w.setFromMatrixPosition(o.matrixWorld); let d = Infinity;
     for (const c of cams) d = Math.min(d, c.position.distanceToSquared(_w));
-    const px = e.r * k / Math.max(.1, Math.sqrt(d));
+    const px = e.r * k / Math.max(.1, Math.sqrt(d)) / cullStats.scale;
     if (!e.off && px < e.px) { e.mask = o.layers.mask; o.layers.mask = 0; e.off = true; }
     else if (e.off && px > e.px * HYST) { o.layers.mask = e.mask; e.off = false; }
     if (e.off) culled++;
