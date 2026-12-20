@@ -73,6 +73,8 @@ export const pops = {
         p.seen = true; // somebody can read it over the truck: the corner list leaves it out
         this.say(c, p, s[0], s[1], u * Math.max(.7, Math.min(1.05, 26 / s[2])));
       }
+      const boxes = []; // numbers that land on the same spot stack upward instead of printing over each other
+      const room = (x, y, w, h) => { for (let i = 0; i < 6; i++) { const hit = boxes.find(b => Math.abs(b[0] - x) < (b[2] + w) / 2 && Math.abs(b[1] - y) < (b[3] + h) / 2); if (!hit) break; y = hit[1] - (hit[3] + h) / 2 - 2; } boxes.push([x, y, w, h]); return y; };
       for (const p of this.list) {
         if (p.kind === 'say' || (p.k !== undefined && p.k !== v.k)) continue;
         if (p.kind === 'dmg' || p.kind === 'burst') {
@@ -80,10 +82,12 @@ export const pops = {
           if (p.kind === 'burst') { this.burst(c, s[0], s[1], p, u); continue; }
           const t = p.age, a = Math.min(1, (p.life - t) / .35), rise = (t * 70 + 18) * u, n = Math.round(p.total), [, col, edge] = heat(n);
           const size = (26 + Math.min(24, Math.log2(1 + n / 25) * 6)) * u * (1 + p.bump * .55) * Math.max(.8, Math.min(1.2, 18 / s[2]));
-          this.text(c, '+' + n.toLocaleString(), s[0] + p.off.x * 0, s[1] - rise, size, col, edge, a, (p.bump * .12) * (n & 1 ? 1 : -1));
+          const label = '+' + n.toLocaleString(), y = room(s[0], s[1] - rise, size * .7 * label.length, size);
+          this.text(c, label, s[0], y, size, col, edge, a, (p.bump * .12) * (n & 1 ? 1 : -1));
         } else if (p.kind === 'pts') {
           const s = proj(p.at); if (!s || s[2] > 90) continue;
-          const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 8), y = s[1] - (24 + t * 55) * u, sz = (22 + Math.min(20, p.pts / 12)) * u * (1 + p.bump * .4) * Math.max(.75, Math.min(1.15, 20 / s[2]));
+          const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 8), sz = (22 + Math.min(20, p.pts / 12)) * u * (1 + p.bump * .4) * Math.max(.75, Math.min(1.15, 20 / s[2]));
+          const y = room(s[0], s[1] - (24 + t * 55) * u, sz * Math.max(4, p.what.length * .3), sz * 1.7) + sz * .35;
           this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
           this.text(c, (p.n > 1 ? `${p.n}× ` : '') + p.what.toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
         } else if (p.kind === 'stamp') {
