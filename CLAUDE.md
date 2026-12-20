@@ -128,6 +128,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
+  the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
+  off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles
+  (`shout`; the corner list hides a line whose bubble was on screen; `?nobubbles` = off). Attacker side in
+  `Game.hitFeel`: one `sfx.confirm` per frame (pitch climbs a step per hit in a run), rumble, `game.punch(k)` camera
+  lean-in (chaseCam), hit-stop `stopT` on big chunks and wreck slow-mo `slowT` (single player only) via `game.timeK(raw)`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).

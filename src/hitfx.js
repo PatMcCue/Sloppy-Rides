@@ -1,0 +1,131 @@
+// Hit feel: what you see when YOUR hits land. Drawn on one 2D canvas over the game, projected per split-screen view.
+//  - damage pops: the points a hit earns rise off the spot you hit and pile up while you keep hitting the same truck
+//    (+40, then +120, then +310), bigger and hotter the more it adds up. Only the player who dealt it sees it.
+//  - a starburst flash on the dent itself, sized to the chunk.
+//  - prop points rise off the thing you smashed ("HOT DOG CART +50") instead of only appearing in the corner list.
+//  - WRECKED stamps slam onto the truck you finished.
+//  - speech bubbles: rivals' taunts pop out of their cabs (Pat's idea; `pops.bubbles = false` turns them off).
+// game.js feeds it (onDamaged / addScore / wrecked / shout); app.js calls draw() once a frame after rendering.
+import * as THREE from 'three';
+
+const V = new THREE.Vector3(), W = new THREE.Vector3();
+const HOT = [[0, '#fff3c4', '#000'], [120, '#ffd23a', '#5a2a00'], [300, '#ff8a1e', '#4a1200'], [600, '#ff3b1f', '#2a0000'], [1000, '#ff2a6a', '#22000c']];
+const heat = n => { let c = HOT[0]; for (const h of HOT) if (n >= h[0]) c = h; return c; };
+
+export const pops = {
+  bubbles: typeof location === 'undefined' || !/[?&]nobubbles\b/.test(location.search), // ?nobubbles turns them off
+  list: [],
+  cv: null, cx: null,
+  mount(parent) {
+    if (this.cv) return;
+    const cv = this.cv = document.createElement('canvas'); cv.id = 'hitfx';
+    cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block';
+    parent.appendChild(cv); this.cx = cv.getContext('2d');
+  },
+  reset() { this.list.length = 0; this.clear(); },
+  clear() { if (this.cv && this.dirty) { this.cx.setTransform(1, 0, 0, 1, 0, 0); this.cx.clearRect(0, 0, this.cv.width, this.cv.height); this.dirty = false; } },
+
+  // the attacker (player index k) took `pts` points off `truck` at world point `at`
+  damage(truck, k, pts, at, now) {
+    if (!(pts > 0)) return;
+    const c = truck.center(), off = at ? at.clone().sub(c) : new THREE.Vector3(0, 1.2, 0); off.y = Math.max(off.y, .6);
+    let p = this.list.find(q => q.kind === 'dmg' && q.truck === truck && q.k === k && now - q.last < .9);
+    if (!p) { p = { kind: 'dmg', truck, k, off, total: 0, age: 0, last: now, bump: 0, life: 1.4 }; this.list.push(p); }
+    const chunk = pts; p.total += chunk; p.last = now; p.age = Math.min(p.age, .25); p.off.lerp(off, .5);
+    if (chunk >= 15) { p.bump = Math.min(1, .35 + chunk / 250); this.list.push({ kind: 'burst', truck, k, off: off.clone(), age: 0, life: .22, s: Math.min(1, .3 + chunk / 200) }); }
+  },
+  // points for smashing something, risen from where it happened (k: whose view; undefined = everyone)
+  points(what, pts, at, k, mult = 1) {
+    if (!at) return;
+    const near = this.list.find(q => q.kind === 'pts' && q.k === k && q.what === what && q.age < .5 && q.at.distanceTo(at) < 4); // a fence run: one pop that counts up
+    if (near) { near.pts += pts; near.n++; near.age = 0; near.bump = .6; near.mult = mult; return; }
+    this.list.push({ kind: 'pts', what, pts, n: 1, mult, at: at.clone(), k, age: 0, life: 1.6, bump: .8 });
+    if (this.list.length > 40) this.list.splice(this.list.findIndex(q => q.kind === 'pts'), 1);
+  },
+  stamp(text, sub, truck, k, color = '#ffd23a') { this.list = this.list.filter(q => !(q.kind === 'dmg' && q.truck === truck && q.k === k)); this.list.push({ kind: 'stamp', text, sub, truck, at: truck.center().clone(), k, color, age: 0, life: 2 }); },
+  bubble(truck, who, line, color) {
+    if (!this.bubbles) return;
+    const old = this.list.findIndex(q => q.kind === 'say' && q.truck === truck); if (old >= 0) this.list.splice(old, 1);
+    const says = this.list.filter(q => q.kind === 'say'); if (says.length >= 3) this.list.splice(this.list.indexOf(says[0]), 1);
+    const p = { kind: 'say', truck, who, line, color, age: 0, life: 3.2, seen: false }; this.list.push(p); return p;
+  },
+  update(dt) {
+    for (const p of this.list) { p.age += dt; if (p.bump) p.bump = Math.max(0, p.bump - dt * 5); }
+    this.list = this.list.filter(p => p.age < p.life && !(p.truck && p.kind === 'say' && p.truck.dead));
+  },
+
+  // views: [{ cam, rect: [x, y, w, h] (CSS px from the top-left), k }]
+  draw(views, dpr = 1) {
+    const cv = this.cv; if (!cv) return;
+    const Wpx = Math.round(innerWidth * dpr), Hpx = Math.round(innerHeight * dpr);
+    if (cv.width !== Wpx || cv.height !== Hpx) { cv.width = Wpx; cv.height = Hpx; } else this.clear();
+    if (!this.list.length) return;
+    const c = this.cx; this.dirty = true;
+    for (const v of views) {
+      const [rx, ry, rw, rh] = v.rect, u = Math.min(rw / 1000, rh / 560, 1.6) * Math.max(.62, Math.min(1, rh / 560)); // text size follows the view
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.save(); c.beginPath(); c.rect(rx, ry, rw, rh); c.clip();
+      const cam = v.cam, cp = cam.position;
+      const proj = w => { V.copy(w).project(cam); if (V.z > 1 || V.z < -1) return null; return [rx + (V.x + 1) / 2 * rw, ry + (1 - V.y) / 2 * rh, cp.distanceTo(w)]; };
+      // bubbles first so numbers sit on top of them
+      for (const p of this.list) {
+        if (p.kind !== 'say' || (v.k !== undefined && p.truck.fighter?.human === v.k + 1)) continue;
+        const s = proj(W.copy(p.truck.center()).setY(p.truck.center().y + 3.4)); if (!s || s[2] > 75 || s[0] < rx || s[0] > rx + rw || s[1] < ry + 40 || s[1] > ry + rh) continue;
+        p.seen = true; // somebody can read it over the truck: the corner list leaves it out
+        this.say(c, p, s[0], s[1], u * Math.max(.7, Math.min(1.05, 26 / s[2])));
+      }
+      for (const p of this.list) {
+        if (p.kind === 'say' || (p.k !== undefined && p.k !== v.k)) continue;
+        if (p.kind === 'dmg' || p.kind === 'burst') {
+          const w = W.copy(p.truck.center()).add(p.off), s = proj(w); if (!s) continue;
+          if (p.kind === 'burst') { this.burst(c, s[0], s[1], p, u); continue; }
+          const t = p.age, a = Math.min(1, (p.life - t) / .35), rise = (t * 70 + 18) * u, n = Math.round(p.total), [, col, edge] = heat(n);
+          const size = (26 + Math.min(24, Math.log2(1 + n / 25) * 6)) * u * (1 + p.bump * .55) * Math.max(.8, Math.min(1.2, 18 / s[2]));
+          this.text(c, '+' + n.toLocaleString(), s[0] + p.off.x * 0, s[1] - rise, size, col, edge, a, (p.bump * .12) * (n & 1 ? 1 : -1));
+        } else if (p.kind === 'pts') {
+          const s = proj(p.at); if (!s || s[2] > 90) continue;
+          const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 8), y = s[1] - (24 + t * 55) * u, sz = (22 + Math.min(20, p.pts / 12)) * u * (1 + p.bump * .4) * Math.max(.75, Math.min(1.15, 20 / s[2]));
+          this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
+          this.text(c, (p.n > 1 ? `${p.n}× ` : '') + p.what.toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
+        } else if (p.kind === 'stamp') {
+          if (p.truck && !p.truck.disposed) p.at.lerp(p.truck.center(), .2);
+          const s = proj(W.copy(p.at).setY(p.at.y + 1.5)); if (!s) continue;
+          const t = p.age, slam = t < .14 ? 2.4 - t / .14 * 1.4 : 1 + Math.max(0, .08 - (t - .14)) * 2, a = Math.min(1, (p.life - t) / .4);
+          const sz = 58 * u * slam; c.save(); c.translate(s[0], s[1] - 30 * u); c.rotate(-.09);
+          this.text(c, p.text, 0, 0, sz, p.color, '#3a0000', a, 0); if (p.sub) this.text(c, p.sub, 0, sz * .78, sz * .36, '#fff8e8', '#000', a * Math.min(1, t * 4), 0, 'Rubik'); c.restore();
+        }
+      }
+      c.restore();
+    }
+  },
+  text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {
+    if (a <= 0) return;
+    c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.globalAlpha = Math.max(0, Math.min(1, a));
+    c.font = `${face === 'Rubik' ? 800 : 400} ${Math.round(size)}px ${face}, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.lineWidth = Math.max(3, size * .2); c.strokeStyle = edge; c.strokeText(s, 0, size * .06); c.strokeText(s, 0, 0);
+    c.fillStyle = fill; c.fillText(s, 0, 0); c.restore();
+  },
+  burst(c, x, y, p, u) { // a white-hot starburst on the dent
+    const t = p.age / p.life, r0 = (6 + 10 * t) * u, r1 = (14 + 46 * p.s) * u * (.5 + t * .7);
+    c.save(); c.globalAlpha = 1 - t; c.strokeStyle = '#fff7d8'; c.lineCap = 'round'; c.lineWidth = Math.max(2, 5 * u * (1 - t));
+    c.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + p.s * 3; c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } c.stroke();
+    c.fillStyle = '#ffffff'; c.globalAlpha = (1 - t) * .7; c.beginPath(); c.arc(x, y, r0 * 1.1, 0, 7); c.fill(); c.restore();
+  },
+  say(c, p, x, y, u) { // a comic bubble: name tab in the driver's colour, the line in the bubble, a tail down to the cab
+    const t = p.age, pop = t < .12 ? .6 + t / .12 * .5 : t < .2 ? 1.1 - (t - .12) / .08 * .1 : 1, a = Math.min(1, (p.life - t) / .35);
+    const fs = Math.round(15 * u), pad = 9 * u, maxW = 250 * u;
+    c.save(); c.globalAlpha = a; c.font = `700 ${fs}px Rubik, sans-serif`;
+    const words = ('“' + p.line + '”').split(' '), lines = []; let ln = '';
+    for (const w of words) { const tryL = ln ? ln + ' ' + w : w; if (c.measureText(tryL).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tryL; } lines.push(ln);
+    const bw = Math.max(...lines.map(l => c.measureText(l).width)) + pad * 2, bh = lines.length * fs * 1.22 + pad * 2;
+    c.translate(x, y); c.scale(pop, pop); const bx = -bw / 2, by = -bh - 14 * u;
+    c.beginPath(); c.roundRect(bx, by, bw, bh, 12 * u); c.moveTo(-8 * u, by + bh - 1); c.lineTo(0, -2 * u); c.lineTo(9 * u, by + bh - 1);
+    c.fillStyle = '#fffaf0'; c.strokeStyle = '#140d18'; c.lineWidth = 3 * u; c.lineJoin = 'round'; c.stroke(); c.fill();
+    c.fillStyle = '#1b1320'; c.textAlign = 'center'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, 0, by + pad + i * fs * 1.22));
+    if (p.who) { // the name tab
+      c.font = `400 ${Math.round(fs * .78)}px Bungee, sans-serif`; const nw = c.measureText(p.who).width + 12 * u, nh = fs * 1.15;
+      c.fillStyle = p.color || '#ffd23a'; c.beginPath(); c.roundRect(bx + 6 * u, by - nh * .6, nw, nh, 5 * u); c.fill(); c.lineWidth = 2 * u; c.stroke();
+      c.fillStyle = '#140d18'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(p.who, bx + 12 * u, by - nh * .6 + nh / 2 + 1);
+    }
+    c.restore();
+  },
+};
