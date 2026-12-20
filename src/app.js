@@ -332,6 +332,11 @@ function buildRungs(q) {
   L.push({ pr: Math.min(one, .85), shadow: Math.min(q.shadow, 2048), bloom: q.bloom, msaa: 2, extras: false });
   L.push({ pr: Math.min(one, .75), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 2, extras: false });
   L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), bloom: false, msaa: 0, extras: false });
+  // the rescue rungs, for laptops that still crawl at the bottom of the ladder (players on Intel/AMD built-in graphics ran
+  // whole matches at 5-15 fps and quit): the shadow map redrawn every third frame only (switching shadows off would
+  // rebuild every shader, a freeze of seconds on exactly these machines), small pieces dropped from further in, fewer pixels
+  if (q.shadow) L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), shadowEvery: 3, bloom: false, msaa: 0, extras: false, cull: 2 });
+  L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
   return L;
 }
 function setShadow(size) {
@@ -341,21 +346,25 @@ function setShadow(size) {
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
-  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); setExtras(r.extras !== false);
+  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
 function adaptRes(rawDt) {
-  if (document.hidden || rawDt > .25 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count
+  if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
   res.acc += rawDt; res.n++; if (res.acc < .5) return;
   const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
-  const now = performance.now(), cpu = perf.upd + perf.ren, gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  const now = performance.now(), gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
+  // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
+  // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
+  const cpuBound = perf.upd > res.cpuGate && perf.upd > ms * .6 && GPUQ?.ms > 0 && GPUQ.ms < ms * .5;
   // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
-  if (ms > 18.5 && res.rung < res.rungs.length - 1 && cpu < res.cpuGate) {
+  if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
     if (++res.slow >= 3) {
       res.slow = 0;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + res.wait; applyRung(res.rung + (ms > 30 ? 2 : 1));
+      res.capRung = res.rung; res.capUntil = now + res.wait; applyRung(res.rung + (ms > 60 ? 4 : ms > 30 ? 2 : 1)); // under ~16 fps: four rungs at once
     }
   } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil)) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
     res.slow = 0; if (++res.calm >= 8) { applyRung(res.rung - 1); res.calm = 0; }
@@ -1430,10 +1439,11 @@ function renderSplit() {
 
 // ---------- main loop ----------
 const clock = new THREE.Timer(); clock.connect(document);
-const sim = { dtMax: 1 / 30, sub: 4 };
+const sim = { dtMax: 1 / 20, sub: 4 }; // a frame never moves the game more than 50 ms (3 physics steps): below 20 fps it slows down rather than tunnelling
 const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs: 0 };
 let hudT = 0, menuT = 0;
 const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
+frame.n = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
@@ -1490,10 +1500,11 @@ function frame(ts) {
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
+  if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
-  if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
+  if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }
 }
 // F9: a corner readout of what the Switch 2 Pro sends back (and the rumble going out), for "the triggers stopped" reports
 function sw2Diag(dt) {
@@ -1509,11 +1520,11 @@ function sw2Diag(dt) {
 }
 addEventListener('keydown', e => { if (e.code === 'F9') { sw2Diag.on = !sw2Diag.on; e.preventDefault(); } });
 // match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
-const perfAcc = { n: 0, cpu: 0, calls: 0, gpu: 0, gn: 0 };
+const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
 setPerfSource(() => {
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
-    cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
-  A.n = A.cpu = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
+    cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
+  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
 });
 
 // ---------- F3: performance readout ----------
