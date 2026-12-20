@@ -486,6 +486,17 @@ export const sfx = {
     const sy = mix(o, 'foliage', .3);
     nz(sy, t, .45, .22 * v, 5200, 2200, 'bandpass', .7, { att: .04 }); sprinkle(sy, t + .02, .35, 7, 1500, 5000, .08 * v, 6);
   },
+  // tyres flinging loose ground: a spray of stones rattling off and pinging the wheel wells, over a gritty hiss.
+  // s: 0..1 how hard the wheel is spinning/sliding; kind 'dirt' | 'sand' | 'gravel' (sand is softer, fewer stones).
+  // Recorded clips go in src/sfx/gravel/ (or src/sfx-local/gravel/); the synth turns down to a sweetener when they load.
+  gravel(at, s = 1, kind = 'dirt') {
+    if (!ok() || busy('gravel', .085, 3)) return; const v = Math.min(1.2, Math.max(.15, s)), o = out(at, { wet: .06, range: .8, dur: .9 }); if (!o) return; const { node, t } = o;
+    if (has('gravel')) layer(node, t, 'gravel', (kind === 'sand' ? .45 : .7) * v, (kind === 'sand' ? .85 : 1) + Math.random() * .15);
+    const sy = mix(o, 'gravel', .35), soft = kind === 'sand' ? .5 : 1;
+    nz(sy, t, .3 + v * .25, .16 * v, kind === 'sand' ? 1600 : 2600, 900, 'bandpass', .8, { att: .015 }); // the grit hiss
+    sprinkle(sy, t + .01, .45, Math.round((6 + v * 14) * soft), 900, 4200, .2 * v * soft, 7); // stones clattering down
+    if (kind !== 'sand' && v > .45) sprinkle(sy, t + .05, .3, 3 + Math.round(v * 5), 3200, 7500, .1 * v, 12); // pings off the wheel well
+  },
   // a truck into a tree trunk: the thunk of the trunk, the wood splitting, the whole crown thrashing overhead
   treeHit(at, s = 1, big = 1) {
     if (!ok() || busy('treeHit', .1, 1)) return; const v = Math.min(1.3, Math.max(.2, s)), o = out(at, { wet: .2, range: 1.3, dur: 2, room: .2 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;

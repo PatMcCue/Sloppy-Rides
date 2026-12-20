@@ -10,6 +10,7 @@
 // so a rut on the rally's red-brown duff is darker red-brown and one in a sandy lot is darker sand. Tread marks
 // conform to the terrain (the exact triangle the ground mesh draws there, not the physics approximation).
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 import { toon } from './kit.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -238,7 +239,7 @@ export class TyreMarks {
         this.lay(s.a, end, _n, width, col, alpha, tread);
         s.a.copy(end);
         // torn-up ground: turf, clods and powder thrown off a tyre that's digging in
-        if (this.particles && surf.kind !== 'hard' && (slip > .3 || (sp > 9 && Math.random() < .25)) && !busy) this.kick(surf, hp, vel, fwd, slip, sp);
+        if (this.particles && surf.kind !== 'hard' && (slip > .3 || (sp > 9 && Math.random() < .25)) && !busy) this.kick(surf, hp, vel, fwd, slip, sp, t);
         if (surf.kind !== 'hard' && g.trample) g.trample(hp.x, hp.z, width * .9);
       }
     }
@@ -258,7 +259,7 @@ export class TyreMarks {
     else { _c.setRGB(surf.r, surf.g, surf.b).convertSRGBToLinear(); _col.copy(_c).multiplyScalar(.4); this.lay(st.a, end, _up, .2, _col, .8, false); }
     st.a.copy(end);
   }
-  kick(surf, hp, vel, fwd, slip, sp) {
+  kick(surf, hp, vel, fwd, slip, sp, t) {
     const fx = this.g.fx, back = V(-vel.x * .25 - fwd.x * (2 + slip * 3), 0, -vel.z * .25 - fwd.z * (2 + slip * 3));
     const at = V(hp.x, hp.y + .08, hp.z), n = 1 + (slip > .6 ? 1 : 0);
     if (surf.kind === 'grass') {
@@ -267,14 +268,22 @@ export class TyreMarks {
       fx.emit('dust', at, { vel: V(back.x + rnd(-1, 1), rnd(1.5, 3.5), back.z + rnd(-1, 1)), size: .35, grow: 1.6, life: .9, tint: '#f2f6fc', opacity: .55 });
       if (Math.random() < .5) fx.chip(at, V(back.x + rnd(-1, 1), rnd(2, 4), back.z + rnd(-1, 1)), '#eef3fa', { size: rnd(.6, 1), life: 2 });
     } else {
-      const c = '#' + _c.setRGB(surf.r * .7, surf.g * .7, surf.b * .7).getHexString();
-      for (let k = 0; k < n; k++) fx.chip(at, V(back.x + rnd(-1.5, 1.5), rnd(2, 4.5 + slip * 2), back.z + rnd(-1.5, 1.5)), c, { size: rnd(.5, 1), life: 2.5 });
+      // dirt and sand: a fan of stones and clods thrown back off the tread, a puff of grit, and the rattle of it landing
+      const c = '#' + _c.setRGB(surf.r * .7, surf.g * .7, surf.b * .7).getHexString(), sand = surf.kind === 'sand';
+      const m = (sand ? 1 : 2) + Math.round(slip * (sand ? 2 : 4) + Math.min(1, sp / 20));
+      for (let k = 0; k < m; k++) {
+        const stone = !sand && Math.random() < .45, up = rnd(1.5, 4 + slip * 3), spread = 1.2 + slip * 1.5;
+        fx.chip(at, V(back.x * rnd(.8, 1.5) + rnd(-spread, spread), up, back.z * rnd(.8, 1.5) + rnd(-spread, spread)), stone ? pick(STONES) : c, { size: stone ? rnd(.3, .6) : rnd(.5, 1), life: 2.5 });
+      }
+      if (slip > .35 && Math.random() < .5) fx.emit('dust', at, { vel: V(back.x * .5 + rnd(-.6, .6), rnd(.6, 1.6), back.z * .5 + rnd(-.6, .6)), size: .5, grow: 2.2, life: 1.1, tint: c, opacity: .35 });
     }
+    if (surf.kind !== 'grass' && surf.kind !== 'snow' && t && (t._gravT || 0) < this.g.time) { t._gravT = this.g.time + .1 + Math.random() * .08; sfx.gravel(at, slip * .8 + Math.min(.4, sp / 40), surf.kind); }
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); } // the print texture is shared by every match
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const STONES = ['#8a847a', '#6e6a64', '#a59d90', '#5a554e'];
 const TURF = ['#4f7a2c', '#5e8a34', '#6a9a3a', '#3f6424'], SOILS = ['#3e2a1a', '#4a3420', '#2e2014'];
 const F = { x: 0, y: 0, z: 1 }; // cannon's vmult takes anything with x, y, z
 const _b = new THREE.Vector3(), _e = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), _col = new THREE.Color(), _snow = new THREE.Color(.84, .87, .93);
