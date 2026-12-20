@@ -1576,15 +1576,16 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
 // ---------- boot ----------
 (async () => {
   // the boot runs in steps with a bar under "Heating the fryer": each step gets a frame to show its progress
-  const bar = document.querySelector('#loadBar i'), total = 9; let done = 0;
-  const step = async (w, fn) => { try { await fn(); } catch (e) { console.warn('boot step', e); } done += w; if (bar) bar.style.width = Math.round(done / total * 100) + '%'; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
+  const total = 9; let done = 0;
+  const step = async (w, fn) => { try { await fn(); } catch (e) { console.warn('boot step', e); } done += w; window.__load?.(done / total); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
   await step(2, () => Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {})); // fonts are a nice-to-have
   await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
   await step(3, () => buildShowroom());
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
+  show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
+  (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
 })();
 applySettings();
