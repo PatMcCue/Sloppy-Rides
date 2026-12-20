@@ -476,6 +476,20 @@ export class Game {
     pops.damage(victim, k, lost * 10, at, this.time);
     const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot) h[k].acc += lost; h[k].at = at || victim.center();
   }
+  // Which rival a player's guns are lined up on (hitfx.js draws brackets on it): the nearest one inside a narrow cone
+  // ahead, within gun range. Nothing in ramming-only matches or with no weapons.
+  aimOf(f) {
+    const t = f?.truck; if (!t || t.dead || !f.loadout?.slots.length || this.rules.weapons === 'ram' || this.over) return null;
+    const c = t.center(), fw = t.m.root.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); let best = null, bs = Infinity;
+    for (const o of this.trucks) {
+      if (o === t || o.dead || o.ghost > 0) continue;
+      const to = o.center().sub(c), d = to.length(); if (d > 55 || d < 2) continue;
+      const dot = to.setY(0).normalize().dot(fw); if (dot < .94) continue;
+      const sc = d * (2 - dot); if (sc < bs) { bs = sc; best = { truck: o, dot, d }; }
+    }
+    if (best) best.hit = best.truck.lastHit?.by === t && best.truck.time - best.truck.lastHit.t < .3 && best.truck.hurtT && best.truck.time - best.truck.hurtT < .3;
+    return best;
+  }
   hitFeel(dt) {
     if (!this.hits) return;
     this.hits.forEach((h, k) => {

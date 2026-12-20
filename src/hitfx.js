@@ -59,13 +59,14 @@ export const pops = {
     const cv = this.cv; if (!cv) return;
     const Wpx = Math.round(innerWidth * dpr), Hpx = Math.round(innerHeight * dpr);
     if (cv.width !== Wpx || cv.height !== Hpx) { cv.width = Wpx; cv.height = Hpx; } else this.clear();
-    if (!this.list.length) return;
+    if (!this.list.length && !views.some(v => v.aim)) return;
     const c = this.cx; this.dirty = true;
     for (const v of views) {
       const [rx, ry, rw, rh] = v.rect, u = Math.min(rw / 1000, rh / 560, 1.6) * Math.max(.62, Math.min(1, rh / 560)); // text size follows the view
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.save(); c.beginPath(); c.rect(rx, ry, rw, rh); c.clip();
       const cam = v.cam, cp = cam.position;
       const proj = w => { V.copy(w).project(cam); if (V.z > 1 || V.z < -1) return null; return [rx + (V.x + 1) / 2 * rw, ry + (1 - V.y) / 2 * rh, cp.distanceTo(w)]; };
+      if (v.aim) { const s = proj(W.copy(v.aim.truck.center()).setY(v.aim.truck.center().y + .4)); if (s) this.bracket(c, s[0], s[1], u * Math.max(.55, Math.min(1.5, 16 / s[2])), v.aim); }
       // bubbles first so numbers sit on top of them
       for (const p of this.list) {
         if (p.kind !== 'say' || (v.k !== undefined && p.truck.fighter?.human === v.k + 1)) continue;
@@ -100,6 +101,16 @@ export const pops = {
       }
       c.restore();
     }
+  },
+  // the rival your guns point at: four corner brackets that pinch in when you line up, red while your shots land
+  bracket(c, x, y, k, aim) {
+    const r = (46 + 8 * Math.sin(performance.now() / 160)) * k * (1.25 - aim.dot * .35), L = 12 * k, hot = aim.hit;
+    c.save(); c.translate(x, y); c.lineWidth = 6 * Math.max(.7, k); c.lineCap = 'round'; c.strokeStyle = '#000a'; c.globalAlpha = .9;
+    for (const pass of [0, 1]) {
+      if (pass) { c.lineWidth = 3.4 * Math.max(.7, k); c.strokeStyle = hot ? '#ff5a3a' : '#ffd23a'; }
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * r, sy * (r - L)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - L), sy * r); c.stroke(); }
+    }
+    c.restore(); this.dirty = true;
   },
   text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {
     if (a <= 0) return;

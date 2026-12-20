@@ -238,6 +238,13 @@ export class Truck {
       this.lastHit = { by: ot, t: this.time };
       const myZ = this.world2local(pW).z, theirZ = ot.world2local(pW).z;
       if (this.truckHitScale) sev = Math.min(2.4, sev * this.truckHitScale); // ramming-only matches: bumpers are the weapons
+      // who rammed whom: the truck that brought the speed into the crash takes much less of it, the one it hit takes more,
+      // and a nose into someone's door is the best place to be (a streamer: "ramming people doesn't hurt them, it hurts me")
+      const toOt = dirW.clone().negate(), mine = Math.max(0, V3(this.body.velocity).dot(toOt)), theirs = Math.max(0, -V3(other.velocity).dot(toOt));
+      let share = mine / (mine + theirs + .5), rk = 1.3 - .9 * share;
+      const myNose = myZ > this.noseZ - 1.2, theirNose = theirZ > ot.noseZ - 1.2;
+      if (myNose && !theirNose) rk *= .8; else if (theirNose && !myNose) rk *= 1.1;
+      sev *= rk; this.ramShare = share;
       if (ot.ram?.ammo > 0 && theirZ > ot.noseZ - 1) sev *= 1.8;                                   // their spike plow
       if (this.ram?.ammo > 0 && myZ > this.noseZ - 1) { sev *= .35; this.ram.ammo = Math.max(0, this.ram.ammo - 8); } // mine takes it
       // boost rams: their nose, lit up, into me hits much harder and shoves me along; my own boosted nose takes less of it
