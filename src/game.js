@@ -69,10 +69,15 @@ export const LIGHT = 32; // collision group for light props a truck shoves aside
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
 // what a rival yells after boosting into you
 const BOOST_LINES = ['Coming through, hot!', 'Nitrous and nacho cheese!', 'Order up, express lane!', 'Sorry! Not sorry!', 'Beep beep, comin\' in!', 'That\'s a rush order.', 'Fast food, baby!'];
+// Free drive's rivals: parked where they spawned, engines idling, never firing
+const PARKED_OUT = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, boost: false };
+const PARKED = { think: () => PARKED_OUT };
+
 export class Game {
   constructor({ level, player, player2 = null, players = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0, rules = {} }) {
     this.skillBoost = skillBoost; this.rules = rules; this.cleanups = [];
     if (rules.fragLimit) fragLimit = rules.fragLimit; if (rules.timeLimit) timeLimit = rules.timeLimit;
+    if (rules.free) { fragLimit = Infinity; timeLimit = Infinity; } // Free drive: no clock, no score to reach
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
     const S = (this.S = new THREE.Scene());
     const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
@@ -135,7 +140,7 @@ export class Game {
     this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#fff0cc', 0, 34, .45, .5, 1.2); S.add(L, L.target); return L; });
-    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
+    for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer && this.rules.free) f.bot = PARKED; else if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
     contactShadows(this);
   }
   get truck() { return this.player.truck; }
@@ -309,6 +314,7 @@ export class Game {
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
       spots: false, name: c.truck, engine: c.engine, grip: c.grip });
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
+    if (this.rules.free && f.isPlayer) t.damage = function () { this.hurtT = this.time; }; // Free drive: dents and lost parts still happen, the truck never wrecks
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
@@ -446,6 +452,13 @@ export class Game {
   say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
   shout(truck, line) { const f = truck?.fighter; if (!f) return; this.feed.unshift({ who: f.char.driver.replace(/.*"(.*)".*/, '$1'), s: line, t: 3, color: f.char.color }); this.feed.length = Math.min(this.feed.length, 5); }
 
+  // Free drive: put a player's truck down at a spot (a note's "Drive there", or back where you were after a reload)
+  placeTruck(f, pos, yaw = 0) {
+    const t = f.truck; if (!t || t.dead) return; const b = t.body;
+    b.position.set(pos[0], Math.max(pos[1], this.heightAt(pos[0], pos[2])) + 1.2, pos[2]);
+    b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
+    t.trail = []; t.ghostFor(1.2); t.upsideT = 0; t.sync(); f.stuckT = 0;
+  }
   // ---------- frame ----------
   update(dt, input, inputs = []) { // inputs[k]: player k+1's controls in split screen (player 1 uses input)
     this.time += dt;
