@@ -6,14 +6,25 @@
 // Bluetooth: the pad speaks Bluetooth LE with Nintendo's own GATT services (not HID over GATT), so no OS or browser sees it
 // as a gamepad. Web Bluetooth can: the Pro's input characteristic sends report 0x09 (minus its id byte) and commands go
 // to the command characteristic with transport byte 0x01. Layout from ndeadly's switch2_controller_research.
-// Game frames on portals (CrazyGames, itch, the Claude page) don't allow USB/HID/Bluetooth: there a small helper window
-// (pad.html, same origin, top level so it is allowed) talks to the pad and posts its state back to the game.
+// Game frames on portals (CrazyGames, itch) don't allow USB/HID/Bluetooth: there a blank helper window (see helper()) lends
+// the game its navigator.
 const VID = 0x057e, PID = 0x2069, REPORT_PRO = 0x09;
 const match = d => d.vendorId === VID && d.productId === PID;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NINTENDO_BT = 0x0553; // Bluetooth company id in the pad's advertisements
 const BLE = { svc: 'ab7de9be-89fe-49ad-828f-118f09df7fd0', svc0: '00c5af5d-1964-4e30-8f51-1956f96bd280', input: '7492866c-ec3e-4619-8258-32755ffcc0f8',
   cmd: '649d4ac9-8eb7-4e6c-af44-1ea54fe5f005', resp: 'c765a961-d9d8-4d36-a20a-5315b111836a', rumble: 'cc483f51-9258-427d-a939-630c31f72b05' };
+const HELPER_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sloppy Rides · controller helper</title><style>
+html,body{margin:0;background:#140d18;color:#f6ecd6;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}main{padding:18px 22px}
+h1{font:800 20px system-ui,sans-serif;margin:0 0 6px;color:#ffc23a}p{margin:6px 0}.btns{display:flex;gap:10px;margin:14px 0 10px}
+button{font:700 15px system-ui,sans-serif;padding:11px 16px;border-radius:10px;border:3px solid #f6ecd655;background:#d8392b;color:#fff;cursor:pointer;flex:1}
+button.alt{background:#2a1d30}button:hover{border-color:#ffc23a}#status{min-height:2.9em;color:#9be37a;font-weight:600}#status.warn{color:#ff8a6a}small{opacity:.7}
+</style></head><body><main id="sloppyHelper"><h1>Switch 2 controller helper</h1>
+<p>The game sits inside a page that isn't allowed USB or Bluetooth. This little window is, so it connects the controller for the game.</p>
+<div class="btns"><button id="usb">USB-C cable</button><button id="bt" class="alt">Bluetooth</button></div><p id="status"></p>
+<p><small><b>USB-C:</b> plug it in, click <i>USB-C cable</i>, pick the controller (Chrome may ask twice).<br>
+<b>Bluetooth:</b> hold the small round button on top until the lights run, click <i>Bluetooth</i>, pick it from the list.<br>
+Keep this window open while you play. You can put it behind the game.</small></p></main></body></html>`;
 const ID = how => `Nintendo Switch 2 Pro Controller (${how}, Vendor: 057e Product: 2069)`;
 
 // sent in order after the calibration reads, each answered by a short reply
@@ -47,19 +58,18 @@ const DEFAULT_RANGE = 1600; // used until calibration is read: about how far a s
 export const sw2 = {
   status: '',      // a line for the controls screen
   pad: null,       // gamepad-shaped object once input is flowing
-  get supported() { return !!(navigator.usb && navigator.hid); },
-  get btSupported() { return !!navigator.bluetooth; },
+  get supported() { return !!(this.nav.usb && this.nav.hid); },
+  get btSupported() { return !!this.nav.bluetooth; },
   can(f) { // the page might sit in a frame that isn't allowed USB/HID/Bluetooth
-    const pp = document.permissionsPolicy || document.featurePolicy;
+    const d = this._win && !this._win.closed ? this._win.document : document, pp = d.permissionsPolicy || d.featurePolicy;
     try { return !pp || pp.allowsFeature(f); } catch (e) { return true; }
   },
   get allowed() { return this.can('usb') && this.can('hid'); },
   get btAllowed() { return this.can('bluetooth'); },
   // in a portal's frame these APIs exist but are refused: the helper window does the talking instead
-  get viaHelper() { return window.top !== window && !this.helperPage && (!this.allowed || !this.btAllowed); },
-  helperPage: false, // set by pad.html
+  nav: navigator, // the helper window's navigator while it is open
   get live() { return !!this.pad && performance.now() - this._last < 1500; },
-  get how() { return !this.live ? '' : this._ble ? 'bt' : this._win ? 'helper' : 'usb'; },
+  get how() { return !this.live ? '' : this._ble ? 'bt' : 'usb'; },
   _usb: null, _hid: null, _ble: null, _win: null, _last: -1e9, _cal: { l: null, r: null }, _busy: false, _other: 0,
 
   // a click on "Connect" (USB-C): ask for whichever permission is still missing (each needs its own click), then wake the pad
@@ -68,13 +78,13 @@ export const sw2 = {
     if (!this.supported) { this.status = 'This browser has no USB access. Use Chrome or Edge.'; return; }
     try {
       if (!this._usb) {
-        this._usb = (await navigator.usb.getDevices()).find(match) || await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+        this._usb = (await this.nav.usb.getDevices()).find(match) || await this.nav.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
         await this._wake();
       }
       if (!this._hid) {
-        const have = (await navigator.hid.getDevices()).find(match);
+        const have = (await this.nav.hid.getDevices()).find(match);
         if (have) await this._listen(have);
-        else if (navigator.userActivation?.isActive !== false) { const [d] = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] }); if (d) await this._listen(d); }
+        else if (this.nav.userActivation?.isActive !== false) { const [d] = await this.nav.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] }); if (d) await this._listen(d); }
         else { this.status = 'Woken up. Click Connect once more to let the game read its buttons.'; return; }
       }
       if (!this._hid) this.status = 'Click Connect once more and pick the controller to let the game read its buttons.';
@@ -88,13 +98,13 @@ export const sw2 = {
   // no prompts: reconnect to a pad this site was already allowed, on load and whenever it's plugged back in
   async auto() {
     if (this.supported && this.allowed) try {
-      const u = (await navigator.usb.getDevices()).find(match), h = (await navigator.hid.getDevices()).find(match);
+      const u = (await this.nav.usb.getDevices()).find(match), h = (await this.nav.hid.getDevices()).find(match);
       if (u && !this._usb) { this._usb = u; await this._wake(); }
       if (h && !this._hid) await this._listen(h);
     } catch (e) { /* stays manual */ }
     // a pad paired here before, if Chrome remembers it (getDevices is still behind a flag in some versions): connect when it shows up
-    if (this.btSupported && this.btAllowed && navigator.bluetooth.getDevices && !this._ble) try {
-      for (const d of await navigator.bluetooth.getDevices()) {
+    if (this.btSupported && this.btAllowed && this.nav.bluetooth.getDevices && !this._ble) try {
+      for (const d of await this.nav.bluetooth.getDevices()) {
         if (this._ble || this._bleWatch?.has(d)) continue;
         (this._bleWatch ||= new Set()).add(d);
         d.addEventListener('advertisementreceived', () => { if (!this._ble && !this._bleBusy) this._bleOpen(d).catch(() => {}); });
@@ -109,7 +119,7 @@ export const sw2 = {
     if (!this.btAllowed && window.top !== window) return this.helper('bt');
     if (!this.btSupported) { this.status = 'This browser has no Bluetooth access. Use Chrome or Edge on a computer.'; return; }
     try {
-      const d = await navigator.bluetooth.requestDevice({ filters: [{ manufacturerData: [{ companyIdentifier: NINTENDO_BT }] }], optionalServices: [BLE.svc, BLE.svc0] });
+      const d = await this.nav.bluetooth.requestDevice({ filters: [{ manufacturerData: [{ companyIdentifier: NINTENDO_BT }] }], optionalServices: [BLE.svc, BLE.svc0] });
       await this._bleOpen(d);
     } catch (e) {
       this.status = /NotFound|cancelled|chosen/i.test(e.message + e.name) ? 'No controller picked. Hold the small round button on top of the controller until the lights run, then try again.'
@@ -171,27 +181,38 @@ export const sw2 = {
   },
 
   // ---- helper window, for game frames that may not touch USB/Bluetooth ----
-  // pad.html opens as its own small window (a user click is needed for that), connects, and posts the pad's state here
+  // A blank window opened from the game is a top-level page on the game's own origin, so USB and HID are allowed in it
+  // even when the game's frame isn't. Nothing is loaded into it (so it works from the single itch file, the CrazyGames
+  // zip and anywhere else): the game writes a small page into it and calls the devices through ITS navigator. The pad
+  // then lives in the game exactly as on a normal page, rumble included. Closing the window drops the controller.
   helper(via) {
-    // the Claude artifact serves its files only inside its own frame: a window of its own gets "claude.ai is blocked"
-    if (/(^|\.)claude\.ai$|claudeusercontent|anthropic/.test(location.hostname)) {
-      this.status = 'The Claude page can\'t connect a Switch 2 controller. Open the downloaded Sloppy Rides.html in Chrome instead (it connects there with one click).'; return;
-    }
-    const url = new URL('pad.html', location.href); url.searchParams.set('via', via);
-    const w = window.open(url.href, 'sloppy-pad', 'popup,width=480,height=420');
+    let w = this._win && !this._win.closed ? this._win : window.open('', 'sloppy-pad', 'popup,width=480,height=400');
     if (!w) { this.status = 'The browser blocked the helper window. Allow pop-ups for this site and click again, or play the downloaded Sloppy Rides.html.'; return; }
-    this._win = w; this.status = 'Finish connecting in the small window that just opened (keep it open while you play).';
-    w.focus?.();
-  },
-  _fromHelper(m, src) {
-    if (!src || (this._win && src !== this._win && !this._win.closed)) return; // after a reload of the game the old helper still reports: adopt it
-    this._win = src;
-    if (m.status) this.status = m.status;
-    if (!m.b) return;
-    const pad = this.pad?.id === ID('via helper') ? this.pad : this._makePad(ID('via helper'));
-    for (let i = 0; i < 17; i++) { const on = !!(m.b >> i & 1), x = pad.buttons[i]; x.pressed = x.touched = on; x.value = on ? 1 : 0; }
-    for (let i = 0; i < 4; i++) pad.axes[i] = m.a[i] || 0;
-    this._last = pad.timestamp = performance.now();
+    let doc; try { doc = w.document; doc.body; } catch (e) { doc = null; }
+    if (!doc) { this.status = 'Could not open the helper window here. Play the downloaded Sloppy Rides.html in Chrome instead.'; return; }
+    if (!doc.getElementById('sloppyHelper')) { doc.open(); doc.write(HELPER_HTML); doc.close(); }
+    this._win = w; this.nav = w.navigator;
+    const N = w.navigator; // plugged back in while the window is open
+    if (N.usb && !w._sloppyEvents) { w._sloppyEvents = 1;
+      N.usb.addEventListener('connect', e => { if (match(e.device)) { this._usb = e.device; this._wake().catch(() => {}); } });
+      N.usb.addEventListener('disconnect', e => { if (match(e.device)) this._drop('usb'); });
+      N.hid?.addEventListener('connect', e => { if (match(e.device) && !this._hid) this._listen(e.device).catch(() => {}); });
+      N.hid?.addEventListener('disconnect', e => { if (match(e.device)) this._drop('hid'); }); }
+    const $ = id => doc.getElementById(id), st = $('status');
+    const paint = () => { if (w.closed) return; st.textContent = this.status || 'Pick how the controller is connected.'; st.className = this.live || /Connected|Woken|Linked/.test(this.status) ? '' : /fail|Could not|lost|blocked|No controller/i.test(this.status) ? 'warn' : ''; $('bt').style.display = this.nav.bluetooth ? '' : 'none'; };
+    $('usb').onclick = () => { this.status = 'Connecting…'; paint(); this.connect().finally(paint); };
+    $('bt').onclick = () => { this.status = 'Looking for the controller…'; paint(); this.connectBle().finally(paint); };
+    if (via === 'bt') { $('bt').className = ''; $('usb').className = 'alt'; }
+    clearInterval(this._winTimer);
+    this._winTimer = setInterval(() => {
+      if (!w.closed) { paint(); if (this.live && !this._toldBack) { this._toldBack = true; st.textContent = 'Connected. Go back to the game (keep this window open).'; } return; }
+      clearInterval(this._winTimer); this._win = null; this.nav = navigator; this._toldBack = false;
+      this._usb = null; this._hid = null; this._ble = null; this._bleRumble = null; this.pad = null; clearInterval(this._rum.timer); this._rum.timer = 0;
+      this.status = 'The helper window was closed, so the controller let go. Click USB-C or Bluetooth again.';
+    }, 400);
+    this.status = 'Finish connecting in the small window that just opened (keep it open while you play).';
+    this.auto(); // a pad this site was allowed before connects without a click
+    w.focus?.(); paint();
   },
 
   _makePad(id) {
@@ -273,10 +294,6 @@ export const sw2 = {
   rumble(strong, weak) {
     const lo = Math.round(Math.max(0, Math.min(1, strong)) * 29000), hi = Math.round(Math.max(0, Math.min(1, weak)) * 29000);
     const r = this._rum; r.lo = lo; r.hi = hi;
-    if (this._win && !this._hid && !this._ble) { // the helper window has the pad: pass it on
-      if (lo !== r.lo2 || hi !== r.hi2) { r.lo2 = lo; r.hi2 = hi; try { this._win.postMessage({ sloppyRumble: [strong, weak] }, '*'); } catch (e) { /* closed */ } }
-      return;
-    }
     if ((lo || hi) && !r.timer && (this._hid || this._bleRumble)) { r.timer = setInterval(() => this._rumbleSend(), 12); this._rumbleSend(); }
   },
   _rum: { lo: 0, hi: 0, seq: 0, timer: 0, busy: false, fails: 0 },
@@ -301,9 +318,6 @@ export const sw2 = {
     if (!this._usb && !this._hid) this.status = 'Unplugged.';
   },
 };
-
-// the helper window's reports
-addEventListener('message', e => { const m = e.data; if (m && typeof m === 'object' && m.sloppyPad) sw2._fromHelper(m.sloppyPad, e.source); });
 
 if (sw2.btSupported) setTimeout(() => sw2.auto(), 0);
 if (sw2.supported) {
