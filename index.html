@@ -316,10 +316,17 @@ html.narrow .hints{display:none}
 #reveal .rv-bits i.star{width:14px;height:14px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
 #reveal .rv-card{position:absolute;left:50%;top:48%;width:min(420px,calc(40*var(--vw)));margin-left:calc(min(420px,calc(40*var(--vw))) / -2);translate:0 -50%;transform-style:preserve-3d}
 #reveal .rv-face{background:var(--cream);color:var(--ink);border-top:14px solid var(--c);box-shadow:0 0 0 4px #000,14px 18px 0 #000b,0 0 80px color-mix(in srgb,var(--c) 60%,transparent);padding:18px 22px 20px;text-align:center}
-#reveal .rv-box{display:grid;place-items:center;aspect-ratio:4/3;padding:0;background:repeating-linear-gradient(45deg,#8a5524 0 22px,#7a4a1e 22px 44px);border-top-color:#3a2410}
-#reveal .rv-box i{font:400 min(180px,calc(30*var(--vh)))/1 Bungee,sans-serif;font-style:normal;color:var(--mustard);-webkit-text-stroke:6px #3a2410;paint-order:stroke;text-shadow:8px 8px 0 #0008}
 #reveal .rv-open{display:none}
-#reveal .shown .rv-box{display:none}#reveal .shown .rv-open{display:block}
+#reveal .shown .rv-open{display:block}
+#reveal .rv-clam{position:absolute;left:50%;top:50%;width:min(460px,calc(46*var(--vw)),calc(70*var(--vh)));translate:-50% -45%;filter:drop-shadow(10px 16px 0 #0009) drop-shadow(0 0 30px #fff3)}
+#reveal .rv-clam-svg{display:block;width:100%;overflow:visible}
+#reveal .rv-rib{stroke:#c2c1b8;stroke-width:8;opacity:.6;fill:none;stroke-linecap:round}
+#reveal .rv-lid{transform-box:view-box;transform-origin:50% 35%}
+#reveal .rv-open-lid{display:none;transform-box:view-box;transform-origin:50% 37%}
+#reveal .rv-glow{opacity:0;transition:opacity .2s}
+#reveal .rv-clam.open .rv-lid{display:none}#reveal .rv-clam.open .rv-open-lid{display:inline}#reveal .rv-clam.open .rv-glow{opacity:1}
+#reveal .rv-steam{position:absolute;left:50%;top:38%;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,#fffe,#fff0 70%);opacity:0;pointer-events:none}
+#reveal .rv-steam:nth-of-type(1){left:30%}#reveal .rv-steam:nth-of-type(3){left:70%}
 #reveal .rv-art{margin:0 auto 12px;display:grid;place-items:center}
 #reveal .rv-art canvas{display:block;width:100%;aspect-ratio:3/2;box-shadow:0 0 0 3px #000}
 #reveal .rv-art > img{width:min(220px,calc(34*var(--vh)));aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 5px var(--c),0 0 0 9px #000;background:#2a1a10}

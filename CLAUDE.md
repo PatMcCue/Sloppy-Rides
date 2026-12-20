@@ -161,7 +161,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Sealed lots (`LOCKED_LOTS`): the level select's bottom row (camp: play 3, stadium: wreck 15 (`P.wrecks` = human
   wrecks), park: win 1, campus: win 4) shows as a blacked-out "?" postcard with the goal; Play now / Free drive skip
   them, the Tournament still visits them. Unlocks (weapons, then lots, then drivers) play after the tally through
-  `reveal.js`: a "?" crate flies in front, rattles over `sfx.unlockRise`, flashes into the card (`sfx.unlockHit`,
+  `reveal.js`: a white takeout clamshell (Pat's photo, SVG in reveal.js) drops in front and rattles over `sfx.unlockRise`, its lid pops open and the card rises out (`sfx.unlockHit`,
   a tone higher per reveal in a row), then shrinks into its small card in the stack. Any key/button skips.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
