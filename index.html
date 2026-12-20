@@ -300,6 +300,51 @@ html.narrow .hints{display:none}
 .ucard.driver.open .mbox img{filter:none}.ucard.open .reveal{animation:popin .3s ease-out}
 .ucard small{display:block;font:600 11px Rubik,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.75}.ucard b{display:block;font:400 18px/1.1 Bungee,sans-serif;color:var(--ketchup);margin:2px 0}.ucard span{font:13px/1.25 "Courier Prime",monospace}
 @keyframes slidein{from{transform:translateX(-120%) rotate(-8deg)}}
+.ucard.lot .mbox{width:72px;background:#222}.ucard.lot .mbox canvas{width:100%;height:100%;object-fit:cover}
+/* the big unlock reveal (src/reveal.js) */
+#reveal{position:absolute;inset:0;z-index:60;display:none;perspective:900px;overflow:hidden}
+#reveal.on{display:block}
+#reveal .rv-dim{position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#2a1408cc,#0a0508f2 70%);opacity:0}
+#reveal .rv-rays{position:absolute;left:50%;top:48%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 55%,#ffc928 45%) 0 7deg,transparent 7deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 4%,#0008 22%,transparent 46%);mask:radial-gradient(circle,#000 4%,#0008 22%,transparent 46%)}
+#reveal.lit .rv-rays{animation:rvspin 9s linear infinite}
+@keyframes rvspin{from{rotate:0deg}to{rotate:360deg}}
+#reveal .rv-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+#reveal .rv-bits{position:absolute;left:50%;top:48%;width:0;height:0}
+#reveal .rv-bits i{position:absolute;left:0;top:0;width:12px;height:8px;border-radius:2px}
+#reveal .rv-bits i.star{width:14px;height:14px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+#reveal .rv-card{position:absolute;left:50%;top:48%;width:min(420px,calc(40*var(--vw)));margin-left:calc(min(420px,calc(40*var(--vw))) / -2);translate:0 -50%;transform-style:preserve-3d}
+#reveal .rv-face{background:var(--cream);color:var(--ink);border-top:14px solid var(--c);box-shadow:0 0 0 4px #000,14px 18px 0 #000b,0 0 80px color-mix(in srgb,var(--c) 60%,transparent);padding:18px 22px 20px;text-align:center}
+#reveal .rv-box{display:grid;place-items:center;aspect-ratio:4/3;padding:0;background:repeating-linear-gradient(45deg,#8a5524 0 22px,#7a4a1e 22px 44px);border-top-color:#3a2410}
+#reveal .rv-box i{font:400 min(180px,calc(30*var(--vh)))/1 Bungee,sans-serif;font-style:normal;color:var(--mustard);-webkit-text-stroke:6px #3a2410;paint-order:stroke;text-shadow:8px 8px 0 #0008}
+#reveal .rv-open{display:none}
+#reveal .shown .rv-box{display:none}#reveal .shown .rv-open{display:block}
+#reveal .rv-art{margin:0 auto 12px;display:grid;place-items:center}
+#reveal .rv-art canvas{display:block;width:100%;aspect-ratio:3/2;box-shadow:0 0 0 3px #000}
+#reveal .rv-art > img{width:min(220px,calc(34*var(--vh)));aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 5px var(--c),0 0 0 9px #000;background:#2a1a10}
+#reveal .rv-art em{font:400 90px/1 Bungee,sans-serif;font-style:normal;color:var(--mustard);-webkit-text-stroke:4px #3a2410;paint-order:stroke}
+#reveal .rv-wpn{position:relative}
+#reveal .rv-wpn img{width:min(170px,calc(26*var(--vh)));aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 5px var(--c),0 0 0 9px #000;background:#2a1a10}
+#reveal .rv-wpn em{position:absolute;right:-34px;bottom:-4px;padding:4px 10px;background:var(--ketchup);color:#fff;font:400 16px Bungee,sans-serif;font-style:normal;transform:rotate(-8deg);box-shadow:3px 3px 0 #000}
+#reveal .rv-open small{display:block;font:600 13px Rubik,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+#reveal .rv-open b{display:block;font:400 clamp(26px,calc(4.4*var(--vh)),40px)/1.05 Bungee,sans-serif;color:var(--ketchup);margin:6px 0 8px}
+#reveal .rv-open span{display:block;font:15px/1.3 "Courier Prime",monospace}
+#reveal.lit .rv-open b{animation:rvglint 1.2s ease-in-out infinite alternate}
+@keyframes rvglint{from{text-shadow:0 0 0 transparent}to{text-shadow:0 0 18px color-mix(in srgb,var(--c) 70%,#ffc928)}}
+#reveal .rv-skip{position:absolute;left:0;right:0;bottom:calc(5*var(--vh));text-align:center;font:400 14px Bungee,sans-serif;color:#fff8;opacity:0;transition:opacity .3s}
+#reveal.lit .rv-skip{opacity:1}
+html.short #reveal .rv-card{width:min(340px,calc(40*var(--vw)));margin-left:calc(min(340px,calc(40*var(--vw))) / -2)}html.short #reveal .rv-face{padding:12px 16px 14px}html.short #reveal .rv-art{margin-bottom:6px}
+html.short #reveal .rv-art canvas{width:80%;margin:0 auto}
+/* level select: sealed postcards (the bottom row) */
+.postcard.sealed{background:#2a1c14;color:#ffc928}
+.postcard.sealed h3{color:var(--mustard);letter-spacing:.2em}
+.postcard p.need{font:600 12.5px/1.25 Rubik,sans-serif;color:#efe3c8;display:block;-webkit-line-clamp:unset}
+.postcard.sealed.focus canvas{animation:jiggle .5s ease-in-out infinite}
+.postcard .new{position:absolute;left:-6px;top:-10px;font:400 13px Bungee,sans-serif;font-style:normal;background:var(--ketchup);color:#fff;padding:2px 7px;transform:rotate(-8deg);box-shadow:2px 2px 0 #000a}
+.postcard:nth-child(9){transform:rotate(1.5deg)}.postcard:nth-child(10){transform:rotate(-2deg) translateY(-4px)}.postcard:nth-child(11){transform:rotate(1deg) translateY(3px)}.postcard:nth-child(12){transform:rotate(-1.5deg)}
+#levels .postcard.focus{transform:rotate(0) scale(1.06) translateY(-14px)}
+
 @keyframes burst{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
 html.short .pcard .plines{display:none}
 html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones: the chalkboard sat on the Battle Settings sign */
