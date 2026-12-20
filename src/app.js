@@ -817,7 +817,12 @@ const SW2_HOW = { usb: 'USB link', bt: 'Bluetooth link', helper: 'helper window'
 function paintSw2Title() {
   const show = !touch.on && (sw2.supported || sw2.btSupported) && !sw2.live && !(input.padName && !/057e|nintendo|switch|pro controller/i.test(input.padName));
   $('sw2Title').style.display = show ? '' : 'none';
-  $('tSw2Usb').style.display = sw2.supported ? '' : 'none'; $('tSw2Bt').style.display = sw2.btSupported ? '' : 'none';
+  // a Switch 2 pad that was woken earlier (by this game or Steam) shows up in Chrome's own gamepad list: its buttons work
+  // with no click, but Chrome can't rumble it. Only the game's own link (one click) can, so say that rather than nothing.
+  const raw = !sw2.live && input.pads.some(p => p.raw);
+  const ask = raw ? 'Switch 2 buttons work. For rumble, connect it:' : 'Switch 2 Pro Controller?';
+  if ($('sw2Ask').textContent !== ask) $('sw2Ask').textContent = ask;
+  $('tSw2Usb').style.display = sw2.supported ? '' : 'none'; $('tSw2Bt').style.display = sw2.btSupported && !raw ? '' : 'none';
   if ($('sw2TStatus').textContent !== sw2.status) $('sw2TStatus').textContent = sw2.status;
 }
 
@@ -1520,7 +1525,7 @@ function frame(ts) {
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
-  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status; if (screen === 'title') paintSw2Title();
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title();
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
