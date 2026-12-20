@@ -199,15 +199,15 @@ export const mall = {
       const gx = -76, gz = 26, W = 40, D = 46, conc = toon('#9a9690'), concDark = toon('#6a6660');
       const deck = block(g, W, .6, D, [conc, conc, toon('#5a5a60'), concDark, conc, conc], gx, DECK_Y - .6, gz, 0, { outline: .04 });
       for (let x = gx - W / 2 + 3; x <= gx + W / 2 - 3; x += 8.5) for (let z = gz - D / 2 + 3; z <= gz + D / 2 - 3; z += 10) block(g, .8, DECK_Y - .6, .8, concDark, x, 0, z, 0, { outline: .02 });
-      // the ramp: from the lot, heading north up the east edge, onto the deck
-      rampAt(g, gx + W / 2 + 4, 0, gz + D / 2 + 6, Math.PI, 30, 7.5, DECK_Y, toon('#7a7670'), { rails: toon('#f2c230') });
+      // the ramp: from the lot, heading north, straight up into the gap at the east end of the deck's south wall
+      rampAt(g, gx + W / 2 - 4, 0, gz + D / 2 + 15, Math.PI, 30, 7.5, DECK_Y, toon('#7a7670'), { rails: toon('#f2c230') });
       // parapets with gaps at the ramp's top and a kicker on the west edge to jump off
       block(g, W, 1, .4, conc, gx, DECK_Y, gz - D / 2 + .2, 0, { outline: .02 });
       block(g, .4, 1, D, conc, gx - W / 2 + .2, DECK_Y, gz, 0, { outline: .02 });
       block(g, W - 8, 1, .4, conc, gx - 4, DECK_Y, gz + D / 2 - .2, 0, { outline: .02 });
       block(g, .4, 1, D - 10, conc, gx + W / 2 - .2, DECK_Y, gz - 5, 0, { outline: .02 });
       const gs = paint(512, 128, (c, w, h) => { c.fillStyle = '#1c2f55'; c.fillRect(0, 0, w, h); words(c, 'PARKING · LEVEL 2', w / 2, h * .4, 44, '#fff'); c.font = '700 20px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('CLEARANCE 7\'2" · NO LOITERING · NO JUMPING', w / 2, h * .8); });
-      g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(8, 2), toon('#fff', { map: gs, side: THREE.DoubleSide })), gx + W / 2 + 4, DECK_Y + 3.2, gz + D / 2 + 22));
+      g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(8, 2), toon('#fff', { map: gs, side: THREE.DoubleSide })), gx + W / 2 - 4, DECK_Y + 3.2, gz + D / 2 + 22));
       // stuff on the top deck: cars, cones, a lamp or two, the best health pickup in the level
       for (let k = 0; k < 6; k++) if (Math.random() < .55) P.junkCar(g, gx - W / 2 + 4 + k * 5.5, gz - D / 2 + 4, 0, pick(cols));
       g.onDeck = []; for (const [x, z] of [[gx - 8, gz + 6], [gx + 6, gz - 4]]) { const c = P.crate(g, x, z, { y: DECK_Y }); }

@@ -23,6 +23,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .hints{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:22px;font-size:14px;color:#f6ecd6cc;white-space:nowrap;text-shadow:0 1px 3px #000}
 .pad{position:fixed;right:18px;bottom:16px;font-size:13px;color:#f6ecd6aa;text-align:right;max-width:calc(40*var(--vw))}
 .pad b{color:var(--green);font-weight:600}
+#sw2Title{margin-top:6px;pointer-events:auto}#sw2Title .chip.sm{min-height:30px;padding:4px 12px;font-size:13px;margin-left:6px;color:#f6ecd6}
+#sw2TStatus{margin-top:4px;max-width:calc(34*var(--vw));margin-left:auto;color:var(--mustard)}#sw2TStatus:empty{display:none}
 
 /* ---------- title: a marquee sign ---------- */
 #title .marquee{position:relative;transform:rotate(-2deg);padding:18px 20px 14px;background:#2a0f10;border:6px solid var(--mustard);border-radius:18px;box-shadow:0 0 0 6px #2a0f10,0 0 0 9px var(--ketchup),0 20px 60px #000c;text-align:center;
@@ -64,6 +66,9 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 
 /* ---------- shared screen heading: a painted plank ---------- */
 .plank{position:absolute;left:28px;top:22px;padding:8px 22px 6px;background:var(--ketchup);color:var(--cream);font:400 clamp(20px,calc(3*var(--vw)),34px) Bungee,sans-serif;transform:rotate(-1.5deg);box-shadow:5px 5px 0 #000a}
+.backbtn{position:absolute;right:28px;top:26px;z-index:3;display:flex;align-items:center;gap:8px;font:400 clamp(13px,calc(1.25*var(--vw)),16px) Bungee,sans-serif;color:var(--cream);padding:9px 18px 8px 12px;border-radius:10px;background:#140d18d9;border:3px solid #f6ecd655;box-shadow:4px 4px 0 #000a;cursor:pointer;transform:rotate(1deg)}
+.backbtn .ar{font-size:1.5em;line-height:.6;color:var(--mustard)}
+.backbtn:hover,.backbtn:focus-visible{border-color:var(--mustard);background:#5a1416e6}
 .plank small{display:block;font:400 13px Rubik,sans-serif;letter-spacing:.04em;opacity:.85;margin-top:-2px}
 
 /* ---------- level select: postcards ---------- */
@@ -279,7 +284,12 @@ html.narrow .hints{display:none}
 @keyframes lvup{0%{background:#ffd75a}100%{background:#0000000d}}
 @keyframes stamp{0%{transform:scale(2.4) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
 .unlocks{position:absolute;left:calc(3*var(--vw));top:calc(8*var(--vh));display:flex;flex-direction:column;gap:12px;width:min(300px,calc(30*var(--vw)));pointer-events:none;z-index:3}
-#results.won .unlocks{left:auto;right:calc(4*var(--vw));top:calc(3*var(--vh))}
+#results.won .unlocks{left:calc(5*var(--vw));top:auto;bottom:calc(4*var(--vh))}
+/* unlocks on the way: the results card steps right and the new cards stack in the gap to its left, so they never cover it */
+#results.unl:not(.won) .board{left:calc(50% + 160px)}#results.unl:not(.won) .unlocks{left:calc(50% - 440px);top:50%;transform:translateY(-50%);width:300px}
+/* a short window or a full lot: the card squeezes instead of running off the bottom */
+#results .board{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
+#results.crowd .board{padding:14px 22px}#results.crowd .board h2{font-size:28px;margin-bottom:4px}#results.crowd .board td{padding:1px 6px}#results.crowd #rLine{font-size:13px;line-height:1.3}#results.crowd .board .btns{margin-top:10px}#results.crowd .board .btns button{min-height:40px}
 .ucard{display:flex;gap:12px;align-items:center;background:var(--cream);color:var(--ink);border-top:8px solid var(--c);padding:10px 12px;box-shadow:8px 10px 0 #000a;animation:slidein .5s cubic-bezier(.2,1.4,.4,1)}
 .ucard .mbox{flex:none;width:58px;height:52px;display:grid;place-items:center;background:#7a4a1e;border:3px solid #3a2410;overflow:hidden}
 .ucard .mbox i{font:400 32px Bungee,sans-serif;font-style:normal;color:var(--mustard)}.ucard .mbox img{width:100%;height:100%;object-fit:cover;filter:brightness(0)}
@@ -290,6 +300,7 @@ html.narrow .hints{display:none}
 @keyframes slidein{from{transform:translateX(-120%) rotate(-8deg)}}
 @keyframes burst{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
 html.short .pcard .plines{display:none}
+html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones: the chalkboard sat on the Battle Settings sign */
 </style></head><body>
 <div id="loading"><div class="lw">Heating the fryer…<div id="loadBar"><i></i></div></div></div>
 <div id="stage"></div>
@@ -299,7 +310,7 @@ html.short .pcard .plines{display:none}
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
   <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
-  <div class="pad" id="padTitle"></div>
+  <div class="pad" id="padTitle"><span id="padName"></span><div id="sw2Title"><span>Switch 2 Pro Controller?</span> <button class="chip sm" id="tSw2Usb">USB-C</button><button class="chip sm" id="tSw2Bt">Bluetooth</button><div id="sw2TStatus"></div></div></div>
 </section>
 
 <section class="screen" id="mode">
@@ -376,11 +387,11 @@ html.short .pcard .plines{display:none}
 <section class="screen" id="controls"><div class="board hit">
   <h2>Controls</h2><p id="ctlPad" style="margin:0 0 4px"></p><p id="stickRead" style="margin:0 0 8px;font-size:12px;opacity:.75"></p><dl class="ctl" id="ctlLive"></dl>
   <p style="margin:10px 0 0;font-size:13px">Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch Pro controllers over USB or Bluetooth.</p>
-  <p style="margin:6px 0 0;font-size:13px"><b>Switch 2 Pro Controller:</b> plug it in with a USB-C cable and click <i>Connect Switch 2 Pro</i> in Chrome or Edge (it may ask twice, once to wake it and once to read its buttons). Bluetooth isn't supported by browsers yet. <b id="sw2Status" style="color:var(--ketchup)"></b></p>
+  <p style="margin:6px 0 0;font-size:13px"><b>Switch 2 Pro Controller</b> (Chrome or Edge on a computer): it needs one click the first time. <i>USB-C</i>: plug it in, click it, pick the controller (it may ask twice, once to wake it and once to read its buttons); after that it connects by itself whenever it's plugged in. <i>Bluetooth</i>: hold the small round button on top until the lights run, click it, pick the controller from the list. On game sites that block this (CrazyGames, itch) a small helper window opens to do it: keep it open while you play. <b id="sw2Status" style="color:var(--ketchup)"></b></p>
   <p style="margin:6px 0 0;font-size:13px"><b>Multiplayer (2 to 4):</b> with a controller each, everyone gets one. One controller short, player 1 takes the keyboard. With two players and no controllers, player 1 drives with W A S D (Space, E, F, Tab) and player 2 with the arrow keys (<kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> to fire, Right Shift to handbrake, <kbd>\</kbd> for the damage report).</p>
   <div class="btns sets"></div>
   <p style="margin:4px 0 0;font-size:12px;opacity:.8"><b>Anonymous stats:</b> to make the game better we count things like which lots and trucks get played, how long matches last and how smooth they run. No names, no cookies, no IP addresses: just a random number for this copy of the game, so repeat plays can be counted. Switch <i>Share stats</i> off and nothing is sent.</p>
-  <div class="btns"><button data-nav id="cSw2">Connect Switch 2 Pro</button><button data-nav id="cBack">Back</button></div>
+  <div class="btns"><button data-nav id="cSw2">Switch 2: USB-C</button><button data-nav id="cSw2Bt">Switch 2: Bluetooth</button><button data-nav id="cBack">Back</button></div>
 </div></section>
 
 <section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="unlocks" id="rUnlocks"></div><div class="board hit">

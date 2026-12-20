@@ -2,11 +2,13 @@
 // Everything is saved through `store` alone, so a cloud save (e.g. a portal SDK's data module) can replace
 // localStorage later: call setStore({ load() -> object|null, save(obj) }) before the menus are built.
 
+import { persist } from './cloudsave.js';
+
 // ---------- the save ----------
 const KEY = 'sloppy.progress';
 let store = {
   load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } },
-  save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode: progress lasts this visit */ } },
+  save(d) { persist(KEY, JSON.stringify(d)); }, // browser, plus the CrazyGames account on that build (cloudsave.js)
 };
 const blank = () => ({ v: 1, played: 0, wins: 0, pts: {}, seen: { drivers: [], weapons: {} } });
 let P = blank();

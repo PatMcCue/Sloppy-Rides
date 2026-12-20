@@ -10,6 +10,7 @@ import { addCull, tickCull, cullStats } from './cull.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
+import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -380,7 +381,7 @@ function refreshGlyphs() {
   const k = padKind(); if (k === lastKind) return; lastKind = k;
   for (const a of ['ok', 'back', 'y', 'start', 'lr']) document.querySelectorAll('.g-' + a).forEach(e => e.innerHTML = G(a));
   const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'No controller yet. Plug one in or pair it,<br>then press any button.';
-  $('padTitle').innerHTML = name; renderControls();
+  $('padName').innerHTML = name; renderControls();
 }
 const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['view', 'Cab view / chase view'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
 function renderControls() {
@@ -659,6 +660,15 @@ addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unloc
 // phones: a tap skips the fly-over; the sign at the top of a menu is the back button
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
 for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
+// every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
+const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+  drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
+for (const id of ['battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
+function paintBack(id) {
+  const to = BACK_TO[id]?.(); if (!to) return; const label = 'Back to ' + to;
+  const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
+  const h = [...$(id).querySelectorAll('.hints > span')].find(x => x.querySelector('.g-back')); if (h) h.lastChild.textContent = ' ' + label.toLowerCase();
+}
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
@@ -713,11 +723,12 @@ $('bGo').onclick = () => { if (st.mode === 'tour') startTour(); else go('levels'
 // ---------- tournament: one driver, every lot in a row, the newspaper ending at the end ----------
 const TOUR = [0, 1, 2, 4, 5, 3, 10, 11, 8, 6, 9, 7]; // rail yard, high school, rally, drive-in, mall, pier, the city park, the college campus, summer camp, frozen lake, the Tater Dome, then the desert for the final
 const champs = (() => { try { return new Set(JSON.parse(localStorage.getItem('fryhard.champs') || '[]')); } catch (e) { return new Set(); } })();
-const saveChamp = id => { champs.add(id); try { localStorage.setItem('fryhard.champs', JSON.stringify([...champs])); } catch (e) { /* private mode */ } };
+const saveChamp = id => { champs.add(id); persist('fryhard.champs', JSON.stringify([...champs])); };
 // win any Tournament and the Health Inspector joins the roster
 if (champs.size) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
 PG.loadProgress(champs.size ? { played: 10, wins: 3 } : null); // a Tournament champion from before the save existed skips the early drivers
+onCloudChange(() => PG.loadProgress()); // signed in or out of CrazyGames mid-visit: that account's progress
 // Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
 // borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
 function playNow() {
@@ -738,7 +749,18 @@ function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.qu
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
 $('cBack').onclick = () => go('title');
-$('cSw2').onclick = () => { sw2.connect().finally(() => { $('sw2Status').textContent = sw2.status; lastKind = ''; refreshGlyphs(); }); $('sw2Status').textContent = 'Connecting…'; };
+// Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
+const sw2Go = how => { (how === 'bt' ? sw2.connectBle() : sw2.connect()).finally(() => { lastKind = ''; refreshGlyphs(); }); sw2.status ||= 'Connecting…'; };
+$('cSw2').onclick = () => sw2Go('usb'); $('cSw2Bt').onclick = () => sw2Go('bt');
+$('tSw2Usb').onclick = () => sw2Go('usb'); $('tSw2Bt').onclick = () => sw2Go('bt');
+// the title's connect line: only where it can work (Chrome/Edge on a computer) and until a Switch 2 pad is live
+const SW2_HOW = { usb: 'USB link', bt: 'Bluetooth link', helper: 'helper window' };
+function paintSw2Title() {
+  const show = !touch.on && (sw2.supported || sw2.btSupported) && !sw2.live && !(input.padName && !/057e|nintendo|switch|pro controller/i.test(input.padName));
+  $('sw2Title').style.display = show ? '' : 'none';
+  $('tSw2Usb').style.display = sw2.supported ? '' : 'none'; $('tSw2Bt').style.display = sw2.btSupported ? '' : 'none';
+  if ($('sw2TStatus').textContent !== sw2.status) $('sw2TStatus').textContent = sw2.status;
+}
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
 // a rough class of graphics chip, for the default preset and the anonymous stats (never the exact model)
@@ -759,7 +781,7 @@ function applySettings() {
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(game ? res.rung : 0); // a new preset starts at its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
-  try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode: settings last this visit */ }
+  persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
   // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
@@ -778,7 +800,7 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
 
 // ---------- level select ----------
 LEVELS.forEach((L, i) => {
@@ -1032,10 +1054,11 @@ function newGame() {
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
 }
-function pause(on) { paused = on; if (on) { show_('pause'); } else { show_('hud'); } }
+function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
 let rAction = { again: () => newGame(), menu: () => quit() };
+function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
 function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') st.tour = null; go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
@@ -1217,7 +1240,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2);
+  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   if (!g.awarded) { // points for each human's driver; the card below plays them back
     g.awarded = true;
@@ -1230,7 +1253,7 @@ function results() {
   // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
   $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
   if (!T) {
-    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = 'Change it up'; rAction = { again: () => newGame(), menu: () => quit() };
+    $('rAgain').textContent = 'Rematch'; $('rMenu').textContent = `Back to ${st.quick ? 'Title' : 'Level Select'}`; rAction = { again: () => newGame(), menu: () => quit() };
     if (won && !g.player2) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
   } else if (!won) {
     $('rTitle').textContent = `Knocked out in round ${T.round + 1}`;
@@ -1254,6 +1277,7 @@ function results() {
       ${photo ? `<figure><img alt="" src="${photo}"><figcaption>${esc(me.char.truck)} at ${esc(g.level.name)}, moments after the final horn. (Staff photo; photographer's car is a total loss.)</figcaption></figure>` : ''}
       <div class="cols">${end.body.map(p => `<p>${esc(p)}</p>`).join('')}<p><i>${esc(g.level.place.toUpperCase())}: ${me.kills} wrecked, ${me.deaths} times towed. Story continues on A6.</i></p></div>`;
   }
+  $('results').classList.toggle('crowd', rows.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
   show_('results');
 }
@@ -1267,6 +1291,7 @@ const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.p
 async function tally(res) {
   const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
+  $('results').classList.toggle('unl', res.drivers.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
     const c = ROSTER.find(x => x.id === r.charId) || INSPECTOR, el = document.createElement('div'); el.className = 'pcard'; el.style.setProperty('--c', c.color);
     el.innerHTML = `<img class="face" alt="" src="${portraitURL(c.id)}"><div class="pin"><div class="pname"><b>${c.truck}</b><span class="plv">Lv <i>${r.lvA}</i></span><span class="ptitle">${PG.titleFor(r.lvA)}</span></div>
@@ -1341,19 +1366,20 @@ function frame(ts) {
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
+  cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
-  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status;
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (sw2.status && $('sw2Status').textContent !== sw2.status && screen === 'controls') $('sw2Status').textContent = sw2.status; if (screen === 'title') paintSw2Title();
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
-    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; try { localStorage.setItem('fryhard.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } } } HS[k].view = v; }); // cab view / chase view
+    const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
   const n = { ...inp.nav, select: inp.nav.select, y: false };
   if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
-  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? 'USB link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
+  if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
@@ -1401,7 +1427,7 @@ function sw2Diag(dt) {
   const per = k => Math.round((D[k] - (S['p' + k] || 0)) / S.acc); const ids = Object.entries(D.ids).map(([k, v]) => `0x${(+k).toString(16)}:${v}`).join(' ');
   const p = input.pads[0], q = input.ps[0];
   el.textContent = `SW2 ${sw2.live ? 'live' : 'NOT live'} · in ${per('n')}/s (${ids}) len ${D.len}\nbytes b3 ${D.b3.toString(2).padStart(8, '0')} b4 ${D.b4.toString(2).padStart(8, '0')} (ZR=b3 0x20, ZL=b4 0x20)\n` +
-    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? 'USB link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
+    `rumble out ${per('sent')}/s ${sw2.rumbleErr ? 'ERR ' + sw2.rumbleErr : sw2.rumbleOk ? 'ok' : ''} · pad0 ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p?.raw ? 'raw' : p ? 'other' : 'none'} of ${input.pads.length} · throttle ${(q?.throttle || 0).toFixed(2)}`;
   el.textContent += ` · re-woken ${D.rewakes}`;
   S.pn = D.n; S.psent = D.sent; S.acc = 0;
 }
@@ -1454,8 +1480,8 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls();
+  $('loading').remove(); show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

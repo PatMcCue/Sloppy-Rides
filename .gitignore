@@ -1,4 +1,6 @@
 node_modules
 dist
 dist-single
+dist-crazygames
 src/sfx-local
+sloppy-rides-crazygames.zip
