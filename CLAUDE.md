@@ -56,6 +56,20 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
 
+## Free drive and Pat's notes
+- Title → Free drive (`startFree` in app.js): lot → driver → straight in (no loadout, no countdown). `rules.free`: no clock
+  or score, rivals are `PARKED` (game.js), the player's `t.damage` is a no-op (dents/parts still come off). Borrows
+  BATTLE like Play now (`st.freeSaved`, restored by `endFree` on the way to the title). `game.placeTruck(f, pos, yaw)`.
+- `src/notes.js`: N / D-pad down in any match pauses, grabs the canvas (HUD left out) and opens a note card. Free drive
+  adds Time / Storm (reload at the same spot, `st.place`) and Fix truck. Not in the CrazyGames build (`NOTES_ON`).
+- In the artifact the notes go to its `db` collection `notes` (doc id `n-YYYYMMDDhhmmss-xxxx`: text, at, level,
+  levelName, pos, yaw, cam, look, tod, storm, driver, cab, build, status, reply, shot = asset id). Read them with
+  `db_query` (slug above, collection `notes`, orderBy -at) and the screenshot with `read_asset`. Answer by writing the
+  note back with `status` ('seen' | 'fixed' | 'question' | 'wontfix') and `reply`: Pat sees it in All notes in-game.
+  The artifact declares `capabilities: { db: {}, assets: {} }`; keep them when republishing.
+- Offline copy / localhost: notes live in IndexedDB `sloppy-notes`; All notes → Download notes gives one .json with
+  the screenshots inlined (Pat drops it in the project files).
+
 ## Map of the code
 - `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
 - `camguard.js`: keeps chase/death/finale cameras out of scenery. `camGuard()` = terrain line walk + fat physics ray
@@ -119,8 +133,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   files in `dist/assets/` must go up too.
 - Frame rate (`app.js` "Adaptive quality"): the graphics preset is the top rung of a ladder (`buildRungs`: pixel ratio, shadow
   map size, bloom, MSAA cap); `adaptRes` steps down after 1.5 s under ~55 fps and back up after 4 calm s (a failed rung's
-  wait doubles), but not when the CPU (game + draw submit > `res.cpuGate` ms) is the limit. SwiftShader frames over 250 ms
-  don't count, so test it at a small viewport. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  wait doubles; under ~16 fps it drops four at once). It holds only when game logic alone (`perf.upd`) fills the frame
+  and the GPU timer shows spare time: draw-submit time waits on a slow GPU, and counting it as CPU kept Windows laptops
+  on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
+  shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
+  Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
+  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour

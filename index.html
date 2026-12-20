@@ -151,6 +151,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .wslot .bar{grid-column:2/4;height:4px;background:#000}.wslot .bar i{display:block;height:100%;background:var(--mustard);transition:width .15s}
 .wslot.empty{opacity:.55}.wslot.fire{border-color:var(--mustard)}
 .wslot.sig .nm{color:#ff9a8a}
+#hud.free .rivals,#hud.free .timer,#hud.free .scr,#hud.free .wpn,#hud.free .meter{display:none}
+#hud .freetag{display:none;position:absolute;right:14px;top:14px;padding:6px 11px;border-radius:9px;background:#140d18cc;border:2px solid var(--mustard);font:600 13px Rubik,sans-serif;color:var(--cream);text-align:right}#hud.free .freetag{display:block}#hud .freetag b{font:400 15px Bungee,sans-serif;color:var(--mustard);display:block}
 #hud .rivals{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:3px;width:min(170px,calc(26*var(--vw)))}
 .rv{display:grid;grid-template-columns:0 1fr auto;gap:2px 6px;align-items:center;background:#140d18b8;padding:2px 6px;border-left:4px solid}
 .rv .n{font:600 11px Rubik,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv .k{font:400 12px Bungee,sans-serif}
@@ -309,7 +311,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="title">
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
+  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tFree">Free drive<small>no fights, rivals parked · N leaves a note for Claude</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
   <div class="pad" id="padTitle"><span id="padName"></span><div id="sw2Title"><span>Switch 2 Pro Controller?</span> <button class="chip sm" id="tSw2Usb">USB-C</button><button class="chip sm" id="tSw2Bt">Bluetooth</button><div id="sw2TStatus"></div></div></div>
 </section>
 
@@ -369,6 +371,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="scr" id="hScore"></div>
   <canvas class="radar" id="hRadar" width="264" height="264"></canvas>
   <div class="timer" id="hTimer"></div>
+  <div class="freetag" id="hFree"></div>
   <div class="wpn" id="hWpn"></div>
   <div class="p2" id="hud2">
     <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div><div class="nitro" id="hNitro2"><i id="hNitroBar2"></i><b id="hNitroLbl2"></b></div></div>
@@ -381,7 +384,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="pause"><div class="board hit">
   <h2>Paused</h2><dl class="ctl" id="ctlList"></dl>
   <div class="btns sets"></div>
-  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pQuit">Quit to menu</button></div>
+  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pNotes">Notes for Claude</button><button data-nav id="pQuit">Quit to menu</button></div>
 </div></section>
 
 <section class="screen" id="controls"><div class="board hit">

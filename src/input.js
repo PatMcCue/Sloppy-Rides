@@ -44,12 +44,12 @@ function standardise(q) {
   const a = q.axes; o.axes[0] = a[0] || 0; o.axes[1] = -(a[1] || 0); o.axes[2] = a[2] || 0; o.axes[3] = -(a[3] || 0);
   return Object.assign(o, { id: q.id, index: q.index, mapping: 'standard', connected: q.connected, timestamp: q.timestamp, vibrationActuator: q.vibrationActuator || null, raw: true });
 }
-const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'], view: ['KeyV'] };
-const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'], view: ['KeyV'] };
+const KB_ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['ShiftLeft', 'ShiftRight'], fire1: ['Space', 'KeyJ'], fire2: ['KeyE', 'KeyK'], special: ['KeyF', 'KeyL'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ', 'KeyI'], honk: ['KeyH'], view: ['KeyV'], note: ['KeyN'] };
+const KB_P1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], brake: ['ShiftLeft'], fire1: ['Space'], fire2: ['KeyE'], special: ['KeyF'], flip: ['KeyR'], report: ['Tab'], boost: ['KeyQ'], honk: ['KeyH'], view: ['KeyV'], note: ['KeyN'] };
 const KB_P2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], brake: ['ShiftRight'], fire1: ['Comma'], fire2: ['Period'], special: ['Slash'], flip: ['Quote'], report: ['Backslash'], boost: ['Enter'], honk: ['Numpad0'], view: ['Semicolon'] };
 function drive(p, kb) {
   const btn = i => !!p?.buttons[i]?.pressed, val = i => p?.buttons[i]?.value || 0;
-  const k = a => !!kb && kb[a].some(c => keys[c]);
+  const k = a => !!kb && (kb[a] || []).some(c => keys[c]);
   // Nintendo pads (Pat's layout): ZR gas, ZL brake, A boost, X weapon 1, Y weapon 2, B special, L handbrake, R flip over
   const N = nin(p);
   return {
@@ -65,6 +65,7 @@ function drive(p, kb) {
     honk: btn(B.UP) || k('honk'),
     view: btn(B.RIGHT) || k('view'), // cab view / chase view
     report: btn(B.BACK) || k('report'), // held: show the damage report
+    note: btn(B.DOWN) || k('note'), // a note for Claude (notes.js)
   };
 }
 let prevAll = [], activePad = null;
