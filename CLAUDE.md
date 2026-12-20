@@ -152,6 +152,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (`shout`; the corner list hides a line whose bubble was on screen; `?nobubbles` = off). Attacker side in
   `Game.hitFeel`: one `sfx.confirm` per frame (pitch climbs a step per hit in a run), rumble, `game.punch(k)` camera
   lean-in (chaseCam), hit-stop `stopT` on big chunks and wreck slow-mo `slowT` (single player only) via `game.timeK(raw)`.
+- Teaching new players (a streamer, 2026-12-20: lost, weapons "do nothing", ramming hurt him): `coach.js` = first-match
+  tips on a card under the HUD (each weapon + its button and a how-to line from `HOW`, aim brackets, ramming, special,
+  ammo); a tip retires after it's been done in 2 matches (`sloppy.coach`, in SAVE_KEYS); Settings Tips On/Off, `?notips`,
+  `__fh.resetCoach()`. `Game.aimOf(f)` = the rival in your sights; hitfx draws corner brackets on it (red while hits land).
+  Ramming (`Truck.onCollide`): the truck that brought the closing speed takes ~0.4x, the one it hit ~1.3x, nose-into-side
+  better still (`t.ramShare`). `mountWeapons`: saw/ram claim the bumper before nozzles/barrels.
+  Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6).
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).

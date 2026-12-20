@@ -149,9 +149,15 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .wslot .nm{font:400 11px Bungee,sans-serif;color:var(--mustard);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wslot .amt{font:400 15px Bungee,sans-serif}
 .wslot .bar{grid-column:2/4;height:4px;background:#000}.wslot .bar i{display:block;height:100%;background:var(--mustard);transition:width .15s}
-.wslot.empty{opacity:.55}.wslot.fire{border-color:var(--mustard)}
+.wslot.empty{opacity:.55}.wslot.fire{border-color:var(--mustard);background:#5a3a10e0;box-shadow:3px 3px 0 #000a,0 0 12px #ffc92899}
 .wslot.sig .nm{color:#ff9a8a}
 #hud.free .rivals,#hud.free .timer,#hud.free .scr,#hud.free .wpn,#hud.free .meter{display:none}
+#hCoach{position:absolute;left:50%;top:118px;transform:translateX(-50%);pointer-events:none;z-index:3}
+#hCoach .coach{width:max-content;max-width:min(440px,calc(44*var(--vw)));background:var(--paper);color:var(--ink);padding:9px 14px 9px 12px;border:3px solid var(--ink);box-shadow:5px 5px 0 #000a;font:500 16px/1.35 Rubik,sans-serif;transform:rotate(-.6deg);display:flex;gap:10px;align-items:center}
+#hCoach .coach.in{animation:coachIn .25s ease-out}#hCoach .coach b{color:var(--ketchup)}
+#hCoach .tag{font:400 12px Bungee,sans-serif;background:var(--ketchup);color:var(--cream);padding:3px 6px;transform:rotate(-3deg)}
+#hCoach .glyph{display:inline-block;margin:0 2px}
+@keyframes coachIn{from{transform:translateY(-14px) rotate(-.6deg);opacity:0}}
 #hud .freetag{display:none;position:absolute;right:14px;top:14px;padding:6px 11px;border-radius:9px;background:#140d18cc;border:2px solid var(--mustard);font:600 13px Rubik,sans-serif;color:var(--cream);text-align:right}#hud.free .freetag{display:block}#hud .freetag b{font:400 15px Bungee,sans-serif;color:var(--mustard);display:block}
 #hud .rivals{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:3px;width:min(170px,calc(26*var(--vw)))}
 .rv{display:grid;grid-template-columns:0 1fr auto;gap:2px 6px;align-items:center;background:#140d18b8;padding:2px 6px;border-left:4px solid}
@@ -220,6 +226,11 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .board h2{margin:0 0 10px;font:400 34px Bungee,sans-serif;color:var(--ketchup)}
 .board .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .board .sets button{background:#3a2e40;font-size:13px;min-height:40px}
+.board .sets .vslider{flex:1 1 100%;display:flex;align-items:center;gap:12px;background:#3a2e40;color:var(--cream);font:400 13px Bungee,sans-serif;min-height:40px;padding:0 14px;box-sizing:border-box;outline:none;cursor:default}
+.vslider span{width:74px}.vslider b{width:44px;text-align:right;font-weight:400}
+.vslider{cursor:pointer;touch-action:none}.vslider .track{flex:1;height:22px;position:relative;cursor:pointer;touch-action:none;background:linear-gradient(#0000 8px,#1d1722 8px,#1d1722 14px,#0000 14px)}
+.vslider .track i{position:absolute;left:0;top:8px;height:6px;background:var(--mustard,#ffd23f);border-radius:3px}
+.vslider .track i::after{content:'';position:absolute;right:-9px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--cream,#fff6e0);box-shadow:0 2px 0 #000}
 .board .btns button{flex:1;min-width:140px;min-height:48px;background:var(--ink);color:var(--cream);font:400 16px Bungee,sans-serif;padding:8px 12px}
 .board table{width:100%;border-collapse:collapse}.board td,.board th{padding:4px 6px;text-align:left;border-bottom:1px dashed #0004}.board th{font-size:12px;letter-spacing:.06em}
 .board td.n{text-align:right;font-weight:700}
@@ -424,6 +435,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <canvas class="radar" id="hRadar" width="264" height="264"></canvas>
   <div class="timer" id="hTimer"></div>
   <div class="freetag" id="hFree"></div>
+  <div id="hCoach"></div>
   <div class="wpn" id="hWpn"></div>
   <div class="p2" id="hud2">
     <div class="hp"><img class="face" id="hFace2" alt=""><div class="nm"><b id="hName2"></b><span id="hDriver2"></span></div><div class="meter" id="hMeter2"><i id="hBar2"></i><b class="pct" id="hPct2"></b></div><div class="nitro" id="hNitro2"><i id="hNitroBar2"></i><b id="hNitroLbl2"></b></div></div>
