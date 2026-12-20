@@ -190,7 +190,7 @@ function paletteScene() { const S = game?.S; if (!S || !palOn) return;
   }
   if (S.fog && S.fog.far) { S.fog.near *= 1.5; S.fog.far *= 1.6; } }
 function wetGlass() {
-  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false, fog: 0 };
+  const W = { H: 270, w: 0, runners: [], dry: 0, acc: 0, live: false, fog: 0, air: 0 }; // air: 0..1, how hard driving forward blows the water back
   W.store = document.createElement('canvas'); W.sx = W.store.getContext('2d'); // what's settled on the glass
   W.view = document.createElement('canvas'); W.vx = W.view.getContext('2d');   // that plus the moving runners, this frame
   W.tex = new THREE.CanvasTexture(W.view); W.tex.colorSpace = THREE.NoColorSpace; W.tex.minFilter = W.tex.magFilter = THREE.LinearFilter; W.tex.generateMipmaps = false;
@@ -211,9 +211,9 @@ function splat(W, cx, cy, R, w, mud, snow) { // one hit: lumpy middle, spatter t
     dab(x, px, py, r, .9, C); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, C); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, C);
   }
   for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, C); }
-  if (!snow && R > 7 && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
+  if (!snow && R > 7 - 4.5 * W.air && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
   // a few more of the thicker spatter drops are heavy enough to crawl, too
-  for (let i = 0, n = snow ? 0 : Math.random() < w * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * 2) : 0; i < n; i++) { const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
+  for (let i = 0, n = snow ? 0 : Math.random() < Math.max(w, W.air) * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * (2 + W.air * 3)) : 0; i < n; i++) { /* the wind tears more of them loose */ const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
   W.live = true; W.dry = 0;
 }
 function wetScreen(pos, strength = 1, kind = 'water') {
@@ -244,6 +244,12 @@ function tickLens(dt) {
     if (!W.live || !dt) { P.enabled = W.live; return; }
     dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
     const x = W.sx, H = W.H;
+    // the wind of driving forward: the air hits the glass low in the middle and streams up and out over it, so the
+    // faster you go the more the water is shoved up the screen and out toward the edges (reversing: it just drips)
+    const me = game.players?.[k]?.truck, fs = me && !me.dead ? me.speed() : 0;
+    W.air += (Math.min(1, Math.max(0, (fs - 3) / 24)) - W.air) * Math.min(1, dt * 4);
+    let cx = W.w * .5, cy = H * .78; // where the air meets the glass: low centre of the view, or of the windshield in the cab
+    if (Q) { cx = W.w * (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4; cy = H * (1 - Math.min(...Q.map(p => p[1]))) * .85 + H * (1 - Math.max(...Q.map(p => p[1]))) * .15; }
     // drying: take a little off everywhere, evenly, so thin streaks bead up and vanish first and fat blobs last
     W.acc += dt * 62; const off = Math.floor(W.acc); W.acc -= off;
     if (off > 0) { x.globalCompositeOperation = 'difference'; x.fillStyle = `rgb(${off},${off},${off})`; x.fillRect(0, 0, W.w, H); }
@@ -252,21 +258,28 @@ function tickLens(dt) {
     for (let i = R.length - 1; i >= 0; i--) {
       const q = R[i];
       if (q.wait > 0) { q.wait -= dt; continue; }
-      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * (q.mud ? 1.6 : .9)) q.stall = .08 + Math.random() * (q.mud ? .9 : .5); // catches on the glass, then lets go
+      if (q.stall > 0) q.stall -= dt; else if (Math.random() < dt * (q.mud ? 1.6 : .9) * (1 - W.air * .85)) q.stall = .08 + Math.random() * (q.mud ? .9 : .5); // catches on the glass, then lets go
       const sp = q.stall > 0 ? 0 : Math.max(0, q.m - 2.2) * H * .045 * (1 + Math.random() * .4) * (q.mud ? .35 : 1); // heavier runs faster
-      q.vx += (Math.random() - .5) * dt * 90 - q.vx * dt * 3; // wanders side to side
-      const dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0), dist = Math.hypot(dx, dy);
+      q.vx += (Math.random() - .5) * dt * 90 * (1 - W.air * .75) - q.vx * dt * (3 + W.air * 6); // wanders side to side (the wind straightens it)
+      let dy = sp * dt, dx = q.vx * dt * (sp > 0 ? 1 : 0);
+      if (W.air > .02 && !(q.mud && W.air < .5)) { // blown back: up the glass and out, harder on big drops, gusty; even a stalled one creeps
+        const ox = (q.x - cx) / (W.w * .5), oy = Math.max(0, cy - q.y) / H; // across from the middle; how far up it's got
+        let ux = ox * (.9 + oy * 2.2) + Math.sign(ox) * .12, uy = -1; const l = Math.hypot(ux, uy); ux /= l; uy /= l;
+        const ws = W.air * W.air * H * (.55 + .45 * Math.min(1, q.m / 7)) * (.75 + Math.random() * .5) * (q.stall > 0 ? .35 : 1) * (q.mud ? .4 : 1);
+        dx += ux * ws * dt; dy = dy * (1 - W.air * .9) + uy * ws * dt; // the wind beats gravity at speed
+      }
+      const dist = Math.hypot(dx, dy); if (dist > .01) { q.ux = dx / dist; q.uy = dy / dist; }
       for (let s = 0, n = Math.ceil(dist / Math.max(.6, q.m * .3)); s < n; s++) { // leave a wet streak behind (thinner than the drop)
         const t = (s + 1) / n; dab(x, q.x + dx * t, q.y + dy * t, q.m * (.34 + Math.random() * .1 + q.mud * .12), .6, q.mud);
         if (Math.random() < .04) dab(x, q.x + dx * t, q.y + dy * t, q.m * .6, .8, q.mud); // the odd bead left behind
       }
-      q.x += dx; q.y += dy; q.m -= dist * (q.mud ? .045 : .022); // loses water as it goes
+      q.x += dx; q.y += dy; q.m -= dist * (q.mud ? .045 : .022) * (1 - W.air * .45); // loses water as it goes
       for (let j = i - 1; j >= 0; j--) { const o = R[j]; if (Math.abs(o.x - q.x) < (o.m + q.m) * .6 && Math.abs(o.y - q.y) < (o.m + q.m) * .6) { q.m = Math.hypot(q.m, o.m) * 1.05; q.mud = Math.max(q.mud || 0, o.mud || 0); R.splice(j, 1); i--; } } // two meet: one bigger drop
-      if (q.y > H + q.m) { R.splice(i, 1); continue; }
+      if (q.y > H + q.m || q.y < -q.m || q.x < -q.m || q.x > W.w + q.m) { R.splice(i, 1); continue; } // off the glass
       if (q.m < 2.4) { dab(x, q.x, q.y, q.m * 1.1, .8, q.mud); R.splice(i, 1); } // too little left to move: it stays as a bead
     }
     const v = W.vx; v.globalCompositeOperation = 'source-over'; v.drawImage(W.store, 0, 0); v.globalCompositeOperation = 'lighter';
-    for (const q of R) { dab(v, q.x, q.y + q.m * .12, q.m, .85, q.mud); dab(v, q.x, q.y - q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy bottom, tapering tail
+    for (const q of R) { const ux = q.ux || 0, uy = q.uy ?? 1; dab(v, q.x + ux * q.m * .12, q.y + uy * q.m * .12, q.m, .85, q.mud); dab(v, q.x - ux * q.m * .5, q.y - uy * q.m * .5, q.m * .6, .45, q.mud); } // the runner itself: round, heavy front, tapering tail behind the way it's going
     W.tex.needsUpdate = true; P.uniforms.wet.value = W.tex; P.uniforms.texel.value.set(1 / W.w, 1 / H);
     W.fog = Math.max(0, W.fog - dt * (.22 + W.fog * .3)); P.uniforms.fog.value = W.fog; // demists in a few seconds
     W.dry += dt; if (!R.length && W.dry > 5 && W.fog <= 0) W.reset(); // dry: switch off
