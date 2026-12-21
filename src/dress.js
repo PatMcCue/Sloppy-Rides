@@ -7,6 +7,7 @@ import { onGround } from './levels/lkit.js';
 import { picnicTable } from './levels/school.js';
 import { tumbleweeds } from './tumbleweed.js';
 import { seaside } from './seaside.js';
+import { shrinkCanvas } from './lowmem.js';
 import * as CAMP_L from './levels/camp.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -91,7 +92,7 @@ function gymGraffiti(g) {
   const cols = ['#ff3a6e', '#ffd21a', '#3ad0ff', '#7aff5a'];
   for (let i = 0; i < 5; i++) { const can = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 10), new THREE.MeshToonMaterial({ color: cols[i % 4] })); can.position.set(97 + Math.random() * 1.5, .04, -26 + Math.random() * 9); can.rotation.set(Math.PI / 2, 0, Math.random() * 6); can.castShadow = true; g.add(can); }
 }
-function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
 // ---------- Tall Tale Lodge (the summer camp) ----------
 // Huckleberry bushes along the cabin paths, rain barrels at the cabin corners, a bear locker by each cabin row,
