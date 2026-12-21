@@ -163,7 +163,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   camera rises 2.2 m and looks 5 m further ahead so the player's own roof sign doesn't hide the target.
   Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6).
 - Starter matches (PostHog Dec 2026: 85% of first matches closed ~1 min in, 14 of 16 finished ones lost): a solo
-  player's first 3 finished matches (`STARTER`, `PG.progress().played`) run `starterRules` in app.js whatever the
+  player's first finished match (`STARTER` = 1, Pat's call, `PG.progress().played`) run `starterRules` in app.js whatever the
   settings: 2 min, first to 3, max 3 rivals on easy, calm, never night. game.js `rules.starter`: one rival is the
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's

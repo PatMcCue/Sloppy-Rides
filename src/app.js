@@ -811,12 +811,12 @@ function playNow() {
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }
-// Starter matches: a one-player visitor's first STARTER finished matches are a short, soft warm-up whatever the
+// Starter match: a one-player visitor's first finished match (STARTER, Pat 2026-12-21: just one) is a short, soft warm-up whatever the
 // settings say (2 minutes, first to 3 wrecks, at most 3 rivals on easy, calm and never at night; game.js adds a weak
 // "bait" rival that comes for you). PostHog Dec 2026: 85% of first matches were closed a minute in, mostly on 3-5
 // minute matches with up to 6 rivals, storms and night, and 14 of 16 finished first matches were losses.
 // Finishing one is what kept people: those players stayed 4-8 minutes. `?nostarter` turns it off for testing.
-const STARTER = 3, starterOff = new URLSearchParams(location.search).has('nostarter');
+const STARTER = 1, starterOff = new URLSearchParams(location.search).has('nostarter');
 const starterOn = () => !starterOff && !st.tour && !st.free && st.players === 1 && PG.progress().played < STARTER;
 function starterRules(rules, level) {
   Object.assign(rules, { starter: true, timeLimit: 120, fragLimit: 3, lives: 0, win: 'wrecks', storm: false });
