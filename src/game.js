@@ -78,6 +78,7 @@ const _cv = new CANNON.Vec3();
 export class Game {
   constructor({ level, player, player2 = null, players = null, rivals = [], camera, fragLimit = 5, timeLimit = 300, skillBoost = 0, rules = {} }) {
     this.skillBoost = skillBoost; this.rules = rules; this.cleanups = [];
+    this.live = 0; this.stat = { dealt: 0, taken: 0, hit1: null, wreck1: null, died1: null }; // player one's fight, for the play stats (metrics match_end)
     if (rules.fragLimit) fragLimit = rules.fragLimit; if (rules.timeLimit) timeLimit = rules.timeLimit;
     if (rules.free) { fragLimit = Infinity; timeLimit = Infinity; } // Free drive: no clock, no score to reach
     this.level = level; this.cam = camera; this.fragLimit = fragLimit; this.timeLimit = timeLimit;
@@ -146,6 +147,13 @@ export class Game {
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#ffe9c8', 0, 36, .5, .9, 1.2); S.add(L, L.target); return L; }); // soft-edged: the shaped low-beam pool on the road comes from weather.js
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer && this.rules.free) f.bot = PARKED; else if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
+    // Starter matches (a new player's first few, rules.starter): one rival, the "bait", rolls in already beaten up and
+    // comes straight for you, so your first wreck lands in the first half minute. 85% of new players closed the tab in
+    // the middle of their first match and 14 of the 16 who finished one lost it (PostHog, Dec 2026).
+    if (this.rules.starter) {
+      const bait = this.fighters.find(f => !f.isPlayer && f.bot && !f.char.boss);
+      if (bait) { this.bait = bait; bait.bot.bait = true; bait.bot.skill = .3; bait.truck.integrity = 45; bait.truck.armor = Math.min(bait.truck.armor || 1, 1); }
+    }
     contactShadows(this);
   }
   get truck() { return this.player.truck; }
@@ -337,13 +345,14 @@ export class Game {
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
-    const sb = this.skillBoost || 0, toHuman = Math.max(.45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
-    t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : 1;
+    const sb = this.skillBoost || 0, toHuman = this.rules.starter ? .35 : Math.max(.45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
+    const botBot = this.rules.starter ? .45 : 1; // starter matches: rivals rarely wreck each other, so they don't race you to the wreck target
+    t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : !t.isPlayer && !by.isPlayer ? botBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot); } };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot); } };
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
@@ -360,6 +369,8 @@ export class Game {
   }
   wrecked(f, killer) {
     f.deaths++; f.respawnAt = this.time + 4.5;
+    if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
+    if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
     if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels react: forest scavengers, desert vultures, the Dome's crowd
     const name = f.char.truck;
@@ -368,7 +379,7 @@ export class Game {
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
-      if (killer.kills >= this.fragLimit && !this.rules.lives) { this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
+      if (killer.kills >= this.fragLimit + (this.rules.starter && !killer.isPlayer ? 2 : 0) && !this.rules.lives) { /* starter matches: a rival needs two more than you */ this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
@@ -472,6 +483,7 @@ export class Game {
   // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
   // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
   dealt(by, victim, lost, dot) {
+    if (by === this.player) { this.stat.dealt += lost; this.stat.hit1 ??= Math.round(this.live); }
     const k = by.human - 1, at = victim.hitAt && victim.time - (victim.hitAtT ?? -9) < .15 ? victim.hitAt : null;
     pops.damage(victim, k, lost * 10, at, this.time);
     const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot) h[k].acc += lost; h[k].at = at || victim.center();
@@ -524,7 +536,7 @@ export class Game {
   // ---------- frame ----------
   update(dt, input, inputs = []) { // inputs[k]: player k+1's controls in split screen (player 1 uses input)
     this.time += dt;
-    if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } // the intro: engines idle, nobody moves, the clock waits
+    if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } else this.live += dt; // the intro: engines idle, nobody moves, the clock waits (live = seconds of actual fighting)
     for (const f of this.fighters) {
       const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
@@ -559,7 +571,7 @@ export class Game {
     this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
-    if (!this.over && this.time >= this.timeLimit) this.end(this.leader());
+    if (!this.over && this.time >= this.timeLimit) { const L = this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }

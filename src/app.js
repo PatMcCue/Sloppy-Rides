@@ -52,7 +52,7 @@ import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, me
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
-import { applyAtmosphere } from './weather.js';
+import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
@@ -811,6 +811,18 @@ function playNow() {
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }
+// Starter matches: a one-player visitor's first STARTER finished matches are a short, soft warm-up whatever the
+// settings say (2 minutes, first to 3 wrecks, at most 3 rivals on easy, calm and never at night; game.js adds a weak
+// "bait" rival that comes for you). PostHog Dec 2026: 85% of first matches were closed a minute in, mostly on 3-5
+// minute matches with up to 6 rivals, storms and night, and 14 of 16 finished first matches were losses.
+// Finishing one is what kept people: those players stayed 4-8 minutes. `?nostarter` turns it off for testing.
+const STARTER = 3, starterOff = new URLSearchParams(location.search).has('nostarter');
+const starterOn = () => !starterOff && !st.tour && !st.free && st.players === 1 && PG.progress().played < STARTER;
+function starterRules(rules, level) {
+  Object.assign(rules, { starter: true, timeLimit: 120, fragLimit: 3, lives: 0, win: 'wrecks', storm: false });
+  if ((rules.tod === 'native' ? NATIVE_TOD[level.id] : rules.tod) === 'night') rules.tod = 'day';
+  return rules;
+}
 function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.quick); st.quick = null; return true; }
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
@@ -1071,13 +1083,14 @@ function startMatch(seats) {
   st.seats = seats; // a tournament's next round and rematches reuse them
   unlockAudio(); sfx.horn();
   const humans = seats.map(x => ROSTER[x.driver]), bossRound = st.tour && st.tour.round === TOUR.length - 1;
-  const nRivals = Math.max(1, BATTLE.rivals - (bossRound ? 1 : 0));
+  const starter = !st.tour && starterOn(); // checked before st.players can change: rematches rebuild from st.config
+  const nRivals = Math.min(starter ? 3 : 99, Math.max(1, BATTLE.rivals - (bossRound ? 1 : 0)));
   const others = ROSTER.filter(c => !humans.includes(c) && !(bossRound && c.id === 'inspector')).sort(() => Math.random() - .5).slice(0, nRivals);
   if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const pool = WEAPONS.filter(w => allowedWeapon(w.id));
   const randomLoadout = () => { const roof = pool.filter(w => w.where === 'roof' && (w.kind === 'ammo' || BATTLE.weapons === 'power')), other = pool.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], players: seats.map((x, i) => ({ char: humans[i], loadoutIds: x.picks.filter(allowedWeapon) })), rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })),
-    skillBoost: (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
+    skillBoost: starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
 // textures seen at a glancing angle (road lines, signs, ground) stay crisp instead of breaking into dots
@@ -1151,10 +1164,12 @@ const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SE
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
 function newGame() {
   crumb(crumbOf('end_last'), true);
+  st.prevStats = inMatch() ? fightStats(game) : null; // a restart mid-match: matchStart below reports the old one as abandoned
   endGame();
   const c = st.config; crumb(crumbOf('build', c), true);
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
+  else if (starterOn()) starterRules(rules, c.level);
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
@@ -1191,7 +1206,7 @@ function newGame() {
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
-    time: BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: BATTLE.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff });
+    time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
@@ -1617,10 +1632,16 @@ function sw2Diag(dt) {
 addEventListener('keydown', e => { if (e.code === 'F9') { sw2Diag.on = !sw2Diag.on; e.preventDefault(); } });
 // match averages for the anonymous stats: is a slow machine short of CPU or of GPU, and how far down the ladder did it go?
 const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
+// what player one had done in the match so far, on every match_end (a closed tab included: before Dec 2026 those
+// carried no wrecks or deaths, so nobody could tell why players left a minute in). st.prevStats = the match a
+// restart just replaced, which newGame() has already torn down when matchStart reports it.
+const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.player;
+  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
 setPerfSource(() => {
+  const fight = st.prevStats || fightStats(game); st.prevStats = null;
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
-  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return out;
+  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
 });
 
 // ---------- F3: performance readout ----------

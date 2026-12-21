@@ -162,6 +162,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   bracketed rival's middle (roof guns used to sail over low trucks up close). `chaseCam` `s.aimK`: while aiming/firing the
   camera rises 2.2 m and looks 5 m further ahead so the player's own roof sign doesn't hide the target.
   Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6).
+- Starter matches (PostHog Dec 2026: 85% of first matches closed ~1 min in, 14 of 16 finished ones lost): a solo
+  player's first 3 finished matches (`STARTER`, `PG.progress().played`) run `starterRules` in app.js whatever the
+  settings: 2 min, first to 3, max 3 rivals on easy, calm, never night. game.js `rules.starter`: one rival is the
+  `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
+  rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
+  kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).

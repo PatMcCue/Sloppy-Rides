@@ -45,7 +45,7 @@ export class Bot {
       let best = null, bs = Infinity;
       for (const ot of g.trucks) {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
-        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : .9; // the Inspector came for you specifically
+        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : this.bait ? .05 : g.rules.starter ? 2 : .9; // the Inspector came for you specifically; in starter matches the bait wants you and the rest mostly fight each other
         // no dog-piling: once two rivals are already on a player, the rest would rather fight someone else
         if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= 2) d *= 2.5;
         if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
@@ -55,7 +55,7 @@ export class Bot {
     }
     // ---- where to drive ----
     let goal = null, mode = 'hunt';
-    if (t.integrity < 38) { const p = g.pickups.nearest('oil', me); if (p && p.pos.distanceTo(me) < 70) { goal = p.pos; mode = 'heal'; } }
+    if (t.integrity < 38 && !this.bait) { const p = g.pickups.nearest('oil', me); if (p && p.pos.distanceTo(me) < 70) { goal = p.pos; mode = 'heal'; } }
     if (!goal && t.wheelLost?.some(Boolean)) { const p = g.pickups.nearest('spare', me); if (p && p.pos.distanceTo(me) < 90) { goal = p.pos; mode = 'heal'; } }
     if (!goal) for (const k of ['java', 'foil']) { const p = g.pickups.nearest(k, me); if (p && p.pos.distanceTo(me) < 28) { goal = p.pos; mode = 'restock'; break; } }
     if (!goal && L.slots.every(s => s.ammo < (s.w.cost || 1) * (s.w.kind === 'meter' ? 10 : 1))) { const p = g.pickups.nearest('ammo', me); if (p) { goal = p.pos; mode = 'restock'; } }
@@ -138,7 +138,7 @@ export class Bot {
     } else this.boosting = false;
     if (t.frozen > 0) return o;
     // ---- weapons ----
-    if (tgt && mode !== 'restock') {
+    if (tgt && mode !== 'restock' && !this.bait) { // the starter bait only drives at you: it's there to be wrecked
       const tl = t.m.root.worldToLocal(tc.clone()), ta = Math.atan2(tl.x, tl.z), td = Math.hypot(tl.x, tl.z);
       this.toggle = !this.toggle;
       L.slots.forEach((s, i) => {
