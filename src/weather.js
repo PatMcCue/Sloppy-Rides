@@ -12,6 +12,7 @@ import * as CANNON from 'cannon-es';
 import { sky } from './levels/sky.js';
 import { wetK, wetSky } from './detail.js';
 import { weatherAudio } from './audio.js';
+import { shrinkCanvas, LOWMEM } from './lowmem.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -73,7 +74,7 @@ function timeOfDay(g, which) {
 //  - looking into a lamp you see glare: an over-bright core, a soft halo and a few thin streaks from the glass.
 // The player's own truck keeps its real spotlights (they light props); everyone, player included, gets the rest.
 let poolTex = null, glareTex = null, beamMat = null;
-function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function lowBeamTex() { // top of the canvas = at the bumper, bottom = 16 m out; canvas left = the right-hand (kerb) side
   return canvasTex(128, 256, (x, W, H) => {
     const img = x.createImageData(W, H), D = img.data;
@@ -174,7 +175,7 @@ function makeStorm(g, tod) {
   W.hemi = hemi.map(h => [h, h.intensity]); W.bg = S.background.clone(); W.fog0 = S.fog?.color.clone();
   // falling stuff
   // one box of it round each player's camera; split screen shares the budget out
-  const cams = g.cams || [g.cam], share = 1 / Math.sqrt(cams.length);
+  const cams = g.cams || [g.cam], share = (LOWMEM ? .5 : 1) / Math.sqrt(cams.length); // phones: half the drops (a small screen fills up just as well)
   W.fields = cams.flatMap(cam => kind === 'rain' ? [rainField(g, W, cam, dark ? '#7a8aa8' : '#b8c6d8', 3200 * share), splashes(g, cam, 380 * share)]
     : kind === 'snow' ? [rainField(g, W, cam, '#ffffff', 2600 * share, true)] : kind === 'dust' ? [rainField(g, W, cam, '#d8b888', 2200 * share, true)] : []);
   if (kind === 'rain') { wetK.value = .9; wetSky.value.set(dark ? '#303a50' : '#5e6a7a'); W.wetSky0 = wetSky.value.clone(); }

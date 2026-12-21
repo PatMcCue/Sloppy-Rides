@@ -1,6 +1,7 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
 import { Box, twins, smoothNormals } from './shape.js';
+import { shrinkCanvas } from './lowmem.js';
 
 // 4-step cartoon shading ramp
 const ramp = (() => {
@@ -16,7 +17,8 @@ export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMate
 
 export function paint(w, h, fn) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  // phones: drawn full size, kept small (lowmem.js)
+  const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // Draw a physics body where it is *between* fixed 60 Hz steps (cannon fills interpolatedPosition when the world

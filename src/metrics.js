@@ -55,7 +55,23 @@ export function setStatsEnabled(on) {
   id = store.get(ID_KEY);
   const fresh = !id; if (fresh) { id = rand(); store.set(ID_KEY, id); }
   track('app_open', { first_run: fresh, returning_session: !fresh });
+  // the last visit ended without the page closing normally: a phone killing the tab for memory leaves exactly this
+  if (lastCrumb) { track('unclean_exit', lastCrumb); lastCrumb = null; }
 }
+
+// ---------- crash breadcrumbs ----------
+// iOS kills a page that runs out of memory without any event or error the game could catch. So the game keeps a note
+// of what it was doing (loading a level, compiling shaders, N seconds into the fight) in localStorage, and wipes it
+// when the page closes normally; a note still there on the next visit is reported once as unclean_exit.
+const CRUMB = 'sloppy.crumb';
+let lastCrumb = null, crumbAt = 0;
+try { lastCrumb = JSON.parse(localStorage.getItem(CRUMB)); localStorage.removeItem(CRUMB); } catch (e) { /* private mode */ }
+/** Note what the game is doing now (a few small fields, or a function that returns them). Cheap: writes at most every 2 s unless `now`. */
+export function crumb(props, now = false) {
+  const t = performance.now(); if (!now && t - crumbAt < 2000) return; crumbAt = t;
+  try { localStorage.setItem(CRUMB, JSON.stringify({ ...(typeof props === 'function' ? props() : props), session_secs: Math.round(t / 1000) })); } catch (e) { /* full or blocked */ }
+}
+const clearCrumb = () => { try { localStorage.removeItem(CRUMB); } catch (e) { /* ignore */ } };
 
 /** Things that ride along on every event. Called with a function so it reads current values. */
 export function setBase(fn) { base = fn; }
@@ -144,6 +160,7 @@ export function screenView(name) {
 // the page is closing (or being hidden on a phone, which may be the last chance we get): wrap up and send
 let closed = false;
 function wrapUp() {
+  clearCrumb();
   if (closed || !enabled) return; closed = true;
   if (match) matchEnd('abandoned', { how: 'closed' });
   track('session_end', { last_screen: session.screen, secs: Math.round((performance.now() - session.t0) / 1000), matches: session.matches, finished: session.finished, wins: session.wins });
@@ -153,4 +170,4 @@ addEventListener('pagehide', wrapUp);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); else closed = false; });
 
 // test hook
-export const _metrics = { perf, get queue() { return queue; }, get enabled() { return enabled; }, get blocked() { return blocked; }, get id() { return id; }, session, kind, payload: () => JSON.parse(payload(queue)) };
+export const _metrics = { get lastCrumb() { return lastCrumb; }, perf, get queue() { return queue; }, get enabled() { return enabled; }, get blocked() { return blocked; }, get id() { return id; }, session, kind, payload: () => JSON.parse(payload(queue)) };

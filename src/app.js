@@ -28,6 +28,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
 import { touch, fitUI } from './touch.js';
+import { LOWMEM } from './lowmem.js';
 import { sw2 } from './switch2.js';
 import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
@@ -62,7 +63,7 @@ import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQu
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
-import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, _metrics } from './metrics.js';
+import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, crumb, _metrics } from './metrics.js';
 
 const $ = id => document.getElementById(id);
 // players 3 and 4 get copies of player 2's HUD box (ids end in 3 and 4)
@@ -98,6 +99,7 @@ const LEVELS = [
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
 const R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 initModels(R);
+if (LOWMEM) R.capabilities.maxTextureSize = Math.min(R.capabilities.maxTextureSize, 1024); // phones: three scales bigger images down on upload (lowmem.js)
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .85;
 $('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('stage')); // damage pops, WRECKED stamps, speech bubbles (hitfx.js)
@@ -356,7 +358,9 @@ function buildRungs(q) {
 }
 function setShadow(size) {
   const L = game?.sun; if (!L) return;
-  L.castShadow = !!size; if (size && L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
+  L.castShadow = !!size;
+  if (!size) { L.shadow.map?.dispose(); L.shadow.map = null; return; } // off: give its memory back (Low built the sun's 2048 map, ~34 MB, and kept it)
+  if (L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function applyRung(i) {
@@ -430,7 +434,7 @@ function placeTrucks(where) {
 }
 function buildShowroom() {
   show.add(new THREE.HemisphereLight('#8a7ad8', '#2a1a10', .5));
-  const key = new THREE.SpotLight('#fff2dc', 95, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; show.add(key, key.target);
+  const key = new THREE.SpotLight('#fff2dc', 95, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.setScalar(LOWMEM ? 1024 : 2048); key.shadow.bias = -.0004; show.add(key, key.target);
   const rim = (showLights.rim = new THREE.SpotLight('#ffc928', 90, 40, .7, .6, 1.4)); rim.position.set(-6, 6, -8); show.add(rim, rim.target);
   const fill = new THREE.PointLight('#ff6a4a', 18, 20); fill.position.set(-5, 2, 5); show.add(fill);
   const front = new THREE.DirectionalLight('#ffe2c4', .7); front.position.set(2, 6, 14); show.add(front);
@@ -635,7 +639,7 @@ let screen = 'title', game = null, paused = false;
 const st = { level: 0, driver: 0, picks: [], players: 1, chosen: [], mode: 'quick' };
 function show_(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
-  screen = id; setFocus(null); screenView(id);
+  screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
 const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
@@ -1126,10 +1130,25 @@ function freeDrawn() {
   freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
   drawn.geo.clear(); drawn.mat.clear(); drawn.scene = null;
 }
+// Phones: the garage and the court (every driver's truck, the menus' own textures) stay on the GPU through a match
+// on a desktop, ~180 MB that a phone can't spare. Their GPU copies are let go once the match is built; three uploads
+// them again the next time the menus draw. Only what the match itself doesn't use.
+function releaseMenus() {
+  if (!LOWMEM || !game) return;
+  const used = new Set(); game.S.traverse(o => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { used.add(m); texturesOf(m, used); } });
+  const geo = new Set(), tex = new Set();
+  for (const S of [show, court?.scene]) S?.traverse(o => { if (o.geometry && !used.has(o.geometry)) geo.add(o.geometry); for (const m of [].concat(o.material || [])) if (!used.has(m)) texturesOf(m, tex); });
+  for (const t of tex) if (t !== envTex && !t.isRenderTargetTexture && !used.has(t)) t.dispose();
+  for (const g of geo) g.dispose();
+  for (const S of [show]) S.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+}
 function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+// what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
+const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length });
 function newGame() {
+  crumb(crumbOf('end_last'), true);
   endGame();
-  const c = st.config;
+  const c = st.config; crumb(crumbOf('build', c), true);
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
@@ -1148,6 +1167,7 @@ function newGame() {
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
+  crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
@@ -1158,6 +1178,7 @@ function newGame() {
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
+  try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
   // and every texture goes up to the graphics card now too, behind the same card: otherwise each one uploads the first
   // time it comes into view, a hitch every time you turn toward a new sign or storefront
   const upload = () => { if (game !== me) return; const seen = new Set(); try { me.S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t?.isTexture && !seen.has(t) && !t.isRenderTargetTexture) { seen.add(t); R.initTexture(t); } } }); } catch (e) { console.warn('texture upload', e); } me.texUploaded = seen.size; };
@@ -1539,7 +1560,7 @@ function frame(ts) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      statFrame(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }

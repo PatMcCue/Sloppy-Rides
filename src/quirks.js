@@ -7,6 +7,7 @@ import * as CANNON from 'cannon-es';
 import { toon, chrome, addOutline } from './kit.js';
 import { Breakable } from './props.js';
 import { sfx } from './fx.js';
+import { shrinkCanvas } from './lowmem.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -15,7 +16,7 @@ const TEX = new Map();
 function tex(key, w, h, draw) {
   if (TEX.has(key)) return TEX.get(key);
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX.set(key, t); return t;
+  const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX.set(key, t); return t;
 }
 function label(g, text, x, y, size, color, font = 'Bungee, Impact, sans-serif') { g.font = `900 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, x, y); }
 const out = (m, w = .03) => { m.castShadow = true; addOutline(m, w); return m; };
