@@ -1,7 +1,7 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
 import { Box, twins, smoothNormals } from './shape.js';
-import { shrinkCanvas } from './lowmem.js';
+import { shrinkCanvas, LOWMEM } from './lowmem.js';
 
 // 4-step cartoon shading ramp
 const ramp = (() => {
@@ -15,10 +15,25 @@ export function toon(color, o = {}) {
 let chromeMat;
 export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMaterial({ color: '#e8ecf0', metalness: 1, roughness: .22 }));
 
+// Phones: a respawned truck repaints every texture it has (livery, signs, plates, menu boards), a few dozen canvases a
+// wreck, and a fight full of wrecks piled them up faster than the phone let go of the old ones (Pat's iPhone died a
+// minute into a stormy Rally right after a run of blasts and wrecks). Inside paintCached(key, ...) the n-th paint()
+// hands back the texture the last build under that key made, so every copy of a truck shares one set.
+const PAINTED = new Map(); let scope = null;
+export function paintCached(key, fn) {
+  if (!LOWMEM) return fn();
+  let list = PAINTED.get(key); if (!list) PAINTED.set(key, list = []);
+  const prev = scope; scope = { list, i: 0 };
+  try { return fn(); } finally { scope = prev; }
+}
 export function paint(w, h, fn) {
+  if (scope) {
+    const s = scope, k = s.i++, t = s.list[k]; if (t && t.userData.painted === w + 'x' + h) return t;
+    scope = null; try { return (s.list[k] = paint(w, h, fn)); } finally { scope = s; }
+  }
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
   // phones: drawn full size, kept small (lowmem.js)
-  const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.painted = w + 'x' + h; return t;
 }
 
 // Draw a physics body where it is *between* fixed 60 Hz steps (cannon fills interpolatedPosition when the world

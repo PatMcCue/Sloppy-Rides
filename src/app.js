@@ -354,6 +354,9 @@ function buildRungs(q) {
   // rebuild every shader, a freeze of seconds on exactly these machines), small pieces dropped from further in, fewer pixels
   if (q.shadow) L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), shadowEvery: 3, bloom: false, msaa: 0, extras: false, cull: 2 });
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
+  // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
+  // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
+  if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
   return L;
 }
 function setShadow(size) {
