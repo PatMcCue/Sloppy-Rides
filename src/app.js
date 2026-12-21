@@ -1274,7 +1274,7 @@ function chaseCam(dt, inp, k = 0) {
   cam.position.copy(pullIn(s, from, safe, dt));
   // shake: a smooth wobble (a few out-of-step sines, ~8-13 Hz), not a new random spot every frame, which read as glitching
   // and buzzed harder the higher the frame rate. Capped so a pile-up can't throw the camera around.
-  const sh = Math.min(.45, game.fx.shake * .75), tt = performance.now() / 1000 + k * 7.3;
+  const sh = dt > 0 ? Math.min(.45, game.fx.shake * .75) : 0, tt = performance.now() / 1000 + k * 7.3;
   if (sh > .002) cam.position.add(V(Math.sin(tt * 53) + Math.sin(tt * 81 + 1.7) * .5, Math.sin(tt * 67 + .6) + Math.sin(tt * 47 + 2.9) * .5, Math.sin(tt * 59 + 4.1) + Math.sin(tt * 73 + .3) * .5).multiplyScalar(sh * .42));
   const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
   // look at a point that follows the truck closely but not rigidly: suspension chatter and bumps no longer judder the whole view
@@ -1545,6 +1545,7 @@ function frame(ts) {
     }
     const fin = !!game.over?.pos && screen !== 'results'; $('hud').classList.toggle('finale', fin);
     if (fin) finaleCam(Math.min(rawDt, .1));
+    else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(paused ? 0 : dt, input.ps[k] || {}, k); }
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
