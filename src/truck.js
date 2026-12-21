@@ -283,7 +283,10 @@ export class Truck {
     if (this.feel && sev > .1) { const g = kind === 'ground'; this.feel(Math.min(1, sev * (g ? .35 : .55) + .06), Math.min(1, sev * .5 + .12), 110 + Math.min(2, sev) * 140, 1.7); } // a crunch, sized to the hit; a scrape on the ground is more grit than thump
     this.fx.sparks(pW, 6 + sev * 12, dirW.clone().negate());
     if (kind === 'ground') for (let i = 0; i < 4; i++) this.fx.emit('dust', pW, { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1.2 });
-    this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35));
+    // the camera shakes for your own crashes, and for others' only when they happen close to it: two rivals
+    // colliding across the map used to rattle every player's view
+    const near = this.feel ? 1 : this.camPos ? Math.max(0, 1 - this.camPos.distanceTo(pW) / 30) : 0;
+    if (near > 0) this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35) * near);
     if (snd) sfx.metalHit(snd.s, this.center(), snd.opt); else if (snd === null) sfx.crunch(sev, this.center());
   }
   // Rockets, mines, exploding propane

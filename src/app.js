@@ -1274,7 +1274,7 @@ function chaseCam(dt, inp, k = 0) {
   cam.position.copy(pullIn(s, from, safe, dt));
   // shake: a smooth wobble (a few out-of-step sines, ~8-13 Hz), not a new random spot every frame, which read as glitching
   // and buzzed harder the higher the frame rate. Capped so a pile-up can't throw the camera around.
-  const sh = dt > 0 ? Math.min(.45, game.fx.shake * .75) : 0, tt = performance.now() / 1000 + k * 7.3;
+  const sh = dt > 0 ? Math.min(.45, game.fx.shake * .75) : 0, tt = game.time + k * 7.3; // game time: slow-mo and hit-stop slow the wobble with the decay, instead of buzzing on at full speed
   if (sh > .002) cam.position.add(V(Math.sin(tt * 53) + Math.sin(tt * 81 + 1.7) * .5, Math.sin(tt * 67 + .6) + Math.sin(tt * 47 + 2.9) * .5, Math.sin(tt * 59 + 4.1) + Math.sin(tt * 73 + .3) * .5).multiplyScalar(sh * .42));
   const pk = game.punch(k); if (pk) cam.position.lerp(from, Math.min(.12, pk * .09)).add(V(0, -pk * .12, 0)); // your hit landed: the camera leans in on it
   // look at a point that follows the truck closely but not rigidly: suspension chatter and bumps no longer judder the whole view
