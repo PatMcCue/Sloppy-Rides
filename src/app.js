@@ -63,7 +63,7 @@ import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQu
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
-import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, crumb, _metrics } from './metrics.js';
+import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, crumb, crumbLog, _metrics } from './metrics.js';
 
 const $ = id => document.getElementById(id);
 // players 3 and 4 get copies of player 2's HUD box (ids end in 3 and 4)
@@ -364,7 +364,7 @@ function setShadow(size) {
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function applyRung(i) {
-  i = Math.max(0, Math.min(res.rungs.length - 1, i)); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
+  i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
   blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
@@ -1124,7 +1124,7 @@ function sweepDrawn() {
   for (const m of mat) texturesOf(m, tex);
   freeMaterials(deadM, tex); for (const m of deadM) drawn.mat.delete(m);
   for (const g of deadG) { g.dispose(); drawn.geo.delete(g); }
-  sweepDrawn.freed = (sweepDrawn.freed || 0) + deadG.length + deadM.length;
+  sweepDrawn.freed = (sweepDrawn.freed || 0) + deadG.length + deadM.length; crumbLog(`swept ${deadG.length}g ${deadM.length}m`);
 }
 function freeDrawn() {
   freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
@@ -1144,7 +1144,8 @@ function releaseMenus() {
 }
 function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
-const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length });
+const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
+  tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
 function newGame() {
   crumb(crumbOf('end_last'), true);
   endGame();
@@ -1179,6 +1180,7 @@ function newGame() {
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
+  for (const k of ['blastAt', 'wrecked']) { const f = game[k].bind(game); game[k] = (...a) => { crumbLog(k); return f(...a); }; } // for the crash note
   // and every texture goes up to the graphics card now too, behind the same card: otherwise each one uploads the first
   // time it comes into view, a hitch every time you turn toward a new sign or storefront
   const upload = () => { if (game !== me) return; const seen = new Set(); try { me.S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t?.isTexture && !seen.has(t) && !t.isRenderTargetTexture) { seen.add(t); R.initTexture(t); } } }); } catch (e) { console.warn('texture upload', e); } me.texUploaded = seen.size; };

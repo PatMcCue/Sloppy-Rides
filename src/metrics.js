@@ -66,10 +66,14 @@ export function setStatsEnabled(on) {
 const CRUMB = 'sloppy.crumb';
 let lastCrumb = null, crumbAt = 0;
 try { lastCrumb = JSON.parse(localStorage.getItem(CRUMB)); localStorage.removeItem(CRUMB); } catch (e) { /* private mode */ }
-/** Note what the game is doing now (a few small fields, or a function that returns them). Cheap: writes at most every 2 s unless `now`. */
+/** The note the previous visit left behind (null if it closed normally): notes.js files it in the artifact's database. */
+export const prevCrumb = lastCrumb;
+/** Note what the game is doing now (a few small fields, or a function that returns them). Cheap: writes at most once a second unless `now`. */
+const trail = []; // the last few things that happened (quality steps, clean-ups), carried in the note
+export function crumbLog(what) { trail.push(Math.round(performance.now() / 100) / 10 + 's ' + what); if (trail.length > 14) trail.shift(); }
 export function crumb(props, now = false) {
-  const t = performance.now(); if (!now && t - crumbAt < 2000) return; crumbAt = t;
-  try { localStorage.setItem(CRUMB, JSON.stringify({ ...(typeof props === 'function' ? props() : props), session_secs: Math.round(t / 1000) })); } catch (e) { /* full or blocked */ }
+  const t = performance.now(); if (!now && t - crumbAt < 1000) return; crumbAt = t;
+  try { localStorage.setItem(CRUMB, JSON.stringify({ ...(typeof props === 'function' ? props() : props), trail: trail.join(' | '), session_secs: Math.round(t / 1000) })); } catch (e) { /* full or blocked */ }
 }
 const clearCrumb = () => { try { localStorage.removeItem(CRUMB); } catch (e) { /* ignore */ } };
 

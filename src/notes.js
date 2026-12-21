@@ -1,3 +1,4 @@
+import { prevCrumb } from './metrics.js';
 // Notes for Claude: press N (or D-pad down on a pad) anywhere in a match, most usefully in Free drive. The game
 // pauses, takes a screenshot of the view (HUD left out), and opens a note card with where you are. Type, press
 // Enter, keep driving.
@@ -40,6 +41,9 @@ async function findCloud() {
     cloud.db = db; cloud.assets = assets; cloud.state = 'on';
     cloud.unsub = db.collection('notes').orderBy('at', 'desc').limit(300).onSnapshot(s => { cloud.notes = s.docs.map(d => ({ id: d.id, ...d.data() })); paint(); }, e => { console.warn('notes feed', e); cloud.state = 'error'; paint(); });
     syncLocal();
+    // the last visit was killed (a phone out of memory): file what it was doing, for Claude to read (collection crashes)
+    if (prevCrumb) db.collection('crashes').doc('c-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6))
+      .set({ ...prevCrumb, at: Date.now(), ua: navigator.userAgent, screen: `${screen.width}x${screen.height}@${devicePixelRatio}`, mem: navigator.deviceMemory || null }).catch(e => console.warn('crash note', e));
   } catch (e) { console.warn('notes cloud', e); cloud.state = 'off'; }
   paint();
 }
