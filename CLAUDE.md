@@ -174,6 +174,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   and the GPU timer shows spare time: draw-submit time waits on a slow GPU, and counting it as CPU kept Windows laptops
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
+  `res.held` = the browser is capping frames at an even 30 fps (power saving) while CPU and GPU sit nearly idle: not a slow machine, so the ladder
+  keeps the picture (it used to fall to the bottom rung; Pat's Mac, 2026-12-22). Needs the GPU timer, so not Safari. F3 says when it's on.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
   match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
   the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`

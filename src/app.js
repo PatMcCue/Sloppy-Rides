@@ -329,7 +329,7 @@ function layout(n) {
 // no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
 // not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
 // If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
-const res = { of: undefined, age: 0, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
+const res = { of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
@@ -386,9 +386,15 @@ function adaptRes(rawDt) {
   // a blurry picture for twenty seconds or more: all of a first visit's opening, which goes straight into a match (Pat 2026-12-22)
   if (res.of !== game) { res.of = game; res.age = 0; } res.age += rawDt; if (res.age < 1.5) return; // (the menus' first moments too: a step down there carried on into the match)
   const early = res.age < 15;
-  res.acc += rawDt; res.n++; if (res.acc < .5) return;
-  const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
-  const now = performance.now(), gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  res.acc += rawDt; res.n++; if (rawDt > .03 && rawDt < .037) res.at30++; if (res.acc < .5) return;
+  let ms = res.acc / res.n * 1000; const even = res.at30 >= res.n * .8; res.acc = 0; res.n = 0; res.at30 = 0;
+  // A browser saving power hands out 30 frames a second, evenly, whatever the picture costs. That used to read as a slow machine and
+  // walk a Mac down to the blurriest rung with its graphics chip 5 ms busy (Pat's screenshot, 2026-12-22). Proof of such a cap: even 33 ms
+  // frames while the game, the drawing and the chip together need little. From then on only a chip busy past 20 ms counts as slow.
+  const gpu = GPUQ?.ms || 0, cpu = perf.upd + perf.ren;
+  if (!even) res.held = false; else if (!res.held && gpu > 0 && gpu < 13 && cpu < 13) { res.held = true; res.capRung = -1; res.capUntil = 0; }
+  if (res.held && gpu < 20 && cpu < 20) ms = 16.7;
+  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11);
   // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
   // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
   // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
@@ -1800,7 +1806,7 @@ function perfHud(rawDt) {
   if (!el.isConnected) { Object.assign(el.style, { position: 'fixed', left: '8px', top: '8px', zIndex: 99, margin: 0, padding: '6px 9px', font: '12px/1.35 ui-monospace, Menlo, monospace', color: '#eaffd8', background: 'rgba(0,0,0,.62)', borderRadius: '6px', pointerEvents: 'none', whiteSpace: 'pre' }); document.body.appendChild(el); }
   const ms = P.acc / P.n * 1000, px = R.domElement.width * R.domElement.height;
   el.textContent = `${Math.round(1000 / ms)} fps  ${ms.toFixed(1)} ms  (worst ${Math.round(P.worst * 1000)} ms)\n` +
-    `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}\n` +
+    `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}${res.held ? '  (browser holds 30 fps)' : ''}\n` +
     `${perf.calls} draws (trucks ${batchStats.hosts} in ${batchStats.batches})  ${(perf.tris / 1e6).toFixed(2)} M tris  ${perf.programs} shaders  ${cullStats.culled}/${cullStats.list} specks off\n` +
     `scale ${res.pr.toFixed(2)}  ${(px / 1e6).toFixed(1)} M px  ${SET.gfx} rung ${res.rung + 1}/${res.rungs.length}  gpu ${GPU}  lod ${lodStats.swaps ? 'on' : 'off'}`;
   P.acc = 0; P.n = 0; P.worst = 0;
