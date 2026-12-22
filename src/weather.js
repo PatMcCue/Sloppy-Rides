@@ -154,6 +154,7 @@ function nightLights(g) {
 }
 
 // ---------- storm ----------
+const RAIN = .7; // how much rain falls: drops, splashes and drops on the lens (Pat 2026-12-22: "just too much, cut it down by 30%")
 function makeStorm(g, tod) {
   const id = g.level.id, S = g.S, kind = id === 'stadium' ? 'indoor' : id === 'lake' ? 'snow' : id === 'desert' ? 'dust' : 'rain';
   const dark = tod === 'night', { hemi, dir } = topLights(S);
@@ -176,7 +177,7 @@ function makeStorm(g, tod) {
   // falling stuff
   // one box of it round each player's camera; split screen shares the budget out
   const cams = g.cams || [g.cam], share = (LOWMEM ? .5 : 1) / Math.sqrt(cams.length); // phones: half the drops (a small screen fills up just as well)
-  W.fields = cams.flatMap(cam => kind === 'rain' ? [rainField(g, W, cam, dark ? '#7a8aa8' : '#b8c6d8', 3200 * share), splashes(g, cam, 380 * share)]
+  W.fields = cams.flatMap(cam => kind === 'rain' ? [rainField(g, W, cam, dark ? '#7a8aa8' : '#b8c6d8', 3200 * RAIN * share), splashes(g, cam, 380 * RAIN * share)]
     : kind === 'snow' ? [rainField(g, W, cam, '#ffffff', 2600 * share, true)] : kind === 'dust' ? [rainField(g, W, cam, '#d8b888', 2200 * share, true)] : []);
   if (kind === 'rain') { wetK.value = .9; wetSky.value.set(dark ? '#303a50' : '#5e6a7a'); W.wetSky0 = wetSky.value.clone(); }
   g.cleanups.push(() => { wetK.value = 0; weatherAudio.stop(); });
@@ -300,5 +301,5 @@ function tickStorm(g, W, dt) {
   if (W.kind !== 'indoor') { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
   if (W.wetSky0) wetSky.value.copy(W.wetSky0).lerp(new THREE.Color('#c8d0e8'), Math.min(.5, f * .5));
   // rain on the lens, now and then, while the camera's out in it
-  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / (1 + Math.max(0, g.truck?.speed?.() || 0) / 15); /* driving into it: more drops hit the glass */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
+  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 15); /* driving into it: more drops hit the glass */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
 }
