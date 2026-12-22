@@ -14,11 +14,17 @@ import { waterMaterial } from '../waterkit.js';
 import { topple, picnicTable } from './school.js';
 import { snowBanks } from './snowbank.js';
 import { blob } from '../blobs.js';
+import { crushable } from '../dressing.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
 const onIce = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1;
-const HOLE_LIFE = 32, OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color('#8aa4b8');
+// A hole's life, counted down in h.t: open water, then ice races in from the rim (FREEZE seconds; what's still open keeps
+// shrinking and stops swallowing trucks two thirds of the way), then a frosty patch that bears weight and fades (SCAR).
+const SCAR = 6, FREEZE = 2.6, HOLE_LIFE = 3.4 + FREEZE + SCAR;
+const openK = h => h.t >= SCAR + FREEZE ? 1 : Math.max(0, (h.t - SCAR) / FREEZE); // 1 = open water, 0 = frozen over
+const swallows = h => openK(h) > .35;
+const OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color('#8aa4b8');
 // Holes come out ragged: a handful of broken-ice outlines (blobs.js: punched-out 'blast' holes and long 'split' ones)
 // made once per page, each with its own surface, column, light shaft and cracked-rim decal cut to that outline.
 // The outline sits at about .9 of the hole's radius, like the old round one; the same numbers decide where you go through.
@@ -37,7 +43,7 @@ function holeShapes() {
       well: bend(new THREE.CylinderGeometry(1, 1, 14, 48, 1, true).translate(0, -7, 0), 1.06, 1, 0, -14), // a touch wider than the hole at the top so no ice edge shows
       cap: bend(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2).translate(0, -14, 0), 1, 1, 0, 1),
       shaft: bend(new THREE.CylinderGeometry(1, 1, 13, 40, 1, true).translate(0, -6.5, 0), 1.05, 2.9, 0, -13),
-      rim: crackTex(sh), K });
+      rim: crackTex(sh), frost: frostTex(sh, surf), K });
   }
   return _shapes;
 }
@@ -66,6 +72,31 @@ function deepKit() { // shared by every hole; built once per page
 // the ice and the snow under it are not drawn where a hole's mask has marked the screen, so you can see down into the water
 const holeCut = m => { Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp }); m.userData.noBake = true; return m; };
 
+// How the ice grows across one outline: brightness = how early a spot freezes (white at the rim, black in the middle),
+// broken up into crystal needles and feathers. The skin draws it with a falling alphaTest, so the needles race inward.
+function frostTex(sh, surf) {
+  const W = 256, M = 2.8, off = rnd(0, 6), tri = v => Math.abs((v - Math.floor(v)) * 2 - 1);
+  const time = paint(W, W, c => {
+    const im = c.createImageData(W, W), D = im.data;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const x = (i / W - .5) * M, z = (j / W - .5) * M, a = Math.atan2(z, x), r = Math.hypot(x, z) / (sh.at(a) * HOLE_K), t = a / 6.2832, n = Math.round(9 + Math.sin(off) * 2);
+      const big = tri(t * n + .16 * Math.sin(r * 5 + off)), small = tri(t * n * 4 + r * 2.4 + .2 * Math.sin(a * 5 + off)), vein = tri(r * 13 - big * 4.5);
+      const f = r * .74 + big * big * .26 + small * .1 + vein * .05 - .1, k = (j * W + i) * 4;
+      D[k] = D[k + 1] = D[k + 2] = 255 * Math.min(.995, Math.max(.012, f)); D[k + 3] = 255;
+    }
+    c.putImageData(im, 0, 0);
+  });
+  time.colorSpace = THREE.NoColorSpace;
+  const look = paint(W, W, c => { // blue-white ice with white feathering
+    c.fillStyle = '#b9dcec'; c.fillRect(0, 0, W, W); const pts = sh.ring(HOLE_K), px = v => (v / M + .5) * W;
+    for (let i = 0; i < 90; i++) { const [ox, oz] = pick(pts), k = rnd(.75, 1.02); let x = px(ox * k), y = px(oz * k), a = Math.atan2(-oz, -ox) + rnd(-.5, .5); c.lineWidth = rnd(.6, 2); c.strokeStyle = `rgba(255,255,255,${rnd(.35, .9)})`;
+      for (let d = 0, n = rnd(5, 13); d < n; d++) { const X = x + Math.cos(a) * 7, Y = y + Math.sin(a) * 7; c.beginPath(); c.moveTo(x, y); c.lineTo(X, Y); for (const s of [-1, 1]) { c.moveTo(X, Y); c.lineTo(X + Math.cos(a + s * 1.05) * 6, Y + Math.sin(a + s * 1.05) * 6); } c.stroke(); x = X; y = Y; a += rnd(-.12, .12); } }
+  });
+  const geo = surf.clone(), P = geo.attributes.position, uv = new Float32Array(P.count * 2); // the hole's own outline, a hair bigger, with the pictures laid flat over it
+  for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / M + .5; uv[i * 2 + 1] = .5 - P.getZ(i) / M; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.scale(1.03, 1, 1.03);
+  return { time, look, geo };
+}
 function crackTex(sh) { // the broken edge round one outline: churned white ice hugging it, cracks running out from its corners
   const W = 512, M = 5.2, px = v => (v / M + .5) * W, pts = sh.ring(HOLE_K);
   return paint(W, W, (c) => {
@@ -132,9 +163,9 @@ export const lake = {
     g.add(new THREE.HemisphereLight('#dfe8ff', '#8a9ab0', 1.5));
     keyLight(g, '#fff6e8', 1.4, V(.2, .55, -.8), 50);
     g.bounds = { x: 112, z: 86 };
-    g.addWater({ y: .02, test: (x, z) => g.holes.some(h => h.t > 4 && inHole(h, x, z, .92)), envAt: V(0, 3, 0) });
+    g.addWater({ y: .02, test: (x, z) => g.holes.some(h => swallows(h) && inHole(h, x, z, .92 * openK(h))), envAt: V(0, 3, 0) });
     { const w = new THREE.Mesh(holeShapes()[0].surf, holeWater()); w.position.y = -500; g.add(w); } // so the hole water's shader is built (and gets the reflections) before the match, not at the first hole
-    g.holes = []; g.danger = (x, z) => g.holes.some(h => h.t > 4 && Math.hypot(h.x - x, h.z - z) < h.r * h.shp.sh.max * HOLE_K + 1.5); // rivals steer round open water
+    g.holes = []; g.danger = (x, z) => g.holes.some(h => swallows(h) && Math.hypot(h.x - x, h.z - z) < h.r * h.shp.sh.max * HOLE_K + 1.5); // rivals steer round open water
 
     // ---------- snow everywhere, the lake's ice on top: blue-white, scratched, with snow drifts ----------
     const snowT = paint(256, 256, (c, w, h) => { c.fillStyle = '#eef2f8'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#ffffff', '#dfe6f0', '#e8eef6'], 3); });
@@ -198,7 +229,11 @@ export const lake = {
     // hockey rink: boards (low walls), two nets you can shove around, a center-ice logo
     {
       const rx = 6, rz = -6, W = 30, D = 15, board = toon('#f4f4f0'), cap = toon('#c4161c');
-      for (const [w, d, x, z] of [[W, .3, rx, rz - D / 2], [W, .3, rx, rz + D / 2], [.3, D - 6, rx - W / 2, rz], [.3, D - 6, rx + W / 2, rz]]) { block(g, w, 1.1, d, board, x, 0, z, 0, { outline: .02 }); block(g, w + .1, .1, d + .1, cap, x, 1.1, z, 0, { outline: 0, solid: false }); }
+      for (const [w, d, x, z] of [[W, .3, rx, rz - D / 2], [W, .3, rx, rz + D / 2], [.3, D - 6, rx - W / 2, rz], [.3, D - 6, rx + W / 2, rz]]) { // in sections that knock flat when a truck hits them: as one welded wall this was the stickiest thing on the lake
+        const long = w > d, len = long ? w : d, n = Math.round(len / 5);
+        for (let k = 0; k < n; k++) { const L = len / n, o = -len / 2 + L * (k + .5), sec = new THREE.Group(), wall = new THREE.Mesh(new Box(long ? L - .04 : w, 1.1, long ? d : L - .04), board); addOutline(wall, .02); sec.position.set(x + (long ? o : 0), 0, z + (long ? 0 : o));
+          sec.add(PO(wall, 0, .55, 0), PO(new THREE.Mesh(new Box(long ? L : w + .1, .1, long ? d + .1 : L), cap), 0, 1.15, 0));
+          topple(g, sec, long ? L / 2 - .05 : .15, .55, long ? .15 : L / 2 - .05, { name: 'Rink boards', points: 20, mat: 'wood', release: { mass: 45 } }); } }
       const rinkT = paint(1024, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(196,22,28,.75)'; c.fillRect(w / 2 - 4, 0, 8, h); c.fillStyle = 'rgba(31,111,176,.7)'; c.fillRect(w * .33, 0, 8, h); c.fillRect(w * .66, 0, 8, h);
         c.strokeStyle = 'rgba(31,111,176,.8)'; c.lineWidth = 6; c.beginPath(); c.arc(w / 2, h / 2, 70, 0, 7); c.stroke(); words(c, 'SCHMALTZ', w / 2, h / 2 - 12, 34, 'rgba(196,22,28,.8)'); words(c, 'PICKEREL', w / 2, h / 2 + 22, 24, 'rgba(31,111,176,.8)');
         c.fillStyle = 'rgba(196,22,28,.6)'; c.fillRect(w * .06, 0, 5, h); c.fillRect(w * .94, 0, 5, h); });
@@ -213,7 +248,7 @@ export const lake = {
       const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .38, metalness: .05, transparent: true, opacity: .9 });
       for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (![0, 1, 2, 6, 7, 15, 16, 17].includes(i)) continue; // three clumps, with truck-wide leads of open ice between them and a clear lane each side of the ramps (a slab hard against a ramp made a corner trucks jammed in)
         const m = PO(new THREE.Mesh(new Box(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
-        g.solid(m, [[1.1, .5, .4]]); }
+        (g.noBake || (g.noBake = [])).push(m); crushable(g, x, z, 1.3, t => { m.visible = false; t.body.velocity.x *= .93; t.body.velocity.z *= .93; const at = V(x, .8, z); P.glassBurst(g, at, 16, .7); for (let k = 0; k < 10; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.6, life: .9, tint: '#e4f2fa' }); }, { min: 2, mat: 'stone' }); } // buckled ice breaks when a truck hits it (welded down, every slab was a wall nobody saw coming)
       // each launch is a tabletop: up, a flat top over the ridge, down. Two bare ramps left a 4.5 m slot between their
       // high ends, walled by slabs, that swallowed any truck which came up short
       const rampIce = new THREE.MeshStandardMaterial({ color: '#9ccbe6', roughness: .3, metalness: .05 }), rampSide = new THREE.MeshStandardMaterial({ color: '#7fb2d4', roughness: .35 }); // packed, opaque: see-through ice made the ramps vanish
@@ -273,8 +308,8 @@ export const lake = {
         sm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, sm, .7, 1.5, .7, { name: 'Snowman', points: 75, release: { mass: 30 }, onRelease() { for (let i = 0; i < 20; i++) g.fx.emit('dust', sm.position.clone().setY(1.5), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: .5, grow: 2, life: 1.2, tint: '#ffffff' }); } }); }
     }
     // ---------- pines all round; snow falling ----------
-    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; const s = rnd(1.2, 2.4), p = pine(g, x, z, s, .3); g.add(p); if (Math.abs(x) < g.bounds.x && Math.abs(z) < g.bounds.z) g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); }
-    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
+    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; if (Math.abs(x) < g.bounds.x + 2 && Math.abs(z) < g.bounds.z + 2) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); } // all of them past the fence
+    for (let i = 0; i < 7; i++) { const x = -96 + i * 32 + rnd(-6, 6), z = rnd(81, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 
@@ -284,11 +319,11 @@ export const lake = {
     g.pickupSpots = [{ kind: 'oil', pos: V(-30, 0, -56) }, { kind: 'oil', pos: V(6, 0, -6) }, { kind: 'oil', pos: V(-1, 0, 36) }, { kind: 'oil', pos: V(70, 0, 30) },
       { kind: 'ammo', pos: V(-50, 0, 2) }, { kind: 'ammo', pos: V(52, 0, 20) }, { kind: 'ammo', pos: V(40, 0, -56) }, { kind: 'ammo', pos: V(-70, 0, 30) }, { kind: 'ammo', pos: V(20, 0, 60) }];
   },
-  // an explosion on the ice blows a hole in it: open black water with a cracked rim, which skins over again in half a minute
+  // an explosion on the ice blows a hole in it: open black water with a cracked rim, which freezes over again within a few seconds
   onBlast(g, p, power) {
     if (!onIce(p.x, p.z) || p.y > 3 || power < .45) return;
     const r = Math.min(4.6, 1.6 + power * 1.7);
-    if (g.holes.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5)) { const h = g.holes.find(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5); h.t = HOLE_LIFE; h.r = Math.min(6, h.r + .6); h.grp.scale.setScalar(h.r); h.deep.scale.set(h.r, 1, h.r); h.shaft.scale.set(h.r, 1, h.r); return; } // widen it
+    if (g.holes.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5)) { const h = g.holes.find(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5); h.t = HOLE_LIFE; thaw(g, h); h.r = Math.min(6, h.r + .6); h.grp.scale.setScalar(h.r); h.deep.scale.set(h.r, 1, h.r); h.shaft.scale.set(h.r, 1, h.r); return; } // widen it
     if (g.holes.length >= 7) { const o = g.holes.shift(); o.grp.removeFromParent(); o.deep.removeFromParent(); o.shaft.removeFromParent(); }
     const K = deepKit(), S = pick(holeShapes()), yaw = rnd(0, 6.3);
     const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); grp.rotation.y = yaw; grp.scale.setScalar(r); g.add(grp);
@@ -302,12 +337,15 @@ export const lake = {
     // floating brash ice bobbing in the hole
     const chunks = []; for (let k = 0; k < 7; k++) { const a = rnd(0, 6.3), rr = rnd(.15, .75) * S.sh.at(a) * HOLE_K, c = PO(new THREE.Mesh(K.chunkGeo, K.chunkMat), Math.cos(a) * rr, .04, Math.sin(a) * rr); c.scale.set(rnd(.6, 1.4), .45, rnd(.6, 1.4)).multiplyScalar(1 / Math.max(1, r * .6)); c.rotation.y = rnd(0, 6); c.userData.ph = rnd(0, 6); grp.add(c); chunks.push(c); }
     const rim = new THREE.Mesh(RIM_GEO, new THREE.MeshBasicMaterial({ map: S.rim, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); rim.position.y = .035; grp.add(rim);
+    // the skin that freezes over it, waiting
+    const skin = new THREE.Mesh(S.frost.geo, new THREE.MeshStandardMaterial({ map: S.frost.look, alphaMap: S.frost.time, alphaTest: .99, roughness: .25, metalness: .05, emissive: '#9fe0ff', emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); skin.position.y = .042; skin.receiveShadow = true; skin.visible = false; grp.add(skin);
     // broken slabs tipped up around the edge
-    for (let k = 0, n = Math.floor(rnd(6, 11)); k < n; k++) { const a = rnd(0, Math.PI * 2), e = S.sh.at(a) * HOLE_K * rnd(1.02, 1.4), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * e, .06, Math.sin(a) * e); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.5, 1.6), rnd(.8, 1.3), rnd(.5, 1.5)); addOutline(s, .02); grp.add(s); } // broken slabs tipped up round the edge
+    const slabs = [];
+    for (let k = 0, n = Math.floor(rnd(6, 11)); k < n; k++) { const a = rnd(0, Math.PI * 2), e = S.sh.at(a) * HOLE_K * rnd(1.02, 1.4), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * e, .06, Math.sin(a) * e); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.5, 1.6), rnd(.8, 1.3), rnd(.5, 1.5)); addOutline(s, .02); grp.add(s); slabs.push(s); } // broken slabs tipped up round the edge
     const at = V(p.x, .2, p.z); sfx.splash(at); sfx.crunch(1.2, at); g.wetScreen?.(at, .9); g.ripple(p.x, p.z, 1.4); g.timers.push({ t: g.time + .4, fn: () => g.ripple(p.x, p.z, .9) });
     for (let k = 0; k < 40; k++) g.fx.emit('water', at.clone().add(V(rnd(-r, r) * .5, 0, rnd(-r, r) * .5)), { vel: V(rnd(-4, 4), rnd(5, 13), rnd(-4, 4)), size: .45, grow: 1.4, life: 1.3 });
     for (let k = 0; k < 14; k++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-7, 7), rnd(3, 8), rnd(-7, 7)), size: .5, grow: 1.6, life: 1, shade: 1, opacity: .8 });
-    g.holes.push({ x: p.x, z: p.z, r, yaw, shp: S, t: HOLE_LIFE, grp, water, deep, shaft, chunks });
+    g.holes.push({ x: p.x, z: p.z, r, yaw, shp: S, t: HOLE_LIFE, grp, water, deep, shaft, chunks, skin, slabs, rim, mask });
   },
   update(g, dt) {
     followLight(g);
@@ -316,20 +354,27 @@ export const lake = {
     for (let i = g.holes.length - 1; i >= 0; i--) {
       const h = g.holes[i]; h.t -= dt;
       for (const c of h.chunks) { c.position.y = .04 + Math.sin(g.time * 1.7 + c.userData.ph) * .015; c.rotation.z = Math.sin(g.time * 1.3 + c.userData.ph) * .12; }
-      if (h.t < 6) { const k = Math.max(0, h.t / 6); h.water.material.color.lerpColors(SLUSH, OPEN, k); h.water.material.opacity = 1 - k * .26; h.water.material.roughness = .06 + (1 - k) * .7; }
-      else if (Math.random() < dt * 7) { const a = rnd(0, 6.3), r = rnd(0, h.r * .8); g.fx.emit('smoke', V(h.x + Math.cos(a) * r, .3, h.z + Math.sin(a) * r), { vel: V(rnd(-.3, .3), rnd(1, 2), rnd(-.3, .3)), size: .8, grow: 3, life: 2.4, shade: 1, opacity: .4 }); } // open water steams in the cold
+      const k = openK(h);
+      if (k === 1) { if (Math.random() < dt * 7) { const a = rnd(0, 6.3), r = rnd(0, h.r * .8); g.fx.emit('smoke', V(h.x + Math.cos(a) * r, .3, h.z + Math.sin(a) * r), { vel: V(rnd(-.3, .3), rnd(1, 2), rnd(-.3, .3)), size: .8, grow: 3, life: 2.4, shade: 1, opacity: .4 }); } } // open water steams in the cold
+      else if (k > 0) freezing(g, h, k, dt);
+      else {
+        if (!h.shut) { h.shut = true; h.skin.material.alphaTest = .004; h.flash = 1; const at = V(h.x, .1, h.z); sfx.iceLock(at, .9); for (const c of h.chunks) c.visible = false; for (let n = 0; n < 16; n++) { const a = rnd(0, 6.3), r = rnd(0, h.r * .9); g.fx.emit('dust', V(h.x + Math.cos(a) * r, .15, h.z + Math.sin(a) * r), { vel: V(Math.cos(a) * 1.5, rnd(.6, 1.6), Math.sin(a) * 1.5), size: .4, grow: 1.8, life: .9, tint: '#ffffff' }); } }
+        h.flash = Math.max(0, h.flash - dt * 2.2); h.skin.material.emissiveIntensity = h.flash * .7;
+        const f = Math.min(1, h.t / 2.5); if (f < 1) { h.mask.visible = h.water.visible = h.deep.visible = false; h.skin.material.transparent = true; h.skin.material.opacity = f; h.rim.material.opacity = f; } // the scar blends back into the lake
+        for (const s of h.slabs) s.position.y = .06 - (1 - Math.min(1, h.t / SCAR)) * .55; // the tipped slabs settle back in
+      }
       if (h.t <= 0) { if (g.trucks.some(t => t.sunk?.hole === h && t.sunk.d < 12)) { h.t = .5; continue; } h.grp.removeFromParent(); h.deep.removeFromParent(); h.shaft.removeFromParent(); g.holes.splice(i, 1); }
     }
     for (const t of g.trucks) {
       if (t.sunk) { sink(g, t, dt); continue; }
       if (t.ghost > 0) continue;
-      const c = t.body.position, h = g.holes.find(h => h.t > 4 && inHole(h, c.x, c.z, .92));
+      const c = t.body.position, h = g.holes.find(h => swallows(h) && inHole(h, c.x, c.z, .84 * openK(h)));
       if (!h || c.y > 2.5) continue;
       // through the ice: a splash, the truck tips in and goes under
       const at = V(c.x, .2, c.z); sfx.splash(at); sfx.thud(.8, at); g.wetScreen?.(at, 1); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .6 : .15);
       g.splash(at, 2.2, { sound: false });
       t.burnT = 0; if (!t.dead) t.damage(999, 'Went through the ice');
-      if (t.dead) { t.sunk = { d: 0, t: 0, hole: h }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, 12); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
+      if (t.dead) { t.sunk = { d: 0, t: 0, hole: h }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, SCAR + FREEZE + 2); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
     }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
     updateBubbles(g, dt); updateFish(g, dt);
@@ -339,6 +384,23 @@ export const lake = {
   },
 };
 
+// the ice closing: needles grow in from the rim, glinting along the front, the loose chunks get caught, cold mist rolls off
+function freezing(g, h, k, dt) {
+  const M = h.skin.material, p = 1 - k;
+  if (!h.skin.visible) { h.skin.visible = true; sfx.freeze(V(h.x, .1, h.z)); }
+  M.alphaTest = Math.max(.004, .99 - p * .986); M.emissiveIntensity = .1 + .22 * Math.sin(p * Math.PI);
+  h.water.material.color.lerpColors(SLUSH, OPEN, k); h.water.material.roughness = .06 + p * .5;
+  for (const c of h.chunks) { c.rotation.z *= k; c.position.y = Math.min(c.position.y, .03 + k * .02); }
+  for (let n = Math.floor(dt * 26 + Math.random()); n > 0; n--) { // glints and mist along the front
+    const a = rnd(0, 6.3), r = h.r * h.shp.sh.at(a) * HOLE_K * Math.max(.05, k + rnd(-.12, .12)), at = V(h.x + Math.cos(a - h.yaw) * r, .12, h.z + Math.sin(a - h.yaw) * r);
+    g.fx.emit(n % 3 ? 'dust' : 'smoke', at, { vel: V(-Math.cos(a - h.yaw) * .8, rnd(.2, .9), -Math.sin(a - h.yaw) * .8), size: n % 3 ? .18 : .5, grow: n % 3 ? .8 : 2, life: n % 3 ? .5 : 1.3, ...(n % 3 ? { tint: '#e6f8ff' } : { shade: 1, opacity: .3 }) });
+  }
+}
+// blown open again: undo whatever had frozen
+function thaw(g, h) {
+  const M = h.skin.material; h.shut = false; h.skin.visible = false; M.alphaTest = .99; M.transparent = false; M.opacity = 1; h.rim.material.opacity = 1; h.water.material.color.copy(OPEN); h.water.material.roughness = .06;
+  h.mask.visible = h.water.visible = true; h.deep.visible = !g.underwater?.(); for (const c of h.chunks) c.visible = true; for (const s of h.slabs) s.position.y = .06;
+}
 // Going down: the truck noses over and sinks, fast at first then slowing as it fills, drifting to the middle of the hole
 // so it doesn't clip the ice. The surface boils with air and the hot engine throws up steam; bubbles stream off it all
 // the way down.
@@ -359,7 +421,7 @@ function sink(g, t, dt) {
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3();
 function updateBubbles(g, dt) {
   const B = g.bubbles; if (!B) return; const L = B.list;
-  if (Math.random() < dt * 3) for (const h of g.holes) if (h.t > 6) L.push({ x: h.x + rnd(-h.r, h.r) * .5, y: -3, z: h.z + rnd(-h.r, h.r) * .5, v: 1, s: rnd(.03, .07), ph: rnd(0, 6) }); // the odd burp from below
+  if (Math.random() < dt * 3) for (const h of g.holes) if (openK(h) === 1) L.push({ x: h.x + rnd(-h.r, h.r) * .5, y: -3, z: h.z + rnd(-h.r, h.r) * .5, v: 1, s: rnd(.03, .07), ph: rnd(0, 6) }); // the odd burp from below
   let n = 0;
   for (let i = L.length - 1; i >= 0; i--) {
     const b = L[i]; b.v = Math.min(3.2, b.v + dt * 2.2); b.y += b.v * dt; b.ph += dt * 7;

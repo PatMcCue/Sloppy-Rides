@@ -1,8 +1,9 @@
-// The armoury: 12 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
+// The armoury: 14 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
 // gear weapons (saw, ram, flamethrower...) run off a meter that drains with use and refills from pickups.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, chrome, addOutline } from './kit.js';
 import { sfx } from './fx.js';
 import { SawVoice, audioReady } from './audio.js';
@@ -32,6 +33,10 @@ export const WEAPONS = [
     build() { const g = new THREE.Group(); const h = o(new THREE.Mesh(new Ball(.32, 12, 10), toon('#7a3d1c'))); h.position.y = .25; g.add(h, tube(.13, .8, chrome(), 0, .05, .4)); return g; } },
   { id: 'harpoon', name: 'Corn Dog Harpoon', kind: 'ammo', max: 6, start: 4, pickup: 2, cd: 1.2, where: 'front', blurb: 'Skewers whatever it hits and drags it along behind you.',
     build() { const g = new THREE.Group(); g.add(box(.3, .3, .5, '#3a3a3a')); const d = tube(.07, 1, '#c98a3a', 0, .05, .6); g.add(d); const tip = o(new THREE.Mesh(new Cone(.09, .25, 8).rotateX(Math.PI / 2), chrome())); tip.position.set(0, .05, 1.2); g.add(tip); return g; } },
+  { id: 'waffle', name: 'Waffle Discs', kind: 'ammo', max: 20, start: 12, pickup: 6, cd: .35, where: 'roof', blurb: 'Waffles flung flat and fast. They bounce off walls and keep going.',
+    build() { const g = new THREE.Group(); g.add(box(.8, .16, .8, '#2a2a2e')); for (let i = 0; i < 4; i++) { const w = o(new THREE.Mesh(waffleGeo, foodMat)); w.position.set(0, .16 + i * .15, 0); w.rotation.y = i * .4; w.scale.setScalar(.75); g.add(w); } const arm = box(.14, .14, .7, '#8a8f96'); arm.position.set(.34, .2, .4); g.add(arm); return g; } },
+  { id: 'popper', name: 'Jalapeño Poppers', kind: 'ammo', max: 10, start: 6, pickup: 3, cd: .7, where: 'roof', blurb: 'Lobs a stuffed pepper. It bounces twice, then bursts into flaming cheese.',
+    build() { const g = new THREE.Group(); g.add(box(.6, .3, .6, '#3f7a2a')); const t = tube(.24, .8, chrome(), 0, .3, .25); t.rotation.x = -.45; g.add(t); const p = o(new THREE.Mesh(popperGeo, foodMat)); p.position.set(0, .48, .62); p.rotation.x = -.45; p.scale.setScalar(.8); g.add(p); return g; } },
   { id: 'shotgun', name: 'Chili Shotgun', kind: 'ammo', max: 24, start: 14, pickup: 6, cd: .7, where: 'front', blurb: 'Nine chili peppers at once. Brutal up close, useless far away.',
     build() { const g = new THREE.Group(); for (const s of [-.14, .14]) g.add(tube(.1, .9, '#2a2a2a', s, 0, .3)); const st = box(.55, .22, .3, '#7a4a2a'); st.position.z = -.15; g.add(st); return g; } },
   { id: 'flame', name: 'Flame Grill', kind: 'meter', max: 100, start: 100, pickup: 45, hold: true, drain: 22, where: 'front', blurb: 'A propane grill with a nozzle. Sets things on fire. Fuel meter.',
@@ -50,6 +55,7 @@ export const weaponById = id => WEAPONS.find(w => w.id === id);
 const KICK = {
   fry: [.04, .3, 55], rocket: [.3, .45, 200], mine: [.22, .12, 160], mortar: [.55, .28, 240, 1.4], meatball: [.45, .3, 170],
   harpoon: [.28, .5, 160], shotgun: [.7, .65, 210, 1.5], soda: [.25, .45, 260, 1], ram: [.8, .5, 380, 1.1],
+  waffle: [.2, .4, 110], popper: [.45, .3, 190],
   flame: Object.assign([.05, .28], { hold: true }), freeze: Object.assign([0, .2], { hold: true }),
 };
 
@@ -77,10 +83,35 @@ const ballGeo = new Ball(.3, 14, 10), ballMat = toon('#7a3d1c'), dogGeo = new TH
 const mineGeo = new Cyl(.38, .44, .14, 16), mineMat = toon('#2a2418'), ledGeo = new Ball(.06), ledMat = glowM('#ff2020');
 const _r = new THREE.Raycaster(), _d = new THREE.Vector3();
 let ropeGeo = null, ropeMat = null;
+// Waffle Discs and Jalapeño Poppers: one vertex-coloured mesh each
+const paintGeo = (geo, color, at) => { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); if (at) g.translate(...at); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+const foodMat = toon('#ffffff', { vc: true });
+const waffleGeo = (() => { // a round waffle: toasted rim, raised ridges on both faces, a pat of butter
+  const R = .55, L = [paintGeo(new THREE.CylinderGeometry(R, R, .08, 28), '#c98a3c'), paintGeo(new THREE.TorusGeometry(R, .06, 6, 28).rotateX(Math.PI / 2), '#a8642a')];
+  for (let i = -2; i <= 2; i++) { const x = i * .19, l = 2 * Math.sqrt(R * R - x * x) - .04; L.push(paintGeo(new THREE.BoxGeometry(.05, .15, l), '#e6b055', [x, 0, 0]), paintGeo(new THREE.BoxGeometry(l, .15, .05), '#e6b055', [0, 0, x])); }
+  L.push(paintGeo(new THREE.BoxGeometry(.2, .07, .2), '#ffe98a', [.04, .1, .03])); return mergeGeometries(L);
+})();
+const popperGeo = (() => { // half a jalapeño, stuffed, points forward: green pepper, molten cheese on top, a stem behind
+  const L = [paintGeo(new THREE.SphereGeometry(.3, 14, 10).scale(1, .85, 1.9), '#3f8a2c'), paintGeo(new THREE.SphereGeometry(.25, 12, 8).scale(1, .6, 1.75), '#ffb52e', [0, .17, .02]), paintGeo(new THREE.CylinderGeometry(.04, .07, .26, 7).rotateX(Math.PI / 2), '#7a9a3a', [0, 0, -.66])];
+  for (let i = 0; i < 9; i++) L.push(paintGeo(new THREE.IcosahedronGeometry(.06), '#d9963c', [Math.sin(i * 2.4) * .22, -.06 + Math.cos(i * 3.1) * .13, -.42 + i * .1])); // breading
+  return mergeGeometries(L);
+})();
+// The lobbed weapons: how fast they leave, how much lift, and (popper) how it hops. Shared by the shot itself and by
+// Loadout.landing(), which works out where it will come down for the aiming target. World gravity is 20.
+const LOB = { meatball: { sp: 50, up: 5 }, popper: { sp: 25, up: 7, hops: 2 } }, LOB_G = 20;
+const hop = (v, n) => { v.addScaledVector(n, -1.55 * v.dot(n)); v.x *= .5; v.z *= .5; }; // a popper's bounce: lively up, slow along
+const _ray = new CANNON.RaycastResult(), _a = new CANNON.Vec3(), _b = new CANNON.Vec3();
+// the first wall, rock or trunk between two points (props are found by Game.castRay, floors and terrain by heightAt)
+function wallBetween(g, from, to) {
+  _ray.reset(); g.W.raycastClosest(_a.set(from.x, from.y, from.z), _b.set(to.x, to.y, to.z), { collisionFilterMask: 1, skipBackfaces: true }, _ray);
+  if (!_ray.hasHit || _ray.body.mass !== 0 || _ray.body.userData?.breakable) return null;
+  return { p: V().copy(_ray.hitPointWorld), n: V().copy(_ray.hitNormalWorld), mat: _ray.body.userData?.mat };
+}
+const floorAt = (g, x, z) => Math.max(g.heightAt(x, z), g.waterAt?.(x, z) ?? -Infinity);
 // one of everything that can appear mid-match, so its shader is compiled before the first shot
 export function warmupGroup() {
   const g = new THREE.Group(), add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
-  add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat);
+  add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat); add(waffleGeo, foodMat); add(popperGeo, foodMat);
   for (const [geo, mat] of [[new THREE.CapsuleGeometry(.02, .5, 2, 4), noodleMat], [new THREE.PlaneGeometry(1, 1), splatMat()]]) { const im = new THREE.InstancedMesh(geo, mat, 1); im.setMatrixAt(0, new THREE.Matrix4()); g.add(im); } g.add(colaJetMesh());
   add(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); add(new Cyl(.08, .08, 1, 8, 1, true), glowM('#9ae6ff'));
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), new THREE.LineBasicMaterial({ color: '#c98a3a' })));
@@ -164,7 +195,7 @@ function sawSpray(g, B, dt, tv, L) {
   }
 }
 
-const AIMED = { fry: 1, shotgun: 1, harpoon: 1, freeze: 1, meatball: 1, flame: 1 };
+const AIMED = { fry: 1, shotgun: 1, harpoon: 1, freeze: 1, meatball: 1, flame: 1, waffle: 1 };
 export class Loadout {
   constructor(game, truck, ids, character) {
     Object.assign(this, { game, truck, character });
@@ -221,10 +252,12 @@ export class Loadout {
       case 'rocket': this.rocket(from, f); break;
       case 'mine': this.mine(); break;
       case 'mortar': { const d = f.clone().setY(.75).normalize(); this.shot(shellGeo, shellMat, from.add(V(0, .4, 0)), d, 24, { life: 4, grav: 20, onHit: at => this.popcorn(at) }); this.muzzle(from, f, 1); sfx.thud(.6, from); sfx.launch(from); break; }
-      case 'meatball': { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.position.copy(from); const b = new CANNON.Body({ mass: 45, material: g.mats.debris }); b.addShape(new CANNON.Sphere(.3)); b.position.copy(from); const v = f.clone().multiplyScalar(36).add(V(0, 3, 0)).add(V().copy(this.truck.body.velocity)); b.velocity.set(v.x, v.y, v.z); b.userData = { ignoreDamage: false, mass: 400 }; const dball = g.dynamic(m, b, { life: 6 }); sfx.thud(.4);
+      case 'meatball': { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.position.copy(from); const b = new CANNON.Body({ mass: 45, material: g.mats.debris }); b.addShape(new CANNON.Sphere(.3)); b.position.copy(from); const v = this.lob('meatball', from, f0); b.velocity.set(v.x, v.y, v.z); b.userData = { ignoreDamage: false, mass: 400, by: this.truck }; const dball = g.dynamic(m, b, { life: 6 }); sfx.thud(.4);
         if (g.sauce) { g.sauce.track(dball); const nn = 2 + (Math.random() < .5); for (let k = 0; k < nn; k++) g.sauce.fling(from, v.clone().multiplyScalar(rnd(.45, .8)).add(V(rnd(-2.5, 2.5), rnd(0, 3), rnd(-2.5, 2.5)))); }
         for (let k = 0; k < 7; k++) g.fx.emit('sauce', from.clone(), { vel: v.clone().multiplyScalar(rnd(.3, .7)).add(V(rnd(-2, 2), rnd(0, 2.5), rnd(-2, 2))), size: rnd(.12, .22), grow: .3, life: rnd(.4, .7) });
         break; }
+      case 'waffle': this.waffle(from, f); break;
+      case 'popper': this.popper(from, f0); break;
       case 'harpoon': this.shot(dogGeo, dogMat, from, f === f0 ? f.clone().setY(.03).normalize() : f.clone(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at, d) }); this.muzzle(from, f, .6); sfx.whoosh(from); sfx.gun(from); break;
       case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140, trail: k % 3 ? null : 'fire', trailK: .6 }); } this.muzzle(from, f, 1.4); sfx.boom(.25, from); sfx.gun(from); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
       case 'flame': {
@@ -238,9 +271,10 @@ export class Loadout {
         this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
         if (Math.random() < dt * 7) sfx.zap(from);
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
-        for (let q = 0; q < 2; q++) g.fx.emit('mist', from.clone().lerp(end, Math.random()), { vel: V(rnd(-.6, .6), rnd(-.2, .6), rnd(-.6, .6)), size: .3, grow: .9, life: .45, tint: '#cfefff', opacity: .7 }); // frost hanging along the beam
+        const lite = (g.fx.budget || 5200) < 2000, puffs = dt * 60 * (lite ? 2 : 5);
+        for (let q = 0; q < puffs; q++) g.fx.emit('mist', from.clone().lerp(end, Math.random()), { vel: V(rnd(-.8, .8), rnd(-1.2, .3), rnd(-.8, .8)), size: rnd(.25, .45), grow: rnd(1.1, 1.9), life: rnd(.6, 1.2), tint: '#e6f7ff', opacity: .7, grav: 1.4 }); // dry-ice vapour boiling off the beam and sinking
         if (hit && Math.random() < .5) g.fx.emit('flash', end.clone(), { size: .9, grow: .5, life: .06, tint: '#bff0ff', opacity: .8 });
-        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 34 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); if (Math.random() < .5) g.fx.emit('mist', tr.center().add(V(rnd(-1.2, 1.2), 1.8, rnd(-1.2, 1.2))), { vel: V(rnd(-.5, .5), rnd(1, 2.2), rnd(-.5, .5)), size: .5, grow: 1.6, life: .9, tint: '#dff6ff', opacity: .8 }); } // frost steams off the roof of whoever you're freezing
+        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 30 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); this.frostbite(tr, end, f, dt, lite); if (Math.random() < .5) g.fx.emit('mist', tr.center().add(V(rnd(-1.2, 1.2), 1.8, rnd(-1.2, 1.2))), { vel: V(rnd(-.5, .5), rnd(1, 2.2), rnd(-.5, .5)), size: .5, grow: 1.6, life: .9, tint: '#dff6ff', opacity: .8 }); } // frost steams off the roof of whoever you're freezing
         const br = hit?.object.userData.breakable; if (br) { br.hit(end, f, 30 * dt, .05, 'freeze'); br.frozen = (br.frozen || 0) + dt; if (br.frozen > 1.2 && !br.broken) { br.hp -= 25; br.frozen = 0; sfx.glass(); for (let k = 0; k < 8; k++) g.fx.chunk(end.clone(), V(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)), true); if (br.hp <= 0) br.smash(); } }
         break;
       }
@@ -254,6 +288,83 @@ export class Loadout {
       case 'ram': { const b = this.truck.body; sfx.launch(from); sfx.flame(from); b.applyImpulse(new CANNON.Vec3(f.x * 9000, 600, f.z * 9000)); for (let k = 0; k < 10; k++) g.fx.emit('fire', this.truck.m.root.localToWorld(V(rnd(-1, 1), 0, -3.2)), { vel: f.clone().multiplyScalar(-8), size: .5, grow: 1, life: .3 }); sfx.whoosh(); break; }
     }
     this.kick(s.w.id); s.firedT = g.time;
+  }
+  // how a lobbed weapon leaves the truck: onto the rival in the brackets (leading it), else straight ahead
+  lob(id, from, f, tg = this.game.aimOf?.({ truck: this.truck, loadout: this })) {
+    const L = LOB[id], tv = this.truck.body.velocity;
+    if (!tg) return f.clone().multiplyScalar(L.sp).add(V(tv.x, L.up + tv.y, tv.z));
+    const c = tg.truck.center(), o = tg.truck.body.velocity, sp = L.sp + Math.max(0, tv.x * f.x + tv.z * f.z); let T = 0, at = c;
+    for (let i = 0; i < 3; i++) { T = Math.max(.12, Math.hypot(at.x - from.x, at.z - from.z) / sp); at = c.clone().add(V(o.x * T * .9, 0, o.z * T * .9)); }
+    return at.sub(from).multiplyScalar(1 / T).add(V(0, LOB_G * T / 2, 0));
+  }
+  // where a lobbed weapon would come down if fired now, for the aiming target hitfx.js draws: { at, lock } or null
+  landing(tg) {
+    const g = this.game, t = this.truck, i = this.slots.findIndex(s => LOB[s.w.id]), s = this.slots[i];
+    if (!s || s.ammo < 1 || t.dead || g.over || (t.jammed || 0) > g.time) return null;
+    if (tg) { const c = tg.truck.center(); return { at: c.setY(Math.min(c.y, floorAt(g, c.x, c.z) + .1)), lock: true }; }
+    if (this._land && g.time - this._landT < .05 && g.time >= this._landT) return this._land; // 20 times a second is plenty
+    const f = this.fwd(), p = this.mountPos(i).addScaledVector(f, .8), v = this.lob(s.w.id, p, f, null), n = V(); let hops = LOB[s.w.id].hops || 0, at = null;
+    for (let k = 0; k < 80 && !at; k++) {
+      const q = p.clone().addScaledVector(v, .04); q.y -= LOB_G * .0008; v.y -= LOB_G * .04;
+      const w = wallBetween(g, p, q), gy = floorAt(g, q.x, q.z);
+      if (w || q.y < gy + .25) { if (w) { q.copy(w.p).addScaledVector(w.n, .1); n.copy(w.n); } else { q.y = gy + .3; n.set(0, 1, 0); } if (hops-- > 0) hop(v, n); else at = q; }
+      p.copy(q);
+    }
+    this._landT = g.time; const e = at || p; e.y = Math.min(e.y, floorAt(g, e.x, e.z) + .1); return (this._land = { at: e, lock: false });
+  }
+  waffle(from, f) { // a thrown disc: settles to bumper height, skims the ground, and glances off walls
+    const g = this.game, by = this.truck, tv = by.body.velocity, m = new THREE.Mesh(waffleGeo, foodMat); m.castShadow = true; m.position.copy(from); g.S.add(m);
+    const v = f.clone().setY(0).normalize().multiplyScalar(48 + Math.max(0, tv.x * f.x + tv.z * f.z) * .6); v.y = f.y * 48; let life = 2.4, skips = 4;
+    const crumble = (at, n = 12) => { for (let k = 0; k < n; k++) g.fx.emit('sauce', at.clone(), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: rnd(.12, .26), grow: .12, life: rnd(.5, .9), tint: k % 3 ? '#d99a45' : '#ffe08a' }); };
+    sfx.whoosh(from); sfx.launch(from); this.muzzle(from, f, .5);
+    g.shots.push({ m, by, step: dt => {
+      const p = m.position; if ((life -= dt) <= 0) { crumble(p, 6); return false; }
+      m.rotation.y += dt * 26; m.rotation.z = Math.sin(life * 9) * .08;
+      const want = floorAt(g, p.x, p.z) + 1; v.y += (Math.max(-14, Math.min(14, (want - p.y) * 7)) - v.y) * Math.min(1, dt * 9);
+      const len = v.length() * dt, dir = v.clone().normalize(), hit = g.castRay(p, dir, len + .5, by), wall = wallBetween(g, p, p.clone().addScaledVector(dir, len + .5));
+      if (hit && (!wall || hit.distance <= wall.p.distanceTo(p))) {
+        const at = hit.point.clone(), tr = hit.object.userData.truck, br = tr || hit.object.userData.breakable;
+        if (br) { br.hit(at, dir, 34, .5, 'gun', by); br.push(at, dir, tr ? 1400 : 260); }
+        crumble(at); sfx.thud(.5, at); if (tr) sfx.hitMat('metal', at); g.fx.sparks(at, 5, dir.clone().negate());
+        if (!br || tr || !br.broken) return false;
+        v.multiplyScalar(.85); p.addScaledVector(dir, len); return true; // sliced clean through a light prop
+      }
+      if (wall) {
+        if (wall.n.y > .5) { p.addScaledVector(dir, len); p.y = Math.max(p.y, wall.p.y + .6); return true; } // a ramp or a deck: ride up it
+        if (skips-- <= 0) { crumble(wall.p); return false; }
+        const n = wall.n.setY(0).normalize(); v.addScaledVector(n, -2 * v.dot(n)).multiplyScalar(.92); p.copy(wall.p).addScaledVector(n, .6);
+        // off the wall it leans toward a rival if one is roughly that way, so bank shots pay off
+        const h = v.clone().setY(0).normalize(); let best = null, bd = .82;
+        for (const t of g.trucks) { if (t === by || t.dead || t.ghost > 0) continue; const to = t.center().sub(p).setY(0); if (to.length() > 45) continue; const d = to.normalize().dot(h); if (d > bd) { bd = d; best = to; } }
+        if (best) { const sp = Math.hypot(v.x, v.z), d = h.lerp(best, .6).normalize(); v.x = d.x * sp; v.z = d.z * sp; }
+        crumble(wall.p, 4); g.fx.sparks(wall.p, 6, n); sfx.hitMat(wall.mat === 'pine' ? 'wood' : wall.mat || 'stone', wall.p); return true;
+      }
+      p.addScaledVector(v, dt); return true;
+    } });
+  }
+  popper(from, f) { // a stuffed jalapeño: hops twice, or goes off on the first truck it meets, and throws burning cheese
+    const g = this.game, by = this.truck, m = new THREE.Mesh(popperGeo, foodMat); m.castShadow = true; m.position.copy(from); g.S.add(m);
+    const v = this.lob('popper', from, f), up = V(0, 1, 0); let hops = LOB.popper.hops, life = 4; const spin = rnd(5, 8);
+    sfx.thud(.5, from); sfx.launch(from); this.muzzle(from, f, .9);
+    const burst = at => {
+      g.blastAt(at, .5, null, by); sfx.flame(at);
+      for (let k = 0; k < 26; k++) { const a = Math.random() * 6.3, s = rnd(4, 9), d = V(Math.cos(a) * s, rnd(3, 8), Math.sin(a) * s); g.fx.emit(k % 3 ? 'sauce' : 'fire', at.clone().add(V(0, .3, 0)), k % 3 ? { vel: d, size: rnd(.25, .5), grow: .3, life: rnd(.7, 1.1), tint: '#ffb52e' } : { vel: d.multiplyScalar(.7), size: .5, grow: 1.4, life: .55 }); }
+      if (!g.level.noGroundFire) for (let k = 0; k < 1 && g.fires.length < 18; k++) { const a = Math.random() * 6.3, x = at.x + Math.cos(a) * 2, z = at.z + Math.sin(a) * 2, y = g.groundAt(x, z, at.y + 1); if (y != null && Math.abs(y - at.y) < 3 && g.waterAt?.(x, z) == null) g.addFire(V(x, y + .05, z), .7, 3); }
+      for (const t of g.trucks) if (t !== by && !t.dead && !(t.ghost > 0) && t.center().distanceTo(at) < 4.2) t.ignite(); // cheese sticks
+    };
+    g.shots.push({ m, by, step: dt => {
+      const p = m.position; if ((life -= dt) <= 0) { burst(p.clone()); return false; }
+      v.y -= LOB_G * dt; m.rotation.x += dt * spin; m.rotation.y += dt * 2;
+      if (Math.random() < dt * 40) g.fx.emit('fire', p.clone(), { size: .3, grow: .1, life: .2 });
+      const len = v.length() * dt, dir = v.clone().normalize(), hit = g.castRay(p, dir, len + .35, by), q = p.clone().addScaledVector(v, dt);
+      if (hit?.object.userData.truck) { burst(hit.point.clone().addScaledVector(dir, -.2)); return false; }
+      const wall = !hit && wallBetween(g, p, p.clone().addScaledVector(dir, len + .3)), gy = floorAt(g, q.x, q.z), n = hit ? dir.clone().negate().setY(.4).normalize() : wall ? wall.n : up;
+      if (!hit && !wall && q.y > gy + .25) { p.copy(q); return true; }
+      if (hit) { p.copy(hit.point).addScaledVector(dir, -.4); hit.object.userData.breakable?.hit(hit.point, dir, 20, .4, 'gun', by); } else if (wall) p.copy(wall.p).addScaledVector(n, .35); else p.set(q.x, gy + .3, q.z);
+      if (hops-- <= 0) { burst(p.clone()); return false; }
+      hop(v, n); sfx.thud(.35, p); for (let k = 0; k < 5; k++) g.fx.emit('sauce', p.clone(), { vel: V(rnd(-2, 2), rnd(1, 3), rnd(-2, 2)), size: .18, grow: .1, life: .5, tint: '#ffb52e' });
+      return true;
+    } });
   }
   // what pulling the trigger feels like on a player's pad (rumble.js): [strong, weak, ms] for a shot, or a buzz held
   // while a hose-type weapon runs. The saw bites harder when it's in something.
@@ -306,15 +417,27 @@ export class Loadout {
     this.sawGrind = (this.sawGrind || 0) + dt;
     sawSpray(g, B, dt, me.body.velocity, this);
   }
+  // what the freezer does to a truck it stays on: ice builds up, then cracks off in a chunk of real damage every 0.8 s,
+  // while cold fog rolls out from under it along the ground
+  frostbite(tr, at, f, dt, lite) {
+    const g = this.game, c = tr.center(), gy = g.heightAt(c.x, c.z);
+    for (let n = dt * (lite ? 14 : 42); n > 0; n--) { if (n < 1 && Math.random() > n) break; const a = Math.random() * 6.3, d = V(Math.cos(a), 0, Math.sin(a)); g.fx.emit('mist', V(c.x + d.x * 2, gy + rnd(.2, .8), c.z + d.z * 2), { vel: d.multiplyScalar(rnd(1.6, 4)).setY(rnd(0, .4)), size: rnd(.7, 1.1), grow: rnd(2.4, 3.8), life: rnd(1.1, 1.8), tint: '#f2fbff', opacity: .75, grav: .2 });
+      if (n % 2 < 1) g.fx.emit('mist', V(c.x + d.x * .4, c.y + rnd(.8, 1.9), c.z + d.z * .4), { vel: V(rnd(-.8, .8), rnd(1.4, 3), rnd(-.8, .8)), size: rnd(.5, .8), grow: rnd(1.8, 2.8), life: rnd(.8, 1.4), tint: '#f2fbff', opacity: .7, grav: -.4 }); } // and boils off the roof, where you can see it over your own cab
+    if (this.frostOn !== tr || g.time - (this.frostAt ?? -9) > .6) { this.frostOn = tr; this.frostT = 0; }
+    this.frostAt = g.time; if ((this.frostT += dt) < .8) return;
+    this.frostT = 0; tr.hit(at, f, 24, .4, 'freeze', this.truck); sfx.glass(at);
+    for (let k = 0; k < (lite ? 6 : 14); k++) g.fx.chunk(at.clone(), V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), true);
+    for (let k = 0; k < (lite ? 4 : 10); k++) g.fx.emit('mist', at.clone(), { vel: V(rnd(-3, 3), rnd(0, 2.5), rnd(-3, 3)), size: .6, grow: 2.2, life: rnd(.8, 1.3), tint: '#dff6ff', opacity: .7 });
+  }
   // Cold air pours off the freezer chest: a slow sheet of fog that spills over the rim and sinks, heavier while it fires
   vapor(i, dt, on) {
     const g = this.game, m = this.mounts[i], tv = this.truck.body.velocity;
-    this.vapAcc += dt * (on ? 38 : 15) * ((g.fx.budget || 5200) < 2000 ? .5 : 1);
+    this.vapAcc += dt * (on ? 80 : 30) * ((g.fx.budget || 5200) < 2000 ? .5 : 1);
     while (this.vapAcc >= 1) {
       this.vapAcc--;
       const side = Math.random() * 4 | 0, u = rnd(-1, 1), lx = side < 2 ? (side ? .31 : -.31) : u * .31, lz = side < 2 ? u * .26 : (side === 2 ? .26 : -.26);
       const p = m.localToWorld(V(lx, .24, lz)), out = V(lx, 0, lz).normalize().transformDirection(m.matrixWorld);
-      g.fx.emit('mist', p, { vel: out.multiplyScalar(rnd(.25, .7)).add(V(0, rnd(-.5, -.1), 0)).addScaledVector(tv, .8), size: rnd(.2, .34), grow: rnd(1.2, 2), life: rnd(1.2, 2), opacity: on ? .55 : .45, grav: 1.6 });
+      g.fx.emit('mist', p, { vel: out.multiplyScalar(rnd(.25, .7)).add(V(0, rnd(-.5, -.1), 0)).addScaledVector(tv, .8), size: rnd(.24, .42), grow: rnd(1.5, 2.6), life: rnd(1.4, 2.4), opacity: on ? .55 : .42, grav: 1.6 });
       if (on && Math.random() < .5) { const d = m.localToWorld(V(rnd(-.2, .2), .1 + rnd(-.2, .2), .5)); g.fx.emit('mist', d, { vel: V(0, rnd(-.6, -.2), 0).addScaledVector(tv, .8), size: .14, grow: .8, life: .8, opacity: .35, grav: 1.4 }); } // curling off the dish lip
     }
   }
@@ -583,7 +706,9 @@ export class Loadout {
 export function updateShots(g, dt) {
   const shots = g.shots; if (!shots.length) return;
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.life -= dt; s.tick?.(dt);
+    const s = shots[i];
+    if (s.step) { if (!s.step(dt)) { g.S.remove(s.m); shots.splice(i, 1); } continue; } // flies itself (waffles, poppers)
+    s.life -= dt; s.tick?.(dt);
     if (s.grav) s.v.y -= s.grav * dt;
     if (s.home) { // homing: rival trucks first, then anything breakable in front
       let best = null, bd = 60; const dir = s.v.clone().normalize();

@@ -42,7 +42,7 @@ export const BATTLE_ROWS = [
     ['ram', 'Ramming only', 'No weapons, no specials. Bumpers hit harder, fry oil everywhere. Boost into them.'],
   ]],
 ];
-export const POWER_WEAPONS = ['rocket', 'mortar', 'meatball', 'soda', 'freeze', 'harpoon', 'saw'];
+export const POWER_WEAPONS = ['rocket', 'mortar', 'meatball', 'waffle', 'popper', 'soda', 'freeze', 'harpoon', 'saw'];
 
 const DEFAULTS = { time: 5, weather: 'calm', diff: 'normal', rivals: 3, win: 'wrecks', tod: 'native', weapons: 'all' };
 export function loadBattle(legacyDiff) {

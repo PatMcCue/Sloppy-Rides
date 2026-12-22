@@ -111,6 +111,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   by physics ray: static bodies carry `userData.mat` ('metal', 'pine'; default concrete 'stone'), crushables carry `mat`)
   and sprays per material: streaked sparks (`streak` option on fx particles), `fx.chip` flakes/needles, dust, slats;
   `SawVoice` in audio.js is its continuous whine + grind. Tag new static colliders and crushables with a material.
+- Food projectiles (Pat, 2026-12-21; `weapons.js`): Waffle Discs (`waffle()`: skims at bumper height, up to 4 wall bounces that lean
+  toward a rival, slices light props) and Jalapeño Poppers (`popper()`: lobbed, two hops, then blast + burning cheese). A
+  shot with `step(dt)` flies itself in `updateShots` (return false = gone); `wallBetween` finds welded scenery. Lobbed
+  weapons (`LOB`: meatball, popper) launch through `Loadout.lob()` (solves the arc onto the bracketed rival, with lead);
+  `Loadout.landing()` predicts the landing spot and hitfx.js draws it as a ground ring + arrow (orange = locked on). Each driver has one of the
+  two as a 4th To Go, open from level 1. Meatball bodies carry `userData.by` so hits credit the shooter.
+- Freezer Ray (Pat, 2026-12-22): the beam does steady damage plus a chunk every 0.8 s it stays on one truck (`Loadout.frostbite`: ice
+  cracks off, fog rolls out from under it and off its roof); a full charge is ~63 of 100 on an unarmoured truck.
 - Rumble (`rumble.js`): per player, short `hit(k, strong, weak, ms, curve, delay)`s that fade plus per-frame `hold(k, s, w)`
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
@@ -183,6 +191,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The
+  Google Fonts link there kept the page (and the boot loader) unpainted until Google answered. Fonts now live in `src/fonts/`
+  (`@font-face` right after the loader script; licences in `public/font-licenses.txt`; latin subset only). Match load: `newGame()` puts up `loadCover`
+  (`#mload`) and builds two frames later in `buildMatch()`, so `__fh.game` is not the new match right after `startMatch()`: wait for it.
+  The cover's bar follows shader readiness and `frame()` drops it after the match's first drawn frame. The CrazyGames page preloads the app chunk while their SDK starts.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
   (`startAuto`/`tickAuto`/`stopAuto` in app.js) while the tally and unlock boxes play; the clock stops while a box is
   open and the match waits for the last one (`auto.tallied`). Play now -> `playNow()`, quick match -> `nextLot()` with
@@ -222,6 +235,16 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `levels/*.js`: one file per level; `buildings.js` makes crash-through storefront buildings;
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
+
+- Driving room (2026-12-22): gaps between solid things are truck-wide (6 m+) or shut, never in between; rally's solid
+  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's low bridges have stone spillways so a
+  wading truck climbs over. Measure with eight wandering bots (no damage, truck-truck contact off) counting nudges/tows.
+- Knocked-loose props (`release`, props.js `letGo`): the body's centre moves from its foot to its middle on release
+  (`settleCentre`; `g.dyn` entry's `off` keeps the picture in step), else wide things sit back down and trucks ghost
+  through them. `ownCentre: true` opts out (windmill). Low light ones become hittable again (`solidAgain`). `fall(other, pre)`
+  on a Breakable replaces the physics fall: `chainlink.js dropPanel` (park courts) folds the panel flat or slides it over the truck.
+- Lake holes (`lake.js`): `h.t` counts down through open (3.4 s), `FREEZE` (2.6 s, frost skin by falling alphaTest), `SCAR`
+  (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. Ice grip is the .72 in truck.js.
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.

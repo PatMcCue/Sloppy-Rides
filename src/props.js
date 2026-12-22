@@ -36,6 +36,19 @@ const CHAR = new THREE.Color('#17120e');
 const FIERY = { fire: 1, blast: 1, gun: 1, ram: 1 }; // causes that can set a damaged car alight ('ram' is a train, not a truck)
 const SMOKE = { wood: .1, hay: .16, plastic: .03, cloth: .08, metal: .05 };
 
+const LIGHT = 32; // game.js LIGHT: props a truck shoves aside
+// Move a knocked-loose body's centre of mass from its foot to the middle of its shapes (the picture is offset to match,
+// d.off in game.js). Returns its half sizes and heading.
+function settleCentre(g, b) {
+  let lo = 1e9, hi = -1e9, hx = 0, hz = 0;
+  b.shapes.forEach((s, i) => { const h = s.halfExtents, o = b.shapeOffsets[i]; if (!h) return; lo = Math.min(lo, o.y - h.y); hi = Math.max(hi, o.y + h.y); hx = Math.max(hx, Math.abs(o.x) + h.x); hz = Math.max(hz, Math.abs(o.z) + h.z); });
+  if (hi < lo) return null;
+  const mid = (lo + hi) / 2, d = g.dyn.find(d => d.body === b), f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); if (!d) return null;
+  for (const o of b.shapeOffsets) o.y -= mid;
+  b.position.vadd(b.quaternion.vmult(new CANNON.Vec3(0, mid, 0)), b.position); b.previousPosition.copy(b.position); b.interpolatedPosition.copy(b.position);
+  d.off = (d.off || 0) + mid; b.updateBoundingRadius(); b.updateMassProperties(); b.aabbNeedsUpdate = true;
+  return { h: (hi - lo) / 2, hx, hz, yaw: Math.atan2(f.x, f.z) };
+}
 export class Breakable {
   constructor(game, o) {
     Object.assign(this, { game, hp: 100, points: 0, deform: [], explosive: 0, burn: false, size: 1, dentScale: 1, name: 'Thing', toughness: 1 }, o);
@@ -69,7 +82,8 @@ export class Breakable {
     const v = Math.abs(c.getImpactVelocityAlongNormal());
     // fragile things (barrels, coolers, carts, hydrants) burst the moment a truck hits them instead of stopping it
     if (this.fragile && !this.broken && other.collisionFilterGroup === 4 && Math.max(v, Math.hypot(other.velocity.x, other.velocity.z)) > this.fragile) {
-      this.fragileBy = other; this.fragileV = other.velocity.clone(); this.hp = 0; // fragileV: the truck's speed going in, before the solver took any off queueMicrotask(() => this.smash()); return;
+      this.fragileBy = other; this.fragileV = other.velocity.clone(); this.hp = 0; // fragileV: the truck's speed going in, before the solver took any off
+      queueMicrotask(() => this.smash()); return;
     }
     // a truck ramming a parked car: the car takes the hit and gets shoved aside, the truck keeps most of its speed
     // (Game.settleRams fixes the velocities up after the solver has run)
@@ -128,20 +142,41 @@ export class Breakable {
       }
       // the post was a wall for the frame it got hit in, which stopped the truck dead. Hand back most of the speed
       // the truck had going in: it ploughs on through, the post goes over in front of it.
-      if (pre) { other.velocity.set(pre.v.x * .85, Math.min(pre.v.y, other.velocity.y), pre.v.z * .85); other.angularVelocity.copy(pre.w); }
+      const keep = this.release.keep ?? .85;
+      if (pre) { other.velocity.set(pre.v.x * keep, Math.min(pre.v.y, other.velocity.y), pre.v.z * keep); other.angularVelocity.copy(pre.w); }
+      if (this.fall) { this.score(); return this.fall(other, pre); } // it has its own way of coming down (chain-link)
       b.type = CANNON.Body.DYNAMIC; b.mass = this.release.mass; b.updateMassProperties(); b.wakeUp();
       if (this.game.terrainBody && b.mass >= 200) this.game.heavyProps?.push(b); // on hills: keep it out of the ground (Game.settleHeavy)
       const ov = pre?.v || other?.velocity;
-      if (ov) b.velocity.set(ov.x * .6, 1.5, ov.z * .6); else b.velocity.set(0, 1, 0);
+      // Its weight is halfway up it, not down at its foot: with the centre at ground level a wide thing (a snowmobile, a
+      // goal, a kiosk) sat back down on its base and stood there while the truck drove through it.
+      const S = this.ownCentre ? null : settleCentre(this.game, b);
       // tip it over the way the truck was going (a 140 kg pole a truck is still leaning on would otherwise pin it)
       const hs = ov ? Math.hypot(ov.x, ov.z) : 0;
-      if (hs > .5) { const k = Math.min(3.2, 1.2 + hs * .12); b.angularVelocity.set(ov.z / hs * k + rnd(-.3, .3), rnd(-.5, .5), -ov.x / hs * k + rnd(-.3, .3)); }
+      let k = Math.min(3.2, 1.2 + hs * .12), up = 1.5;
+      if (S && hs > .5) { // room to turn: its leading bottom edge must not dig straight into the ground and stop it dead
+        const c = Math.cos(S.yaw), s = Math.sin(S.yaw), a = Math.abs((ov.x * c - ov.z * s) / hs) * S.hx + Math.abs((ov.x * s + ov.z * c) / hs) * S.hz;
+        k = Math.min(k, 3.6 / Math.max(.5, a)); up = Math.min(4.6, Math.max(1.5, a * k + .6)); b.position.y += .05;
+      }
+      const go = .6 * Math.min(1, 1100 / (600 + b.mass));
+      if (ov) b.velocity.set(ov.x * go, up, ov.z * go); else b.velocity.set(0, 1, 0);
+      if (hs > .5) { b.angularVelocity.set(ov.z / hs * k + rnd(-.3, .3), rnd(-.5, .5), -ov.x / hs * k + rnd(-.3, .3)); }
       else b.angularVelocity.set(rnd(-2, 2), 0, rnd(-2, 2));
       // once it's going over it stops catching trucks: no riding along on a bumper, no getting wedged on one lying
       // in the road. The wheels still roll over it (their rays see it) for a little bump.
       if (other?.collisionFilterGroup === 4) b.collisionFilterMask &= ~4;
       else this.game.after ? this.game.after(.4, () => { b.collisionFilterMask &= ~4; }) : (b.collisionFilterMask &= ~4);
-      this.onRelease?.(this); if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); }
+      if (S && S.h < 1.1 && b.mass <= 300) this.solidAgain(1.4); // low things aren't ghosts for good: the next truck knocks them on
+      this.onRelease?.(this); this.score();
+    });
+  }
+  score() { if (this.points && !this.scored) { this.scored = true; this.game.addScore(this.points, this.name, this.center()); } }
+  // a knocked-loose low prop goes back to being hittable, as a light prop trucks shove aside, once no truck is on top of it
+  solidAgain(sec) {
+    this.game.after?.(sec, () => {
+      const b = this.body; if (!b.world || this.burntOut) return;
+      if (this.game.trucks.some(t => t.body.position.distanceTo(b.position) < 4.5)) return this.solidAgain(.5);
+      b.collisionFilterGroup = LIGHT; b.collisionFilterMask |= 4; if (!this.game.punts.includes(b)) this.game.punts.push(b);
     });
   }
   ignite() {

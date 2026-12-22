@@ -10,7 +10,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
 ```
-Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of twelve weapons, then wreck. First to 5 wrecks, or the most after 5 minutes.
+Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of fourteen weapons, then wreck. First to 5 wrecks, or the most after 5 minutes.
 
 **Tournament:** one driver through all eight lots in a row, rivals getting sharper each round. Lose a round and you can retry that lot. Win the last one (Fry Gulch) and the County Fryer runs your driver's ending; champions get a star on the driver select. Quick matches no longer show endings. The final round brings a boss: **The Health Inspector** (`src/vehicles/inspector.js`), a county step van with armor plates, a giant CLOSED rubber stamp on the push bar and a grade-C clipboard on the roof. Half damage taken, hunts the player, and his Citation stamp locks your weapons for 4.5 seconds.
 
@@ -46,7 +46,7 @@ Menus: pick a lot, pick a driver (each brings their own truck), bolt on two of t
 - `src/truck.js`: drivable, dentable truck; parts loosen, swing and rip off; repairs; respawn ghosting
 - `src/vehicles/`: the ten trucks (`eljefe`, `sprinkles`, `brisket`, `glaze`, `dill`, `kernel`, `wurst`, `lobster`, `curry`, `brunch`) on a shared parts kit (`vkit.js`)
 - `src/roster.js`: drivers, bios, stats, signature moves
-- `src/weapons.js`: the 12 weapons, mounting, and the per-truck loadout
+- `src/weapons.js`: the 14 weapons, mounting, and the per-truck loadout
 - `src/bot.js`: rival drivers
 - `src/pickups.js`: fry oil (repairs) and restock crates (ammo)
 - `src/props.js`: everything in a level that dents, burns, sprays or explodes
