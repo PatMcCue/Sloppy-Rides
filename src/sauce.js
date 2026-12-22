@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon } from './kit.js';
 
-const NOODLES = 48, SPLATS = 160;
+const NOODLES = 48, STRANDS = 3, RIDERS = 16, SPLATS = 160; // loose noodles, strands streaming off each ball, balls that get them
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // one limp strand of spaghetti: a thin tube along a lazy S, about 0.9 m long
@@ -38,12 +38,12 @@ export function splatMat() {
   return m;
 }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _x = new THREE.Vector3(1, 0, 0), _d = new THREE.Vector3(), _w = new THREE.Quaternion();
 
 export class Sauce {
   constructor(g) {
     this.g = g; this.noodles = []; this.splats = []; this.si = 0; this.balls = [];
-    this.nm = new THREE.InstancedMesh(noodleGeo, noodleMat, NOODLES);
+    this.nm = new THREE.InstancedMesh(noodleGeo, noodleMat, NOODLES + STRANDS * RIDERS);
     const pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(SPLATS), 1).setUsage(THREE.DynamicDrawUsage); pg.setAttribute('iAlpha', this.alpha);
     this.sm = new THREE.InstancedMesh(pg, splatMat(), SPLATS); this.sm.renderOrder = 1;
     for (const m of [this.nm, this.sm]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.noBake = true; g.S.add(m); }
@@ -72,6 +72,7 @@ export class Sauce {
       if (jolt > 9) { // smacked into something: sauce flies
         for (let k = 0; k < 6; k++) g.fx.emit('sauce', _p.set(p.x, p.y + .15, p.z), { vel: _s.set(rnd(-3, 3), rnd(1.5, 4.5), rnd(-3, 3)), size: rnd(.12, .22), grow: .3, life: rnd(.5, .8) });
         if (low) this.splat(p.x, p.z, rnd(1, 1.4), left + .8);
+        if (!B.shed) { B.shed = true; for (let k = 0; k < 2; k++) this.fling(p, _s.set(v.x * .3 + rnd(-3, 3), rnd(2, 5), v.z * .3 + rnd(-3, 3))); } // the first smack knocks a couple of noodles loose
       }
       if (low) {
         if (!B.landed) { B.landed = true; this.splat(p.x, p.z, rnd(1.1, 1.5), left + .8); B.lx = p.x; B.lz = p.z; }
@@ -93,6 +94,17 @@ export class Sauce {
     for (const n of N) {
       const k = Math.min(1, (n.life - n.age) / 1.2);
       _q.setFromEuler(_e.set(n.rx, n.ry, n.rz)); _m.compose(_p.set(n.x, n.y, n.z), _q, _s.set(k, k, k)); this.nm.setMatrixAt(ni++, _m);
+    }
+    // and a few strands stream off the back of every moving ball, so it reads as spaghetti and meatball all the way out
+    for (const B of this.balls.slice(-RIDERS)) {
+      const b = B.d.body, v = b.velocity, sp = v.length(), k = Math.min(1, Math.max(0, (sp - 3) / 8)) * B.d.obj.scale.x; if (k < .05) continue;
+      B.wag = (B.wag ?? rnd(0, 6)) + dt * 22; _d.set(-v.x / sp, -v.y / sp, -v.z / sp);
+      for (let j = 0; j < STRANDS; j++) {
+        const a = j / STRANDS * 6.28 + B.wag * .25, w = B.wag + j * 2.1, L = k * (1.15 + .2 * j);
+        _q.setFromUnitVectors(_x, _d).multiply(_w.setFromEuler(_e.set(a, Math.sin(w) * .22, Math.cos(w * .8) * .22)));
+        _p.set(.22 + .45 * L, Math.cos(a) * .15, Math.sin(a) * .15).applyQuaternion(_q).add(B.d.obj.position); // the drawn ball: the body runs up to a step ahead of it
+        _m.compose(_p, _q, _s.set(L, k * 1.6, k * 1.6)); this.nm.setMatrixAt(ni++, _m);
+      }
     }
     this.nm.count = ni; if (ni) this.nm.instanceMatrix.needsUpdate = true;
     // splats: soak in over their last second and a half
