@@ -46,13 +46,14 @@ function needs(m) {
   if (m.map || m.emissiveMap || m.alphaMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.bumpMap) a.push('uv');
   if (m.vertexColors) a.push('color');
   if (m.defines?.OUTLINE) a.push('outlineNormal');
+  if (m.userData?.paint) a.push('dentK');
   return a;
 }
 // what an instance can't vary: everything about the material except its colour
 function lookKey(m) {
   return [m.type, id(m.map), id(m.emissiveMap), id(m.gradientMap), id(m.envMap), id(m.normalMap), id(m.roughnessMap), id(m.metalnessMap), id(m.alphaMap), id(m.aoMap), id(m.bumpMap), id(m.lightMap),
     hex(m.emissive), m.emissiveIntensity, m.vertexColors, m.side, m.alphaTest, m.opacity, m.metalness, m.roughness, m.envMapIntensity, m.flatShading, m.fog, m.toneMapped,
-    m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.wireframe, !!m.userData?.wear, m.normalScale?.x, m.bumpScale].join('|');
+    m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.wireframe, !!m.userData?.wear, !!m.userData?.paint, m.normalScale?.x, m.bumpScale].join('|');
 }
 // a material we can rebuild for a batch: stock three, or worn by surface.js (we wear the copy the same way)
 const rebuildable = m => m.onBeforeCompile === PROTO_OBC || (m.userData?.wear && !m.userData?.grain);
@@ -113,7 +114,7 @@ export class TruckBatch {
     let B = this.batches.get(key); if (B) return B;
     let mat = m;
     if (!shared) {
-      mat = m.clone(); mat.userData = {}; mat.color?.set('#ffffff'); mat.onBeforeCompile = PROTO_OBC; mat.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+      mat = m.clone(); mat.userData = m.userData?.paint ? { paint: true } : {}; mat.color?.set('#ffffff'); mat.onBeforeCompile = PROTO_OBC; mat.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
       if (m.userData?.wear) this.wear?.(mat);
       mat.userData.batch = true;
     } else { // the outline ink, as a copy: one material on both batched and plain meshes made three look its shader up again at every hop between them
@@ -253,6 +254,8 @@ export class TruckBatch {
     this.hosts.delete(h.o); if (h.o.layers.mask === 1 << BATCH_LAYER) h.o.layers.mask = h.mask;
     if (why === 'look' || why === 'geo' || why === 'moving') { batchStats.left++; this.strikes.set(h.o, (this.strikes.get(h.o) || 0) + 1); this.waitFor.push({ o: h.o, t: -wait }); } // may come back once it looks batchable again
   }
+  /** Everything this batch puts on screen (paint.js leaves the trucks out of the reflection shot). */
+  *drawn() { for (const B of this.batches.values()) yield B.mesh; for (const h of this.hosts.values()) for (const e of h.ents) if (e.lone) yield e.lone; }
   /** Once a frame, after the trucks have moved and before drawing. */
   tick(dt = 0) {
     const S = this.scene, ON = 1 << BATCH_LAYER;

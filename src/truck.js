@@ -450,9 +450,10 @@ export class Truck {
     this.integrity = Math.min(100, this.integrity + amount);
     const k = Math.min(1, amount / 60);
     for (const m of this.panels) {
-      const g = m.geometry, pos = g.attributes.position, o = g.userData.orig, col = g.attributes.color;
+      const g = m.geometry, pos = g.attributes.position, o = g.userData.orig, col = g.attributes.color, bare = g.attributes.dentK;
       for (let i = 0; i < pos.array.length; i++) pos.array[i] += (o[i] - pos.array[i]) * k;
       if (col) for (let i = 0; i < col.array.length; i++) col.array[i] += (1 - col.array[i]) * k;
+      if (bare) { for (let i = 0; i < bare.array.length; i++) bare.array[i] *= 1 - k; bare.needsUpdate = true; } // resprayed
       pos.needsUpdate = true; if (col) col.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
     }
     for (const pt of this.parts) {

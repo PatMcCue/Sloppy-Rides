@@ -131,6 +131,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   feed line at BATTLE! and a "Turn on rumble" button in the pause menu say so. `_rumReset()` clears stuck reports on a new link.
   Standard pads: `vibrationActuator.playEffect('dual-rumble')`. Switch 2 Pro (`?nosw2rumble` = off; once gas/brake died mid-match with it on, so switch2.js re-wakes a pad quiet > 0.6 s; F9 = live readout of reports in/out); `sw2.rumble(s, w)` streams HID report 0x02
   every 12 ms (SDL's `UpdateRumble` encoding, amps capped at 29000). Setting `SET.rumble` (On 1 / Light .5 / Off 0).
+- Truck close-ups (`paint.js`, High's extras rung only: `rich.js`, dropped first by the ladder). `dressTruck()` marks the dentable toon
+  panels (`userData.paint`) before `sharpen()`; `surface.js` splices `PAINT_*` GLSL into those (program key `wear-paint`), all behind
+  `richK > 0.5` and a 46 m check. Panels carry `dentK` (x = paint knocked off, y = scratched; `dentPanel` fills it, `repair` clears it;
+  batched like any attribute). Reflection = the lot shot once from the player's spawn (`capturePaintEnv`, faces drawn after the intro's
+  shaders by waterkit's `shootFace`): paint reads the 256 cube, chrome/steel/glass get its blurred copy as `envMap` (same size as the stock
+  one, so no new shaders). `paintEnv` only points at the cube once it's finished (else a feedback loop). Medium/Low build none of it.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down; wooden signs with `release` + `mat: 'wood'` + a painted board splinter into
   lettered slats above 5.5 m/s via `shatterWood`; `snapOff(g, meshes, {x, z, r})` knocks body-less decoration loose as debris), `quirks.js` (tube men, cows, bouncy castles…),
