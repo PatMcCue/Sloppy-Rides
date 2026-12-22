@@ -20,9 +20,9 @@ export const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: VS
 export class FinishPass extends Pass {
   constructor(palette = true) {
     super();
-    this.uniforms = { tDiffuse: { value: null }, k: { value: 1 }, toneMappingExposure: { value: 1 } };
+    this.uniforms = { tDiffuse: { value: null }, k: { value: 1 }, toneMappingExposure: { value: 1 }, rush: { value: 0 }, aspect: { value: 1 } }; // rush: how far the edges smear outwards on a boost (rush.js), 0 = off
     const material = scrub => new THREE.ShaderMaterial({ name: 'Finish', uniforms: this.uniforms, defines: { ...(scrub && { SCRUB: '' }), ...(palette && { GRADE: '' }) }, toneMapped: false, depthTest: false, depthWrite: false, vertexShader: VS,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float k; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float k, rush, aspect; varying vec2 vUv;
         #ifndef saturate
         #define saturate( a ) clamp( a, 0.0, 1.0 )
         #endif
@@ -33,6 +33,18 @@ export class FinishPass extends Pass {
           #ifdef SCRUB
             c = scrub(c);
           #endif
+          if (rush > 0.0) { // eight looks back toward the point you're driving at; nothing near the middle moves
+            vec2 d = vUv - vec2(.5, .54); float far = smoothstep(.36, .95, length(d * vec2(aspect, 1.0)));
+            if (far > 0.0) {
+              float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); vec3 sum = min(c.rgb, vec3(4.0));
+              for (int i = 0; i < 8; i++) { vec4 s = texture2D(tDiffuse, vUv - d * (rush * far * 2.0 * (float(i) + j) / 8.0));
+                #ifdef SCRUB
+                  s = scrub(s);
+                #endif
+                sum += min(s.rgb, vec3(4.0)); }
+              c.rgb = sum / 9.0;
+            }
+          }
           c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c.rgb), c.a));
           #ifdef GRADE
             c.rgb = grade(c.rgb, k);

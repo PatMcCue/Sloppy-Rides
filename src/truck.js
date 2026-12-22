@@ -643,6 +643,12 @@ export class Truck {
       }
       if (Math.random() < dt * 12) this.fx.emit('smoke', r.localToWorld(new THREE.Vector3(0, .5, rz - 1)), { vel: back.clone().multiplyScalar(3), size: .4, grow: 2.2, life: .9, shade: .25, opacity: .35 });
     }
+    // ...and dirt torn up by the tyres, thrown low and out to the sides so it streams past the camera, not into it (High only: it's a lot of particles)
+    if (this.boosting && !this.dead && this.contacts >= 2 && sp > 12 && (this.fx.budget || 5200) > 4500) for (const i of [2, 3]) {
+      if (!this.grounded?.[i] || Math.random() > dt * 26) continue;
+      const wp = this.vehicle.wheelInfos[i].worldTransform.position, out = new THREE.Vector3(i === 2 ? 1 : -1, 0, 0).applyQuaternion(r.quaternion); if (out.x * (wp.x - r.position.x) + out.z * (wp.z - r.position.z) < 0) out.negate();
+      this.fx.emit('dust', new THREE.Vector3(wp.x + out.x * .4, wp.y - .3, wp.z + out.z * .4), { vel: out.multiplyScalar(3 + Math.random() * 3).add(new THREE.Vector3(vel.x * .3, .7 + Math.random() * .8, vel.z * .3)), size: .5, grow: 2.4 + Math.random(), life: .7 + Math.random() * .4, tint: this.fx.tyre === '#b49a78' ? '#e6cfa6' : this.fx.tyre || '#d6d0c6', opacity: .4 });
+    }
     // tyre smoke (Pat's burnout reference): a drift or a standing burnout pours thick white smoke off the rear tyres
     // that rolls out low along the ground, piles up and hangs there. On dirt and snow it's dust and powder instead.
     if (!this.dead && this.contacts >= 2) {
