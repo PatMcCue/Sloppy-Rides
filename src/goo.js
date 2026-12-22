@@ -61,32 +61,44 @@ export const GOO_VERT = {
 const TAP = `
     vec4 gooTap(sampler2DArray map, vec2 p, vec4 r, float layer) { // p in metres on a face, r = the face's rectangle on the tile
       vec2 q = p * ${PX}.0; if (q.x < 0.5 || q.y < 0.5 || q.x > r.z - 0.5 || q.y > r.w - 0.5) return vec4(0.0);
-      return textureLod(map, vec3((r.xy + q) / vec2(${W}.0, ${H}.0), layer), 0.0); }`;
+      return textureLod(map, vec3((r.xy + q) / vec2(${W}.0, ${H}.0), layer), 0.0); }
+    vec4 gooFine(sampler2DArray map, vec2 p, vec4 r, float layer) { // the same, smoothed over 4x4 pixels (four reads), so blobs stay round up close
+      vec2 q = p * ${PX}.0 - 0.5, i = floor(q), f = q - i, f2 = f * f, f3 = f2 * f, a = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, b = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, d = f3 / 6.0, c = 1.0 - a - b - d;
+      vec2 s0 = a + b, s1 = c + d, h0 = (i - 0.5 + b / s0) / ${PX}.0, h1 = (i + 1.5 + d / s1) / ${PX}.0;
+      vec4 A = gooTap(map, h0, r, layer), B = gooTap(map, vec2(h1.x, h0.y), r, layer), C = gooTap(map, vec2(h0.x, h1.y), r, layer), D = gooTap(map, h1, r, layer);
+      vec4 w = vec4(s0.x * s0.y, s1.x * s0.y, s0.x * s1.y, s1.x * s1.y); float t = A.a * w.x + B.a * w.y + C.a * w.z + D.a * w.w;
+      return vec4((A.rgb * A.a * w.x + B.rgb * B.a * w.y + C.rgb * C.a * w.z + D.rgb * D.a * w.w) / max(t, 0.001), t); }`;
 const R = i => `vec4(${F[i].slice(0, 4).map(n => n + '.0').join(', ')})`;
 export const GOO_FRAG = {
   pars: `
     precision highp sampler2DArray; uniform sampler2DArray gooMap; uniform float gooRich; varying vec3 vGooP; varying vec3 vGooN; varying float vGooS;${TAP}`,
   // after <color_fragment>: gooA = how much of the paint is hidden, gooT = how thick
   colour: `
-    float gooA = 0.0, gooT = 0.0;
+    float gooA = 0.0, gooT = 0.0; vec3 gooG = vec3(0.0); // gooG: which way it slopes, on the truck
+    #define GOO(p, r) (gooRich > 0.5 ? gooFine(gooMap, p, r, gL) : gooTap(gooMap, p, r, gL))
     if (vGooS > 0.5) {
       vec3 gN = normalize(vGooN), gW = pow(abs(gN), vec3(5.0)); gW /= gW.x + gW.y + gW.z; gW *= step(0.06, gW); if (gN.y < 0.0) gW.y = 0.0;
       float gL = floor(vGooS + 0.5) - 1.0, gH = 0.0; vec4 gT; vec3 gC = vec3(0.0);
-      if (gW.x > 0.0) { gT = gooTap(gooMap, vGooP.zy, gN.x > 0.0 ? ${R(LEFT)} : ${R(RIGHT)}, gL); gC += gT.rgb * gT.a * gW.x; gH += gT.a * gW.x; }
-      if (gW.y > 0.0) { gT = gooTap(gooMap, vGooP.zx, ${R(TOP)}, gL); gC += gT.rgb * gT.a * gW.y; gH += gT.a * gW.y; }
-      if (gW.z > 0.0) { gT = gooTap(gooMap, vGooP.xy, gN.z > 0.0 ? ${R(FRONT)} : ${R(BACK)}, gL); gC += gT.rgb * gT.a * gW.z; gH += gT.a * gW.z; }
+      if (gW.x > 0.0) { gT = GOO(vGooP.zy, gN.x > 0.0 ? ${R(LEFT)} : ${R(RIGHT)}); gC += gT.rgb * gT.a * gW.x; gH += gT.a * gW.x; }
+      if (gW.y > 0.0) { gT = GOO(vGooP.zx, ${R(TOP)}); gC += gT.rgb * gT.a * gW.y; gH += gT.a * gW.y; }
+      if (gW.z > 0.0) { gT = GOO(vGooP.xy, gN.z > 0.0 ? ${R(FRONT)} : ${R(BACK)}); gC += gT.rgb * gT.a * gW.z; gH += gT.a * gW.z; }
       if (gH > 0.02) {
         gC /= gH; gC *= gC; // stored brighter than it is (roughly sRGB), to keep the dark foods smooth
         float gE = max(0.035, fwidth(gH) * 0.7), gK = gH + (wC - 0.5) * 0.1;
         float body = smoothstep(0.3 - gE, 0.3 + gE, gK), film = smoothstep(0.08, 0.3, gK) * 0.3; // the blob, and the thin smear round it
         gooT = body * clamp((gH - 0.25) * 1.5, 0.0, 1.0); gooA = max(body * (0.8 + 0.18 * gooT), film);
         diffuseColor.rgb = mix(diffuseColor.rgb, gC * (1.12 - 0.3 * gooT), gooA);
+        if (gooRich > 0.5) {
+          vec2 gP = gW.y > 0.5 ? vGooP.zx : gW.x > 0.5 ? vGooP.zy : vGooP.xy; vec4 gR = gW.y > 0.5 ? ${R(TOP)} : gW.x > 0.5 ? (gN.x > 0.0 ? ${R(LEFT)} : ${R(RIGHT)}) : gN.z > 0.0 ? ${R(FRONT)} : ${R(BACK)}; const vec2 gO = vec2(1.0 / ${PX}.0, 0.0);
+          vec2 gD = vec2(gooTap(gooMap, gP + gO, gR, gL).a - gooTap(gooMap, gP - gO, gR, gL).a, gooTap(gooMap, gP + gO.yx, gR, gL).a - gooTap(gooMap, gP - gO.yx, gR, gL).a) * ${PX / 2}.0 * body;
+          gooG = gW.y > 0.5 ? vec3(gD.y, 0.0, gD.x) : gW.x > 0.5 ? vec3(0.0, gD.y, gD.x) : vec3(gD, 0.0);
+        }
       }
     }`,
   // after <normal_fragment_maps>: thick food stands up off the panel
   normal: `
     if (gooRich > 0.5 && vGooS > 0.5) {
-      vec3 gPx = dFdx(vViewPosition), gPy = dFdy(vViewPosition); vec2 gDh = vec2(dFdx(gooT), dFdy(gooT)) * 0.045;
+      vec3 gPx = dFdx(vViewPosition), gPy = dFdy(vViewPosition); vec2 gDh = vec2(dot(gooG, dFdx(vGooP)), dot(gooG, dFdy(vGooP))) * 0.07;
       vec3 gR1 = cross(gPy, normal), gR2 = cross(normal, gPx); float gDet = dot(gPx, gR1) * (gl_FrontFacing ? 1.0 : -1.0);
       vec3 gGr = sign(gDet) * (gDh.x * gR1 + gDh.y * gR2); normal = normalize(mix(normal, normalize(abs(gDet) * normal + gGr), 0.85));
     }`,
@@ -113,7 +125,7 @@ export function gooPane() {
       void main() {
         vec4 t = gooTap(gooMap, vF.xy, ${R(FRONT)}, max(layer, 0.0)); if (layer < 0.0 || t.a < 0.03) discard; float e = max(0.03, fwidth(t.a));
         float body = smoothstep(0.3 - e, 0.3 + e, t.a), film = smoothstep(0.06, 0.3, t.a) * 0.35, thick = clamp((t.a - 0.25) * 1.5, 0.0, 1.0);
-        gl_FragColor = vec4(t.rgb * t.rgb * light * (1.35 - 0.75 * thick), max(body * (0.72 + 0.24 * thick), film) * vF.z); // daylight comes through where it's thin
+        gl_FragColor = vec4(t.rgb * t.rgb * light * (1.05 - 0.5 * thick), max(body * (0.82 + 0.15 * thick), film) * vF.z); // daylight comes through where it's thin
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
@@ -172,7 +184,7 @@ export class Goo {
   splash(t, at, dir, food, power = 1) {
     if (!t || t.ghost > 0 || !t.m?.root?.parent) return; const S = this.tile(t); if (!S) return;
     const r = t.m.root; _q.copy(r.quaternion).invert(); const p = _v.copy(at).sub(r.position).applyQuaternion(_q), d = _d.copy(dir).applyQuaternion(_q).normalize();
-    const P = [0, 1, 2].map(a => clamp(p.getComponent(a) - S.o[a], S.lo[a], S.hi[a])), D = [d.x, d.y, d.z], amt = FOOD[food][3], sp = this.span(S, P[2]), R = .4 * Math.sqrt(power) * amt;
+    const P = [0, 1, 2].map(a => clamp(p.getComponent(a) - S.o[a], S.lo[a], S.hi[a])), D = [d.x, d.y, d.z], amt = FOOD[food][3], sp = this.span(S, P[2]), R = .33 * Math.sqrt(power) * amt;
     // which faces it can land on: the ones it flew at, and the roof when it hit near the top
     const faces = []; for (let f = 0; f < 5; f++) { let w = Math.max(0, -D[F[f][6]] * F[f][7]); if (f === TOP && sp && P[1] > sp.hi - R) w = Math.max(w, .45); if (w > .28) faces.push([f, w]); }
     if (!faces.length) faces.push([TOP, 1]);
@@ -182,18 +194,18 @@ export class Goo {
       for (let i = 0, n = 3 + power * 3; i < n; i++) { const [u, v] = uv(f, R * 1.3); this.dab(S, f, u, v, rr * rnd(.35, .75), .75, food); }
       // spatter: teardrops thrown outward, smaller the further they flew
       for (let i = 0, n = (8 + 22 * power) * w; i < n; i++) {
-        const a = Math.random() * 6.283, l = R * (.8 + Math.random() ** 1.6 * 3), q = Math.max(1.1, rr * rnd(.08, .24) * (1.3 - l / R / 4.5)), [u, v] = uv(f, 0), cu = u + Math.cos(a) * l, cv = v + Math.sin(a) * l;
+        const a = Math.random() * 6.283, l = R * (.8 + Math.random() ** 1.6 * 3), q = Math.max(1.5, rr * rnd(.08, .24) * (1.3 - l / R / 4.5)), [u, v] = uv(f, 0), cu = u + Math.cos(a) * l, cv = v + Math.sin(a) * l;
         this.dab(S, f, cu, cv, q, .8, food); this.dab(S, f, cu - Math.cos(a) * q * 1.2 / PX, cv - Math.sin(a) * q * 1.2 / PX, q * .6, .6, food);
         if (q > 2.6 && Math.random() < .35) this.runner(S, f, cu, cv, q * .8, food);
       }
-      for (let i = 0, n = Math.round(1 + power * 3.2 * w); i < n; i++) { const [u, v] = uv(f, R * 1.5); this.runner(S, f, u, v, rr * rnd(.17, .32) + 1.2, food); } // the heavy part lets go and runs
+      for (let i = 0, n = Math.round(1 + power * 3.2 * w); i < n; i++) { const [u, v] = uv(f, R * 1.5); this.runner(S, f, u, v, 1.5 + rr * (.08 + .3 * Math.random() ** 1.7), food); } // the heavy part lets go and runs
     }
   }
   burst(at, food, radius, power = 1, except) {
     for (const t of [...this.g.trucks]) { if (t === except || t.dead) continue; const c = t.center(), d = c.distanceTo(at); if (d > radius + 2) continue; const k = Math.min(1, 1.25 - d / (radius + 2)); _at.copy(c).sub(at).normalize(); this.splash(t, _s.copy(at).lerp(c, .5), _at, food, power * k); }
   }
   runner(S, f, u, v, m, food) {
-    if (this.drip) { if (S.run.length > 34) S.run.shift(); S.run.push({ f, u, v, m, food, wait: rnd(.1, .9), stall: 0, side: 0 }); return; }
+    if (this.drip) { if (S.run.length > 34) S.run.shift(); S.run.push({ f, u, v, m, food, wait: rnd(.1, 1.6), stall: 0, side: 0, loss: rnd(.45, 1.5) }); return; }
     if (f === TOP) return; const L = rnd(.1, .3) + m * .045, n = Math.ceil(L * PX / (m * .5)); for (let i = 1; i <= n; i++) this.dab(S, f, u + Math.sin(i * .5 + m) * .008, v - L * i / n, m * (i === n ? 1 : .55), .5, food);
   }
   // what the game's hits leave behind
@@ -220,9 +232,9 @@ export class Goo {
       const q = L[i]; if ((q.wait -= dt) > 0) continue;
       const k = FOOD[q.food][2]; if (q.stall > 0) { q.stall -= dt; continue; } if (Math.random() < dt * 1.1) q.stall = rnd(.05, .7) / Math.sqrt(k); // catches, then lets go
       const [, , , , au, av] = F[q.f], ga = [G.x, G.y, G.z]; let gu = ga[au], gv = ga[av]; if (q.f === TOP) { if (Math.hypot(gu, gv) < .1) { q.wait = .2; if ((q.idle = (q.idle || 0) + .2) > 12) L.splice(i, 1); continue; } gu *= 1.4; gv *= 1.4; }
-      const sp = Math.max(0, q.m - 1.1) * .075 * k * (.7 + Math.random() * .6); // heavier runs faster
+      const sp = (Math.max(0, q.m - 1) * .5) ** 1.25 * .16 * k * (.7 + Math.random() * .6); // heavier runs faster
       q.side += (Math.random() - .5) * dt * 3 - q.side * dt * 3; const du = (gu + q.side) * sp * dt, dv = gv * sp * dt, len = Math.hypot(du, dv);
-      q.go = (q.go || 0) + len; const u0 = q.u, v0 = q.v; q.u += du; q.v += dv; q.m -= len * .62;
+      q.go = (q.go || 0) + len; const u0 = q.u, v0 = q.v; q.u += du; q.v += dv; q.m -= len * q.loss;
       if (q.go * PX > .8) { q.go = 0; this.dab(S, q.f, u0, v0, q.m * .62 + .4, .34, q.food); this.dab(S, q.f, q.u, q.v, q.m, .3, q.food); } // a trail thinner than the bead at its head
       if (q.m < 1.2) { L.splice(i, 1); continue; } // too little left to move
       this.corner(S, q, L, i);
@@ -258,11 +270,11 @@ export class Goo {
     }
     im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
-  // rain rinses all of it, slowly; a creek or a lake whatever is under water; a hydrant everything at once
+  // rain rinses all of it, slowly; a creek or a lake whatever is under water, and higher up the faster you hit it; a hydrant everything at once
   rinse(S, dt) {
     const g = this.g, t = S.t, p = t.body.position, sp = Math.hypot(t.body.velocity.x, t.body.velocity.z); let rate = g.storm?.kind === 'rain' ? .035 : 0, top = 99;
     const wy = t.sunk || t.wet ? p.y + 1 : g.waterAt?.(p.x, p.z), under = wy != null ? wy - p.y - S.o[1] + .25 : -1;
-    if (under > .1) { rate = Math.max(rate, .7); top = rate > .1 ? under + (sp > 5 ? .5 : 0) : 99; }
+    if (under > .1) { rate = Math.max(rate, .7); top = g.storm?.kind === 'rain' && under < .2 ? 99 : under + Math.min(2.4, Math.max(0, sp - 2) * .3); /* the faster through it, the higher it throws the water */ }
     else if (g.puddles && sp > 4 && g.inPuddle(p.x, p.z)) { rate = Math.max(rate, .5); top = 1; }
     for (const y of g.geysers || []) { const q = y.pos || y.p; if (q && Math.hypot(q.x - p.x, q.z - p.z) < 3.4) { rate = 1.2; top = 99; } }
     if ((S.chk = (S.chk || 0) + dt) > 2) { S.chk = 0; let n = 0, k = 0; for (let i = 3; i < S.px.length; i += 4 * 61) { n++; if (S.px[i] > 80) k++; } S.cover = k / n; if (!S.run.length && !S.px.some((v, i) => (i & 3) === 3 && v > 8)) return this.drop(S); }
