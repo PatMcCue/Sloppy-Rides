@@ -138,7 +138,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
-  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
+  the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`
+  (Low preset, or a match that starts on the bottom two rungs): one explosion flash light, no fire glows, player
+  headlight spots only at night; runs before the first draw so nothing compiles twice. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour
