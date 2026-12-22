@@ -111,6 +111,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
   lost wheels, axle drag, boost; weapon trigger feel is `KICK` in weapons.js; `g.quake(at, s, range)` for trains/blasts.
+  Switch 2 Pro rumble needs the game's own link (`sw2.live`): on Chrome's raw view of the pad the buttons work and rumble can't.
+  `sw2.connect()` therefore asks for HID (buttons + rumble) before USB (wake-up); on the raw view (`noRumble()` in app.js) a
+  feed line at BATTLE! and a "Turn on rumble" button in the pause menu say so. `_rumReset()` clears stuck reports on a new link.
   Standard pads: `vibrationActuator.playEffect('dual-rumble')`. Switch 2 Pro (`?nosw2rumble` = off; once gas/brake died mid-match with it on, so switch2.js re-wakes a pad quiet > 0.6 s; F9 = live readout of reports in/out); `sw2.rumble(s, w)` streams HID report 0x02
   every 12 ms (SDL's `UpdateRumble` encoding, amps capped at 29000). Setting `SET.rumble` (On 1 / Light .5 / Off 0).
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
