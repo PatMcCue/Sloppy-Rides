@@ -9,6 +9,8 @@ import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShape
 import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
 import { addCull, tickCull, cullStats } from './cull.js';
 import { rich } from './rich.js';
+import { setupWetLights } from './wetlights.js';
+import { softShadows, softenSun } from './softsun.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
@@ -347,11 +349,11 @@ function buildRungs(q) {
   // rebuild every shader, a freeze of seconds on exactly these machines), small pieces dropped from further in, fewer pixels
   if (q.shadow) L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), shadowEvery: 3, bloom: false, msaa: 0, extras: false, cull: 2 });
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
-  // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
-  // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   // the High-only extras (rich.js) sit on a rung of their own above everything: same pixels and same buffers as the plain
   // top rung below it, so a computer that can't spare the time drops the extras first and nothing else
   if (q.rich && !LOWMEM) L.unshift({ ...L[0], rich: true });
+  // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
+  // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
   return L;
 }
@@ -362,7 +364,7 @@ function setShadow(size) {
   if (L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
-function setRich(on) { rich.value = on ? 1 : 0; }
+function setRich(on) { rich.value = on ? 1 : 0; softenSun(game?.sun, on); }
 const baseRung = () => res.rungs[0]?.rich ? 1 : 0; // where the plain picture starts: the extras rung above it isn't a step down from anything
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
@@ -876,13 +878,16 @@ const GPU = (() => {
 // laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
 const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
 const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+if (SET.gfx === 'high' && !LOWMEM) softShadows(); // before the first shader is built. Phones, Medium and Low never carry the code (picking High later in a visit gets it on the next one)
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
+  const steps = res.rung - baseRung(); // how far below the plain top rung (-1: the extras are on)
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
+  rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(game ? res.rung : baseRung()); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
+  applyRung(baseRung() + (game ? steps : 0)); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1233,6 +1238,7 @@ function buildMatch() {
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
+  try { setupWetLights(game); } catch (e) { console.warn('wet lights', e); } // signs and headlights on wet ground, High only (wetlights.js; needs the solid map)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
   try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
