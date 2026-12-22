@@ -142,7 +142,7 @@ function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 
  */
 const _v = new THREE.Vector3(), _o = new THREE.Vector3();
 export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55, local = false) {
-  const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig;
+  const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, bare = g.attributes.dentK; // bare: paint knocked off, scratches (paint.js, trucks on High)
   const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position);
   if (!g.boundingSphere) g.computeBoundingSphere();
   if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + radius) return false;
@@ -157,8 +157,9 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
     const dx = _v.x - ox, dy = _v.y - oy, dz = _v.z - oz, L = Math.hypot(dx, dy, dz);
     if (L > maxDef) { const s = maxDef / L; _v.set(ox + dx * s, oy + dy * s, oz + dz * s); }
     pos.setXYZ(i, _v.x, _v.y, _v.z); hit = true;
+    if (bare) bare.setXY(i, Math.min(1, bare.getX(i) + depth * f * (1.5 + crumple)), Math.min(1, bare.getY(i) + f * (.12 + depth * 1.4)));
   }
-  if (hit) { pos.needsUpdate = true; g.computeVertexNormals(); smoothNormals(g); g.computeBoundingSphere(); }
+  if (hit) { pos.needsUpdate = true; if (bare) bare.needsUpdate = true; g.computeVertexNormals(); smoothNormals(g); g.computeBoundingSphere(); }
   return hit;
 }
 export function dentFalloff(p, q, radius) { const d = p.distanceTo(q); if (d >= radius) return 0; const k = 1 - d / radius; return k * k * (3 - 2 * k); }

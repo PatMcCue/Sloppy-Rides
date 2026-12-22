@@ -6,6 +6,7 @@
 // ink outlines are untouched.
 import * as THREE from 'three';
 import { grain, wetK, wetSky } from './detail.js';
+import { paintUniforms, PAINT_VERT, PAINT_PARS, PAINT_COLOR, PAINT_LIGHT } from './paint.js';
 
 const LIT = new Set(['MeshToonMaterial', 'MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshPhongMaterial']);
 export const surfaceK = { value: .42 };
@@ -21,34 +22,35 @@ export const dirtK = { value: 1 };
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(); const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
+  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint; // P: a truck's sheet metal on High (paint.js)
+  const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vWearY = (wearM * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
+    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; if (P) paintUniforms(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;' + (P ? PAINT_VERT : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (P ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vWearY = (wearM * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU;
+      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU; ${P ? PAINT_PARS : ''}
       float wearTri(vec3 p, vec3 w) { return texture2D(wearMap, p.yz).r * w.x + texture2D(wearMap, p.xz).r * w.y + texture2D(wearMap, p.xy).r * w.z; }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
         float wA = wearTri(vWearP * 0.85, wW), wB = wearTri(vWearP * 0.19 + 0.37, wW), wC = wearTri(vWearP * 2.9 + 0.71, wW);
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
           float mH = vWearY - mudU.y, mN = wearTri(vWearP * 1.7 + 0.13, wW) * 0.6 + wC * 0.4, reach = 0.7 + 1.4 * mudU.x;
           float mBand = 1.0 - smoothstep(reach * 0.6, reach, mH + (mN - 0.5) * 0.9);
           float mFleck = smoothstep(0.66 - 0.14 * mudU.x, 0.72 - 0.14 * mudU.x, wearTri(vWearP * 3.7 + 0.5, wW)) * (1.0 - smoothstep(reach * 0.8, reach * 2.2, mH));
           float mAmt = clamp(max(mBand * (0.8 + 0.2 * smoothstep(0.1, 0.4, mN)), mFleck), 0.0, 1.0) * smoothstep(0.0, 0.2, mudU.x);
           vec3 mCol = mix(vec3(0.3, 0.2, 0.1), vec3(0.11, 0.06, 0.028), mudU.z) * (0.8 + 0.4 * wA); // linear: pale dry crust to dark wet brown
-          diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);${P ? ' pGloss *= 1.0 - mAmt; pBare *= 1.0 - mAmt;' : ''}
         }`)
-      .replace('#include <opaque_fragment>', `
+      .replace('#include <opaque_fragment>', `${P ? PAINT_LIGHT : ''}
       if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * 0.6; }
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'wear'; mat.needsUpdate = true; return true;
+  mat.customProgramCacheKey = () => P ? 'wear-paint' : 'wear'; mat.needsUpdate = true; return true;
 }

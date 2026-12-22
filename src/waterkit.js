@@ -243,25 +243,34 @@ export function captureWaterEnv(g, R) {
   if (gfx() === 'low' || touch.on) return null; // phones: keep the stock reflections; the capture isn't worth the memory there
   const at = g.waters.find(w => w.envAt)?.envAt || mats[0].getWorldPosition(V()).add(V(0, 2, 0));
   const size = gfx() === 'medium' ? 64 : 128;
+  const J = cubeShot(g, R, at, size); J.mats = mats; const env = J.target.texture;
+  for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
+  g.waterEnv = env; g._envJob = J;
+  (g.cleanups || (g.cleanups = [])).push(() => { const J = g._envJob; if (J) { J.rt.dispose(); J.pm.dispose(); } env.dispose(); });
+  return env;
+}
+// a photograph of the level from one spot: the cube it is drawn into and the blurred reflection map made from it, both
+// cleared to the sky's colour for now. mips: the cube itself will be sampled too (truck paint, paint.js)
+export function cubeShot(g, R, at, size, mips = false) {
   // 8-bit sRGB on purpose: reflections are clamped below white anyway, and a half-float capture can hold an Inf (the
   // sun's disc, a hot emissive) that the blur behind rough foam smears into NaN, which shows up as black holes
-  const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
+  const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, generateMipmaps: mips, minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
   const cc = new THREE.CubeCamera(.5, 700, rt); cc.position.copy(at); cc.updateMatrixWorld(true);
   const sky = (g.S.fog?.color || g.S.background?.isColor && g.S.background || new THREE.Color('#9ab8d0')).clone();
   const prevRT = R.getRenderTarget(), prevC = R.getClearColor(new THREE.Color()), prevA = R.getClearAlpha();
   R.setClearColor(sky, 1); for (let i = 0; i < 6; i++) { R.setRenderTarget(rt, i); R.clear(); } R.setRenderTarget(prevRT); R.setClearColor(prevC, prevA);
-  const pm = new THREE.PMREMGenerator(R), target = pm.fromCubemap(rt.texture), env = target.texture;
-  for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
-  g.waterEnv = env; g._envJob = { rt, cc, pm, target, mats, face: 0, wait: 2 };
-  (g.cleanups || (g.cleanups = [])).push(() => { const J = g._envJob; if (J) { J.rt.dispose(); J.pm.dispose(); } env.dispose(); });
-  return env;
+  const pm = new THREE.PMREMGenerator(R), target = pm.fromCubemap(rt.texture);
+  return { rt, cc, pm, target, mats: [], face: 0, wait: 2 };
 }
 // one cube face per call; then the blur into the reflection map (same render target, so no shader changes)
 export function tickWaterEnv(g, R) {
-  const J = g._envJob; if (!J) return;
-  if (J.wait-- > 0) return; J.wait = 1; // every other frame, so the extra work never lands on two frames running
+  const J = g._envJob; if (J && shootFace(g, R, J)) { J.rt.dispose(); J.pm.dispose(); g._envJob = null; }
+}
+// draws the shot's next face, leaving out the trucks and `skip`; true once the last is in and the blurred copy is made (or it failed)
+export function shootFace(g, R, J, skip = []) {
+  let done = false; if (J.wait-- > 0) return done; J.wait = 1; // every other frame, so the extra work never lands on two frames running
   const hidden = [], hide = o => { if (o && o.visible) { o.visible = false; hidden.push(o); } };
-  for (const o of J.mats) hide(o);
+  for (const o of J.mats) hide(o); for (const o of skip) hide(o);
   for (const t of g.trucks) { hide(t.m?.root); for (const w of t.m?.wheels || []) hide(w.group); }
   // the sun's glow (the sun light makes its own glint), stars, particles, and glowing additive things like the pickup
   // beams: up close to the capture point one of those fills half the horizon
@@ -271,9 +280,10 @@ export function tickWaterEnv(g, R) {
   try {
     if (J.face < 6) { if (J.cc.coordinateSystem !== R.coordinateSystem) { J.cc.coordinateSystem = R.coordinateSystem; J.cc.updateCoordinateSystem(); }
       R.setRenderTarget(J.rt, J.face); R.render(g.S, J.cc.children[J.face]); J.face++; }
-    else { J.pm.fromCubemap(J.rt.texture, J.target); J.rt.dispose(); J.pm.dispose(); g._envJob = null; }
-  } catch (e) { console.warn('water env', e); g._envJob = null; }
+    else { J.pm.fromCubemap(J.rt.texture, J.target); done = true; }
+  } catch (e) { console.warn('reflection', e); done = true; }
   finally { R.setRenderTarget(prevRT); R.xr.enabled = xr; R.shadowMap.autoUpdate = shadowsWere; for (const o of hidden) o.visible = true; }
+  return done;
 }
 
 // If a device can't build the water shader, swap in plain see-through water instead of leaving a broken surface.
