@@ -178,6 +178,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
+  (`startAuto`/`tickAuto`/`stopAuto` in app.js) while the tally and unlock boxes play; the clock stops while a box is
+  open and the match waits for the last one (`auto.tallied`). Play now -> `playNow()`, quick match -> `nextLot()` with
+  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops it.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
