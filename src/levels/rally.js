@@ -255,7 +255,7 @@ function canopy(g, x, z, yaw, col, label) {
 // a slow lean, a leg buckles with a lurch and a twist, the rotor races in the wind, and it only really goes once the top
 // weight takes over (gravity torque about the foot, the body's origin), landing in a cloud of dust with a groan
 function windmillTopple(g, wm) {
-  const br = topple(g, wm, 1, 6, 1, { name: 'Windmill', points: 400, mat: 'metal', release: { mass: 700 }, centerOff: V(0, 4, 0), onRelease() {
+  const br = topple(g, wm, 1, 6, 1, { name: 'Windmill', points: 400, mat: 'metal', ownCentre: true, release: { mass: 700 }, centerOff: V(0, 4, 0), onRelease() {
     const b = br.body; b.velocity.scale(.3, b.velocity); b.angularVelocity.scale(.35, b.angularVelocity); b.angularDamping = .1; b.linearDamping = .05;
     // the weight is up top: move the body's centre to half height (it was at the foot, where nothing tips it)
     const lift = b.quaternion.vmult(new CANNON.Vec3(0, 6, 0)); b.position.vadd(lift, b.position); b.shapeOffsets[0].set(0, 0, 0); b.updateMassProperties(); b.aabbNeedsUpdate = true;
