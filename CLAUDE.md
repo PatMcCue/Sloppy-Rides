@@ -138,6 +138,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- HUD clutter (Pat 2026-12-22, a reviewer: "noticeable clutter"): `g.say(s, t, color, rank)`: rank 3 = it happened to the
+  player, 2 = news (default when coloured), 1 = jokes/scenery. `feedLines` (app.js) shows two lines at most (one under a
+  tip card), rank 3 first, rank 1 only when nothing else is up, repeats as ×N. Taunts are bubbles only. The rivals board is
+  the top three plus the players. Centre screen is for hit pops, WRECKED and the end; other `hBig` notes get `.low`.
+  `html.driving` (set each frame) hides the mouse pointer: match on the HUD, not paused, no note card, not touch.
 - Frame rate (`app.js` "Adaptive quality"): the graphics preset is the top rung of a ladder (`buildRungs`: pixel ratio, shadow
   map size, bloom, MSAA cap); `adaptRes` steps down after 1.5 s under ~55 fps and back up after 4 calm s (a failed rung's
   wait doubles; under ~16 fps it drops four at once). It holds only when game logic alone (`perf.upd`) fills the frame

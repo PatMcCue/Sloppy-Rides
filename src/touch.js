@@ -67,6 +67,7 @@ css.textContent = `
 #touchKit .tpause{left:50%;top:max(8px,env(safe-area-inset-top));margin-left:-22px;width:44px;height:44px;font:700 15px Rubik,sans-serif;border-radius:12px;opacity:.8}
 html.touch #hud .wpn{display:none}
 html.touch #hud .rhint:not(.ping){display:none}
+html.touch #hud .scr{left:18px;top:112px;bottom:auto;font-size:16px}html.touch #hud .rhint{top:136px}html.touch #hud .scr small{display:none} /* clear of the drive stick */
 html.touch .hints{display:none}
 html.lots6 #levels .cards{top:calc(50% + 34px);gap:10px 18px}
 html.lots6 .postcard{width:min(calc(17*var(--vw)),calc((100*var(--vh) - 330px) * .6),250px);padding:7px 7px 9px}

@@ -1391,13 +1391,21 @@ function coachHud() { // first-match tips for player 1 (coach.js)
   coachT = g.time;
   if (h !== coachHtml) { coachHtml = h; $('hCoach').innerHTML = h; }
 }
+// The message list keeps to two lines (one while a tip card is up): what happened to you first, then who wrecked whom,
+// and jokes about the scenery only when nothing else is going on. The same line twice counts up instead.
+function feedLines(g) {
+  const list = []; for (const x of g.feed) { const same = list.find(y => y.s === x.s && y.who === x.who); if (same) same.n++; else list.push({ ...x, n: 1 }); }
+  const top = Math.max(0, ...list.map(x => x.rank || 1)), room = coachHtml ? 1 : 2;
+  return (top > 1 ? list.filter(x => (x.rank || 1) > 1) : list.slice(0, 1)).sort((a, b) => (b.rank || 1) - (a.rank || 1)).slice(0, room);
+}
 function hud() {
   game.players.forEach((me, k) => hudFor(me, sfxOf(k), HS[k]));
   coachHud();
   const g = game, me = g.player;
   const lives = g.rules.lives, pts = g.rules.win === 'points';
-  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
-  $('hFeed').innerHTML = g.feed.filter(x => !x.bubble?.seen).map(x => `<div style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}</div>`).join('');
+  // the board is the top three and the players: everyone else is on the radar (three-player games have a whole corner for it)
+  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).filter((f, i) => i < 3 || f.isPlayer || g.players.length === 3).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
+  $('hFeed').innerHTML = feedLines(g).map(x => `<div class="r${x.rank || 1}" style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}${x.n > 1 ? ` ×${x.n}` : ''}</div>`).join('');
   const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
   if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} leave a note for the developer · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
@@ -1407,16 +1415,17 @@ function nitroHud(t, x, k) {
   const el = $('hNitro' + x), n = Math.round(t.nitro), java = t.boost > 0;
   $('hNitroBar' + x).style.width = n + '%';
   const st = t.dead ? '' : java ? 'java' : t.boosting ? 'on' : t.dry ? 'dry' : n >= 100 ? 'full' : '';
-  const lbl = st === 'java' ? 'BOOST · BOTTOMLESS' : st === 'on' ? 'BOOST!' : st === 'dry' ? 'REFILLING…' : `BOOST ${Gk('boost', k)}`;
+  const lbl = st === 'java' ? `BOOST · BOTTOMLESS ${Math.ceil(t.boost)}s` : st === 'on' ? 'BOOST!' : st === 'dry' ? 'REFILLING…' : `BOOST ${Gk('boost', k)}`;
   if (el.dataset.s !== st + lbl) { el.dataset.s = st + lbl; el.className = 'nitro ' + st; $('hNitroLbl' + x).innerHTML = lbl; }
 }
 function hudFor(me, x, hs) {
   const $$ = id => $(id + x), g = game, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
   $$('hReport').hidden = !hs.held;
-  $$('hBuff').innerHTML = (t.boost > 0 ? `<span class="java">☕ ${Math.ceil(t.boost)}s</span>` : '') + (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
+  $$('hBuff').innerHTML = (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
   const top = t.log[0]; if (top && top !== hs.seen) { hs.seen = top; hs.ping = g.time + 2.6; }
-  const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping);
+  const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match
+ 
   const k = x ? +x - 1 : 0; $$('hHint').innerHTML = ping ? `${Gk('report', k)} ${top.s}` : `Hold ${Gk('report', k)} damage report`;
   $$('hBar').style.width = I + '%'; $$('hPct').textContent = I + '%';
   nitroHud(t, x, k);
@@ -1440,7 +1449,7 @@ function hudFor(me, x, hs) {
   else if (t.frozen > 0) big = 'FROZEN<small>Wiggle the stick!</small>';
   else if ((me.stuckT || 0) > 1.3) big = `<small>Stuck? Tap ${Gk('flip', k)} to get towed free</small>`;
   if (!big && g.player2 && input.devs?.[k] === 'none') big = `<small>Player ${k + 1}: plug in a controller</small>`;
-  $$('hBig').innerHTML = big;
+  $$('hBig').innerHTML = big; $$('hBig').classList.toggle('low', !g.over && !t.dead && !me.out); // only a wreck or the end takes the middle of the screen
   if (!$$('hReport').hidden) {
     const hurt = t.parts.filter(p => p.state !== 'ok').sort((a, b) => (a.state === 'gone') - (b.state === 'gone'));
     $$('hReport').innerHTML = `<h4>Damage report</h4><ul>${hurt.slice(0, 12).map(p => `<li class="${p.state}"><span>${p.label}</span><b>${PART_STATE[p.state]}</b></li>`).join('') || '<li>Not a scratch. Yet.</li>'}</ul><ul class="log">${t.log.slice(0, 3).map(l => `<li>${l.s}</li>`).join('')}</ul>`;
@@ -1593,6 +1602,7 @@ function frame(ts) {
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
+  document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !paused && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();

@@ -167,11 +167,11 @@ export class Pickups {
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
         if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
         p.active = false; p.root.visible = false; p.t = { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind];
-        if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35'); }
-        else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors. Boost is bottomless for 5 seconds.'); else g.shout?.(t, 'Caffeinated!'); }
-        else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20'); }
-        else if (p.kind === 'foil') { t.wrapFoil(9, foilShell(t)); if (f.isPlayer) g.say('Wrapped in foil: three-quarters off all damage for 9 seconds.'); }
-        else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.'); }
+        if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35', 2.2, undefined, 3); }
+        else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors. Boost is bottomless for 5 seconds.', 2.2, undefined, 3); else g.shout?.(t, 'Caffeinated!'); }
+        else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20', 2.2, undefined, 3); }
+        else if (p.kind === 'foil') { t.wrapFoil(9, foilShell(t)); if (f.isPlayer) g.say('Wrapped in foil: three-quarters off all damage for 9 seconds.', 2.2, undefined, 3); }
+        else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.', 2.2, undefined, 3); }
         for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' || p.kind === 'java' ? 'fire' : 'spark', p.pos.clone().add(V(0, 1.2, 0)), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });
         if (f.isPlayer) sfx.pickup(p.kind === 'oil' ? 'oil' : 'ammo'); t.feel?.(.08, .35, 110, 1); break;
       }

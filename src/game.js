@@ -380,11 +380,11 @@ export class Game {
     const name = f.char.truck;
     if (killer && killer !== f) {
       killer.kills++; killer.score += 1000;
-      this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color);
+      this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color, killer.human || f.human ? 3 : 2);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
       if (killer.kills >= this.fragLimit + (this.rules.starter && !killer.isPlayer ? 2 : 0) && !this.rules.lives) { /* starter matches: a rival needs two more than you */ this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
-    } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color); }
+    } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color, f.human ? 3 : 2); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
     if (this.rules.lives && f.deaths >= this.rules.lives && !this.over) {
@@ -481,8 +481,8 @@ export class Game {
     const mult = Math.min(5, this.combo.n), total = pts * mult;
     who.score += total;
     if (pts && at) { pops.points(what, pts, at, who.human - 1, mult); return; } // it rises off the thing you smashed (hitfx.js), so the corner list stays for news
-    this.feed.unshift({ s: (this.player2 ? `P${who.human} ` : '') + (pts ? `${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}` : what), t: 2.6 });
-    this.feed.length = Math.min(this.feed.length, 5);
+    if (!pts) return; // a wreck: the stamp on the truck and the news line already say it
+    this.say(`${this.player2 ? `P${who.human} ` : ''}${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}`, 2.6, undefined, 3);
   }
   // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
   // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
@@ -527,8 +527,9 @@ export class Game {
     return 1;
   }
   punch(k) { return this.hits?.[k]?.punch || 0; }
-  say(s, t = 2.2, color) { this.feed.unshift({ s, t, color }); this.feed.length = Math.min(this.feed.length, 5); }
-  shout(truck, line) { const f = truck?.fighter; if (!f) return; const who = f.char.driver.replace(/.*"(.*)".*/, '$1'); this.feed.unshift({ who, s: line, t: 3, color: f.char.color, bubble: truck.dead ? null : pops.bubble(truck, who, line, f.char.color) }); this.feed.length = Math.min(this.feed.length, 5); }
+  // rank picks who gets the few lines the HUD has (feedLines in app.js): 3 = it happened to you, 2 = news (coloured), 1 = jokes and scenery
+  say(s, t = 2.2, color, rank = color ? 2 : 1) { this.feed.unshift({ s, t, color, rank }); this.feed.length = Math.min(this.feed.length, 8); }
+  shout(truck, line) { const f = truck?.fighter; if (!f) return; const who = f.char.driver.replace(/.*"(.*)".*/, '$1'); if (pops.bubbles) { if (!truck.dead) pops.bubble(truck, who, line, f.char.color); return; } this.feed.unshift({ who, s: line, t: 3, color: f.char.color, rank: 1 }); this.feed.length = Math.min(this.feed.length, 8); } // taunts live over the truck; only ?nobubbles lists them
 
   // Free drive: put a player's truck down at a spot (a note's "Drive there", or back where you were after a reload)
   placeTruck(f, pos, yaw = 0) {
@@ -548,7 +549,7 @@ export class Game {
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
       if (!t.dead && !this.hold && f.stuckT > .8 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.5) { f.nudgeT = this.time; const side = this.openSide(t, Math.sign(inp.throttle)); if (side) t.nudge(Math.sign(inp.throttle), side); }
       if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }
-      else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.'); }
+      else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.', 2.2, undefined, 3); }
       f.loadout.update(dt, inp);
       if (f.human) f.prevFlip = inp.flip;
     }
@@ -624,7 +625,7 @@ export class Game {
       let d = want - have; d = Math.atan2(Math.sin(d), Math.cos(d));
       b.wakeUp(); b.angularVelocity.y = Math.max(-2.6, Math.min(2.6, d * 5));
     }
-    if (f.isPlayer && (!f.edgeT || this.time - f.edgeT > 6)) { f.edgeT = this.time; this.say('Edge of town. Back in the fight.', 1.6); }
+    if (f.isPlayer && (!f.edgeT || this.time - f.edgeT > 6)) { f.edgeT = this.time; this.say('Edge of town. Back in the fight.', 1.6, undefined, 3); }
   }
   // which way is clearer, left (-1) or right (+1) of where the truck is trying to go; 0 if nothing is in the way
   openSide(t, gear = 1) {

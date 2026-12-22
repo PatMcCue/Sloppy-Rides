@@ -360,8 +360,8 @@ export function crate(g, x, z, o = {}) {
       g.S.remove(m); g.W.removeBody(b); g.dyn.splice(g.dyn.indexOf(d), 1);
       splinter(g, m.position, 7, toon('#b98a4e'), s); sfx.crunch(.6, m.position);
       const f = g.nearestFighter(m.position);
-      if (f && crateKinds[k].give === 'ammo') { f.loadout.refill(.5); if (f.isPlayer) g.say('Hot sauce crate! Half a restock'); }
-      if (f && crateKinds[k].give === 'health') { f.truck.repair(12); if (f.isPlayer) g.say('Fry-Cola! +12'); }
+      if (f && crateKinds[k].give === 'ammo') { f.loadout.refill(.5); if (f.isPlayer) g.say('Hot sauce crate! Half a restock', 2.2, undefined, 3); }
+      if (f && crateKinds[k].give === 'health') { f.truck.repair(12); if (f.isPlayer) g.say('Fry-Cola! +12', 2.2, undefined, 3); }
     } });
 }
 export function pallet(g, x, z, y = 0) {
