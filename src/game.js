@@ -14,6 +14,7 @@ import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
+import { Opener } from './opener.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
 import { scatterPuddles, puddle } from './props.js';
@@ -152,11 +153,13 @@ export class Game {
     this.players = this.fighters.slice(0, humans); this.player = this.fighters[0]; this.player2 = this.players[1] || null;
     // the player's headlights: one fixed pair that follows whatever truck you're in (see FX.lights for why)
     this.heads = [0, 1].map(() => { const L = new THREE.SpotLight('#ffe9c8', 0, 36, .5, .9, 1.2); S.add(L, L.target); return L; }); // soft-edged: the shaped low-beam pool on the road comes from weather.js
+    this.opener = Opener.plan(this); // a new player's first match: a set piece right in front of them (opener.js)
     for (const f of this.fighters) { this.spawnFighter(f, true); if (!f.isPlayer && this.rules.free) f.bot = PARKED; else if (!f.isPlayer) { f.bot = new Bot(this, f); f.bot.skill = Math.max(.3, Math.min(.97, f.bot.skill + this.skillBoost)); } }
     // Starter matches (a new player's first few, rules.starter): one rival, the "bait", rolls in already beaten up and
     // comes straight for you, so your first wreck lands in the first half minute. 85% of new players closed the tab in
     // the middle of their first match and 14 of the 16 who finished one lost it (PostHog, Dec 2026).
-    if (this.rules.starter) {
+    if (this.opener) this.opener.start();
+    else if (this.rules.starter) {
       const bait = this.fighters.find(f => !f.isPlayer && f.bot && !f.char.boss);
       if (bait) { this.bait = bait; bait.bot.bait = true; bait.bot.skill = .3; bait.truck.integrity = 45; bait.truck.armor = Math.min(bait.truck.armor || 1, 1); }
     }
@@ -307,6 +310,7 @@ export class Game {
   // Spawns are random. At the start every truck gets a different spot, spread out; a respawn picks at random among the
   // spots with nobody close by (never right next to the truck that just wrecked you), skipping ones littered with junk.
   spawnPoint(f, initial) {
+    const set = initial && this.opener?.spots.get(f); if (set) { (this._taken ||= []).push(set); return set; }
     const list = this.spawns || [this.spawn];
     if (list.length === 1) return list[0];
     const live = this.trucks.filter(t => t !== f.truck && !t.dead), taken = this._taken || (this._taken = []);
@@ -316,7 +320,7 @@ export class Game {
       return n;
     };
     const junk = sp => { let j = 0; for (const d of this.debris) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 7) j++; return j; };
-    const scored = list.filter(sp => !(initial && taken.includes(sp)) && sp !== f.lastSpawn).map(sp => ({ sp, n: near(sp), j: junk(sp) }));
+    const scored = list.filter(sp => !(initial && (taken.includes(sp) || (this.opener && !this.opener.clearOf(sp)))) && sp !== f.lastSpawn).map(sp => ({ sp, n: near(sp), j: junk(sp) }));
     if (!scored.length || Math.max(...scored.map(o => o.n)) < 10) return this.besideSpawn(list, live, taken); // more trucks than spots
     const far = initial ? 26 : 32, ok = scored.filter(o => o.n >= far && o.j < 3);
     // nothing roomy enough: take one of the three emptiest, still at random
@@ -385,7 +389,7 @@ export class Game {
       killer.kills++; killer.score += 1000;
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color, killer.human || f.human ? 3 : 2);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
-      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
+      if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowMo(.9, .3); rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
       if (killer.kills >= this.fragLimit + (this.rules.starter && !killer.isPlayer ? 2 : 0) && !this.rules.lives) { /* starter matches: a rival needs two more than you */ this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color, f.human ? 3 : 2); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
@@ -545,11 +549,12 @@ export class Game {
       if (a >= 7 && this.players.length === 1 && !this.over) this.stopT = Math.max(this.stopT || 0, Math.min(.085, .03 + a * .004)); // a big one: the world catches for a beat
     });
   }
+  slowMo(secs, k) { this.slowT = this.slowD = secs; this.slowK = k; } // drop to k of full speed, ease back over secs (real time)
   // game speed this frame (app.js frame): hit-stop freezes, wreck slow-motion eases back in
   timeK(raw) {
     if (this.over) { this.stopT = this.slowT = 0; return 1; } // the finale has its own slow-motion
     if (this.stopT > 0) { this.stopT -= raw; return .05; }
-    if (this.slowT > 0) { this.slowT -= raw; const k = 1 - Math.max(0, this.slowT) / .9; return .3 + .7 * k * k; }
+    if (this.slowT > 0) { this.slowT -= raw; const k = 1 - Math.max(0, this.slowT) / this.slowD, lo = this.slowK; return lo + (1 - lo) * k * k; }
     return 1;
   }
   punch(k) { return this.hits?.[k]?.punch || 0; }
@@ -569,8 +574,9 @@ export class Game {
     this.time += dt;
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } else this.live += dt; // the intro: engines idle, nobody moves, the clock waits (live = seconds of actual fighting)
     for (const f of this.fighters) {
-      const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.bot.think(dt);
-      t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
+      const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.script ? f.script(dt) : f.bot.think(dt);
+      if (f.kick > 0) f.kick -= dt; // the opener's espresso lights the boost for you
+      t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost || (f.kick > 0 && inp.throttle > .2));
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
       if (!t.dead && !this.hold && f.stuckT > .8 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.5) { f.nudgeT = this.time; const side = this.openSide(t, Math.sign(inp.throttle)); if (side) t.nudge(Math.sign(inp.throttle), side); }
@@ -594,7 +600,7 @@ export class Game {
     updateShots(this, dt); updateMines(this, dt); this.focus(); this.trails.update(dt);
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
-    this.pickups.update(dt);
+    this.pickups.update(dt); this.opener?.update(dt);
     this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.marks?.update(dt); this.grass?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);

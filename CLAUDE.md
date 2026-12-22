@@ -215,6 +215,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Opener (`opener.js`, Pat 2026-12-22; warm-up matches only): you spawn at the head of a clear run (`RUNS`, per lot, re-checked by
+  `clutter()` at match start) with an espresso at 16 m (`pickups.put(kind, pos, {once, only, reach, got})`; it lights the boost itself,
+  `f.kick`), a rival side-on at 41 m that totals on the first ram (`truck.onRammed`) and a second at 66 m. `f.script(dt)` stands in for a bot's
+  `think` while they wait. `pop()` = slow-mo (`game.slowMo(secs, k)`), the throw, `Lunch` (instanced food), a small blast at the bumper and
+  the big one where the wreck lands. No clear run, or a sealed lot = the old weak "bait". A miss: after 12 s, or once you're past, all fight.
+  New or changed lot: find runs with `_test.clutter` (three seeds or more; the lake's stay off the ice). `?starter` = every match is a warm-up.
+  match_end `opener`: ram / shot / missed / none.
 - First visit (2026-12-22): `firstVisit()` / `straightIn()` in app.js send a new browser from the boot loader into the warm-up match,
   no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
   keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:

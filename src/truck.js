@@ -239,6 +239,7 @@ export class Truck {
   onCollide(e) {
     const c = e.contact, other = e.body, now = this.time;
     if (other.userData?.ignoreDamage || other.collisionResponse === false || this.ghost > 0) return; // things you drive straight through (hydrants, outhouses) don't hurt
+    if (this.onRammed && other.userData?.truck) { this.onRammed(other.userData.truck); if (this.dead) return; } // the first match's opener (opener.js)
     const vel = Math.abs(c.getImpactVelocityAlongNormal());
     // a post, sign or tree that gives way (Breakable.release) is static until it's hit: weigh it as what it is, not a wall
     const brk = other.userData?.breakable, om = brk?.release && other.mass === 0 ? brk.release.mass : other.userData?.mass ?? other.mass, massF = om === 0 ? 1 : Math.min(1, om / 700);
@@ -479,7 +480,7 @@ export class Truck {
   totaled() {
     this.dead = true; this.note('TOTALED');
     const c = V3(this.body.position);
-    this.fx.explode(c.clone().add(new THREE.Vector3(0, 1, 0)), 2.5, this.camPos);
+    this.fx.explode(c.clone().add(new THREE.Vector3(0, 1, 0)), this.blastK ?? 2.5, this.camPos); // blastK: the opener's, kept small enough to see past
     this.body.applyImpulse(new CANNON.Vec3((Math.random() - .5) * 4000, 16000, (Math.random() - .5) * 4000), new CANNON.Vec3((Math.random() - .5) * 1.5, 0, (Math.random() - .5) * 2));
     this.burnT = 0; this.boost = 0; this.frozen = 0;
     for (const m of this.panels) scorchPanel(m, new THREE.Vector3(0, .4, 0), 7, .82);

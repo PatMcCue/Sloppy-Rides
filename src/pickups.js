@@ -145,28 +145,32 @@ export class Pickups {
     if (am.length >= 3) { am[0].kind = 'java'; am[1].kind = 'foil'; }
     if (am.length >= 4) am[2].kind = 'spare'; // just the one, and it takes a while to come back
     if (game.rules?.weapons === 'ram') for (const s of spots) if (s.kind === 'ammo') s.kind = 'oil'; // nothing to restock in a ramming match: fry oil instead
-    for (const { kind, pos } of spots) {
-      const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
-      const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);
-      const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(RC[kind]).multiplyScalar(2.5), transparent: true, opacity: .8 }));
-      ring.position.y = .04; root.add(ring);
-      const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
-      game.S.add(root);
-      this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
-    }
+    for (const { kind, pos } of spots) this.put(kind, pos);
   }
-  nearest(kind, from) { let best = null, bd = Infinity; for (const p of this.list) if (p.active && p.kind === kind) { const d = p.pos.distanceTo(from); if (d < bd) { bd = d; best = p; } } return best; }
+  // o: once (gone for good when taken), reach (m), only (this fighter alone can take it), got() when taken
+  put(kind, pos, o = {}) {
+    const game = this.game;
+    const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
+    const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);
+    const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(RC[kind]).multiplyScalar(2.5), transparent: true, opacity: .8 }));
+    ring.position.y = .04; root.add(ring);
+    const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
+    game.S.add(root);
+    this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6, ...o });
+    return this.list[this.list.length - 1];
+  }
+  nearest(kind, from) { let best = null, bd = Infinity; for (const p of this.list) if (p.active && !p.only && p.kind === kind) { const d = p.pos.distanceTo(from); if (d < bd) { bd = d; best = p; } } return best; }
   update(dt) {
     const g = this.game;
     for (const p of this.list) {
-      if (!p.active) { if ((p.t -= dt) <= 0) { p.active = true; p.root.visible = true; } continue; }
+      if (!p.active) { if (!p.once && (p.t -= dt) <= 0) { p.active = true; p.root.visible = true; } continue; }
       p.item.rotation.y += dt * 1.4; p.item.position.y = 1.2 + Math.sin(g.time * 2.5 + p.phase) * .18; p.ring.rotation.y -= dt;
       for (const f of g.fighters) {
-        const t = f.truck; if (!t || t.dead) continue;
+        const t = f.truck; if (!t || t.dead || (p.only && p.only !== f)) continue;
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
-        if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
-        p.active = false; p.root.visible = false; p.t = { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind];
+        if (dx * dx + dz * dz > (p.reach ? p.reach ** 2 : 7) || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
+        p.active = false; p.root.visible = false; p.got?.(); p.t = { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind];
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35', 2.2, undefined, 3); }
         else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors. Boost is bottomless for 5 seconds.', 2.2, undefined, 3); else g.shout?.(t, 'Caffeinated!'); }
         else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20', 2.2, undefined, 3); }

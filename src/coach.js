@@ -31,7 +31,8 @@ const TIPS = [
 ];
 
 export class Coach {
-  constructor(on) { this.on = on && !/[?&]notips\b/.test(location.search); this.cur = null; this.shownT = 0; this.seen = new Set(); this.done = new Set(); this.play = 0; }
+  constructor(on, lead) { this.tips = lead ? [{ ...TIPS.find(t => t.id === lead), at: .3 }, ...TIPS.filter(t => t.id !== lead)] : TIPS; // lead: this one first, straight away
+    this.on = on && !/[?&]notips\b/.test(location.search); this.cur = null; this.shownT = 0; this.seen = new Set(); this.done = new Set(); this.play = 0; }
   // ctx: { t (truck), L (loadout), char, aim, G (glyph html), time }
   tick(dt, x) {
     if (!this.on) return '';
@@ -54,7 +55,7 @@ export class Coach {
     }
     // a gap between tips so they don't read as one long lecture
     if (this.play - (this.endT ?? -9) < 2.5) return '';
-    for (const tip of TIPS) {
+    for (const tip of this.tips) {
       if (this.seen.has(tip.id) || (mem[tip.id] || 0) >= 2 || this.play < tip.at) continue;
       if (x.ramOnly && tip.id !== 'ram') continue;
       if (tip.when && !tip.when(c)) continue;

@@ -811,8 +811,9 @@ function playNow() {
 // "bait" rival that comes for you). PostHog Dec 2026: 85% of first matches were closed a minute in, mostly on 3-5
 // minute matches with up to 6 rivals, storms and night, and 14 of 16 finished first matches were losses.
 // Finishing one is what kept people: those players stayed 4-8 minutes. `?nostarter` turns it off for testing.
-const STARTER = 1, starterOff = new URLSearchParams(location.search).has('nostarter');
-const starterOn = () => !starterOff && !st.tour && !st.free && st.players === 1 && PG.progress().played < STARTER;
+// `?starter` (or window.SLOPPY_TRIAL, set in a test copy's page) makes every solo match the warm-up, straight in like a first visit.
+const STARTER = 1, starterOff = new URLSearchParams(location.search).has('nostarter'), starterAlways = new URLSearchParams(location.search).has('starter') || !!window.SLOPPY_TRIAL;
+const starterOn = () => !starterOff && !st.tour && !st.free && st.players === 1 && (starterAlways || PG.progress().played < STARTER);
 function starterRules(rules, level) {
   Object.assign(rules, { starter: true, timeLimit: 120, fragLimit: 3, lives: 0, win: 'wrecks', storm: false });
   if ((rules.tod === 'native' ? NATIVE_TOD[level.id] : rules.tod) === 'night') rules.tod = 'day';
@@ -823,7 +824,7 @@ function starterRules(rules, level) {
 // Off with ?title, and for scripted browsers (tests expect the title) unless ?first.
 const FIRST = 'sloppy.visited', firstQ = new URLSearchParams(location.search);
 function firstVisit() {
-  if (firstQ.has('first')) return true;
+  if (firstQ.has('first') || starterAlways) return true;
   if (firstQ.has('title') || navigator.webdriver || !starterOn()) return false;
   try { return !localStorage.getItem(FIRST); } catch (e) { return false; } // no storage: it would happen on every visit
 }
@@ -1211,7 +1212,7 @@ function buildMatch() {
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   else if (starterOn()) starterRules(rules, c.level);
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free, game.opener && 'ram'); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1736,7 +1737,7 @@ const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
 // carried no wrecks or deaths, so nobody could tell why players left a minute in). st.prevStats = the match a
 // restart just replaced, which newGame() has already torn down when matchStart reports it.
 const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.player;
-  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
+  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined, opener: s.opener }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
