@@ -59,7 +59,8 @@ const winTex = {
 function winMat(kind) {
   return mat('win-' + kind, () => {
     const t = winTex[kind](); const lit = kind === 'lit' || kind === 'curtains' || kind === 'blinds';
-    return lit ? new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color('#fff').multiplyScalar(kind === 'lit' ? 1.25 : 1.05) }) : toon('#fff', { map: t });
+    const m = lit ? new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color('#fff').multiplyScalar(kind === 'lit' ? 1.25 : 1.05) }) : toon('#fff', { map: t });
+    m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -2; return m; // 2-3 cm off the wall: across the park that's too close to call, so the wall used to flicker through
   });
 }
 function window_(grp, x, y, zf, ww, wh, o) {

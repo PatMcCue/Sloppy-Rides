@@ -52,11 +52,19 @@ const SS = STREAM.getSpacedPoints(260).map(v => [v.x, v.z]);
 const BED = 2.6, BANK = 5.8; // flat bed half-width, then the bank up to the lawn
 function streamDist(x, z) {
   if (x > 56 || x < -122 || z < -24 || z > 18) return 99;
-  let m = 1e9; for (let i = 0; i < SS.length - 1; i++) {
-    const [ax, az] = SS[i], [bx, bz] = SS[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
-    const ex = ax + dx * t - x, ez = az + dz * t - z; m = Math.min(m, ex * ex + ez * ez);
+  // asked for every spark, tuft and tyre: each 4 m square remembers which stretches of the stream can be the nearest from inside it
+  const ck = Math.floor(x / 4) * 1024 + Math.floor(z / 4); let near = NEAR.get(ck);
+  if (!near) {
+    const cx = Math.floor(x / 4) * 4 + 2, cz = Math.floor(z / 4) * 4 + 2, d = SS.slice(1).map((_, i) => Math.sqrt(segDist2(i, cx, cz))), lim = Math.min(...d) + 5.7; // twice the half-diagonal
+    NEAR.set(ck, (near = d.flatMap((v, i) => v <= lim ? [i] : [])));
   }
+  let m = 1e9; for (const i of near) m = Math.min(m, segDist2(i, x, z));
   return Math.sqrt(m);
+}
+const NEAR = new Map();
+function segDist2(i, x, z) {
+  const [ax, az] = SS[i], [bx, bz] = SS[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+  const ex = ax + dx * t - x, ez = az + dz * t - z; return ex * ex + ez * ez;
 }
 function heightFn(x, z) {
   let h = Y0;

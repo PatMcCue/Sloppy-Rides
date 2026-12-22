@@ -6,6 +6,7 @@ import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
+import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
 import { addCull, tickCull, cullStats } from './cull.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
@@ -1118,6 +1119,7 @@ function sharpen(scene) {
 // in it: each match left ~250 geometries and ~50 textures on the GPU, and a long fight piled up ~2,000 more (every
 // respawn's old truck: doors, flaps, licence plates, each with its own canvas texture). Each draw stamps its geometry
 // and material; sweepDrawn() frees what has left the scene and not been drawn for a while, freeDrawn() the rest.
+sortByProgram(R);
 const drawn = { scene: null, geo: new Map(), mat: new Map(), now: 0, next: 0 };
 { const rbd = R.renderBufferDirect.bind(R);
   R.renderBufferDirect = (cam, scene, geo, mat, obj, grp) => {
@@ -1164,7 +1166,8 @@ function releaseMenus() {
   for (const g of geo) g.dispose();
   for (const S of [show]) S.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
@@ -1209,16 +1212,20 @@ function buildMatch() {
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
-  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js) if (game.envK != null) game.S.environmentIntensity = game.envK;
+  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js)
+  if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
+  // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
+  try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
   const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
+  singlePass(game.S); ownDepth(game.S);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
   // synchronously froze the first seconds of the fly-over on Macs, where each program link is slow
@@ -1607,9 +1614,9 @@ function renderSplit() {
   const H = innerHeight, sun = game.sun, base = game.player.truck.center(); R.setScissorTest(true);
   game.players.forEach((f, k) => {
     const [x, y, w, h] = viewRect(k), gy = H - y - h;
-    let d = null; if (k && sun?.castShadow) { d = f.truck.center().sub(base); d.y = 0; sun.position.add(d); sun.target.position.add(d); sun.target.updateMatrixWorld(); }
+    let d = null; if (k && sun?.castShadow) { d = f.truck.center().sub(base); d.y = 0; sun.position.add(d); sun.target.position.add(d); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); }
     R.setViewport(x, gy, w, h); R.setScissor(x, gy, w, h); comps[k].render();
-    if (d) { sun.position.sub(d); sun.target.position.sub(d); sun.target.updateMatrixWorld(); }
+    if (d) { sun.position.sub(d); sun.target.position.sub(d); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); }
   });
   if (splitN === 3) { const [x, y, w, h] = viewRect(3); R.setViewport(x, H - y - h, w, h); R.setScissor(x, H - y - h, w, h); R.setClearColor('#120b16'); R.clear(); } // the spare quarter: the scoreboard sits on it
   R.setViewport(0, 0, innerWidth, innerHeight); R.setScissorTest(false);
@@ -1680,9 +1687,12 @@ function frame(ts) {
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
-  if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
+  const live = game && rp.scene === game.S; if (live) game.S.updateMatrixWorld(); // once for the whole frame: the culling, the batches and every view drawn below all read it
+  if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
+  if (live) game.S.matrixWorldAutoUpdate = false;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (live) game.S.matrixWorldAutoUpdate = true;
   loadCover.tick();
   if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;

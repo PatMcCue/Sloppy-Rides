@@ -8,9 +8,13 @@
 // doors, flashes), and a far-off speck that a ray can't hit is no loss. The original layers come back as soon as
 // the piece is close enough again, or leaves the level.
 import * as THREE from 'three';
+import { BATCH_LAYER } from './truckbatch.js';
 
 const MESH_PX = 3, OUTLINE_PX = 6, REF_LINES = 1080, MAX_R = .8, HYST = 1.15;
-const _w = new THREE.Vector3();
+const _w = new THREE.Vector3(), IN_BATCH = 1 << BATCH_LAYER;
+// a piece drawn by a batch (truckbatch.js) keeps its layer; the batch reads `far` instead
+const hide = e => { const o = e.o; if ((e.batch = o.layers.mask === IN_BATCH)) o.userData.far = true; else { e.mask = o.layers.mask; o.layers.mask = 0; } e.off = true; };
+const show = e => { if (e.batch) e.o.userData.far = false; else e.o.layers.mask = e.mask; e.off = false; };
 export const cullStats = { list: 0, culled: 0, on: true, scale: 1 }; // on: false draws everything (A/B tests); scale: the bottom quality rungs drop pieces from further in
 
 function wants(o) {
@@ -40,19 +44,20 @@ export function addCull(scene, root) {
 /** Once a frame, after the cameras have moved. */
 export function tickCull(scene, cams) {
   const list = scene.userData.cullList; if (!list?.length || !cams.length) return;
-  if (!cullStats.on) { for (const e of list) if (e.off) { e.o.layers.mask = e.mask; e.off = false; } cullStats.culled = 0; return; }
+  if (!cullStats.on) { for (const e of list) if (e.off) show(e); cullStats.culled = 0; return; }
   // pixels per metre of radius at one metre away, on a 1080-line screen (the widest field of view wins)
   let k = 0; for (const c of cams) k = Math.max(k, REF_LINES / 2 / Math.tan((c.fov || 60) * Math.PI / 360));
   let w = 0, culled = 0;
   for (const e of list) {
     const o = e.o; let top = o; while (top.parent) top = top.parent;
-    if (top !== scene) { if (e.off) { o.layers.mask = e.mask; e.off = false; } delete o.userData._cull; continue; } // gone: give it back as it was
+    if (top !== scene) { if (e.off) show(e); delete o.userData._cull; continue; } // gone: give it back as it was
     list[w++] = e;
     _w.setFromMatrixPosition(o.matrixWorld); let d = Infinity;
     for (const c of cams) d = Math.min(d, c.position.distanceToSquared(_w));
     const px = e.r * k / Math.max(.1, Math.sqrt(d)) / cullStats.scale;
-    if (!e.off && px < e.px) { e.mask = o.layers.mask; o.layers.mask = 0; e.off = true; }
-    else if (e.off && px > e.px * HYST) { o.layers.mask = e.mask; e.off = false; }
+    if (e.off && e.batch && o.layers.mask !== IN_BATCH) show(e); // it left its batch meanwhile
+    if (!e.off && px < e.px) hide(e);
+    else if (e.off && px > e.px * HYST) show(e);
     if (e.off) culled++;
   }
   list.length = w; cullStats.list = w; cullStats.culled = culled;
@@ -60,6 +65,6 @@ export function tickCull(scene, cams) {
 
 /** Put everything back (end of match, or before a capture that should see the whole level). */
 export function uncullAll(scene) {
-  for (const e of scene.userData.cullList || []) { if (e.off) { e.o.layers.mask = e.mask; e.off = false; } delete e.o.userData._cull; }
+  for (const e of scene.userData.cullList || []) { if (e.off) show(e); delete e.o.userData._cull; }
   scene.userData.cullList = [];
 }

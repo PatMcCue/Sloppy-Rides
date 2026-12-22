@@ -169,6 +169,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Same picture, less work (2026-12-22). `fastloop.js` patches three and cannon with exact stand-ins: world matrices are
+  rebuilt only when position/rotation/scale or the parent changed (`_wv` = version; if you write `matrix` by hand set
+  `matrixAutoUpdate = false` and `matrixWorldNeedsUpdate = true`), solids are drawn grouped by shader with the ground last and the
+  backdrop in three's own order, idle bodies are never paired. The scene's matrices are updated once a frame before drawing
+  (app.js), so anything moved during a render needs its own `updateMatrixWorld()`. `TruckBatch` only batches looks shared by 3+
+  pieces (`MIN_SHARE`) and also runs over the level's loose props (`game.propBatch`, `props: true`); no wireframes, stencils,
+  mirrored or see-through pieces. Batched pieces are culled with `userData.far`, not layers. Dynamic buffers: skip the upload
+  when nothing is in use (`addUpdateRange(0, 0)` sends the whole buffer).
 - Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
   the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
   off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles

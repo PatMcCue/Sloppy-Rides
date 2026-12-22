@@ -31,7 +31,7 @@ export class GrassCarpet {
   constructor(g, sampler, quality = 1) {
     this.g = g; this.sampler = sampler;
     this.R = quality >= 1 ? 26 : 18; this.max = quality >= 1 ? 9000 : 4000;
-    this.chunks = new Map(); this.queue = []; this.key = ''; this.trampled = [];
+    this.chunks = new Map(); this.queue = []; this.key = null; this.fill = 0; this.trampled = [];
     const mat = toon('#fff', { vc: true, side: THREE.DoubleSide });
     const U = this.U = { uTime: { value: 0 }, uR: { value: this.R }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(1e5, 1e5)) }, uWind: { value: new THREE.Vector2(1, 0) } };
     mat.onBeforeCompile = sh => {
@@ -86,10 +86,18 @@ export class GrassCarpet {
   }
   // tyres call this (via g.trample): flatten what's built, and remember it for chunks built later
   trample(x, z, r) {
-    const ci = Math.floor(x / CH), cj = Math.floor(z / CH); let dirty = false;
-    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const ch = this.chunks.get(i * 8192 + j); if (ch && this.flatten(ch, x, z, r)) dirty = true; }
+    const ci = Math.floor(x / CH), cj = Math.floor(z / CH);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      const dx = Math.max(0, Math.abs((i + .5) * CH - x) - CH / 2), dz = Math.max(0, Math.abs((j + .5) * CH - z) - CH / 2); if (dx * dx + dz * dz > r * r) continue; // out of the tyre's reach
+      const ch = this.chunks.get(i * 8192 + j); if (ch && this.flatten(ch, x, z, r)) this.redraw(ch);
+    }
     if (this.trampled.length < 4000) this.trampled.push([x, z, r]);
-    if (dirty) this.key = ''; // refill
+  }
+  // a chunk that changed goes back into its place in the buffer, and only that stretch is sent
+  redraw(ch) {
+    if (ch.fill !== this.fill || !this.fill) return; // not in the picture: it's copied in when it is
+    const im = this.mesh; im.instanceMatrix.array.set(ch.m, ch.at * 16); im.instanceColor.array.set(ch.c, ch.at * 3);
+    im.instanceMatrix.addUpdateRange(ch.at * 16, ch.n * 16); im.instanceColor.addUpdateRange(ch.at * 3, ch.n * 3); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
   }
   update(dt) {
     const g = this.g, U = this.U; U.uTime.value += dt;
@@ -97,25 +105,28 @@ export class GrassCarpet {
     const centres = (g.players || [g.player]).map(p => p?.truck?.body?.position).filter(Boolean);
     const R = this.R * (centres.length > 2 ? .7 : centres.length > 1 ? .82 : 1); U.uR.value = R;
     for (let k = 0; k < 4; k++) { const c = centres[k]; U.uC.value[k].set(c ? c.x : 1e5, c ? c.z : 1e5); }
-    // which chunks are in reach
-    const want = []; const seen = new Set(); let key = '';
+    // which chunks are in reach: everything goes in afresh when a truck enters another square, in between new ones join at the end
+    let key = ''; for (const c of centres) key += Math.floor(c.x / CH) + ',' + Math.floor(c.z / CH) + ';';
+    const fresh = key !== this.key, want = [], seen = new Set();
     for (const c of centres) {
-      const ci = Math.floor(c.x / CH), cj = Math.floor(c.z / CH), n = Math.ceil(R / CH); key += ci + ',' + cj + ';';
+      const ci = Math.floor(c.x / CH), cj = Math.floor(c.z / CH), n = Math.ceil(R / CH);
       for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
-        const k = i * 8192 + j; if (seen.has(k)) continue; seen.add(k);
         const dx = Math.max(0, Math.abs((i + .5) * CH - c.x) - CH / 2), dz = Math.max(0, Math.abs((j + .5) * CH - c.z) - CH / 2); if (dx * dx + dz * dz > R * R) continue;
+        const k = i * 8192 + j; if (seen.has(k)) continue; seen.add(k);
+        if (!fresh) { const ch = this.chunks.get(k); if (ch && (!ch.n || ch.fill === this.fill)) continue; }
         want.push([k, i, j, dx * dx + dz * dz]);
       }
     }
     // work out missing chunks, nearest first, a few a frame
     let built = 0; want.sort((a, b) => a[3] - b[3]);
     for (const [k, i, j] of want) { if (this.chunks.has(k)) continue; if (built >= 4) break; this.chunks.set(k, this.build(i, j)); built++; }
-    if (!built && key === this.key) return;
-    this.key = built ? '' : key; // keep refilling while chunks are still arriving
-    const im = this.mesh, A = im.instanceMatrix.array, C = im.instanceColor.array; let n = 0;
-    for (const [k] of want) { const ch = this.chunks.get(k); if (!ch || !ch.n) continue; if (n + ch.n > this.max) break; A.set(ch.m, n * 16); C.set(ch.c, n * 3); n += ch.n; }
-    im.count = n; im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges(); im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
-    if (im.instanceMatrix.addUpdateRange) { im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceColor.addUpdateRange(0, n * 3); }
+    if (fresh) { this.key = key; this.fill++; this.mesh.count = 0; }
+    const im = this.mesh, A = im.instanceMatrix.array, C = im.instanceColor.array, from = im.count; let n = from;
+    for (const [k] of want) { const ch = this.chunks.get(k); if (!ch || !ch.n) continue; if (n + ch.n > this.max) break; ch.fill = this.fill; ch.at = n; A.set(ch.m, n * 16); C.set(ch.c, n * 3); n += ch.n; }
+    if (n > from) {
+      if (fresh) { im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges(); }
+      im.count = n; im.instanceMatrix.addUpdateRange(from * 16, (n - from) * 16); im.instanceColor.addUpdateRange(from * 3, (n - from) * 3); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+    }
     if (this.chunks.size > 900) for (const k of [...this.chunks.keys()].slice(0, 300)) if (!seen.has(k)) this.chunks.delete(k); // forget far chunks
   }
 }

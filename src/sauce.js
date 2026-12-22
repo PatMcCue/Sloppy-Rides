@@ -94,7 +94,7 @@ export class Sauce {
       const k = Math.min(1, (n.life - n.age) / 1.2);
       _q.setFromEuler(_e.set(n.rx, n.ry, n.rz)); _m.compose(_p.set(n.x, n.y, n.z), _q, _s.set(k, k, k)); this.nm.setMatrixAt(ni++, _m);
     }
-    this.nm.count = ni; this.nm.instanceMatrix.needsUpdate = true;
+    this.nm.count = ni; if (ni) this.nm.instanceMatrix.needsUpdate = true;
     // splats: soak in over their last second and a half
     let si = 0; const A = this.alpha.array;
     for (const s of this.splats) {
@@ -103,7 +103,7 @@ export class Sauce {
       _q.setFromEuler(_e.set(0, s.yaw, 0)); _m.compose(_p.set(s.x, s.y, s.z), _q, _s.set(s.size * grow, 1, s.size * grow)); this.sm.setMatrixAt(si, _m);
       A[si++] = Math.min(1, left / 1.5) * .92;
     }
-    this.sm.count = si; this.sm.instanceMatrix.needsUpdate = true; this.alpha.needsUpdate = true;
+    this.sm.count = si; if (si) this.sm.instanceMatrix.needsUpdate = this.alpha.needsUpdate = true;
     if (this.splats.length && si === 0) { this.splats.length = 0; this.si = 0; }
   }
 }

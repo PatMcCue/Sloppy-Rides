@@ -22,7 +22,7 @@ function dome(o) {
   });
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new Ball(R, 40, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
-  m.renderOrder = -10; return m;
+  m.renderOrder = 50; return m; // last of the solid things: it only fills what nothing else covered
 }
 
 function glowTex(inner, outer) {

@@ -339,7 +339,7 @@ export class FX {
       L.col.array[j * 4 + 3] = p.op * fadeIn * (p.soft ? (1 - t) ** 1.3 : 1 - t);
     }
     parts.length = w;
-    for (const L of this.layers) { L.g.instanceCount = L.n; for (const a of [L.pos, L.sr, L.col, L.vel]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
+    for (const L of this.layers) { L.g.instanceCount = L.n; if (L.n) for (const a of [L.pos, L.sr, L.col, L.vel]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
     // chunks
     const ch = this.chunks; let cw = 0, nr = 0, ni = 0;
     for (let i = 0; i < ch.length; i++) {
@@ -376,7 +376,7 @@ export class FX {
     }
     bt.length = bw; this.flakes.count = Math.min(nf, this.flakes.instanceMatrix.count); this.needles.count = Math.min(nn, this.needles.instanceMatrix.count);
     for (const M of [this.flakes, this.needles]) if (M.count || M._was) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; M._was = M.count; }
-    this.rock.instanceMatrix.needsUpdate = true; this.ice.instanceMatrix.needsUpdate = true;
+    for (const M of [this.rock, this.ice]) if (M.count) { M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16); M.instanceMatrix.needsUpdate = true; } // only what's in use goes up (a range of 0 would send the lot)
     for (const r of this.rings) { if (!r.m.visible) continue; r.age += dt; const t = r.age / r.life; if (t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(1 + t * r.size); r.m.material.opacity = .7 * (1 - t); }
     for (const L of this.lights) { if (L.age >= L.life) continue; L.age += dt; L.l.intensity = L.age >= L.life ? 0 : L.i0 * Math.max(0, 1 - L.age / L.life) ** 2; }
     this.shake *= Math.pow(.015, dt);
