@@ -54,7 +54,7 @@ import { wear, surfaceK, dirtK } from './surface.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
 import { initModels } from './models.js';
-import { RUSH, Wind, rushFrame, rushOf, smear, tickRush, widen } from './rush.js';
+import { RUSH, Wind, rushFrame, rushOf, tickRush, widen } from './rush.js';
 import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
@@ -1376,7 +1376,7 @@ function chaseCam(dt, inp, k = 0) {
   const t = game.players[k].truck, cam = cams[k], p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
   if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
-  tickRush(k, t, dt, !!cabOn[k] && !t.dead); const rush = rushOf(k);
+  tickRush(k, t, dt); const rush = rushOf(k);
   if (cabCam(game, k, cam, dt, inp, game.fx.shake)) { camStates[k] = null; return; } // in the cab (cab.js); the chase camera starts fresh behind you when you leave
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k];
@@ -1690,7 +1690,7 @@ function frame(ts) {
     else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(paused ? 0 : dt, input.ps[k] || {}, k); }
-    rushFrame(cams, dt, paused || screen === 'results'); game.wind.tick(windN()); comps.forEach((c, k) => { c.finish.uniforms.rush.value = SET.gfx === 'high' && res.rung < 2 && k < splitN && !fin && screen !== 'results' ? smear(k) : 0; c.finish.uniforms.aspect.value = cams[k].aspect; });
+    rushFrame(cams, dt, paused || screen === 'results'); game.wind.tick(windN());
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);

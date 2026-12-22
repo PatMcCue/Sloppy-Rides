@@ -1,18 +1,18 @@
 // The rush of a boost: how fast it feels, never how fast the truck goes (that's DRIVE and NITRO in truck.js).
 // One number per player, `k`: 0 cruising, about 1 at full boost. It springs up when the nitrous lights (with a small
 // overshoot, so you feel the shove) and eases off as the truck slows. Everything reads it: the chase camera and the cab widen
-// their view, the chase camera also closes in so the truck stays big while the street stretches away, the wind below
-// streams past, and on High the edges of the picture smear outwards (FinishPass). No camera shake in any of it.
+// their view, the chase camera also closes in so the truck stays big while the street stretches away, and the wind below
+// streams past. No camera shake in any of it.
 import * as THREE from 'three';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1; // the player's system asks for less motion
-export const RUSH = { chase: 17, cab: 10, closer: 4.2, lower: .7, aim: .3, blur: .038 }; // degrees wider (chase, cab), metres the camera closes in and drops, how much of it goes while lining up a shot, edge smear
-const S = [0, 1, 2, 3].map(() => ({ k: 0, v: 0, t: null, on: false, used: false, cab: false, vel: new THREE.Vector3() }));
+export const RUSH = { chase: 17, cab: 10, closer: 4.2, lower: .7, aim: .3 }; // degrees wider (chase, cab), metres the camera closes in and drops, how much of it goes while lining up a shot
+const S = [0, 1, 2, 3].map(() => ({ k: 0, v: 0, t: null, on: false, used: false, vel: new THREE.Vector3() }));
 export const rushOf = k => S[k].k * calm;
 
 /** Once a frame per player, before their camera. */
-export function tickRush(k, t, dt, cab = false) {
-  const s = S[k]; s.used = true; s.cab = cab;
+export function tickRush(k, t, dt) {
+  const s = S[k]; s.used = true;
   if (s.t !== t || t.dead) { if (s.t !== t) s.k = s.v = 0; s.t = t; s.on = false; }
   const sp = t.dead ? 0 : t.speed(), top = t.topSpeed || 22, on = t.boosting && !t.dead, c = x => Math.min(1, Math.max(0, x));
   const want = on ? .35 + .65 * c((sp - 6) / (top - 2)) : .5 * c((sp - top - 1) / 9); // tapering off while it coasts down from boost speed
@@ -26,7 +26,6 @@ export function widen(cam, base, more) { const fov = base + more; if (Math.abs(c
 export function rushFrame(cams, dt, hold) {
   S.forEach((s, k) => { if (!s.used && !hold && s.k > 0) { s.k = Math.max(0, s.k - dt * 2); s.v = 0; widen(cams[k], 60, RUSH.chase * rushOf(k)); } s.used = false; });
 }
-export const smear = k => S[k].cab ? 0 : Math.max(0, rushOf(k) - .15) * RUSH.blur; // from inside the cab the edges are your own dashboard
 
 // Wind: specks that hang still in the world while you tear through them, each drawn stretched by the camera's own speed. All of it
 // happens in the shader (one draw call, nothing per speck on the CPU, nothing uploaded). The specks repeat every BOX metres, so

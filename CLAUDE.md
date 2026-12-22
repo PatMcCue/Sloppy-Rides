@@ -278,8 +278,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   boost (springs up with a small overshoot, eases off as the truck slows; x.3 under prefers-reduced-motion). It widens the chase camera
   60 -> 77 degrees while the camera closes in 4 m (so the truck keeps its size), the cab 76 -> 86; tuning in `RUSH`. No shake: Pat called
   that glitchy. `Wind` = one instanced draw of world-fixed specks stretched by the view's own speed, all in the shader, per view in split
-  screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: edge smear in `FinishPass`
-  (`rush` uniform, off from rung 2 down and in the cab) and dirt off the rear tyres (truck.js).
+  screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
+  Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
