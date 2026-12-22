@@ -19,7 +19,7 @@ import { rich } from './rich.js';
 export const W = 512, H = 256, PX = 36, SLOTS = 12;
 // colour, thickest it gets, how fast it runs, how much one hit leaves, how long a string it hangs in (m)
 export const FOOD = {
-  sauce:   ['#a81c0c', 1, .8, 1, .16],
+  sauce:   ['#b82a0c', 1, .8, 1, .16],
   salsa:   ['#c23a10', .9, 1, 1, .12],
   verde:   ['#5c8a1e', .9, 1, 1, .12],
   cola:    ['#3b1705', .55, 2.2, .7, .06],
@@ -205,7 +205,7 @@ export class Goo {
     for (const t of [...this.g.trucks]) { if (t === except || t.dead) continue; const c = t.center(), d = c.distanceTo(at); if (d > radius + 2) continue; const k = Math.min(1, 1.25 - d / (radius + 2)); _at.copy(c).sub(at).normalize(); this.splash(t, _s.copy(at).lerp(c, .5), _at, food, power * k); }
   }
   runner(S, f, u, v, m, food) {
-    if (this.drip) { if (S.run.length > 34) S.run.shift(); S.run.push({ f, u, v, m, food, wait: rnd(.1, 1.6), stall: 0, side: 0, loss: rnd(.45, 1.5) }); return; }
+    if (this.drip) { if (S.run.length > 34) S.run.shift(); S.run.push({ f, u, v, m, food, wait: rnd(.1, 1.6), stall: 0, side: 0, loss: rnd(.45, 1.5), ...(Math.random() < .4 && { loss: rnd(.1, .4), quick: 2.4, wait: rnd(0, .5), m: m + .5 }) }); return; }
     if (f === TOP) return; const L = rnd(.1, .3) + m * .045, n = Math.ceil(L * PX / (m * .5)); for (let i = 1; i <= n; i++) this.dab(S, f, u + Math.sin(i * .5 + m) * .008, v - L * i / n, m * (i === n ? 1 : .55), .5, food);
   }
   // what the game's hits leave behind
@@ -232,7 +232,7 @@ export class Goo {
       const q = L[i]; if ((q.wait -= dt) > 0) continue;
       const k = FOOD[q.food][2]; if (q.stall > 0) { q.stall -= dt; continue; } if (Math.random() < dt * 1.1) q.stall = rnd(.05, .7) / Math.sqrt(k); // catches, then lets go
       const [, , , , au, av] = F[q.f], ga = [G.x, G.y, G.z]; let gu = ga[au], gv = ga[av]; if (q.f === TOP) { if (Math.hypot(gu, gv) < .1) { q.wait = .2; if ((q.idle = (q.idle || 0) + .2) > 12) L.splice(i, 1); continue; } gu *= 1.4; gv *= 1.4; }
-      const sp = (Math.max(0, q.m - 1) * .5) ** 1.25 * .16 * k * (.7 + Math.random() * .6); // heavier runs faster
+      const sp = (Math.max(0, q.m - 1) * .5) ** 1.25 * .16 * k * (q.quick || 1) * (.7 + Math.random() * .6); // heavier runs faster
       q.side += (Math.random() - .5) * dt * 3 - q.side * dt * 3; const du = (gu + q.side) * sp * dt, dv = gv * sp * dt, len = Math.hypot(du, dv);
       q.go = (q.go || 0) + len; const u0 = q.u, v0 = q.v; q.u += du; q.v += dv; q.m -= len * q.loss;
       if (q.go * PX > .8) { q.go = 0; this.dab(S, q.f, u0, v0, q.m * .62 + .4, .34, q.food); this.dab(S, q.f, q.u, q.v, q.m, .3, q.food); } // a trail thinner than the bead at its head
