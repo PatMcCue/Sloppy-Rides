@@ -248,7 +248,8 @@ export class Truck {
     const isI = c.bi === this.body;
     const n = V3(c.ni), dirW = isI ? n.negate() : n;
     const pW = isI ? V3(c.bi.position).add(V3(c.ri)) : V3(c.bj.position).add(V3(c.rj));
-    const ot = other.userData?.truck;
+    const ot = other.userData?.truck, thrower = other.userData?.by;
+    if (thrower && thrower !== this) this.lastHit = { by: thrower, t: this.time }; // a meatball: whoever fired it gets the credit
     if (ot) {
       if (ot.ghost > 0) return;
       this.lastHit = { by: ot, t: this.time };

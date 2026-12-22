@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _rr = new CANNON.RaycastResult();
 // how far, and how well lined up, each weapon wants to be before it fires
 const AIM = {
-  fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 28, cone: .15 },
+  fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 38, cone: .15 }, waffle: { max: 40, cone: .14 }, popper: { min: 8, max: 34, cone: .2 },
   harpoon: { max: 24, cone: .12 }, shotgun: { max: 11, cone: .3 }, flame: { max: 10, cone: .5 }, freeze: { max: 26, cone: .12 },
   soda: { max: 16, cone: .2 }, saw: { max: 5, cone: .6 }, ram: { min: 5, max: 14, cone: .15 }, mine: { max: 16, behind: true },
 };

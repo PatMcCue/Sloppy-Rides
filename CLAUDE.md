@@ -111,6 +111,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   by physics ray: static bodies carry `userData.mat` ('metal', 'pine'; default concrete 'stone'), crushables carry `mat`)
   and sprays per material: streaked sparks (`streak` option on fx particles), `fx.chip` flakes/needles, dust, slats;
   `SawVoice` in audio.js is its continuous whine + grind. Tag new static colliders and crushables with a material.
+- Food projectiles (Pat, 2026-12-21; `weapons.js`): Waffle Discs (`waffle()`: skims at bumper height, up to 4 wall bounces that lean
+  toward a rival, slices light props) and Jalapeño Poppers (`popper()`: lobbed, two hops, then blast + burning cheese). A
+  shot with `step(dt)` flies itself in `updateShots` (return false = gone); `wallBetween` finds welded scenery. Lobbed
+  weapons (`LOB`: meatball, popper) launch through `Loadout.lob()` (solves the arc onto the bracketed rival, with lead);
+  `Loadout.landing()` predicts the landing spot and hitfx.js draws it as a ground ring + arrow (orange = locked on). Each driver has one of the
+  two as a 4th To Go, open from level 1. Meatball bodies carry `userData.by` so hits credit the shooter.
 - Rumble (`rumble.js`): per player, short `hit(k, strong, weak, ms, curve, delay)`s that fade plus per-frame `hold(k, s, w)`
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
