@@ -40,6 +40,21 @@ function glassOf(t) {
   return { c, w: s.x, h: s.y, tilt, panes, two: panes.length > 1, inv };
 }
 
+// The seat, and the glass you look through. Sized by what you can see, not by the truck: at the real size the
+// pillars, roof and dash ate half the screen (a player: "could hardly see anything", 2026-12-22). So you sit high and close,
+// and the opening is laid out in angles from the eye: road from VIEW.down below level, sky to VIEW.up, the
+// driver's pillar just inside a 16:9 screen and the far one just outside it.
+const VIEW = { dist: .85, up: 31, down: 30, near: 49, far: 57, fov: 76 }, tan = d => Math.tan(d * Math.PI / 180);
+function seatOf(real) {
+  const tilt = Math.max(-.5, Math.min(0, real.tilt)), d = VIEW.dist, cosT = Math.cos(tilt), sinT = Math.sin(-tilt);
+  const foot = real.c.z + Math.sin(-real.tilt) * real.h / 2; // the bottom edge of the real glass
+  const eye = V(real.c.x + real.w * .14, real.c.y + real.h * .3 + .08, foot - d);
+  const h = (tan(VIEW.up) + tan(VIEW.down)) * d / (cosT + tan(VIEW.up) * sinT); // up the leaning glass from the dash line to the header line
+  const l = tan(VIEW.near) * d, r = tan(VIEW.far) * d;
+  const c = V(eye.x + (l - r) / 2, eye.y - tan(VIEW.down) * d + cosT * h / 2, foot - sinT * h / 2);
+  return { eye, foot, G: { ...real, c, w: l + r, h, tilt } };
+}
+
 // ---------- the cracks ----------
 // Twelve ways glass breaks, mildest first. Each stage of damage adds the next one somewhere new on the glass.
 // All in canvas pixels; s is a size scale (about the glass height).
@@ -145,24 +160,29 @@ function wipersOf(G) {
   return [{ x: G.w * .18, len: Math.min(h * .92, G.w * .42) }, { x: -G.w * .25, len: Math.min(h * .92, G.w * .42) }];
 }
 
+// The pane, thinner in front of the driver: cracks and dust stay bold round the edges but never hide the road.
+function paneGeo(w, h, off = 0) {
+  const g = new THREE.PlaneGeometry(w, h, 16, 8), p = g.attributes.position, a = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) { const d = Math.hypot((p.getX(i) - off) / (w * .38), (p.getY(i) + h * .06) / (h * .42)); a[i * 4 + 3] = .32 + .68 * THREE.MathUtils.smoothstep(d, .35, 1.15); } // the pane is turned to face you, so its x runs the other way
+  g.setAttribute('color', new THREE.BufferAttribute(a, 4)); return g;
+}
+
 // ---------- the cockpit ----------
 function build(t, k, char) {
-  const G = glassOf(t); if (!G) return null;
-  const root = t.m.root, back = .62 + Math.abs(Math.sin(G.tilt)) * G.h * .5;
-  const eye = V(G.c.x + G.w * .2, G.c.y + G.h * .16, G.c.z - back);
+  const real = glassOf(t); if (!real) return null;
+  const { eye, foot, G } = seatOf(real), root = t.m.root, back = G.c.z - eye.z;
   const grp = new THREE.Group(); grp.name = 'cab' + k; grp.matrixAutoUpdate = false;
   const L = CAB + k, add = (m, parent = grp) => { parent.add(m); return m; };
   const trim = toon(char.trim || '#2b2724'), body = toon(char.color || '#888'), dash = toon('#2a2622'), black = toon('#141414');
   // the glass frame: everything on the glass lives in its plane
   const frame = add(new THREE.Group()); frame.position.copy(G.c); frame.rotation.x = G.tilt;
-  const fw = G.w / 2, fh = G.h / 2, pw = .065;
+  const fw = G.w / 2, fh = G.h / 2, pw = .045;
   for (const s of [-1, 1]) { const p = add(new THREE.Mesh(new Box(pw, G.h + pw * 2, .08), body), frame); p.position.set(s * (fw + pw * .35), 0, -.05); } // A-pillars
   add(new THREE.Mesh(new Box(G.w + pw * 2.6, pw * 1.3, .1), body), frame).position.set(0, fh + pw * .5, -.05); // header
-  if (G.two) add(new THREE.Mesh(new Box(.07, G.h, .07), body), frame).position.set(0, 0, -.04); // split windshield's middle bar
-  const sun = add(new THREE.Mesh(new Box(G.w * .32, .03, .2), toon('#5a5048')), frame); sun.position.set(G.w * .2, fh - .02, -.16); sun.rotation.x = -.15; // sun visor
+  if (G.two) add(new THREE.Mesh(new Box(.025, G.h, .04), body), frame).position.set(real.c.x - G.c.x, 0, -.02); // split windshield's middle bar
   // the glass layer: dust, sticker, cracks
   const glass = glassLayer(G, char, (t.seed ||= Math.random() * 1e6));
-  const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(G.w, G.h), new THREE.MeshBasicMaterial({ map: glass.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: true })), frame);
+  const pane = add(new THREE.Mesh(paneGeo(G.w, G.h, G.c.x - eye.x), new THREE.MeshBasicMaterial({ map: glass.tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: true })), frame);
   pane.position.z = -.03; pane.rotation.y = Math.PI; pane.renderOrder = 5;
   // wipers, parked along the bottom
   const wipers = wipersOf(G).map(wp => { const piv = add(new THREE.Group(), frame); piv.position.set(wp.x, -fh + .03, .03);
@@ -189,22 +209,22 @@ function build(t, k, char) {
   const needle = add(new THREE.Mesh(new Box(.055, .006, .004), toon('#ff5a2a')), cluster); needle.position.set(.034, .012, -.004); needle.geometry.translate(.026, 0, 0);
   const hood = add(new THREE.Mesh(new Box(.4, .05, .14), dash)); hood.position.set(eye.x, dTop + .02, gb.z - dz - .02); // the cluster's little brow
   // steering wheel: a rim and two low spokes on a column, turning with the front wheels
-  const col = add(new THREE.Group()); col.position.set(eye.x, eye.y - .3, eye.z + .44); col.rotation.x = .5;
+  const col = add(new THREE.Group()); col.position.set(eye.x, eye.y - .47, eye.z + .5); col.rotation.x = .5; // low: only the top of the rim shows over the dash
   const wheel = add(new THREE.Group(), col); wheel.rotation.y = Math.PI;
-  add(new THREE.Mesh(new THREE.TorusGeometry(.19, .022, 8, 32), black), wheel);
+  add(new THREE.Mesh(new THREE.TorusGeometry(.19, .016, 8, 32), black), wheel);
   for (const s of [-1, 1]) { const sp = add(new THREE.Mesh(new Box(.17, .03, .02), black), wheel); sp.position.set(s * .08, -.06, 0); sp.rotation.z = s * .6; }
   add(new THREE.Mesh(new Cyl(.045, .05, .04, 16), toon(char.color || '#888')), wheel).rotation.x = Math.PI / 2;
   add(new THREE.Mesh(new Cyl(.035, .045, .5, 10), black), col).position.set(0, 0, .25), col.children.at(-1).rotation.x = Math.PI / 2;
   // rear-view mirror off the header, fuzzy dice hanging from it
-  const mir = add(new THREE.Group(), frame); mir.position.set(0, fh - .05, -.12);
+  const mir = add(new THREE.Group(), frame); mir.position.set(eye.x - G.c.x - .52, fh - .03, -.1); // off to the passenger side, clear of the road
   add(new THREE.Mesh(new Box(.2, .06, .03), black), mir);
   add(new THREE.Mesh(new Box(.18, .045, .005), new THREE.MeshBasicMaterial({ color: '#7d8a92' })), mir).position.z = -.017;
   const dice = add(new THREE.Group(), mir); dice.position.set(.06, -.04, -.04);
   const dieM = toon(char.accent || '#fff');
-  for (const [x, l] of [[-.02, .09], [.025, .13]]) { const s = add(new THREE.Mesh(new Box(.003, l, .003), black), dice); s.position.set(x, -l / 2, 0); const d = add(new THREE.Mesh(new Box(.032, .032, .032), dieM), dice); d.position.set(x, -l - .016, 0); d.rotation.set(.4, .7, .2); }
+  for (const [x, l] of [[-.02, .05], [.025, .08]]) { const s = add(new THREE.Mesh(new Box(.003, l, .003), black), dice); s.position.set(x, -l / 2, 0); const d = add(new THREE.Mesh(new Box(.032, .032, .032), dieM), dice); d.position.set(x, -l - .016, 0); d.rotation.set(.4, .7, .2); }
   // the headliner: a roof over your head, so nothing on top of the truck shows through from inside
   const top = V(0, fh, 0).applyAxisAngle(V(1, 0, 0), G.tilt).add(G.c), roofL = back + .9;
-  add(new THREE.Mesh(new Box(G.w + .3, .05, roofL), trim)).position.set(G.c.x, Math.max(top.y + .06, eye.y + .4), top.z - roofL / 2 + .05); // high enough that it doesn't sit in the view
+  add(new THREE.Mesh(new Box(G.w + .3, .05, roofL), trim)).position.set(G.c.x, top.y + .08, top.z - roofL / 2 + .05); // high enough that it doesn't sit in the view
   // window sills and door tops either side, so the cab has sides when you look out
   for (const s of [-1, 1]) { const sill = add(new THREE.Mesh(new Box(.08, .1, Math.max(.6, back + .4)), body)); sill.position.set(G.c.x + s * (fw + .1), gb.y - .02, gb.z - Math.max(.6, back + .4) / 2);
     const card = add(new THREE.Mesh(new Box(.03, .5, Math.max(.6, back + .4)), trim)); card.position.set(G.c.x + s * (fw + .08), gb.y - .32, gb.z - Math.max(.6, back + .4) / 2); }
@@ -222,6 +242,7 @@ function build(t, k, char) {
       if (box.containsPoint(eye)) hide = true;
       else if (glow && box.distanceToPoint(eye) < 1.1) hide = true; // a lamp's glow right by your head (roof spots): from behind it would only bloom over the view
       else if (box.min.y > Math.min(topY - .05, eye.y + .06) && box.max.z > eye.z - .6 && box.min.z < topZ + .8) hide = true; // on the roof over your head: lamps there bloomed through the headliner
+      else if (box.max.z > eye.z - .3 && box.max.z < foot + .6 && box.max.y > gb.y) hide = true; // beside or just ahead of you: door mirrors, awning fringe, dashboard trinkets
       else for (const p of targets) { ray.origin.copy(eye); ray.direction.copy(p).sub(eye); const len = ray.direction.length(); ray.direction.normalize(); if (ray.intersectBox(box, hit) && hit.distanceTo(eye) < len - .06) { hide = true; break; } }
     }
     if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); if (glow && o.parent !== root) lamps.add(o.parent); }
@@ -261,7 +282,7 @@ export function cabCam(game, k, cam, dt, inp, shake = 0) {
   cam.quaternion.copy(r.q).multiply(_y);
   cam.position.copy(r.eye).applyMatrix4(root.matrixWorld);
   if (shake) cam.position.add(V((Math.random() - .5) * shake, (Math.random() - .5) * shake, (Math.random() - .5) * shake).multiplyScalar(.25));
-  const fov = 72 + (t.boosting ? 8 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); }
+  const fov = VIEW.fov + (t.boosting ? 8 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); }
   // the dash: wheel turns, needle reads speed, the check-engine light comes on below 40%, dice swing with the corners
   r.wheel.rotation.z = (t.steer || 0) * 3.2;
   r.needle.rotation.z = -(Math.PI * .8 + Math.min(1, Math.abs(t.speed()) * 2.237 / 80) * Math.PI * 1.4) + Math.PI;
@@ -317,7 +338,7 @@ export function cabWipers(k, dt, wet) {
 // a throwaway cockpit for the shader warm-up, so the first press of the view button doesn't stall on compiling
 export function cabWarm() {
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 4; const tx = new THREE.CanvasTexture(c);
-  g.add(new THREE.Mesh(new Box(.1, .1, .1), toon('#888')), new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide })),
+  g.add(new THREE.Mesh(new Box(.1, .1, .1), toon('#888')), new THREE.Mesh(paneGeo(.1, .1), new THREE.MeshBasicMaterial({ map: tx, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })),
     new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), new THREE.MeshBasicMaterial({ map: tx })), new THREE.Mesh(new Box(.1, .1, .1), new THREE.MeshBasicMaterial({ color: '#777' })));
   return g;
 }
