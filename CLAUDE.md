@@ -218,6 +218,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `setpieces.js` level events; `lkit.js` shared level helpers; `sky.js`.
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
 
+- Driving room (2026-12-22): gaps between solid things are truck-wide (6 m+) or shut, never in between; rally's solid
+  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's low bridges have stone spillways so a
+  wading truck climbs over. Measure with eight wandering bots (no damage, truck-truck contact off) counting nudges/tows.
+
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.

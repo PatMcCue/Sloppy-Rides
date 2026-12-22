@@ -209,7 +209,7 @@ export const desert = {
       sign.traverse(o => o.isMesh && (o.castShadow = true));
       topple(g, sign, .4, 5, .4, { name: 'Motel sign', points: 350, release: { mass: 200 }, onRelease() { g.say('NO VACANCY.'); } });
       const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8'];
-      for (let k = 0; k < 8; k++) if (Math.random() < .35) P.junkCar(g, mx - 16 + k * 4.6, mz + 6, rnd(-.06, .06), pick(cols));
+      for (let k = 0; k < 8; k++) if (Math.random() < .6) P.junkCar(g, mx - 16 + k * 4.6, mz + 6, rnd(-.06, .06), pick(cols));
     }
     // ---------- the World's Largest Corn Dog, east of the diner ----------
     {
@@ -242,11 +242,14 @@ export const desert = {
       for (let i = 0; i < 6; i++) P.tireStack(g, 92 + (i % 3) * 1.3, 30 + Math.floor(i / 3) * 1.3, 3);
     }
     // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
-    for (let i = 0; i < 34; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
-    // rocks: they jolt you as you bounce over them (the big solid ones stopped trucks dead and are gone), with a crunch of gravel. None of them on the highway or in the wash.
+    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
+    // rocks: the big ones are solid (round, so you glance off rather than stop dead); the small ones jolt you as you
+    // bounce over them, with a crunch of gravel. None of them on the highway or in the wash.
     for (let i = 0; i < 30; i++) {
-      const rr = rnd(.5, 1.15), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
-      crushable(g, x, z, rr * .8, (t, sp, dir) => {
+      const rr = rnd(.5, 1.6), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
+      const road = Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9;
+      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); b.userData = { mat: 'stone' }; g.W.addBody(b); }
+      else crushable(g, x, z, rr * .8, (t, sp, dir) => {
         const tb = t.body; tb.velocity.y = Math.max(tb.velocity.y, Math.min(3.2, 1 + rr * 1.6)); tb.velocity.x *= .93; tb.velocity.z *= .93;
         const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);
         const at = V(x, .4 * rr, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });

@@ -389,20 +389,20 @@ export const school = {
     dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');
     for (let i = 0; i < 6; i++) P.oilDrum(g, 32 + (i % 3) * .95, -47 - Math.floor(i / 3) * .95, { kind: 'oil' });
     for (let i = 0; i < 4; i++) P.propaneTank(g, 37 + i * .8, -46.5);
-    for (let i = 0; i < 2; i++) P.pallet(g, rnd(16, 38), rnd(-58, -50));
-    for (let i = 0; i < 3; i++) P.crate(g, rnd(16, 38), rnd(-62, -52), { size: pick([.9, 1.1]) });
+    for (let i = 0; i < 4; i++) P.pallet(g, rnd(16, 38), rnd(-58, -50));
+    for (let i = 0; i < 6; i++) P.crate(g, rnd(16, 38), rnd(-62, -52), { size: pick([.9, 1.1]) });
     P.hydrant(g, 14, -48);
     // bus loop in front (south)
-    schoolBus(g, 46, -74, Math.PI / 2, 12); schoolBus(g, 84, -73.5, -Math.PI / 2, 31);
+    schoolBus(g, 46, -74, Math.PI / 2, 12); schoolBus(g, 64, -75, Math.PI / 2 + .05, 7); schoolBus(g, 84, -73.5, -Math.PI / 2, 31);
     marquee(g, 30, -70, Math.PI); P.hydrant(g, 100, -70);
     for (let k = 0; k < 5; k++) P.lampPost(g, 40 + k * 14, -67, Math.PI);
 
     // ===== STUDENT LOT (north-east) =====
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
-    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .15) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
+    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
     for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
     for (const row of [21, 39, 57]) { const sb = block(g, 6, .25, .6, toon('#f2c230'), 60, 0, row, 0, { outline: .015 }); } // speed bumps
-    portable(g, 96, 78, Math.PI, 7); portable(g, 70, 78, Math.PI, 8);
+    portable(g, 92, 76, Math.PI, 7); portable(g, 76, 76, Math.PI, 8);
     hoop(g, 100, 6, -Math.PI / 2); hoop(g, 100, 18, -Math.PI / 2);
     dumpster(g, 104, 40, Math.PI / 2, 'FRYCOOK HIGH');
     P.hydrant(g, 9, 26); P.hydrant(g, 9, 60);
@@ -422,7 +422,7 @@ export const school = {
     for (let k = 0; k < 12; k++) P.cone(g, -90 + k * 6, 40 + (k % 2 ? 2.5 : -2.5));
     const de = paint(256, 160, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8); words(c, "DRIVER'S ED", w / 2, h * .32, 30, '#111'); words(c, 'COURSE CLOSED', w / 2, h * .62, 24, '#c4161c', null, 'Rubik, Arial', 800); words(c, '(FOREVER)', w / 2, h * .82, 16, '#111', null, 'Rubik, Arial', 700); });
     { const grp = new THREE.Group(); grp.position.set(-96, 0, 34); const pole = new THREE.Mesh(new Cyl(.06, .06, 2.6), toon('#888')); pole.position.y = 1.3; const s = new THREE.Mesh(new Box(1.6, 1, .05), toon('#fff', { map: de })); s.position.y = 2.6; grp.add(pole, s); topple(g, grp, .1, 1.3, .1, { name: "Driver's ed sign", points: 40, release: { mass: 20 } }); }
-    for (let i = 0; i < 6; i++) P.crate(g, rnd(-95, -20), rnd(30, 78), { size: pick([.9, 1.1, 1.3]) });
+    for (let i = 0; i < 10; i++) P.crate(g, rnd(-95, -20), rnd(30, 78), { size: pick([.9, 1.1, 1.3]) });
     for (let i = 0; i < 4; i++) P.crate(g, -28 + i * 1.2, 76, { kind: 'soda', size: 1 });
 
     boundsFence(g, g.bounds, '#9aa');

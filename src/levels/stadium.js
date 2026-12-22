@@ -493,10 +493,10 @@ export const stadium = {
     // whoops: a set of dirt rollers down the south straight
     // (rounded humps with sloped ends: the old sharp 0.9 m peaks beached slow trucks, and the 2 m slots between them trapped anyone crossing)
     for (let k = 0; k < 6; k++) bank(g, -20 + k * 8, 32, Math.PI / 2, { w: 12, d: 1, h: .7, front: 2.2, back: 2.2, ends: 2, mat: dirtM, sideMat: dirtSide });
-    // the car crush: four junkers nose to tail across the north straight, a little dirt kicker each side
+    // the car crush: six junkers nose to tail across the north straight, a little dirt kicker each side
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8', '#7a4ab0'];
-    for (let k = 0; k < 4; k++) P.junkCar(g, -3 + k * 2, -32, rnd(-.04, .04), pick(cols), { junk: true, mix: { sedan: 4, hatch: 3, wagon: 2, compact: 3, coupe: 2 } }); // narrow ones: they sit 2 m apart
-    for (const sx of [-1, 1]) bank(g, sx * 6.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide });
+    for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols), { junk: true, mix: { sedan: 4, hatch: 3, wagon: 2, compact: 3, coupe: 2 } }); // narrow ones: they sit 2 m apart
+    for (const sx of [-1, 1]) bank(g, sx * 8.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide });
 
     // ---------- barrels: pyramids by the bus ramps, a slalom on each straight ----------
     const pyramid = (x, z) => { let k = 0; for (const [n, y] of [[3, 0], [2, 1.2], [1, 2.4]]) for (let i = 0; i < n; i++) { const d = P.oilDrum(g, x + (i - (n - 1) / 2) * .9, z, { kind: ['fuel', 'oil', 'water'][k++ % 3] }); d.body.position.y += y; d.obj.position.y += y; } };
@@ -505,9 +505,9 @@ export const stadium = {
     for (let k = 0; k < 4; k++) { P.tireStack(g, -64.5 - k * 1.3, -7, 3); P.tireStack(g, 64.5 + k * 1.3, 7, 3); }
 
     // ---------- the pits: two real monster trucks on display, their tents and tools ----------
-    monster(g, -57, 20, Math.PI * .62, 'dill'); pitTent(g, -62, 31, .3, '#3a8a2a', 'TEAM BIG DILL');
-    monster(g, 57, -20, -Math.PI * .38, 'gravy'); pitTent(g, 62, -31, .3, '#8a5a24', 'GRAVY TRAIN RACING');
-    for (const [x, z] of [[-51, 13], [-50, 18], [-50, 23], [51, -13], [50, -18], [50, -23]]) P.cone(g, x, z);
+    monster(g, -61, 18, Math.PI * .62, 'dill'); pitTent(g, -62, 31, .3, '#3a8a2a', 'TEAM BIG DILL');
+    monster(g, 61, -18, -Math.PI * .38, 'gravy'); pitTent(g, 62, -31, .3, '#8a5a24', 'GRAVY TRAIN RACING');
+    for (const [x, z] of [[-55, 11], [-54, 16], [-54, 21], [55, -11], [54, -16], [54, -21]]) P.cone(g, x, z);
 
     // ---------- pyro: eight flame cannons on the wall cap ----------
     g.pyros = []; const pyroM = toon('#2a2a30');
