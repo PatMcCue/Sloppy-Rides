@@ -1096,6 +1096,8 @@ function startMatch(seats) {
     skillBoost: starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
+// what player k's guns are lined up on, and where a lobbed weapon (meatball, popper) would come down
+const sights = k => { const f = game.players[k], aim = game.aimOf(f); return { aim, land: f?.loadout?.landing(aim) }; };
 // textures seen at a glancing angle (road lines, signs, ground) stay crisp instead of breaking into dots
 const MAXANI = R.capabilities.getMaxAnisotropy();
 function sharpen(scene) {
@@ -1646,7 +1648,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
-  if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, aim: game.aimOf(game.players[k]) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
+  if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
   if (game && screen === 'hud' && !paused && !intro?.wait) { const A = perfAcc; A.n++; A.cpu += perf.upd + perf.ren; A.upd += perf.upd; A.calls += perf.calls; if (GPUQ?.ms) { A.gpu += GPUQ.ms; A.gn++; } }

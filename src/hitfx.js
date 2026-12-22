@@ -72,7 +72,7 @@ export const pops = {
     const cv = this.cv; if (!cv) return;
     const Wpx = Math.round(innerWidth * dpr), Hpx = Math.round(innerHeight * dpr);
     if (cv.width !== Wpx || cv.height !== Hpx) { cv.width = Wpx; cv.height = Hpx; } else this.clear();
-    if (!this.list.length && !this.shots?.list.length && !views.some(v => v.aim)) return;
+    if (!this.list.length && !this.shots?.list.length && !views.some(v => v.aim || v.land)) return;
     const c = this.cx; this.dirty = true;
     for (const v of views) {
       const [rx, ry, rw, rh] = v.rect, u = Math.min(rw / 1000, rh / 560, 1.6) * Math.max(.62, Math.min(1, rh / 560)); // text size follows the view
@@ -82,6 +82,7 @@ export const pops = {
       const fight = this.list.some(p => p.kind === 'dmg' && p.k === v.k && p.age < .7); // you're landing hits: prop points and taunts step back
       for (const p of this.list) if (p.kind === 'lit' && p.k === v.k) this.lit(c, p, proj, u, rw * rh);
       if (v.aim) { const s = proj(W.copy(v.aim.truck.center()).setY(v.aim.truck.center().y + .4)); if (s) this.bracket(c, s[0], s[1], u * Math.max(.55, Math.min(1.5, 16 / s[2])), v.aim); }
+      if (v.land) this.target(c, proj, v.land, u);
       // bubbles first so numbers sit on top of them
       for (const p of this.list) {
         if (p.kind !== 'say' || (v.k !== undefined && p.truck.fighter?.human === v.k + 1)) continue;
@@ -132,6 +133,14 @@ export const pops = {
       if (pass) { c.lineWidth = 3.4 * Math.max(.7, k); c.strokeStyle = hot ? '#ff5a3a' : '#ffd23a'; }
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * r, sy * (r - L)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - L), sy * r); c.stroke(); }
     }
+    c.restore(); this.dirty = true;
+  },
+  // the aiming target for lobbed weapons: a ring lying on the ground where the shot will come down, orange once it's locked on a rival
+  target(c, proj, land, u) {
+    const mid = proj(W.copy(land.at)); if (!mid) return;
+    const r = land.lock ? 2.6 + mid[2] * .02 : 1.7 + mid[2] * .03, ax = mid[0], ay = mid[1] - (9 + 3 * Math.sin(performance.now() / 160)) * u, ring = k => { c.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, s = proj(W.set(land.at.x + Math.cos(a) * r * k, land.at.y, land.at.z + Math.sin(a) * r * k)); if (!s) return false; if (i) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); } return true; };
+    c.save(); c.lineJoin = 'round'; c.globalAlpha = .9;
+    for (const [w, col] of [[6.5, '#000a'], [3.4, land.lock ? '#ff7a2a' : '#fff3c4']]) { c.lineWidth = w * Math.max(.6, u); c.strokeStyle = c.fillStyle = col; if (ring(1)) c.stroke(); if (!land.lock) { c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - 9 * u, ay - 14 * u); c.lineTo(ax + 9 * u, ay - 14 * u); c.closePath(); c.stroke(); c.fill(); } } // the arrow keeps it readable far off, where the ring is nearly edge-on
     c.restore(); this.dirty = true;
   },
   text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {

@@ -5,6 +5,7 @@
 // between the doors, and a walking path that is anything but a loop: the Ramble wanders round the whole
 // park and curls back on itself, the Pretzel Walk is a figure-eight through the middle, and the Mustard Mile
 // runs straight in from the south gate under a row of lamps.
+import { dropPanel } from '../chainlink.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone, shapeQ, setShapeQuality } from '../shape.js';
 import { withLeaves } from '../foliage.js';
@@ -685,14 +686,14 @@ function tennis(g) {
     const net = PO(new THREE.Mesh(new THREE.PlaneGeometry(12.8, 1), fenceMat(netT, '#fff')), 0, .5, 0); grp.add(net);
     topple(g, shadows(grp), 6.4, .5, .06, { name: 'Tennis net', mat: 'cloth', points: 40, release: { mass: 25 } });
   }
-  // the cage: chain-link panels that fold over when a truck leans on them
+  // the cage: chain-link panels that fold flat under a truck or ride up over its windshield (chainlink.js)
   const ct = CHAIN(); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(2, 1.2);
   const post = toon('#5a5e60'), cm = fenceMat(ct, '#ddd');
   const panel = (x0, z0, x1, z1) => {
     const L = Math.hypot(x1 - x0, z1 - z0), grp = new THREE.Group(); grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); grp.rotation.y = Math.atan2(x1 - x0, z1 - z0) - Math.PI / 2;
     grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(L, 3.4), cm), 0, 1.75, 0), PO(new THREE.Mesh(new Cyl(.04, .04, L, 6).rotateZ(Math.PI / 2), post), 0, 3.45, 0));
     for (const s of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.05, .05, 3.6, 8), post), s * L / 2, 1.8, 0));
-    topple(g, shadows(grp), L / 2, 1.7, .06, { name: 'Court fence', mat: 'metal', points: 30, release: { mass: 70 }, onRelease() { sfx.clank(grp.position); } });
+    const br = topple(g, shadows(grp), L / 2, 1.7, .06, { name: 'Court fence', mat: 'metal', points: 30, release: { mass: 70, keep: .95 }, fall(other, pre) { dropPanel(g, br, L, 3.4, cm, post, other, pre); } });
   };
   const n = 7, m = 6;
   for (let i = 0; i < n; i++) { const a = TN.x0 + W * i / n, b = TN.x0 + W * (i + 1) / n; panel(a, TN.z0, b, TN.z0); if (i !== 3) panel(a, TN.z1, b, TN.z1); } // gate on the south side

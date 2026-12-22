@@ -26,27 +26,28 @@ export function resetProgress() { P = blank(); store.save(P); }
 // ---------- weapons: two slots, three choices each, per driver ----------
 // To Go = anything that leaves the truck; Dine In = what stays on it or gets left behind.
 export const SLOTS = [{ id: 'togo', name: 'To Go' }, { id: 'dinein', name: 'Dine In' }];
-export const CATEGORY = { fry: 'togo', rocket: 'togo', mortar: 'togo', meatball: 'togo', shotgun: 'togo', flame: 'togo', freeze: 'togo', soda: 'togo',
+export const CATEGORY = { fry: 'togo', rocket: 'togo', mortar: 'togo', waffle: 'togo', popper: 'togo', meatball: 'togo', shotgun: 'togo', flame: 'togo', freeze: 'togo', soda: 'togo',
   saw: 'dinein', ram: 'dinein', mine: 'dinein', harpoon: 'dinein' };
 // First of each list is what the driver starts with. Every kit has at least one "Big guns only" weapon per slot.
 export const KITS = {
-  jefe: [['rocket', 'shotgun', 'fry'], ['saw', 'mine', 'ram']],
-  sprinkles: [['freeze', 'soda', 'mortar'], ['mine', 'harpoon', 'ram']],
-  bill: [['flame', 'meatball', 'fry'], ['ram', 'mine', 'saw']],
-  glaze: [['fry', 'meatball', 'soda'], ['ram', 'saw', 'mine']],
-  dill: [['soda', 'shotgun', 'freeze'], ['mine', 'harpoon', 'saw']],
-  kernel: [['mortar', 'soda', 'fry'], ['mine', 'ram', 'harpoon']],
-  wurst: [['meatball', 'fry', 'mortar'], ['harpoon', 'ram', 'mine']],
-  lobster: [['shotgun', 'freeze', 'rocket'], ['harpoon', 'saw', 'mine']],
-  curry: [['flame', 'rocket', 'shotgun'], ['saw', 'mine', 'ram']],
-  brunch: [['fry', 'meatball', 'freeze'], ['mine', 'harpoon', 'saw']],
-  greekish: [['fry', 'flame', 'meatball'], ['ram', 'saw', 'harpoon']],
-  habana: [['shotgun', 'rocket', 'soda'], ['ram', 'mine', 'saw']],
-  inspector: [['freeze', 'soda', 'mortar'], ['mine', 'harpoon', 'ram']],
+  jefe: [['rocket', 'shotgun', 'fry', 'popper'], ['saw', 'mine', 'ram']],
+  sprinkles: [['freeze', 'soda', 'mortar', 'waffle'], ['mine', 'harpoon', 'ram']],
+  bill: [['flame', 'meatball', 'fry', 'popper'], ['ram', 'mine', 'saw']],
+  glaze: [['fry', 'meatball', 'soda', 'waffle'], ['ram', 'saw', 'mine']],
+  dill: [['soda', 'shotgun', 'freeze', 'popper'], ['mine', 'harpoon', 'saw']],
+  kernel: [['mortar', 'soda', 'fry', 'popper'], ['mine', 'ram', 'harpoon']],
+  wurst: [['meatball', 'fry', 'mortar', 'waffle'], ['harpoon', 'ram', 'mine']],
+  lobster: [['shotgun', 'freeze', 'rocket', 'waffle'], ['harpoon', 'saw', 'mine']],
+  curry: [['flame', 'rocket', 'shotgun', 'waffle'], ['saw', 'mine', 'ram']],
+  brunch: [['fry', 'meatball', 'freeze', 'waffle'], ['mine', 'harpoon', 'saw']],
+  greekish: [['fry', 'flame', 'meatball', 'waffle'], ['ram', 'saw', 'harpoon']],
+  habana: [['shotgun', 'rocket', 'soda', 'popper'], ['ram', 'mine', 'saw']],
+  inspector: [['freeze', 'soda', 'mortar', 'popper'], ['mine', 'harpoon', 'ram']],
 };
 export const kitOf = id => KITS[id] || KITS.jefe;
 // which driver level opens each kit spot: [slot][choice]
-const OPENS_AT = [[1, 2, 4], [1, 3, 5]];
+// (the fourth To Go, Waffle Discs or Jalapeño Poppers, is open from the start while Pat tries them out)
+const OPENS_AT = [[1, 2, 4, 1], [1, 3, 5]];
 
 // ---------- driver levels ----------
 // Quick early levels (one or two matches each), then a steady climb that never ends.

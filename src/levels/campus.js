@@ -20,7 +20,7 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround, wear, rampAt } from './lkit.js';
 import { topple, picnicTable } from './school.js';
 import { grassTex, lawnMacro, tree, parkLamp } from './park.js';
 import { bush, crushable, groundY } from '../dressing.js';
@@ -273,7 +273,7 @@ function hall(g, o) {
 
 // ---------- the ground: lawn everywhere, and one big painted sheet laid over the terrain for everything else ----------
 const BRIDGES = [ // [near x, near z, deck width, kind]: Jackson Plaza's brick bridge, the library footbridge, the service bridge by Rogers
-  [3, -2, 8, 'plaza'], [-26, -1, 4.2, 'foot'], [-62, -2, 6, 'service'], [30, -4, 4, 'foot'], [-76, -3, 3.4, 'foot'],
+  [3, -2, 10, 'plaza'], [-26, -1, 5.6, 'foot'], [-62, -2, 8, 'service'], [30, -4, 5.6, 'foot'], [-76, -3, 5, 'foot'], // wide enough to hit at speed, not just line up for
 ].map(([x, z, w, kind]) => { let best = 0, bd = 1e9; for (let i = 0; i <= 400; i++) { const p = STREAM.getPointAt(i / 400), dd = (p.x - x) ** 2 + (p.z - z) ** 2; if (dd < bd) { bd = dd; best = i / 400; } }
   const p = STREAM.getPointAt(best), t = STREAM.getTangentAt(best); return { x: p.x, z: p.z, yaw: Math.atan2(t.x, t.z), w, kind }; });
 const CROSS = [[1, -14, 6, 20], [-34, -18, -40, 16], [-64, -30, -62, 14], [30, -24, 32, 18], [-80, -16, -72, 18]]; // the walk or lane over each bridge, in BRIDGES order
@@ -678,7 +678,7 @@ function kaneko(g) {
   // a stone monument at the courtyard mouth
   const mg = new THREE.Group(); mg.position.set(x0 - 1, Y0, -18); mg.rotation.y = -PI / 2; g.add(mg);
   put(mg, new Box(4.4, 1.2, .9), BRICK(), 0, .6, 0, { uv: 2.4, ol: .03 }); put(mg, new THREE.PlaneGeometry(3.8, 3.8 * 96 / 512), namePlate('KANEKO', 'quiet hours 10 pm · this means trucks'), 0, .7, .46, { shadow: false });
-  g.solid(null, [[2.2, .6, .45]], { pos: V(x0 - 1, Y0 + .6, -18), quat: mg.quaternion });
+  topple(g, mg, 2.2, .6, .45, { name: 'Kaneko sign', mat: 'stone', points: 60, release: { mass: 180 } }); // bowls over: it stands in the courtyard's mouth
 }
 
 // ---------- Goudy Commons: the dining hall on the Mill Stream ----------
@@ -808,6 +808,10 @@ function millStream(g) {
     for (const e of [-1, 1]) put(bg, new THREE.CircleGeometry(.65, 14, 0, PI), T('#141414'), e * (B.w / 2 - .19), -1.05, 0, { ry: e * PI / 2, shadow: false });
     g.solid(null, [[B.w / 2, .2, L / 2]], { pos: V(B.x, Y0 - .14, B.z), quat: bg.quaternion });
     g.solid(null, [[B.w / 2 - .2, .55, L / 2 - .5]], { pos: V(B.x, Y0 - .82, B.z), quat: bg.quaternion });
+    // a stone spillway up each side of the low bridges, so a truck wading the stream rolls up and over the deck instead of
+    // running its nose into it
+    if (B.kind !== 'plaza') for (const s of [-1, 1]) { const o = s * (B.w / 2 + 2.2);
+      rampAt(g, B.x + Math.cos(yaw) * o, Y0 - 1.05, B.z - Math.sin(yaw) * o, Math.atan2(-s * Math.cos(yaw), s * Math.sin(yaw)), 4.6, BED * 2 + 2, 1.07, M('spill', () => toon('#8d8a80')), { sides: M('spillSide', () => toon('#6f6c64')) }); }
     for (const s of [-1, 1]) {
       if (B.kind === 'foot') {
         for (let k = 0; k < 3; k++) { // three rail sections a side, each its own crushable
@@ -816,11 +820,13 @@ function millStream(g) {
           (g.noBake || (g.noBake = [])).push(sec); bg.updateMatrixWorld(true); const wp = bg.localToWorld(V(s * (B.w / 2 - .1), 0, a));
           crushable(g, wp.x, wp.z, 1.6, (t, sp, dir) => { if (!sec.visible) return; sec.visible = false; P.splinter(g, wp.clone().setY(Y0 + .8), 10, 'wood', .8, 1); sfx.woodBurst?.(wp, Math.min(1.2, sp / 12)); }, { y: Y0, mat: 'wood' });
         }
+      } else if (B.kind === 'service') { // a painted kerb, no wall: the old knee-high parapets caught every truck that came at the bridge at an angle
+        put(bg, bx(.4, .12, L), T('#e8b830'), s * (B.w / 2 - .2), .1, 0, { shadow: false });
       } else {
-        const ph = B.kind === 'plaza' ? .9 : .7, pm = B.kind === 'plaza' ? STONE() : CONC();
+        const ph = .9, pm = STONE();
         put(bg, bx(.5, ph, L), pm, s * (B.w / 2 + .1), ph / 2, 0, { ol: .03 }); put(bg, bx(.65, .14, L + .1), WHITE(), s * (B.w / 2 + .1), ph + .07, 0, { shadow: false });
         bg.updateMatrixWorld(true); g.solid(null, [[.25, ph / 2, L / 2]], { pos: bg.localToWorld(V(s * (B.w / 2 + .1), ph / 2, 0)), quat: bg.quaternion });
-        if (B.kind === 'plaza') for (const e of [-1, 1]) { const lp = bg.localToWorld(V(s * (B.w / 2 + .1), 0, e * (L / 2 - .3))); onGround(g, () => parkLamp(g, lp.x, lp.z)); }
+        for (const e of [-1, 1]) { const lp = bg.localToWorld(V(s * (B.w / 2 + .1), 0, e * (L / 2 - .3))); onGround(g, () => parkLamp(g, lp.x, lp.z)); }
       }
     }
   }
@@ -924,7 +930,7 @@ function campusProps(g) {
   const sg = new THREE.Group(); sg.position.set(-50, Y0, STATE.z + STATE.w / 2 + 3.5); g.add(sg);
   put(sg, new Box(6, 1.1, .8), BRICK(), 0, .55, 0, { uv: 2.4, ol: .03 }); for (const s of [-1, 1]) put(sg, new Box(.9, 1.6, .9), BRICK(), s * 3.2, .8, 0, { uv: 2.4, ol: .03 });
   put(sg, new THREE.PlaneGeometry(5.2, 5.2 * 96 / 512), namePlate('WILLAMETTE UNIVERSITY', 'founded 1842 · non nobis solum nati sumus'), 0, .62, -.41, { ry: PI, shadow: false });
-  g.solid(null, [[3.6, .8, .45]], { pos: V(-50, Y0 + .8, sg.position.z), quat: new THREE.Quaternion() });
+  topple(g, sg, 3.6, .8, .45, { name: 'Campus sign', mat: 'stone', points: 80, release: { mass: 240 } });
   // bike racks at the doors, chairs on the Quad, news boxes
   for (const [x, z, yaw] of [[-27, -15.5, 0], [20.5, 22, PI / 2], [-29, 15, 0], [-3, 26.5, 0], [-15, -64.5, 0], [44, -64.5, 0], [90, 22, 0], [88, -22, 0], [16, 61, 0]]) if (streamDist(x, z) > BANK + 2) bikeRack(g, x, z, yaw);
   const cols = ['#c4161c', '#e8b830', '#2a6ab0', '#2a8a4a', '#f2eee4'];
@@ -946,12 +952,12 @@ function campusProps(g) {
   for (let x = -114; x < 50; x += rnd(2.4, 3.2)) if (Math.abs(x - 6) > 4) bush(g, x, 96.5 + rnd(-.3, .3), rnd(.9, 1.1), 'boxwood');
   // trees: big oaks and maples on the lawns, flowering cherries by the library and along State Street
   let n = 0;
-  for (let i = 0; i < 3000 && n < 64; i++) {
+  for (let i = 0; i < 3000 && n < 46; i++) {
     const x = rnd(-114, 114), z = rnd(-60, 94), s = rnd(.9, 1.3); if (!ok(x, z, 3 * s) || !free(x, z, 3 * s, { lawn: true })) continue;
     const cherry = (Math.abs(x + 34) < 22 && z > -46 && z < -12) || Math.random() < .12;
     onGround(g, () => tree(g, x, z, s, cherry ? pick(['#f0b0c8', '#f4c4d4', '#e898b8']) : pick(['#4f7a2e', '#5d8a34', '#6a9a3a', '#4a8a3a', '#3e6a2a']))); taken.push([x, z, 3.4 * s]); n++;
   }
-  for (let x = -110; x < 50; x += 18) if (Math.abs(x + 50) > 6 && Math.abs(x + 42) > 5) onGround(g, () => tree(g, x, STATE.z + STATE.w / 2 + 3.6, rnd(.8, 1), pick(['#f0b0c8', '#f4c4d4'])));
+  for (let x = -110; x < 50; x += 25) if (Math.abs(x + 50) > 6 && Math.abs(x + 42) > 5) onGround(g, () => tree(g, x, STATE.z + STATE.w / 2 + 3.6, rnd(.8, 1), pick(['#f0b0c8', '#f4c4d4'])));
 }
 
 // ---------- the level ----------

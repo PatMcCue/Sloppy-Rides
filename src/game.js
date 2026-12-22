@@ -66,6 +66,7 @@ function slickTex() { // brine: a green sheen with floating pickle slices and di
   _slickTex = new THREE.CanvasTexture(c); _slickTex.colorSpace = THREE.SRGBColorSpace; return _slickTex;
 }
 const DEBRIS = 8; // collision group for anything that fell off something
+const _off = new THREE.Vector3();
 export const LIGHT = 32; // collision group for light props a truck shoves aside (see squeezeProps)
 
 const HOLD = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, flip: false, nav: {} };
@@ -585,7 +586,7 @@ export class Game {
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
     for (let i = this.dyn.length - 1; i >= 0; i--) {
       const d = this.dyn[i]; if (d.body.type === CANNON.Body.STATIC) continue;
-      syncBody(d.obj, d.body);
+      syncBody(d.obj, d.body); if (d.off) d.obj.position.sub(_off.set(0, d.off, 0).applyQuaternion(d.obj.quaternion)); // off: centre of mass above the model's foot
       if (d.life != null && (d.life -= dt) <= 0) { this.S.remove(d.obj); this.W.removeBody(d.body); this.dyn.splice(i, 1); }
     }
     if (this.terrainBody) this.settleDebris();
