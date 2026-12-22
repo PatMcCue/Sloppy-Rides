@@ -15,6 +15,7 @@ import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './c
 import { TruckBatch, batchStats } from './truckbatch.js';
 import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
+import { hasRun } from './opener.js';
 import * as CANNON from 'cannon-es';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -802,7 +803,7 @@ function playNow() {
     diff: st.quick.diff, // difficulty stays yours
   });
   st.tour = null; st.players = 1; st.chosen = []; st.mode = 'quick';
-  st.level = pick(LEVELS.map((L, i) => lotOpen(i) ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
+  st.level = pick(LEVELS.map((L, i) => lotOpen(i) && (!starterOn() || hasRun(L.id)) ? i : -1).filter(i => i >= 0)); st.driver = pick(ROSTER.map((c, i) => PG.driverOpen(c.id) ? i : -1).filter(i => i >= 0));
   st.picks = BATTLE.weapons === 'ram' ? [] : slotChoices(ROSTER[st.driver].id).map(l => pick(l.filter(o => o.ok)).id);
   startMatch();
 }

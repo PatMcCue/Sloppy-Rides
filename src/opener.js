@@ -22,6 +22,7 @@ const RUNS = {
   lake: [[-95, -17, 2.356], [-47, -65, 5.498], [101, -25, 4.189], [41, -61, 1.047]], // on the shore: out on the lake the blast would open the ice under you
   desert: [[35, 5, 4.712], [-37, 5, 1.571], [-5, -47, 0.262], [15, 21, 3.403]],
 };
+export const hasRun = id => !!RUNS[id];
 const CUP = 16, FIRST = 41, SECOND = 66, ASIDE = 2; // metres down the run
 const GIVE_UP = 12;   // seconds of play before the rivals stop waiting for you
 const PARKED = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, boost: false };
