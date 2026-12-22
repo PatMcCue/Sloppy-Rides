@@ -245,7 +245,7 @@ export class Loadout {
     const g = this.game, n0 = g.shots.length, d0 = g.dyn.length; g.focus(this.truck, null, s.w.id);
     this.fire(s, i, dt);
     for (let k = n0; k < g.shots.length; k++) this.trail(g.shots[k], s.w.id);
-    if (s.w.id === 'meatball' && g.dyn.length > d0) { const d = g.dyn[g.dyn.length - 1]; this.trail({ m: d.obj }, 'meatball', 1.6); if (this.truck.fighter?.human) this.muzzle(d.obj.position, this.fwd(), 1); }
+    if (s.w.id === 'meatball' && g.dyn.length > d0) { const d = g.dyn[g.dyn.length - 1]; this.trail({ m: d.obj }, 'meatball', 1.6); if (this.truck.fighter?.human) this.muzzle(d.obj.position, this.fwd(), .6); }
     if (s.w.id === 'mine' && g.mines.length) g.mines[g.mines.length - 1].w = 'mine';
     g.focus(this.truck, null);
   }
