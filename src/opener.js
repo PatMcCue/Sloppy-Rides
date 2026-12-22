@@ -1,6 +1,6 @@
 // The first thirty seconds (Pat, 2026-12-22: "do #1"). Only in a new player's warm-up match (rules.starter): you start at
-// the head of a clear run with an espresso right in front of you, a rival parked side-on behind it and a second one a
-// little further on. The cup lights the boost by itself, the first solid ram wrecks the rival whatever its health,
+// the head of a clear run with an espresso right in front of you, a rival driving slowly across it (hold a straight line and
+// you just miss: Pat, "a little TOO easy" when it was parked, you have to feel you did it) and a second one parked a little further on. The cup lights the boost by itself, the first solid ram wrecks the rival whatever its health,
 // time slows while it barrel-rolls off ahead of you and lunch goes everywhere, and the espresso is topped up for the
 // second rival. PostHog, Dec 2026: 7 of 8 players left without finishing a match, most inside a minute.
 // Miss it, or drive off, and after a few seconds everyone fights as usual (the first rival still goes in one ram).
@@ -10,31 +10,34 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Box, Cyl } from './shape.js';
 import { toon } from './kit.js';
 
-// Clear runs [x, z, heading], about 75 m long and 9 m wide, near the middle of the lot: found by trying every spot and
+// Clear runs [x, z, heading, side the first rival crosses to], about 75 m long and 9 m wide, near the middle of the lot: found by trying every spot and
 // heading with clutter() on three differently seeded builds. Checked again at match start, since loose props move about.
 const RUNS = {
-  railyard: [[50, 5, 4.451], [-18, -15, 1.309], [42, -11, 5.236], [-34, 5, 1.571]],
-  school: [[37, 1, 4.712], [-35, 1, 1.571], [-11, -35, 0.262], [9, 33, 3.403]],
-  rally: [[79, 35, 3.403], [59, -33, 0.262], [59, 7, 2.88], [11, 67, 2.094]],
-  pier: [[-35, 17, 2.094], [-27, -19, 1.047], [21, -27, 5.498], [37, 17, 4.189]],
-  drivein: [[-27, 27, 2.356], [29, 27, 3.927], [21, -21, 5.498], [-19, -21, 0.785]],
-  mall: [[-35, -15, 1.571], [37, -15, 4.712], [53, 5, 4.712], [-15, 5, 1.571]],
-  lake: [[-95, -17, 2.356], [-47, -65, 5.498], [101, -25, 4.189], [41, -61, 1.047]], // on the shore: out on the lake the blast would open the ice under you
-  desert: [[35, 5, 4.712], [-37, 5, 1.571], [-5, -47, 0.262], [15, 21, 3.403]],
+  railyard: [[50, 5, 4.451, -1], [-18, -15, 1.309, 1], [34, -39, 4.712, 1], [-30, -39, 1.571, 1]],
+  school: [[37, 1, 4.712, 1], [-35, 1, 1.571, 1], [-11, -35, 0.262, 1], [9, 33, 3.403, 1]],
+  rally: [[79, 31, 3.403, -1], [63, -33, 0.262, 1], [83, 15, 5.498, -1], [75, 7, 3.403, 1]],
+  pier: [[-35, 17, 2.094, 1], [-27, -19, 1.047, 1], [21, -27, 5.498, -1], [37, 17, 4.189, -1]],
+  drivein: [[-27, 27, 2.356, 1], [29, 27, 3.927, 1], [21, -21, 5.498, 1], [-19, -21, 0.785, 1]],
+  mall: [[-31, -15, 1.571, 1], [53, -15, 4.712, 1], [-11, 5, 1.571, 1], [-23, 25, 1.571, 1]],
+  lake: [[41, -61, 1.047, 1], [105, -25, 4.189, 1], [-103, -29, 2.094, 1], [-47, -73, 5.498, 1]], // on the shore: out on the lake the blast would open the ice under you
+  desert: [[35, 5, 4.712, 1], [-37, 5, 1.571, 1], [19, -35, 5.498, 1], [-29, 13, 2.356, -1]],
 };
 export const hasRun = id => !!RUNS[id];
 const CUP = 16, FIRST = 41, SECOND = 66, ASIDE = 2; // metres down the run
 const GIVE_UP = 12;   // seconds of play before the rivals stop waiting for you
 const PARKED = { throttle: 0, steer: 0, brake: true, fire1: false, fire2: false, special: false, boost: false };
+const FROM = -3, TO = 6.5, AMBLE = 4; // the first rival's path across the run: metres to the near side, to the far side, m/s
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
 
 // What stands on a run. Infinity = something solid (or water, or the edge) is in the way, otherwise how many light props
 // a truck would just shove aside. Rays along it find walls; posts and other thin things slip between rays, so anything
 // small is checked by its own box.
-function clutter(g, [x, z, yaw]) {
-  const dx = Math.sin(yaw), dz = Math.cos(yaw), wet = g.danger || g.isWater, r = new CANNON.RaycastResult(), a = new CANNON.Vec3(), b = new CANNON.Vec3(), HALF = 4.5, END = SECOND + 6; let soft = 0;
+// Two boxes: the run itself, and the first rival's path out to one side of it.
+function clutter(g, run) { const w = run[3]; return stands(g, run, -4, SECOND + 6, -4.5, 4.5) + stands(g, run, FIRST - 4.5, FIRST + 4.5, w > 0 ? FROM - 4 : -TO - 4, w > 0 ? TO + 4 : 4 - FROM); }
+function stands(g, [x, z, yaw], D0, D1, O0, O1) {
+  const dx = Math.sin(yaw), dz = Math.cos(yaw), wet = g.danger || g.isWater, r = new CANNON.RaycastResult(), a = new CANNON.Vec3(), b = new CANNON.Vec3(); let soft = 0;
   const at = (v, d, o, h) => { const px = x + dx * d + dz * o, pz = z + dz * d - dx * o; v.set(px, g.heightAt(px, pz) + h, pz); };
-  for (let d = -4; d < END; d += 6) for (let o = -HALF; o <= HALF; o += 1.5) {
+  for (let d = D0; d < D1; d += 6) for (let o = O0; o <= O1; o += 1.5) {
     at(b, d + 6, o, 0); if (Math.abs(b.x) > g.bounds.x - 2 || Math.abs(b.z) > g.bounds.z - 2 || wet?.(b.x, b.z)) return Infinity;
     for (const h of [.7, 1.7]) { at(a, d, o, h); at(b, d + 6, o, h); r.reset(); g.W.raycastClosest(a, b, { collisionFilterMask: 1, skipBackfaces: true }, r); if (r.hasHit) return Infinity; }
   }
@@ -44,7 +47,7 @@ function clutter(g, [x, z, yaw]) {
       body.quaternion.vmult(body.shapeOffsets[k], b); b.vadd(body.position, b); body.shapes[k].calculateWorldAABB(b, body.quaternion.mult(body.shapeOrientations[k]), a, r.hitPointWorld);
       const lo = a, hi = r.hitPointWorld, ex = (hi.x - lo.x) / 2, ez = (hi.z - lo.z) / 2; if (!(ex < 2 && ez < 2)) continue;
       const cx = (hi.x + lo.x) / 2 - x, cz = (hi.z + lo.z) / 2 - z, d = cx * dx + cz * dz, o = cx * dz - cz * dx, pad = Math.max(ex, ez), gy = g.heightAt(cx + x, cz + z);
-      if (d < -4 - pad || d > END + pad || Math.abs(o) > HALF - .8 + pad || hi.y < gy + .35 || lo.y > gy + 3) continue;
+      if (d < D0 - pad || d > D1 + pad || o < O0 + .8 - pad || o > O1 - .8 + pad || hi.y < gy + .35 || lo.y > gy + 3) continue;
       if (body.collisionFilterGroup === 32 && body.mass < 200) soft++; else return Infinity;
     }
   }
@@ -59,10 +62,11 @@ export class Opener {
     for (const run of RUNS[g.level.id] || []) { const s = clutter(g, run); if (s < bs) { bs = s; best = run; } if (!s) break; }
     return best && new Opener(g, best);
   }
-  constructor(g, [x, z, yaw]) {
+  constructor(g, [x, z, yaw, way]) {
+    this.way = this.go = way; // which side the first rival is headed for, and which way it's rolling now
     this.g = g; this.yaw = yaw; this.dir = V(Math.sin(yaw), 0, Math.cos(yaw)); this.side = V(this.dir.z, 0, -this.dir.x); this.from = V(x, 0, z);
     this.me = g.player; [this.first, this.second] = g.fighters.filter(f => !f.isPlayer); this.live = true; this.hurt = 0;
-    this.spots = new Map([[this.me, this.spot(0, 0, yaw)], [this.first, this.spot(FIRST, 0, yaw + Math.PI / 2)]]);
+    this.spots = new Map([[this.me, this.spot(0, 0, yaw)], [this.first, this.spot(FIRST, FROM * way, yaw + way * Math.PI / 2)]]);
     if (this.second) this.spots.set(this.second, this.spot(SECOND, ASIDE, yaw - Math.PI / 2));
     g.stat.opener = 'none';
   }
@@ -76,20 +80,19 @@ export class Opener {
     const g = this.g, t = this.first.truck, cup = this.at(CUP, 0); cup.y = g.heightAt(cup.x, cup.z);
     this.cup = g.pickups.put('java', cup, { once: true, reach: 4.5, only: this.me, got: () => { this.me.kick = 1.8; } });
     for (const f of g.fighters) if (!f.isPlayer) f.script = () => PARKED;
-    this.first.script = () => this.block(); t.integrity = 45; t.armor = Math.min(t.armor || 1, 1);
+    this.first.script = () => this.amble(); t.integrity = 45; t.armor = Math.min(t.armor || 1, 1);
     const scale = t.dmgScale; t.dmgScale = by => by?.isPlayer ? scale(by) : 0; // nobody else gets to finish it
     t.onRammed = by => { if (by.isPlayer && !t.dead && by.prevV.length() > 5) this.pop(by, 'ram'); }; // your speed going in, not the contact's: a spike sliding under the sill counts
     const hurt = t.onDamaged; t.onDamaged = lost => { hurt(lost); if (t.integrity > 0 && !this.popped && !t.dot && t.lastHit?.by?.isPlayer && (this.hurt += lost) > 10) { const by = t.lastHit.by; g.after(0, () => { if (!t.dead) this.pop(by, 'shot'); }); } }; // after(0): not from inside the hit that did it
     this.lunch = new Lunch(g);
   }
-  // the first rival rolls a little to and fro to stay in your way, so a wobbly line still ends in its door
-  block() {
-    const t = this.first.truck, me = this.me.truck; if (!t || t.dead || me.dead) return PARKED;
-    const v = t.center().sub(me.center()), d = v.dot(this.dir), fwd = me.m.root.getWorldDirection(V()), run = fwd.dot(this.dir);
-    if (d < 4 || d > FIRST - 6 || run < .7) return PARKED;
-    const cross = v.negate().addScaledVector(fwd, d / run).dot(this.side); // where your line crosses its door, along its own length
-    const been = t.center().sub(this.spots.get(this.first).pos).dot(this.side), want = Math.max(-4 - been, Math.min(4 - been, cross));
-    return Math.abs(want) < .5 ? PARKED : { ...PARKED, brake: false, throttle: Math.max(-1, Math.min(1, want * .6)) };
+  // the first rival drives slowly across your path and back again, always at the same easy pace: it never helps you and never dodges
+  amble() {
+    const t = this.first.truck; if (!t || t.dead) return PARKED;
+    const o = t.center().sub(this.from).dot(this.side) * this.way; // + = towards the far side
+    if (o > TO - 1) this.go = -this.way; else if (o < FROM + 1) this.go = this.way;
+    const v = (t.body.velocity.x * this.side.x + t.body.velocity.z * this.side.z) * this.way, want = AMBLE * this.go * this.way;
+    return { ...PARKED, brake: false, throttle: Math.max(-1, Math.min(1, (want - v) * .5)) };
   }
   // the payoff. May run inside a physics step, so the throw itself waits for the step to finish.
   pop(by, how) {

@@ -160,6 +160,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   and the GPU timer shows spare time: draw-submit time waits on a slow GPU, and counting it as CPU kept Windows laptops
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
+  A match's first 1.5 s of drawing doesn't count, and a step down in its first 15 s is retried after 5 s (`early`): a start-up stutter
+  left fast computers blurry for 20 s+.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
   match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
   the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`
@@ -217,7 +219,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
 - Opener (`opener.js`, Pat 2026-12-22; warm-up matches only): you spawn at the head of a clear run (`RUNS`, per lot, re-checked by
   `clutter()` at match start) with an espresso at 16 m (`pickups.put(kind, pos, {once, only, reach, got})`; it lights the boost itself,
-  `f.kick`), a rival side-on at 41 m that totals on the first ram (`truck.onRammed`) and a second at 66 m. `f.script(dt)` stands in for a bot's
+  `f.kick`), a rival at 41 m that totals on the first ram (`truck.onRammed`) and a second, parked, at 66 m. The first one drives slowly
+  across the run (`amble`, `FROM`/`TO`/`AMBLE`; Pat: parked was "a little TOO easy"): flat out in a straight line just misses, a little steering gets it. `f.script(dt)` stands in for a bot's
   `think` while they wait. `pop()` = slow-mo (`game.slowMo(secs, k)`), the throw, `Lunch` (instanced food), a small blast at the bumper and
   the big one where the wreck lands. No clear run, or a sealed lot = the old weak "bait". A miss: after 12 s, or once you're past, all fight.
   New or changed lot: find runs with `_test.clutter` (three seeds or more; the lake's stay off the ice). `?starter` = every match is a warm-up.
