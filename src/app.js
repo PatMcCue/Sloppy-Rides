@@ -372,8 +372,9 @@ function applyRung(i) {
   blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false); setRich(!!r.rich);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
-// the extras are only for a graphics chip with time to spare: at least a third of a 60 Hz frame, when it can be measured
-const richRoom = () => !GPUQ || !GPUQ.ms || GPUQ.ms < 10;
+// the extras are only for a graphics chip with time to spare: at least a third of a 60 Hz frame, when it can be measured.
+// Two tries that ended in slow frames and they stay off for the rest of the visit (until the graphics setting changes)
+const richRoom = () => !(res.richFails >= 2) && (!GPUQ || !GPUQ.ms || GPUQ.ms < 10);
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
   res.acc += rawDt; res.n++; if (res.acc < .5) return;
@@ -387,7 +388,7 @@ function adaptRes(rawDt) {
   if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
     if (++res.slow >= 3) {
-      res.slow = 0;
+      res.slow = 0; if (res.rung < baseRung()) res.richFails = (res.richFails || 0) + 1;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
       res.capRung = res.rung; res.capUntil = now + res.wait; const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
     }
@@ -884,6 +885,7 @@ const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, 
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
+  if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
   const steps = res.rung - baseRung(); // how far below the plain top rung (-1: the extras are on)
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
