@@ -894,7 +894,10 @@ const GPU = (() => {
 })();
 // laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
 const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
-const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const SET = Object.assign({ gfx: gfxDefault, music: .18, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+// Music starts at 30% of its slider (Pat 2026-12-22; it was 50%). Every visit saves all the settings, so a browser that still has the
+// old starting level moves down with it, once; anyone who picked another level keeps theirs
+if (!SET.mus30) { if (SET.music === .3) SET.music = .18; SET.mus30 = 1; }
 if (SET.gfx === 'high' && !LOWMEM) softShadows(); // before the first shader is built. Phones, Medium and Low never carry the code (picking High later in a visit gets it on the next one)
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
