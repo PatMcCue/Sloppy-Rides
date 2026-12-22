@@ -160,6 +160,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   horns, braking, starts) live in gitignored `src/sfx-local/<group>/` (Pixabay forbids redistributing them loose; fine inside
   the game build). Restore before building: `cp -r /mnt/project-files/audio/pixabay-clips/{car-crash,brake,horn,start} src/sfx-local/`.
   `__fh.audio.buses()` = rms per bus. Music's reverb send is post-fader now.
+  Explosions (Pat 2026-12-22: "too repetitive"): `sfx.boom` deals one of eight kinds (`BLASTS`: pop, snap, crack, whump, crunch, slam,
+  double, roll; `BLAST_FOR` = which fit a power), none of the last three. `sample()` skips a group's last ~60% of files, `even`
+  levels them by loudness. Engines sit at `ENGINE_MIX` = .2 of the Effects slider (was .4: "tone down"), rivals at level .5.
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
@@ -232,7 +235,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   its own box collider out to the spike tips (inertia kept) and moves `noseZ` there. Aim help: `AIMED` weapons fire at the
   bracketed rival's middle (roof guns used to sail over low trucks up close). `chaseCam` `s.aimK`: while aiming/firing the
   camera rises 2.2 m and looks 5 m further ahead so the player's own roof sign doesn't hide the target.
-  Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6).
+  Volume: Music/Effects are sliders (`volSlider`, 5% steps on left/right; SET.music is the gain, max .6; it starts at .18 = 30% on the slider, Pat 2026-12-22).
 - Starter matches (PostHog Dec 2026: 85% of first matches closed ~1 min in, 14 of 16 finished ones lost): a solo
   player's first finished match (`STARTER` = 1, Pat's call, `PG.progress().played`) run `starterRules` in app.js whatever the
   settings: 2 min, first to 3, max 3 rivals on easy, calm, never night. game.js `rules.starter`: one rival is the
