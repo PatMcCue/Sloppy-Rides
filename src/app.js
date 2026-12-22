@@ -818,6 +818,20 @@ function starterRules(rules, level) {
   if ((rules.tod === 'native' ? NATIVE_TOD[level.id] : rules.tod) === 'night') rules.tod = 'day';
   return rules;
 }
+// A first visit goes straight from the boot loader into the warm-up match: no title to get stuck on (PostHog Dec 2026:
+// 37 of 222 visits saw the title and pressed nothing). Once per browser; quitting it lands on the title as usual.
+// Off with ?title, and for scripted browsers (tests expect the title) unless ?first.
+const FIRST = 'sloppy.visited', firstQ = new URLSearchParams(location.search);
+function firstVisit() {
+  if (firstQ.has('first')) return true;
+  if (firstQ.has('title') || navigator.webdriver || !starterOn()) return false;
+  try { return !localStorage.getItem(FIRST); } catch (e) { return false; } // no storage: it would happen on every visit
+}
+function straightIn() {
+  const start = () => { if (screen !== 'title') return; persist(FIRST, '1'); track('straight_in'); st.straight = true; try { window.focus(); } catch (e) { /* framed */ } playNow(); }; // focus: inside a site's frame nobody has clicked the game yet
+  if (!sidewaysUp()) return start();
+  sideways.addEventListener('change', start, { once: true }); // held upright: the match waits for the turn
+}
 function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.quick); st.quick = null; return true; }
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
@@ -1237,7 +1251,7 @@ function buildMatch() {
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
-    time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined });
+    time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined, straight: st.straight ? 1 : undefined });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
@@ -1293,6 +1307,12 @@ function forecast() {
 function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
 function introCam(dt) {
   const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
+  // a first visit: no fly-over, on to 3-2-1. If the page around the game still has the keyboard (nobody clicked in here
+  // yet) keys would do nothing, so the fly-over runs until they click.
+  if (st.straight && !I.wait) {
+    if (touch.on || document.hasFocus()) { st.straight = false; skipIntro(); }
+    else { $('iBlurb').textContent = 'Click to drive'; I.t = Math.min(I.t, FLY - FADE - .1 - dt); }
+  }
   if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, FLY - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
   I.t += dt;
   if (I.phase === 'fly') {
@@ -1762,7 +1782,8 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
-  (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
+  if (firstVisit()) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
+  else (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
 })();
 applySettings();
