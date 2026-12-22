@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 let AC = null, NB = null, bus = null, meter = null;
 const listener = { pos: new THREE.Vector3(), right: new THREE.Vector3(1, 0, 0) };
-const vol = { master: .9, sfx: 1, music: .18, engine: .4 };
+const vol = { master: .9, sfx: 1, music: .3, engine: .4 };
 let voices = 0;
 const lastPlay = new Map();
 
