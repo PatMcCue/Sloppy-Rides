@@ -71,7 +71,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   the screenshots inlined (Pat drops it in the project files).
 
 ## Map of the code
-- `app.js`: menus, HUD, cameras, post-processing (MSAA targets → NaN scrub → bloom), settings, tournament.
+- `app.js`: menus, HUD, cameras, post-processing (`finish.js`: MSAA target → NaN scrub → bloom → finish), settings, tournament.
 - `camguard.js`: keeps chase/death/finale cameras out of scenery. `camGuard()` = terrain line walk + fat physics ray
   (static colliders) + the solid map: `buildSolidMap()` draws the level from above and below at match start into
   `game.solidMap` (lowest/highest solid surface per 0.4 m cell, eroded so poles don't count); a camera inside it hops
@@ -177,6 +177,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   pieces (`MIN_SHARE`) and also runs over the level's loose props (`game.propBatch`, `props: true`); no wireframes, stencils,
   mirrored or see-through pieces. Batched pieces are culled with `userData.far`, not layers. Dynamic buffers: skip the upload
   when nothing is in use (`addUpdateRange(0, 0)` sends the whole buffer).
+- Post chain (`finish.js`): `Chain` draws the scene into its one anti-aliased target (`sceneTarget`), then `FinishPass` does NaN scrub, tone map
+  and palette in one draw to the screen; the separate scrub pass runs only when bloom or the lens water is on. A new full-screen
+  effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.
 - Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
   the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
   off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles

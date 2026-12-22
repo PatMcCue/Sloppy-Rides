@@ -16,15 +16,9 @@ import { TruckBatch, batchStats } from './truckbatch.js';
 import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
 import * as CANNON from 'cannon-es';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { PALETTE } from './palette.js';
-// one bad pixel (NaN/Inf) fed into the bloom blur smears across the whole screen and blacks it out: scrub them first
-const CLEAN = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = false; for (int i = 0; i < 4; i++) { if (!(c[i] >= -1e4 && c[i] <= 1e4)) bad = true; } gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(64.0)); }' };
+import { Chain, ScenePass, FinishPass, CLEAN } from './finish.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
@@ -108,13 +102,13 @@ const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04)
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
 // render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
-const msaaRT = () => new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true }); // stencil: holes cut out of the lake ice
-const comp = new EffectComposer(R, msaaRT()), rp = new RenderPass(new THREE.Scene(), menuCam); comp.addPass(rp); comp.addPass(new ShaderPass(CLEAN));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); comp.addPass(bloom); comp.addPass(new OutputPass());
+const palOn = !/[?&]nopalette/.test(location.search); // the painting palette (palette.js); ?nopalette turns it off for comparison
+const mkChain = cam => { const c = new Chain(R, innerWidth, innerHeight), r = new ScenePass(new THREE.Scene(), cam), b = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05);
+  for (const p of [r, c.clean = new ShaderPass(CLEAN), c.glow = b, c.finish = new FinishPass(palOn)]) c.addPass(p); return { cam, comp: c, rp: r, bloom: b }; };
+const { comp, rp, bloom } = mkChain(menuCam);
 // split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
 // (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
-const mkView = () => { const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200), c = new EffectComposer(R, msaaRT()), r = new RenderPass(new THREE.Scene(), cam); c.addPass(r); c.addPass(new ShaderPass(CLEAN));
-  const b = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05); c.addPass(b); c.addPass(new OutputPass()); return { cam, comp: c, rp: r, bloom: b }; };
+const mkView = () => mkChain(new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200));
 const extraViews = [mkView(), mkView(), mkView()];
 const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
 const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
@@ -182,13 +176,11 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       gl_FragColor = vec4(mix(base.rgb, col, glassM), base.a);
     }` };
 const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
-comps.forEach((c, k) => c.insertPass(lensPass[k], c.passes.length - 1));
-// the painting palette (palette.js): a last colour-grade pass, plus warmer sun, violet shadow fill and thinner haze in
+comps.forEach((c, k) => c.insertPass(c.lens = lensPass[k], c.passes.length - 1));
+// the painting palette (palette.js): the last colour grade (in FinishPass), plus warmer sun, violet shadow fill and thinner haze in
 // paletteScene(). Lighter at sunset and night, which are already warm / blue. ?nopalette turns it off for comparison.
-const palPasses = comps.map(c => { const p = new ShaderPass(PALETTE); c.addPass(p); return p; });
-const palOn = !/[?&]nopalette/.test(location.search); palPasses.forEach(p => { p.enabled = palOn; });
 function paletteScene() { const S = game?.S; if (!S || !palOn) return;
-  const tod = game.atmo?.tod || 'day'; palPasses.forEach(p => { p.uniforms.k.value = { sunset: .4, night: .6 }[tod] ?? 1; });
+  const tod = game.atmo?.tod || 'day'; comps.forEach(c => { c.finish.uniforms.k.value = { sunset: .4, night: .6 }[tod] ?? 1; });
   for (const o of S.children) {
     if (o.isHemisphereLight) { o.groundColor.lerp(new THREE.Color('#5a4c86'), .55); o.color.lerp(new THREE.Color('#bcd2ff'), .3); }
     else if (o.isDirectionalLight && tod === 'day') o.color.lerp(new THREE.Color('#ffe2b8'), .45);
@@ -302,14 +294,13 @@ function wipe(W, sweeps, cam) {
   }
 }
 let splitN = 1; // how many views share the screen: 1, 2 (side by side) or 3-4 (quarters)
-// Graphics memory: each composer holds two 4x-MSAA half-float targets. On a retina Mac at full pixel ratio that was
+// Graphics memory: each composer holds a 4x-MSAA half-float target and a plain one (finish.js). With two, on a retina Mac at full pixel ratio that was
 // ~600 MB per composer, and player 2's composer was kept full-size even in single player. Chrome kills a tab that runs
 // the GPU out of memory and the page reloads onto the title screen. So: MSAA samples step down as pixel counts climb
 // (hi-dpi pixels are small, 2x is plenty), and player 2's chain is only full size in split screen.
 function fitMSAA(c, w, h) {
   const px = w * h * c._pixelRatio * c._pixelRatio, n = Math.min(res.msaa, px > 9e6 ? 0 : px > 1.5e6 ? 2 : 4);
-  for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt.samples !== n) { rt.samples = n; rt.dispose(); }
-  c.setSize(w, h);
+  c.samples = n; c.setSize(w, h);
 }
 // each view's rectangle in CSS pixels, measured from the top left: [x, y, w, h]
 function viewRect(k, n = splitN) {
