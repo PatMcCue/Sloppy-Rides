@@ -439,14 +439,14 @@ export const railyard = {
     for (const z of [-32, -20, -8, -52]) track(g, z);
     setupExpress(g);
     locomotive(g, -62, -32);
-    boxcar(g, -45.5, -32, 1); boxcar(g, -31.5, -32, 2);
-    tanker(g, -4, -32); boxcar(g, 12, -32, 3); boxcar(g, 26, -32, 4); tanker(g, 56, -32);
-    flatcar(g, -50, -20, 'pipes'); flatcar(g, -36, -20, 'lumber');
+    boxcar(g, -45.5, -32, 1); boxcar(g, -25, -32, 2); // gaps between the cars are truck-wide or shut, never in between
+    tanker(g, -4, -32); boxcar(g, 12, -32, 3); boxcar(g, 34, -32, 4); tanker(g, 56, -32);
+    flatcar(g, -56, -20, 'pipes'); flatcar(g, -34, -20, 'lumber');
     flatcar(g, 0, -20); flatcar(g, 13.6, -20);
     g.solid(null, [[.4, .71, 1.4, V(0, .71, 0)]], { pos: V(6.8, 0, -20), quat: new THREE.Quaternion() }); // bridge between the two flatcars
     g.ramp(-10.5, -20, Math.PI / 2, 8, 3, 1.42, toon('#8a6a3a'));
     boxcar(g, 48, -20, 5); hopper(g, 66, -20);
-    hopper(g, 40, -8); hopper(g, 52, -8);
+    hopper(g, 54, -8);
     boxcar(g, -70, -52, 6); boxcar(g, -20, -52, 7); tanker(g, 30, -52); locomotive(g, 70, -52).rotation.y = -Math.PI / 2;
     for (const [x, z] of [[-25, -14], [5, -26], [35, -14], [-60, -26], [80, -26]]) P.signalMast(g, x, z, rnd(0, 6));
 
@@ -454,7 +454,7 @@ export const railyard = {
     depot(g, -40, 6);
     for (let k = 0; k < 5; k++) P.bench(g, -58 + k * 8, -1.2, Math.PI);
     P.luggageCart(g, -26, -4, .2); P.luggageCart(g, -54, -5, -.3);
-    P.vendingMachine(g, -20, 0, Math.PI); P.vendingMachine(g, -60, 0, Math.PI);
+    P.vendingMachine(g, -24.5, -1.1, Math.PI); P.vendingMachine(g, -60, 0, Math.PI);
     for (const x of [-48, -34, -14]) P.trashCan(g, x, -.2);
     P.hydrant(g, -18, 14); P.hydrant(g, 10, 24); P.hydrant(g, 46, 36);
     for (let i = 0; i < 2; i++) P.propaneTank(g, -15 + i * .8, 10);
@@ -470,15 +470,15 @@ export const railyard = {
     const carCols = ['#5a7d9a', '#9a5a4a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#3a3a3a', '#a8a8a0'];
     [[56, 8, .3], [82, 10, 1.4], [84, 34, -.4], [52, 30, 2.2], [76, 62, .8], [46, 58, -1.1], [88, 52, 2.8]].forEach(([x, z, y], i) => P.junkCar(g, x, z, y, carCols[i], { junk: true }));
     for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
-    for (let i = 0; i < 10; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
+    for (let i = 0; i < 7; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into
     const cr = new THREE.Mesh(new Box(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
     const crT = new THREE.Mesh(new Box(5, .6, 8), toon('#333')); crT.position.set(88, 4.6, 40); S.add(crT);
 
     // container stacks (west), some stacked two high, a few loose on the ground to shove
     const cols = [['#c4161c', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f9d55', 'EL JEFE IMPORTS'], ['#e0a72a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO'], ['#d9d4c8', 'FRY-COLA']];
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
-      const [c1, l1] = pick(cols), x = -84 + k * 7.5, z = 20 + r * 14;
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+      const [c1, l1] = pick(cols), x = -85 + k * 10.5, z = 20 + r * 14;
       P.container(g, x, 0, z, 0, c1, l1, true);
       if (Math.random() < .6) { const [c2, l2] = pick(cols); P.container(g, x, 2.6, z + rnd(-.3, .3), rnd(-.04, .04), c2, l2, true); }
     }
@@ -492,12 +492,12 @@ export const railyard = {
     mound(g, -12, 52, Math.PI / 2, 10, 3, 2, grav, false);
 
     // scatter: crates (some full of hot sauce or soda), pallets, cones, drums, propane cage
-    for (let i = 0; i < 18; i++) P.crate(g, rnd(-70, 40), rnd(-2, 64), { size: pick([.9, 1.1, 1.3]) });
+    for (let i = 0; i < 11; i++) P.crate(g, rnd(-70, 40), rnd(-2, 64), { size: pick([.9, 1.1, 1.3]) });
     for (let i = 0; i < 6; i++) P.crate(g, -64 + i * 1.2, 46, { kind: 'sauce', size: 1 });
-    for (let i = 0; i < 8; i++) P.pallet(g, rnd(-80, 60), rnd(0, 64));
+    for (let i = 0; i < 5; i++) P.pallet(g, rnd(-80, 60), rnd(0, 64));
     for (let i = 0; i < 10; i++) P.cone(g, -2 + i * 2.4, 18);
     for (let i = 0; i < 6; i++) P.oilDrum(g, -10 + (i % 3) * .9, 12 + Math.floor(i / 3) * .9, { kind: 'fuel' });
-    for (let i = 0; i < 8; i++) P.trashCan(g, rnd(-70, 70), rnd(20, 40));
+    for (let i = 0; i < 5; i++) P.trashCan(g, rnd(-70, 70), rnd(20, 40));
 
     // chain-link fence around the yard, and the town beyond it
     const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });

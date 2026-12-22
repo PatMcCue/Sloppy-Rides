@@ -391,20 +391,23 @@ export const rally = {
       { const grp = new THREE.Group(); grp.position.set(at(.66).x + 9, 0, at(.66).z + 4); const pst = new THREE.Mesh(new Box(.1, 1.1, .1), toon('#6a4a2a')); pst.position.y = .55; const box = new THREE.Mesh(new Cyl(.2, .2, .55, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), toon('#2a4a7a')); box.position.y = 1.15; grp.add(pst, box); topple(g, grp, .1, .6, .1, { name: 'Mailbox', points: 50, release: { mass: 8 }, onRelease() { for (let i = 0; i < 10; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 1.2, 0)), { vel: V(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), size: .25, grow: 0, life: 3, tint: '#f4f0e6' }); g.say('Federal offense. Probably.'); } }); }
       // ===== THE FOREST =====
       // trees near the road can be knocked down; the deep forest is scenery (welded into a few meshes)
-      let placed = 0;
-      for (let i = 0; i < 1400 && placed < 330; i++) {
+      // solid trunks keep room for a truck between them: the woods are somewhere to weave through, not a fence
+      let placed = 0; const trunks = [], room = (x, z, r) => trunks.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > r * r);
+      for (let i = 0; i < 1400 && placed < 250; i++) {
         const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
         if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 10 || Math.hypot(x - START.x, z - START.z) < 22) continue;
         const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
         if (!forest && Math.random() > .12) continue;
-        if (forest && d > TRACK_W * 1.25 && Math.random() < .8) redwood(g, x, z, rnd(.8, 1.25)); // the giants
-        else pine(g, x, z, rnd(.8, 1.4), d < TRACK_W * 2.2 && placed % 2 === 0); // young redwoods, the near ones fall
+        const giant = forest && d > TRACK_W * 1.25 && Math.random() < .8, falls = !giant && (d < TRACK_W * 2.2 || placed % 2 === 0);
+        if (!falls) { if (!room(x, z, 8.5)) continue; trunks.push([x, z]); }
+        if (giant) redwood(g, x, z, rnd(.8, 1.25)); // the giants
+        else pine(g, x, z, rnd(.8, 1.4), falls); // young redwoods: every one near the course falls, and half the rest
         placed++;
       }
-      for (let i = 0, n = 0; i < 600 && n < 14; i++) { const x = rnd(-112, 112), z = rnd(-82, 82), [d] = trackDist(x, z);
-        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 11 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+      for (let i = 0, n = 0; i < 600 && n < 7; i++) { const x = rnd(-112, 112), z = rnd(-82, 82), [d] = trackDist(x, z);
+        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 11 || Math.hypot(x - START.x, z - START.z) < 22 || !room(x, z, 7)) continue;
         fallenLog(g, x, z, rnd(0, 6.3), rnd(.8, 1.2)); n++; }
-      for (let i = 0; i < 18; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
+      for (let i = 0; i < 11; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
     });
     boundsFence(g, g.bounds, '#cbb');

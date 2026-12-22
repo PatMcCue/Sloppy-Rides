@@ -14,6 +14,7 @@ import { waterMaterial } from '../waterkit.js';
 import { topple, picnicTable } from './school.js';
 import { snowBanks } from './snowbank.js';
 import { blob } from '../blobs.js';
+import { crushable } from '../dressing.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
@@ -198,7 +199,11 @@ export const lake = {
     // hockey rink: boards (low walls), two nets you can shove around, a center-ice logo
     {
       const rx = 6, rz = -6, W = 30, D = 15, board = toon('#f4f4f0'), cap = toon('#c4161c');
-      for (const [w, d, x, z] of [[W, .3, rx, rz - D / 2], [W, .3, rx, rz + D / 2], [.3, D - 6, rx - W / 2, rz], [.3, D - 6, rx + W / 2, rz]]) { block(g, w, 1.1, d, board, x, 0, z, 0, { outline: .02 }); block(g, w + .1, .1, d + .1, cap, x, 1.1, z, 0, { outline: 0, solid: false }); }
+      for (const [w, d, x, z] of [[W, .3, rx, rz - D / 2], [W, .3, rx, rz + D / 2], [.3, D - 6, rx - W / 2, rz], [.3, D - 6, rx + W / 2, rz]]) { // in sections that knock flat when a truck hits them: as one welded wall this was the stickiest thing on the lake
+        const long = w > d, len = long ? w : d, n = Math.round(len / 5);
+        for (let k = 0; k < n; k++) { const L = len / n, o = -len / 2 + L * (k + .5), sec = new THREE.Group(), wall = new THREE.Mesh(new Box(long ? L - .04 : w, 1.1, long ? d : L - .04), board); addOutline(wall, .02); sec.position.set(x + (long ? o : 0), 0, z + (long ? 0 : o));
+          sec.add(PO(wall, 0, .55, 0), PO(new THREE.Mesh(new Box(long ? L : w + .1, .1, long ? d + .1 : L), cap), 0, 1.15, 0));
+          topple(g, sec, long ? L / 2 - .05 : .15, .55, long ? .15 : L / 2 - .05, { name: 'Rink boards', points: 20, mat: 'wood', release: { mass: 45 } }); } }
       const rinkT = paint(1024, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(196,22,28,.75)'; c.fillRect(w / 2 - 4, 0, 8, h); c.fillStyle = 'rgba(31,111,176,.7)'; c.fillRect(w * .33, 0, 8, h); c.fillRect(w * .66, 0, 8, h);
         c.strokeStyle = 'rgba(31,111,176,.8)'; c.lineWidth = 6; c.beginPath(); c.arc(w / 2, h / 2, 70, 0, 7); c.stroke(); words(c, 'SCHMALTZ', w / 2, h / 2 - 12, 34, 'rgba(196,22,28,.8)'); words(c, 'PICKEREL', w / 2, h / 2 + 22, 24, 'rgba(31,111,176,.8)');
         c.fillStyle = 'rgba(196,22,28,.6)'; c.fillRect(w * .06, 0, 5, h); c.fillRect(w * .94, 0, 5, h); });
@@ -213,7 +218,7 @@ export const lake = {
       const slab = new THREE.MeshStandardMaterial({ color: '#a8d0e8', roughness: .38, metalness: .05, transparent: true, opacity: .9 });
       for (let i = 0; i < 18; i++) { const x = -20 + i * 2.4, z = 26 + Math.sin(i * .9) * 2; if (![0, 1, 2, 6, 7, 15, 16, 17].includes(i)) continue; // three clumps, with truck-wide leads of open ice between them and a clear lane each side of the ramps (a slab hard against a ramp made a corner trucks jammed in)
         const m = PO(new THREE.Mesh(new Box(2.2, rnd(.8, 1.8), rnd(.5, 1)), slab), x, .4, z); m.rotation.set(rnd(-.5, .5), rnd(-.4, .4), rnd(-.3, .3)); addOutline(m, .02); g.add(m);
-        g.solid(m, [[1.1, .5, .4]]); }
+        (g.noBake || (g.noBake = [])).push(m); crushable(g, x, z, 1.3, t => { m.visible = false; t.body.velocity.x *= .93; t.body.velocity.z *= .93; const at = V(x, .8, z); P.glassBurst(g, at, 16, .7); for (let k = 0; k < 10; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .5, grow: 1.6, life: .9, tint: '#e4f2fa' }); }, { min: 2, mat: 'stone' }); } // buckled ice breaks when a truck hits it (welded down, every slab was a wall nobody saw coming)
       // each launch is a tabletop: up, a flat top over the ridge, down. Two bare ramps left a 4.5 m slot between their
       // high ends, walled by slabs, that swallowed any truck which came up short
       const rampIce = new THREE.MeshStandardMaterial({ color: '#9ccbe6', roughness: .3, metalness: .05 }), rampSide = new THREE.MeshStandardMaterial({ color: '#7fb2d4', roughness: .35 }); // packed, opaque: see-through ice made the ramps vanish
@@ -273,8 +278,8 @@ export const lake = {
         sm.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, sm, .7, 1.5, .7, { name: 'Snowman', points: 75, release: { mass: 30 }, onRelease() { for (let i = 0; i < 20; i++) g.fx.emit('dust', sm.position.clone().setY(1.5), { vel: V(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)), size: .5, grow: 2, life: 1.2, tint: '#ffffff' }); } }); }
     }
     // ---------- pines all round; snow falling ----------
-    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; const s = rnd(1.2, 2.4), p = pine(g, x, z, s, .3); g.add(p); if (Math.abs(x) < g.bounds.x && Math.abs(z) < g.bounds.z) g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); }
-    for (let i = 0; i < 12; i++) { const x = rnd(-100, 100), z = rnd(76, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
+    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; if (Math.abs(x) < g.bounds.x + 2 && Math.abs(z) < g.bounds.z + 2) continue; g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); } // all of them past the fence
+    for (let i = 0; i < 7; i++) { const x = -96 + i * 32 + rnd(-6, 6), z = rnd(81, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
     boundsFence(g, g.bounds, '#8a8a90', [1]);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 

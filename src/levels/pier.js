@@ -301,7 +301,7 @@ export const pier = {
     for (const s of [-1, 1]) block(g, 1.3, 9.8, 1.3, toon('#f4ecd2'), s * 10.2, 0, SHORE - 1.5, 0, { outline: .03 });
 
     // ---------- the shops, facing the sea ----------
-    const xs = [-88, -70, -52, -34, 34, 52, 70, 88];
+    const xs = [-88, -68.5, -49, -29.5, 29.5, 49, 68.5, 88]; // alleys between them wide enough to shoot through
     const order = [0, 2, 4, 6, 1, 3, 5, 7];
     xs.forEach((x, k) => shop(g, x, -4, order[k]));
     // ---------- boardwalk furniture ----------
@@ -309,9 +309,9 @@ export const pier = {
     for (let x = -90; x <= 90; x += 18) { if (Math.abs(x) < 16) continue; P.bench(g, x + 5, SHORE - 3.2, 0); }
     for (const x of [-80, -45, -20, 20, 45, 80]) viewer(g, x, SHORE - 1.4, 0);
     for (const x of [-62, -28, 26, 61, 94]) P.trashCan(g, x, 4);
-    P.hydrant(g, -24, -9.5); P.hydrant(g, 24, -9.5); P.hydrant(g, 60, -32);
-    for (const x of [-43, -61, 43, 79]) { P.oilDrum(g, x, -9, { kind: pick(['fuel', 'oil', 'water']) }); }
-    for (const x of [-79, 61]) P.propaneTank(g, x, -9.5);
+    P.hydrant(g, -20, -9.5); P.hydrant(g, 20, -9.5); P.hydrant(g, 60, -32);
+    for (const x of [-45, -64, 45, 84]) { P.oilDrum(g, x, -9, { kind: pick(['fuel', 'oil', 'water']) }); }
+    for (const x of [-84, 65]) P.propaneTank(g, x, -9.5);
     P.vendingMachine(g, -16, -6, Math.PI / 2); P.vendingMachine(g, 16, -6, -Math.PI / 2);
     // Gully: twenty feet of fiberglass seagull with a french fry in his beak. The town's mascot. The town's problem.
     {
@@ -344,7 +344,7 @@ export const pier = {
         for (const s of [-.55, .55]) seg.add(PO(new THREE.Mesh(new Box(.12, .12, len + .05), rail), { position: V(s, .1, 0) }));
         seg.add(new THREE.Mesh(new Box(1.6, .14, .3), tie));
         seg.add(PO(new THREE.Mesh(new Box(1.8, .3, len + .05), wood), { position: V(0, -.25, 0) }));
-        if (k % 3 === 0) { // a bent: two legs and a cross brace, down to the ground
+        if (k % 4 === 0) { // a bent (every fourth: a truck fits between them): two legs and a cross brace, down to the ground
           const right = V(0, 0, 1).applyQuaternion(seg.quaternion).cross(V(0, 1, 0)).normalize(), h = p0.y - .4;
           const bent = new THREE.Group(); bent.position.set(p0.x, 0, p0.z); bent.lookAt(p0.x + right.x, 0, p0.z + right.z); g.add(bent);
           for (const s of [-1.1, 1.1]) bent.add(PO(new THREE.Mesh(new Box(.25, h, .25), wood), { position: V(0, h / 2, s) }));
@@ -395,7 +395,7 @@ export const pier = {
       const floorT = paint(512, 384, (c, w, h) => { c.fillStyle = '#5a5a66'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 32) for (let y = 0; y < h; y += 32) { c.fillStyle = (x + y) / 32 % 2 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.06)'; c.fillRect(x, y, 32, 32); } c.strokeStyle = '#ffd84a'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); });
       decal(g, W2 * 2, D2 * 2, floorT, cx, cz, 0, .025);
       const post = toon('#e8e0d0');
-      for (const [px, pz] of [[-W2, -D2], [W2, -D2], [-W2, D2], [W2, D2], [0, -D2], [0, D2]]) block(g, .4, 4.6, .4, post, cx + px, 0, cz + pz, 0, { outline: .02 });
+      for (const [px, pz] of [[-W2, -D2], [W2, -D2], [-W2, D2], [W2, D2]]) block(g, .4, 4.6, .4, post, cx + px, 0, cz + pz, 0, { outline: .02 });
       const roofT = paint(512, 128, (c, w, h) => { for (let k = 0; k < 12; k++) { c.fillStyle = k % 2 ? '#ffd84a' : '#4a2a7a'; c.fillRect(k * w / 12, 0, w / 12 + 1, h); } c.fillStyle = '#4a2a7a'; c.fillRect(w * .25, h * .2, w * .5, h * .6); words(c, 'BUMP-O-RAMA', w / 2, h / 2, 40, '#ffd84a'); });
       const roof = new THREE.Mesh(new Box(W2 * 2 + 1, .5, D2 * 2 + 1), [toon('#fff', { map: roofT }), toon('#fff', { map: roofT }), toon('#3a3a44'), toon('#3a3a44'), toon('#fff', { map: roofT }), toon('#fff', { map: roofT })]);
       roof.position.set(cx, 4.85, cz); roof.castShadow = true; addOutline(roof, .04); g.add(roof);
@@ -410,7 +410,8 @@ export const pier = {
       for (let k = 0; k < 6; k++) if (Math.random() < .6) P.junkCar(g, 64 + k * 4.2, -64, Math.PI + rnd(-.05, .05), pick(cols));
       for (let k = 0; k < 6; k++) P.cone(g, 60 + k * 5, -71); }
     // pier furniture: benches, a bait shack, coolers, and a fiberglass crab on the end
-    for (let z = 36; z < 68; z += 10) { P.bench(g, -6.8, z, Math.PI / 2); P.bench(g, 6.8, z + 5, -Math.PI / 2); }
+    for (let z = 46; z < 68; z += 10) { // none at the mouth of the pier
+      P.bench(g, -6.8, z, Math.PI / 2); P.bench(g, 6.8, z + 5, -Math.PI / 2); }
     for (const z of [40, 56]) { P.lampPost(g, -8.2, z, Math.PI / 2, 5.5); P.lampPost(g, 8.2, z + 8, -Math.PI / 2, 5.5); }
     {
       const bt = paint(512, 256, (c, w, h) => { c.fillStyle = '#3a6a8a'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(x, 0, 2, h); } c.fillStyle = '#f4ecd2'; c.fillRect(w * .05, h * .08, w * .9, h * .32); words(c, 'BAIT · TACKLE · ICE · LIES', w / 2, h * .24, 34, '#c4161c'); c.fillStyle = '#18242c'; c.fillRect(w * .1, h * .5, w * .35, h * .3); c.fillStyle = '#5a3a20'; c.fillRect(w * .6, h * .48, w * .2, h * .52); grime(c, w, h, 500, .2); });
