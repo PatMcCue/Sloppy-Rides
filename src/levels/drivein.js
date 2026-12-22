@@ -53,8 +53,8 @@ function screen(g, x, which) {
   const backT = paint(512, 256, (c, w, h) => { c.fillStyle = '#c9c2b0'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 24) { c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(x, 0, 2, h); } words(c, which === 'A' ? 'SCREEN ONE' : 'SCREEN TWO', w / 2, h / 2, 48, '#8a3a2a'); grime(c, w, h, 700, .2); });
   { const m = PO(new THREE.Mesh(new THREE.PlaneGeometry(W + 2, H + 2), toon('#fff', { map: backT })), 0, y0 + H / 2, -.26); m.rotation.y = Math.PI; grp.add(m); }
   // scaffold legs and braces behind
-  for (let k = 0; k <= 6; k++) {
-    const lx = -W / 2 + k * W / 6;
+  for (let k = 0; k <= 3; k++) { // four, not seven: a truck cuts under the screen between them
+    const lx = -W / 2 + k * W / 3;
     grp.add(PO(new THREE.Mesh(new Box(.4, y0 + H, .4), steel), lx, (y0 + H) / 2, -.6));
     { const m = PO(new THREE.Mesh(new Box(.3, y0 + H, .3), steel), lx, (y0 + H) / 2 - 2, -3); m.rotation.x = -.2; grp.add(m); }
     g.solid(null, [[.3, (y0 + H) / 2, .3, V(lx, (y0 + H) / 2, -.6)], [.25, (y0 + H) / 2, .25, V(lx, (y0 + H) / 2 - 2, -3)]], { pos: grp.position, quat: grp.quaternion });
@@ -100,7 +100,7 @@ export const drivein = {
       rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, hump);   // up (heading north)
       rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, hump);         // and down
       for (let k = 0; k < 8; k++) speaker(g, L.x - 15.4 + k * 4.4, rz + 3.6);
-      for (let k = 0; k < 7; k++) if (Math.random() < .3) P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols));
+      for (let k = 0; k < 7; k++) if (Math.random() < .2) P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols));
     }
     // ---------- snack shack + projection booth in the middle ----------
     {
