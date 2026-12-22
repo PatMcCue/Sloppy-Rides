@@ -180,6 +180,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   pieces (`MIN_SHARE`) and also runs over the level's loose props (`game.propBatch`, `props: true`); no wireframes, stencils,
   mirrored or see-through pieces. Batched pieces are culled with `userData.far`, not layers. Dynamic buffers: skip the upload
   when nothing is in use (`addUpdateRange(0, 0)` sends the whole buffer).
+- Phones freeze on anything built mid-match. The warm-up `compileAsync` runs with `comp.sceneTarget` set as the render target: compiled
+  for the bare screen, ~60 shaders per lot were linked a second time in the first frames (`linkProgram` calls after the intro should be 0-1).
+  Prop batches are cut to size after `adoptLevel` (`settled`): none is born or grows later; what doesn't fit draws itself.
 - Post chain (`finish.js`): `Chain` draws the scene into its one anti-aliased target (`sceneTarget`), then `FinishPass` does NaN scrub, tone map
   and palette in one draw to the screen; the separate scrub pass runs only when bloom or the lens water is on. A new full-screen
   effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.

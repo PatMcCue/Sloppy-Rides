@@ -119,7 +119,7 @@ export class TruckBatch {
     } else { // the outline ink, as a copy: one material on both batched and plain meshes made three look its shader up again at every hop between them
       mat = m.clone(); mat.defines = { ...m.defines }; mat.onBeforeCompile = m.onBeforeCompile; mat.customProgramCacheKey = m.customProgramCacheKey;
     }
-    const mesh = new THREE.BatchedMesh(64, this.props ? 65536 : 16384, this.props ? 131072 : 32768, mat);
+    const mesh = new THREE.BatchedMesh(64, 2048, 6144, mat); // grows as pieces join; adoptLevel trims it to fit
     mesh.castShadow = false; mesh.receiveShadow = recv; mesh.frustumCulled = false; mesh.sortObjects = false; mesh.perObjectFrustumCulled = true;
     mesh.userData.noBake = true; mesh.userData.noCull = true; mesh.userData.noWear = true; mesh.userData.truckBatch = true; mesh.raycast = () => {}; mesh.onBeforeRender = pick; mesh._balls = [];
     B = { key, mesh, mat, tint: !shared, geos: new Map(), uses: new Map(), verts: 0, idx: 0, holes: 0, n: 0 };
@@ -135,6 +135,7 @@ export class TruckBatch {
     const nv = d.attributes.position.count, ni = d.index.count, M = B.mesh;
     let mv = M._maxVertexCount ?? M.maxVertexCount, mi = M._maxIndexCount ?? M.maxIndexCount;
     if ((B.verts + nv > mv || B.idx + ni > mi) && B.holes) { M.optimize(); B.verts = M._nextVertexStart; B.idx = M._nextIndexStart; B.holes = 0; }
+    if (this.settled && (B.verts + nv > mv || B.idx + ni > mi)) return -1;
     if (B.verts + nv > mv || B.idx + ni > mi) M.setGeometrySize(Math.max(mv * 2, B.verts + nv), Math.max(mi * 2, B.idx + ni));
     try { gid = M.addGeometry(d); } catch (e) { return -1; }
     B.geos.set(d, gid); B.verts += nv; B.idx += ni; this.lastGeo = d; return gid;
@@ -149,6 +150,10 @@ export class TruckBatch {
     const S = this.scene, walk = o => { if (skip.has(o) || o.userData.backdrop || o.userData.truckBatch) return; if (o !== S) this.join(o); for (const c of [...o.children]) walk(c); };
     walk(S); this.tick(0);
     for (const e of far) { const h = this.hosts.get(e.o); if (h && h.ents.length === 1 && !h.dent && kind(e.far, h.ents[0].list) === h.kind) this.geoFor(h.ents[0].B, e.far, h.ents[0].list); }
+    // cut to size, with some room for pieces that come back under another look. From here on nothing grows and no batch is
+    // born: that meant sending megabytes in the middle of a fight, a hitch on phones. What doesn't fit draws itself.
+    for (const B of this.batches.values()) B.mesh.setGeometrySize(Math.ceil(B.verts * 1.1) + 256, Math.ceil(B.idx * 1.1) + 768);
+    this.settled = true;
   }
   join(o) {
     if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || this.hosts.has(o) || o.userData.lodProxy || o.userData.noBatch || o.layers.mask !== 1) return false;
@@ -170,7 +175,7 @@ export class TruckBatch {
       if (own) { const d = strip(g, list, grp); if (!d) { for (const e of ents) this.drop(e); return false; } ents.push({ lone: this.standIn(o, g, d, m), w: this.watched(m) }); continue; }
       const shared = !!m.defines?.OUTLINE, B = this.batchFor(m, list, o.receiveShadow, shared, key);
       this.lastGeo = null; const gid = dent ? this.dentGeo(B, g, list, grp) : this.geoFor(B, g, list, grp);
-      if (gid < 0) { for (const e of ents) this.drop(e); return false; }
+      if (gid < 0) { for (const e of ents) this.drop(e); return !!this.settled; } // (settled and full: it stays itself)
       const M = B.mesh; if (M.instanceCount + 1 > M.maxInstanceCount) M.setInstanceCount(M.maxInstanceCount * 2);
       const iid = M.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
@@ -196,6 +201,7 @@ export class TruckBatch {
     let any = false; const ripe = [];
     for (const p of parts) {
       if (this.batches.has(p.key)) { any = true; continue; }
+      if (this.settled) { p.own = true; continue; }
       let l = this.looks.get(p.key); if (!l) this.looks.set(p.key, (l = new Set())); l.add(o);
       if (l.size >= MIN_SHARE) { ripe.push(l); any = true; } else p.own = true;
     }
@@ -225,6 +231,7 @@ export class TruckBatch {
     const d = strip(g, list, grp); if (!d) return -1;
     const nv = d.attributes.position.count, ni = d.index.count, M = B.mesh;
     let mv = M._maxVertexCount ?? M.maxVertexCount, mi = M._maxIndexCount ?? M.maxIndexCount;
+    if (this.settled && (B.verts + nv > mv || B.idx + ni > mi)) return -1;
     if (B.verts + nv > mv || B.idx + ni > mi) M.setGeometrySize(Math.max(mv * 2, B.verts + nv), Math.max(mi * 2, B.idx + ni));
     let gid; try { gid = M.addGeometry(d); } catch (e) { return -1; }
     if (this.props) { const c = this.dents.get(g) || {}; c[ck] = { d, gid }; this.dents.set(g, c); }

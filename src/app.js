@@ -1237,7 +1237,11 @@ function buildMatch() {
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
   // synchronously froze the first seconds of the fly-over on Macs, where each program link is slow
+  // (with the scene's own target set: three bakes the tone mapping and colour space of whatever it draws to into the shader, so
+  // compiled for the bare screen, half of them had to be built again, one after another, in the first frame of the match)
+  R.setRenderTarget(comp.sceneTarget);
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
+  R.setRenderTarget(null);
   game.S.remove(warm);
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, $('iBlurb').textContent);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
