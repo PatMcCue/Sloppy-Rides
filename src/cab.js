@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { Box, Cyl } from './shape.js';
 import { toon } from './kit.js';
 import { BATCH_LAYER } from './truckbatch.js';
+import { gooPane } from './goo.js';
 
 export const CAB = 20;
 const SWEEP = 2.35; // how far the wipers swing, radians
@@ -184,6 +185,10 @@ function build(t, k, char) {
   const glass = glassLayer(G, char, (t.seed ||= Math.random() * 1e6));
   const pane = add(new THREE.Mesh(paneGeo(G.w, G.h, G.c.x - eye.x), new THREE.MeshBasicMaterial({ map: glass.tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: true })), frame);
   pane.position.z = -.03; pane.rotation.y = Math.PI; pane.renderOrder = 5;
+  // food stuck to the outside of the glass (goo.js): what lies on the truck's real windshield, stretched over this opening
+  const gp = paneGeo(G.w, G.h, eye.x - G.c.x), gpos = gp.attributes.position, onF = new Float32Array(gpos.count * 3); // (not turned round: its x is the truck's)
+  const goo = add(new THREE.Mesh(gp, gooPane()), frame); goo.position.z = .02; goo.renderOrder = 4; goo.visible = false;
+  const toReal = (x, y) => [real.c.x + x / G.w * real.w, real.c.y + y / G.h * real.h];
   // wipers, parked along the bottom
   const wipers = wipersOf(G).map(wp => { const piv = add(new THREE.Group(), frame); piv.position.set(wp.x, -fh + .03, .03);
     const arm = add(new THREE.Mesh(new Box(wp.len, .022, .02), black), piv); arm.position.x = -wp.len / 2; // points toward the passenger side (-x) when parked
@@ -248,7 +253,7 @@ function build(t, k, char) {
     if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); if (glow && o.parent !== root) lamps.add(o.parent); }
   });
   for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && (o.layers.mask === 1 || o.layers.mask === 1 << BATCH_LAYER)) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); } }); // and the housing it sits in
-  return { t, k, G, eye, grp, glass, wipers, wheel, needle, dice, drawGauge, warn: false, hidden, q: root.quaternion.clone(), swing: 0, swingV: 0, lastV: null, wipeT: -1 };
+  return { t, k, G, eye, grp, glass, goo, onF, toReal, real, wipers, wheel, needle, dice, drawGauge, warn: false, hidden, q: root.quaternion.clone(), swing: 0, swingV: 0, lastV: null, wipeT: -1 };
 }
 
 function drop(k, scene) {
@@ -335,9 +340,22 @@ export function cabWipers(k, dt, wet) {
   return out;
 }
 
+// Stuck-on food seen from inside: show this truck's tile on the glass, and let the blades clear it. Cheese and sauce take a few
+// sweeps and leave a smear at the edges, but you can always see to drive again. True while there's something to wipe.
+export function cabGoo(k, game, dt) {
+  const r = rigs[k], goo = game.goo; if (!r || !goo) return false;
+  const S = r.t.goo, m = r.goo.material.uniforms; r.goo.visible = !!S && !r.glass.gone; if (!r.goo.visible) { r.gooOn = false; return false; }
+  if (r.tile !== S) { r.tile = S; const p = r.goo.geometry.attributes.position, c = r.goo.geometry.attributes.color; for (let i = 0; i < p.count; i++) { const [x, y] = r.toReal(p.getX(i), p.getY(i)); r.onF.set([x - S.o[0], y - S.o[1], .4 + .6 * c.getW(i)], i * 3); } r.goo.geometry.setAttribute('onFront', new THREE.BufferAttribute(r.onF, 3)); r.goo.geometry.attributes.onFront.needsUpdate = true; }
+  m.layer.value = S.i; m.light.value = { night: .3, sunset: .7 }[game.atmo?.tod] ?? 1;
+  if ((r.gooT = (r.gooT || 0) - dt) <= 0) { r.gooT = .4; const { c, w, h } = r.real; r.gooOn = goo.onGlass(r.t, [c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2]); }
+  r.wipers.forEach(w => { const was = w.was ?? w.a; w.was = w.a; if (Math.abs(w.a - was) < .01) return; const x = w.piv.position.x, y = w.piv.position.y, tip = a => r.toReal(x - Math.cos(a) * w.len, y + Math.sin(a) * w.len); goo.wipe(r.t, [r.toReal(x, y), tip(was), tip(w.a)], .55); });
+  return r.gooOn;
+}
+
 // a throwaway cockpit for the shader warm-up, so the first press of the view button doesn't stall on compiling
 export function cabWarm() {
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 4; const tx = new THREE.CanvasTexture(c);
+  const gp = new THREE.PlaneGeometry(.1, .1); gp.setAttribute('onFront', new THREE.BufferAttribute(new Float32Array(12), 3)); g.add(new THREE.Mesh(gp, gooPane()));
   g.add(new THREE.Mesh(new Box(.1, .1, .1), toon('#888')), new THREE.Mesh(paneGeo(.1, .1), new THREE.MeshBasicMaterial({ map: tx, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })),
     new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), new THREE.MeshBasicMaterial({ map: tx })), new THREE.Mesh(new Box(.1, .1, .1), new THREE.MeshBasicMaterial({ color: '#777' })));
   return g;

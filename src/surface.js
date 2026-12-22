@@ -6,6 +6,7 @@
 // ink outlines are untouched.
 import * as THREE from 'three';
 import { grain, wetK, wetSky } from './detail.js';
+import { gooU, GOO_VERT, GOO_FRAG } from './goo.js';
 
 const LIT = new Set(['MeshToonMaterial', 'MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshPhongMaterial']);
 export const surfaceK = { value: .42 };
@@ -21,7 +22,8 @@ export const dirtK = { value: 1 };
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(); const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
+  mat.userData.wear = true; const t = grain(); const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
+  const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
     sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;')
@@ -49,6 +51,13 @@ export function wear(mat) {
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * 0.6; }
       #include <opaque_fragment>`);
+    if (goo) {
+      sh.uniforms.gooMap = gooU.map; sh.uniforms.gooM = gooU.m; sh.uniforms.gooRich = gooU.rich; sh.uniforms.gooSlot = slot;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + GOO_VERT.pars).replace(/(vWearP = transformed;[^\n]*)/, '$1' + GOO_VERT.main);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GOO_FRAG.pars);
+      for (const [at, code] of [['color_fragment', 'colour'], ['normal_fragment_maps', 'normal'], ['emissivemap_fragment', 'glow'], ['roughnessmap_fragment', 'rough'], ['metalnessmap_fragment', 'metal']]) sh.fragmentShader = sh.fragmentShader.replace(`#include <${at}>`, `#include <${at}>\n` + GOO_FRAG[code]);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', GOO_FRAG.shine + '\n#include <opaque_fragment>');
+    }
   };
-  mat.customProgramCacheKey = () => 'wear'; mat.needsUpdate = true; return true;
+  mat.customProgramCacheKey = () => goo ? 'wear goo' : 'wear'; mat.needsUpdate = true; return true;
 }

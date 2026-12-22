@@ -335,7 +335,7 @@ export class Loadout {
       if (hit && (!wall || hit.distance <= wall.p.distanceTo(p))) {
         const at = hit.point.clone(), tr = hit.object.userData.truck, br = tr || hit.object.userData.breakable;
         if (br) { br.hit(at, dir, 34, .5, 'gun', by); br.push(at, dir, tr ? 1400 : 260); }
-        crumble(at); sfx.thud(.5, at); if (tr) sfx.hitMat('metal', at); g.fx.sparks(at, 5, dir.clone().negate());
+        crumble(at); sfx.thud(.5, at); if (tr) { sfx.hitMat('metal', at); g.goo?.hit(by, 'waffle', tr, at, dir); } g.fx.sparks(at, 5, dir.clone().negate());
         if (!br || tr || !br.broken) return false;
         v.multiplyScalar(.85); p.addScaledVector(dir, len); return true; // sliced clean through a light prop
       }
@@ -490,6 +490,7 @@ export class Loadout {
         if (pushed < 15) { const add = Math.min(15 - pushed, 55 * fall * dt); v.x += f.x * add; v.z += f.z * add; }
         v.y = Math.max(v.y, 1.2 * fall); t.slipT = Math.max(t.slipT || 0, .9); t.hit(c, f, 9 * fall * dt, .05, 'crash', me);
         if (Math.random() < .6) g.fx.emit('water', t.center().add(V(rnd(-1, 1), 1.6, rnd(-1, 1))), { vel: V(rnd(-3, 3), rnd(4, 8), rnd(-3, 3)), size: .35, grow: .8, life: .8, tint: '#6a300e' }); // cola fountains up off the roof: readable over your own cab
+        if (g.goo && (J.goo = (J.goo || 0) + dt) > .07) { J.goo = 0; g.goo.splash(t, c.add(V(rnd(-1.6, 1.6), rnd(-.3, 1.3), rnd(-1.6, 1.6))), f, 'cola', .7); } // soaked, and it stays sticky
         if (!J.hits.has(t)) { J.hits.add(t); sfx.splash(c); if (me.isPlayer) g.say(`${t.name} got fizzed`); else if (t.isPlayer) g.say('FIZZED. No grip!'); }
       }
       for (const d of [...g.dyn, ...g.debris]) {
@@ -739,7 +740,7 @@ export function updateShots(g, dt) {
       const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(gy + .1, s.m.position.y)), dir = s.v.clone().normalize();
       g.S.remove(s.m); shots.splice(i, 1);
       if (!hit && !ground) { s.onEnd?.(at); continue; }
-      if (!(s.w in BOOMS)) g.shotLanded(s.by, s.w, at, dir, !!hit?.object.userData.truck);
+      if (!(s.w in BOOMS)) g.shotLanded(s.by, s.w, at, dir, !!hit?.object.userData.truck, hit?.object.userData.truck);
       if (s.onHit) { s.onHit(at.addScaledVector(dir, -.2), dir, hit); continue; }
       const br = hit?.object.userData.breakable || hit?.object.userData.truck;
       if (br) { br.hit(at, dir, s.dmg || 5, .25, 'gun', s.by); if (br.isTruck && Math.random() < .45) sfx.hitMat('metal', at); br.push(at, dir, s.push || 60); }
