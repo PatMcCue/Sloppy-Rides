@@ -830,6 +830,9 @@ $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
 const sw2Go = how => { (how === 'bt' ? sw2.connectBle() : sw2.connect()).finally(() => { lastKind = ''; refreshGlyphs(); }); sw2.status ||= 'Connecting…'; };
 $('cSw2').onclick = () => sw2Go('usb'); $('cSw2Bt').onclick = () => sw2Go('bt');
+$('pRumble').onclick = () => sw2Go('usb');
+// playing on Chrome's own view of a Switch 2 pad: buttons work, rumble can't. True while that's costing the player rumble
+const noRumble = () => SET.rumble > 0 && !sw2.live && !!input.seats?.some(s => s.pad?.raw);
 $('tSw2Usb').onclick = () => sw2Go('usb'); $('tSw2Bt').onclick = () => sw2Go('bt');
 // the title's connect line: only where it can work (Chrome/Edge on a computer) and until a Switch 2 pad is live
 const SW2_HOW = { usb: 'USB link', bt: 'Bluetooth link', helper: 'helper window' };
@@ -1179,7 +1182,7 @@ function newGame() {
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
-  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
+  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js) if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
@@ -1256,7 +1259,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
+    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
@@ -1566,7 +1569,7 @@ function frame(ts) {
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
-  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title();
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title(); if (screen === 'pause') $('pRumble').hidden = !(noRumble() && sw2.supported);
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
