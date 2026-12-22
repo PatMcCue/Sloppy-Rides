@@ -8,6 +8,8 @@ import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
 import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
 import { addCull, tickCull, cullStats } from './cull.js';
+import { rich } from './rich.js';
+import { dressTruck, capturePaintEnv, tickPaintEnv, garageEnv } from './paint.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
 import { collapseGroups } from './bake.js';
@@ -51,11 +53,12 @@ import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
 import { initModels } from './models.js';
 import { RUSH, Wind, rushFrame, rushOf, tickRush, widen } from './rush.js';
-import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabFrame, cabWarm } from './cab.js';
+import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabGoo, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
@@ -237,7 +240,7 @@ function tickLens(dt) {
     if (game?.underwater?.() && W.live) W.reset();
     // cab view: cut the water to the glass, and let the wipers drag it off
     const Q = glassQ[k] = game && cabRig(k) ? cabGlassQuad(k, cams[k]) : null; P.uniforms.useQ.value = Q ? 1 : 0; if (Q) Q.forEach((p, i) => P.uniforms.q.value[i].set(p[0], p[1]));
-    const sweeps = game && cabRig(k) ? cabWipers(k, dt, W.live || game.storm?.kind === 'rain') : null;
+    const sweeps = game && cabRig(k) ? cabWipers(k, dt, cabGoo(k, game, dt) || W.live || game.storm?.kind === 'rain') : null;
     if (sweeps && W.live && W.w) wipe(W, sweeps, cams[k]);
     if (!W.live || !dt) { P.enabled = W.live; return; }
     dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
@@ -349,6 +352,9 @@ function buildRungs(q) {
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
   // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
   // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
+  // the High-only extras (rich.js) sit on a rung of their own above everything: same pixels and same buffers as the plain
+  // top rung below it, so a computer that can't spare the time drops the extras first and nothing else
+  if (q.rich && !LOWMEM) L.unshift({ ...L[0], rich: true });
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
   return L;
 }
@@ -361,11 +367,15 @@ function setShadow(size) {
   if (L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
+function setRich(on) { rich.value = on ? 1 : 0; }
+const baseRung = () => res.rungs[0]?.rich ? 1 : 0; // where the plain picture starts: the extras rung above it isn't a step down from anything
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
-  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false);
+  blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false); setRich(!!r.rich);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
+// the extras are only for a graphics chip with time to spare: at least a third of a 60 Hz frame, when it can be measured
+const richRoom = () => !GPUQ || !GPUQ.ms || GPUQ.ms < 10;
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
   // a match's opening seconds: the first second and a half of drawing (first use of every shader and texture) says nothing about
@@ -386,9 +396,9 @@ function adaptRes(rawDt) {
     if (++res.slow >= 3) {
       res.slow = 0;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); applyRung(res.rung + (ms > 60 ? 4 : ms > 30 ? 2 : 1)); // under ~16 fps: four rungs at once
+      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
     }
-  } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil)) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
+  } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || richRoom())) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
     res.slow = 0; if (++res.calm >= (early ? 4 : 8)) { applyRung(res.rung - 1); res.calm = 0; }
   } else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
@@ -876,13 +886,13 @@ const GPU = (() => {
 // laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
 const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
 const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
-const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200 }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
+const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(game ? res.rung : 0); // a new preset starts at its top rung; mid-match the ladder keeps its place
+  applyRung(game ? res.rung : baseRung()); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1118,6 +1128,10 @@ function startMatch(seats) {
 const sights = k => { const f = game.players[k], aim = game.aimOf(f); return { aim, land: f?.loadout?.landing(aim) }; };
 // textures seen at a glancing angle (road lines, signs, ground) stay crisp instead of breaking into dots
 const MAXANI = R.capabilities.getMaxAnisotropy();
+// a truck's own materials can carry stuck-on food (goo.js): marked before surface.js builds their shader. Not the wheels: they turn, the stains wouldn't
+function gooReady(t) { if (game.goo) t.m.root.traverse(o => { if (o.isMesh && !o.userData.outline) for (const m of [].concat(o.material)) if (!m.userData.wear) m.userData.goo = true; }); }
+const closeUps = () => GFX[SET.gfx]?.rich && !LOWMEM; // reflections in truck paint, bare metal (paint.js): High only
+const truckRoots = t => [t.m.root, ...t.m.wheels.map(w => w.group)];
 function sharpen(scene) {
   const seen = new Set();
   scene.traverse(o => { if (o.userData.backdrop) return; // the far scenery (levels/backdrop.js) is priced for the distance: no wear, no anisotropy
@@ -1224,14 +1238,16 @@ function buildMatch() {
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); if (closeUps()) dressTruck(truckRoots(t), game.paintEnv); gooReady(t); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js)
   if (game.envK != null) game.S.environmentIntensity = game.envK;
+  if (closeUps()) try { capturePaintEnv(game, R); for (const t of game.trucks) dressTruck(truckRoots(t), game.paintEnv); } catch (e) { console.warn('paint', e); }
+  if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
@@ -1669,7 +1685,7 @@ function frame(ts) {
   tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
-  if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
+  if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title(); if (screen === 'pause') $('pRumble').hidden = !(noRumble() && sw2.supported);
@@ -1683,7 +1699,7 @@ function frame(ts) {
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
-    if (game._envJob && !intro?.wait) tickWaterEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
+    if (game._envJob && !intro?.wait) tickWaterEnv(game, R); else if (game._paintJob && !intro?.wait) tickPaintEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
       statFrame(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
@@ -1717,7 +1733,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   const live = game && rp.scene === game.S; if (live) game.S.updateMatrixWorld(); // once for the whole frame: the culling, the batches and every view drawn below all read it
-  if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); batchTick(rawDt); }
+  if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
@@ -1750,7 +1766,7 @@ const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.playe
   return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
-  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rung, rung_low: res.low, rungs: res.rungs.length, scale_end: res.pr,
+  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: Math.max(0, res.rung - baseRung()), rung_low: Math.max(0, res.low - baseRung()), rungs: res.rungs.length - baseRung(), rich: baseRung() ? +(res.rung === 0) : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
   A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
 });
@@ -1794,7 +1810,7 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
   await step(3, () => buildShowroom());
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
-  await step(1, () => { sharpen(show); sharpen(court.scene); });
+  await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
   if (firstVisit()) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
@@ -1802,4 +1818,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
