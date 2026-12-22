@@ -1074,6 +1074,7 @@ function tickDrops(dt) { // weapons drop onto the roof, bounce, and clank
 
 // ---------- the match ----------
 function startMatch(seats) {
+  if (loadCover.pending) return; // a second press while the cover is going up
   if (!seats) {
     if (BATTLE.weapons !== 'ram' && st.picks.length < 2) return;
     // split screen: each player goes through the driver and weapon screens in turn
@@ -1167,7 +1168,31 @@ function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispo
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
+// The match load: building a level holds the page for seconds and its shaders take up to 10 s more, which used to be a
+// frozen menu and then a black screen with only the lot's name on it. Now a card with a bar goes up first, one painted
+// frame before the build starts. The bar moves by CSS transform, which the browser keeps animating while the build
+// holds the page; during the shader wait it follows how many programs are ready. frame() takes it down after the first
+// frame of the match has been drawn.
+const loadCover = { on: false, pending: false,
+  to(p, ms) { for (const [q, f] of [['.fill', p - 100], ['.rig', p]]) { const e = $('mload').querySelector(q); e.style.transitionDuration = ms + 'ms'; e.style.transform = `translateX(${f}%)`; } },
+  text(place, name, blurb) { $('mlPlace').textContent = place; $('mlName').textContent = name; $('mlBlurb').textContent = blurb; },
+  show() {
+    const el = $('mload'), L = st.config.level; clearTimeout(this.timer); this.on = this.pending = true; this.ready = 0;
+    this.text(L.place || '', L.name, L.blurb || ''); el.classList.remove('out'); el.hidden = false;
+    this.to(0, 0); void el.offsetWidth; this.to(55, 5000);
+  },
+  tick() { // every frame, after the draw
+    if (!this.on || this.pending) return;
+    if (game && intro?.wait) { const ps = R.info.programs || [], k = Math.max(ps.length ? ps.filter(p => p.isReady()).length / ps.length : 1, Math.min(.9, (performance.now() - this.built) / 11000)); /* never parked: the wait gives up at 10 s */ if (k > this.ready + .02) { this.ready = k; this.to(55 + 40 * k, 500); } return; }
+    this.hide();
+  },
+  hide() { this.on = false; this.to(100, 200); $('mload').classList.add('out'); this.timer = setTimeout(() => { $('mload').hidden = true; }, 400); } };
 function newGame() {
+  if (loadCover.pending) return; loadCover.show(); let ran = false;
+  const build = () => { if (ran) return; ran = true; loadCover.pending = false; try { buildMatch(); loadCover.built = performance.now(); } catch (e) { loadCover.hide(); throw e; } };
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(build, 0))); setTimeout(build, 250); // a hidden tab has no frames
+}
+function buildMatch() {
   crumb(crumbOf('end_last'), true);
   st.prevStats = inMatch() ? fightStats(game) : null; // a restart mid-match: matchStart below reports the old one as abandoned
   endGame();
@@ -1199,7 +1224,7 @@ function newGame() {
   // synchronously froze the first seconds of the fly-over on Macs, where each program link is slow
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
   game.S.remove(warm);
-  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro();
+  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, $('iBlurb').textContent);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
@@ -1648,6 +1673,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.truckBatch?.tick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  loadCover.tick();
   if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
   gpuEnd(); perfHud(rawDt);
@@ -1710,6 +1736,7 @@ perfHud.on = /[?&]perf\b/.test(location.search);
 addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote') { perfHud.on = !perfHud.on; if (!perfHud.on) perfHud.el?.remove(); e.preventDefault(); } });
 
 // ---------- boot ----------
+{ const s = document.querySelector('#ldTruck svg'); if (s) $('mload').querySelector('.rig').append(s.cloneNode(true)); } // the boot loader's truck drives the match loader too
 (async () => {
   // the boot runs in steps with a bar under "Heating the fryer": each step gets a frame to show its progress
   const total = 9; let done = 0;

@@ -195,6 +195,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The
+  Google Fonts link there kept the page (and the boot loader) unpainted until Google answered. Fonts now live in `src/fonts/`
+  (`@font-face` right after the loader script; licences in `public/font-licenses.txt`; latin subset only). Match load: `newGame()` puts up `loadCover`
+  (`#mload`) and builds two frames later in `buildMatch()`, so `__fh.game` is not the new match right after `startMatch()`: wait for it.
+  The cover's bar follows shader readiness and `frame()` drops it after the match's first drawn frame. The CrazyGames page preloads the app chunk while their SDK starts.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
   (`startAuto`/`tickAuto`/`stopAuto` in app.js) while the tally and unlock boxes play; the clock stops while a box is
   open and the match waits for the last one (`auto.tallied`). Play now -> `playNow()`, quick match -> `nextLot()` with
