@@ -105,6 +105,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   entry splashes, bobbing, `g.waterFlow` drift and floating debris (sinks after 25 s).
 - `sauce.js`: meatball noodles, spatter and fading sauce-trail splats (two instanced meshes, fixed caps). Soda Geyser's
   cola jet mesh is `colaJetMesh()` in `water.js`; the shake → pop → jet sequence runs in `Loadout.tickJets`.
+- Food that sticks (`goo.js`, Pat 2026-12-22). Each messy truck gets one layer (of 12) of a 512x256 array texture: its box unfolded into five
+  faces at 36 px/m, colour + thickness, painted on the CPU (`dab`) and only the changed rectangle sent. The truck half of the shader is spliced
+  into `wear()` for materials marked `userData.goo` (`gooReady` in app.js; not wheels); a batched piece carries its layer in its
+  instance colour's alpha (1 = none). `game.goo.splash(truck, at, dir, food, power)`; which weapon leaves what is `SHOT` / `BLAST` / `SIG`, so give a
+  new food weapon a line there. High: blobs run (`runTick`, `quick` ones reach the skirt), hang in strings and fall; smooth, raised and glossy only on the
+  `rich` rung. Medium: the same stains painted already run (`drip: false`). Low: `game.goo` is undefined. `rinse()`: rain slowly, creek/lake up to
+  the waterline and higher the faster you go, puddles low down, hydrants everything. Cab view: `gooPane` on the glass, wipers thin it (`wipe`).
+  `?nogoo` = off, for comparing.
 - `touch.js`: phones/tablets. On-screen kit (floating drive stick, Fire/Fire 2/Special/Boost/Drift/Flip, pause) merged
   into player one in `input.poll`; shown only in a live match, hidden when a pad is connected. `?touch` forces it on desktop.
   `fitUI()` draws the menus/HUD in `#ui` at a virtual size of at least 1000x560 and scales down: the stylesheet's vw/vh
