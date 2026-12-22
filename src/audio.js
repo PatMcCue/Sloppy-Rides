@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 let AC = null, NB = null, bus = null, meter = null;
 const listener = { pos: new THREE.Vector3(), right: new THREE.Vector3(1, 0, 0) };
-const vol = { master: .9, sfx: 1, music: .18, engine: .4 };
+const vol = { master: .9, sfx: 1, music: .18, engine: .2 };
+export const ENGINE_MIX = vol.engine; // the engines' share of the Effects slider. It was .4; Pat 2026-12-22: "tone down the engine sounds"
 let voices = 0;
 const lastPlay = new Map();
 
@@ -170,6 +171,9 @@ function busy(key, gap, prio = 0) {
 // src/sfx-local/<group>/ works the same but stays out of git: sounds we may ship inside the game but not hand out
 // loose in a public repo (Pat's Pixabay clips: crashes, horns, braking, engine starts). Restore it from the project
 // files: cp -r /mnt/project-files/audio/pixabay-clips/{car-crash,brake,horn,start} src/sfx-local/
+// how loud a recording gets (rms of its loudest 50 ms). Files are peak-matched on load, but a bang that is all spike can still
+// sound 10 dB quieter than its neighbours: `even` in sample() makes up for that
+function loudest(buf) { const d = buf.getChannelData(0), w = Math.floor(buf.sampleRate * .05); let m = 0; for (let i = 0; i < d.length; i += w) { let s = 0; const e = Math.min(d.length, i + w); for (let j = i; j < e; j++) s += d[j] * d[j]; m = Math.max(m, s / w); } return Math.sqrt(m) || 1; }
 const SAMPLE_URLS = import.meta.glob(['./sfx/**/*.{ogg,mp3,wav,m4a}', './sfx-local/**/*.{ogg,mp3,wav,m4a}'], { query: '?url', import: 'default', eager: true });
 const samples = {}; let samplesFor = null;
 function loadSamples() {
@@ -177,7 +181,7 @@ function loadSamples() {
   for (const k of Object.keys(samples)) delete samples[k];
   for (const [path, url] of Object.entries(SAMPLE_URLS)) {
     const group = path.split('/').slice(-2)[0];
-    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } buf.name = path; if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
+    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } buf.name = path; buf.loud = loudest(buf); if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
   }
 }
 // Engine loops: src/engine/<family>/<n>-<name>.ogg, four per family from idle to near redline, recorded at a steady
@@ -199,7 +203,7 @@ export function engineStart(kind) { if (!ok() || !has('start')) return false; pi
 export const engineSamplesReady = () => famReady('gas') && famReady('heavy') && famReady('small');
 // while the recordings are still decoding, trucks stay silent rather than starting on the synth engine (that was the drone)
 export const engineSamplesLoading = () => engFor === AC && engPending > 0 && !engFailed;
-const layer = (dst, t, group, v, rate = 1) => sample(dst, t, group, v, rate);
+const layer = (dst, t, group, v, rate, o) => sample(dst, t, group, v, rate, o);
 const has = g => !!samples[g]?.length;
 // the synthesised part of an effect goes through here: turned down to a sweetener when recordings are loaded
 function mix(o, group, k) { const g = AC.createGain(); g.gain.value = has(group) ? k : 1; g.connect(o.node); return g; }
@@ -213,10 +217,15 @@ const hash = str => { let h = 7; for (const c of String(str ?? '')) h = (h * 31 
 // whose horn is which: [file (0 = the long two-tone car horn, 1 = the short honk), pitch]. Big rigs low, little ones high.
 const HORNS = { inspector: [0, .7], jefe: [0, .94], sprinkles: [1, 1.18], bill: [0, .78], glaze: [1, 1.08], dill: [1, .86], kernel: [1, 1],
   wurst: [0, .66], lobster: [0, .84], curry: [1, 1.3], brunch: [0, .74], greekish: [0, 1.06], habana: [0, 1] };
-function sample(dst, t, group, v, rate = 1) {
+// a random file of a group, but never one of the last few heard: plain dice repeat themselves far more than an ear forgives.
+// even = play every file at about this loudness (rms) instead of as it comes; loose = how far the pitch wanders
+const recent = {};
+function sample(dst, t, group, v, rate = 1, { even = 0, loose = .1 } = {}) {
   const list = samples[group]; if (!list?.length) return false;
-  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = list[Math.random() * list.length | 0];
-  s.playbackRate.value = rate * (.9 + Math.random() * .2); g.gain.value = v; s.connect(g).connect(dst); track(s); s.start(t); return true;
+  const old = recent[group] ||= [], fresh = list.filter(b => !old.includes(b.name)), from = fresh.length ? fresh : list, buf = from[Math.random() * from.length | 0];
+  old.push(buf.name); while (old.length > Math.floor(list.length * .6)) old.shift();
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf;
+  s.playbackRate.value = rate * (1 - loose + Math.random() * loose * 2); g.gain.value = v * (even ? Math.min(2.2, even / buf.loud) : 1); s.connect(g).connect(dst); track(s); s.start(t); return true;
 }
 
 // ---------- building blocks ----------
@@ -280,22 +289,55 @@ function panel(dst, t, base, dur, v) {
   for (const [r, a] of [[1, 1], [1.37, .8], [1.93, .55], [2.61, .4], [3.32, .3], [4.47, .2]]) osc(g, t, 'sine', base * r * (1 + (Math.random() - .5) * .03), base * r * .93, dur * (1.1 - r * .12), a * .5, { att: .003 });
 }
 
+// ---------- explosions ----------
+// Every blast used to be one recipe: a short bang under the same synthesised thump, roar and crackle and one of two sub
+// drops, so they all sounded like the same explosion (Pat 2026-12-22). Now each one is a different kind of blast,
+// and the kinds, the recordings, the pitch and the tail are all dealt so none comes round again soon.
+//   crack / body / deep / sub: levels of the bang, the recorded blast, the big low one, the sub hit
+//   thump: [from Hz, to Hz, seconds, level] and roar: [from Hz, to Hz, seconds, level] = the synthesised part; slow = the roar swells in
+//   tail: what comes down afterwards, [group, level, delay, pitch]; again: a second blast this many seconds behind
+const BLASTS = {
+  pop: { crack: .8, body: .35, thump: [170, 60, .22, .35], roar: [3200, 500, .4, .25] },                                     // small and dry
+  snap: { crack: .7, body: .5, thump: [210, 80, .16, .3], roar: [1500, 220, .7, .25], tail: [['debris', .22, .2, 1.15]] },   // small, with bits coming off
+  crack: { crack: .95, body: .6, sub: .22, thump: [150, 42, .5, .5], roar: [5200, 260, 1.1, .4], tail: [['debris', .3, .3, 1]] },               // hard and sharp
+  whump: { crack: .15, body: .55, deep: .45, thump: [82, 34, 1.1, .7], roar: [900, 110, 2.1, .7], slow: .09, tail: [['firework', .1, .5, .8]] }, // a fuel fireball: soft front, long breath
+  crunch: { crack: .45, body: .95, thump: [110, 45, .4, .35], roar: [2400, 300, .8, .3], tail: [['metal-crash', .16, .1, .85], ['debris', .35, .45, .9]] }, // tears metal
+  slam: { crack: .35, deep: .9, sub: .3, thump: [100, 28, .8, .5], roar: [1300, 80, 1.3, .35], tail: [['stone', .3, .4, .75], ['debris', .22, .65, .85]] }, // deep, and it hits the ground
+  double: { crack: .6, body: .6, thump: [130, 40, .5, .45], roar: [2600, 160, 1.4, .4], again: .13, tail: [['debris', .3, .5, 1]] },            // something inside goes up too
+  roll: { crack: .55, deep: .55, body: .4, thump: [95, 30, 1, .5], roar: [1700, 90, 1.6, .4], tail: [['thunder-roll', .4, .18, .85], ['debris', .2, .8, .8]] }, // echoes off the hills
+};
+const CRACKLE = [[.9, 16, 1400, 8000], [1.3, 24, 900, 6000], [1.7, 30, 700, 4200], [1.5, 12, 1600, 7000]]; // seconds, ticks, from Hz, to Hz: a fixed few, because every recipe's buffers are kept
+const BLAST_FOR = p => p < .4 ? ['pop', 'snap'] : p < .75 ? ['snap', 'crack', 'crunch', 'whump', 'double'] : p < 1.5 ? ['crack', 'whump', 'crunch', 'slam', 'double', 'roll'] : ['whump', 'slam', 'double', 'roll', 'crunch'];
+const lastBlasts = [];
+function dealBlast(p) {
+  const all = BLAST_FOR(p), old = lastBlasts.slice(-Math.min(3, all.length - 1)), left = all.filter(k => !old.includes(k)), k = left[Math.random() * left.length | 0];
+  lastBlasts.push(k); if (lastBlasts.length > 8) lastBlasts.shift(); return k;
+}
+export const blastLog = () => lastBlasts.slice(); // tests
+
 // ---------- one-shot effects. Every one takes an optional world position as its last argument. ----------
 export const sfx = {
-  boom(p = 1, at) {
+  boom(p = 1, at, kind) {
     if (!ok() || busy('boom', .03)) return;
     const big = Math.min(2.2, p), o = out(at, { wet: .32, range: 2.2 + big, dur: 3.5, room: .3, minGain: .005 }); if (!o) return; const { node, t } = o;
-    const sy = mix(o, 'explosion', 0.4);
-    if (has('explosion')) { layer(o.node, t, 'explosion', .9 * Math.min(1, .5 + big * .4), 1.06 - big * .12); if (big > 1.05) layer(o.node, t, 'explosion-big', .6 * Math.min(1, big - .5)); layer(o.node, t, 'sub', .55 * Math.min(1, big)); layer(o.node, t + .25 + Math.random() * .25, 'debris', .3 * Math.min(1, big), .9); }
+    const B = BLASTS[kind] || BLASTS[dealBlast(big)], rec = has('blast'), lv = 1.25 * Math.min(1, .5 + big * .4), low = 1.08 - big * .12, rnd = (a, b) => a + Math.random() * (b - a);
     duck(.5 * Math.min(1, big) * o.g);
-    const sh = shaper(2.5 + big); const pre = AC.createGain(); pre.gain.value = 1; pre.connect(sh).connect(sy);
-    osc(pre, t, 'sine', 120, 28, 1.1 + big * .4, .9 * Math.min(1, .6 + big * .3), { att: .004 });        // the thump in your chest
-    osc(pre, t, 'triangle', 70, 30, .6, .35);
-    nz(pre, t, .14, .9, 9000, 1500, 'lowpass', .7, { att: .001 });                                         // the crack
-    nz(pre, t + .01, 1.8 + big * .9, .75, 2600, 90, 'lowpass', .9, { att: .01 });                         // the roar
-    nz(sy, t + .05, 2.5 + big, .18, 900, 200, 'bandpass', .7, { att: .2, shape: 'lin' });                  // fireball rumble
-    sprinkle(sy, t + .05, 1.6 + big * .5, 22 + Math.round(big * 14), 1200, 7000, .22, 5);                // crackle
-    sprinkle(sy, t + .35, 1.4, 10, 300, 1200, .2, 3);                                                     // stuff landing
+    const hit = (t, k, r) => {
+      if (B.crack) layer(node, t, 'explosion', B.crack * lv * k, low * r, { even: .28, loose: .16 });
+      if (B.body) layer(node, t, 'blast', B.body * lv * k, low * r, { even: .36, loose: .18 });
+    };
+    hit(t, 1, 1); if (B.again) hit(t + B.again * rnd(.7, 1.6), rnd(.6, .95), rnd(.75, .9));
+    if (B.deep) layer(node, t, 'blast-deep', B.deep * lv, low, { even: .36, loose: .2 });
+    else if (big > 1.05) layer(node, t, 'blast-deep', .5 * Math.min(1, big - .5), low, { even: .36, loose: .2 }); // the big ones always have weight under them
+    if (B.sub) layer(node, t, 'sub', B.sub * Math.min(1, big), rnd(.8, 1.25), { even: .36 });
+    for (const [g, v, d, r] of B.tail || []) layer(node, t + d * rnd(.7, 1.5), g, v * Math.min(1, big), r);
+    // the synthesised part sits under the recordings, bent a little differently each time (and stands in for them if they failed to load)
+    const sy = AC.createGain(); sy.gain.value = rec ? .4 : 1; sy.connect(node); const pre = AC.createGain(), sh = shaper(2 + big); pre.connect(sh).connect(sy);
+    const bend = rnd(.8, 1.25), [f0, f1, td, tv] = B.thump, [r0, r1, rd, rv] = B.roar, len = .75 + big * .4;
+    osc(pre, t, 'sine', f0 * bend, f1 * bend, td * len, tv, { att: .004 });                                        // the thump in your chest
+    if (!B.slow) nz(pre, t, .1, .7, rnd(5000, 10000), 1500, 'lowpass', .7, { att: .001 });                         // the crack
+    nz(pre, t + .01, rd * len, rv, r0 * rnd(.75, 1.3), r1, 'lowpass', .9, { att: B.slow || .01 });                 // the roar
+    if (big > .4) { const [cd, cn, c0, c1] = CRACKLE[Math.random() * CRACKLE.length | 0]; sprinkle(sy, t + .05, cd, cn, c0, c1, .2, 5); }
   },
   crunch(s = 1, at) {
     if (!ok() || busy('crunch', .045)) return; const v = Math.min(1.2, s), o = out(at, { wet: .15, range: 1.2, dur: 1.2, room: .25 }); if (!o) return; const { node, t } = o;
@@ -839,7 +881,7 @@ export class Engine {
     else if (shift > 0 && !this.spatial && Math.random() < .5) sample(bus.sfx, t + .05, 'gear', .045, 1.1);
     // lifting off hard at high revs: now and then the exhaust pops
     const rn = Math.max(0, Math.min(1, (this.rpm - v.idle) / (v.red - v.idle)));
-    if (!this.spatial && this.lastThr > .7 && thr < .1 && rn > .55 && Math.random() < .3) sample(bus.sfx, t + .08 + Math.random() * .1, 'backfire', .16, .9);
+    if (!this.spatial && this.lastThr > .7 && thr < .1 && rn > .55 && Math.random() < .3) sample(bus.sfx, t + .08 + Math.random() * .1, 'backfire', .1, .9);
     this.lastThr = thr; this.blip = Math.max(0, this.blip - dt);
     const blip = this.blip > 0 ? 1 : 0, load = Math.max(blip, thr);
     // the rpm the loops play at: the gearbox rpm, plus the blip
@@ -858,7 +900,7 @@ export class Engine {
       L.s.playbackRate.setTargetAtTime(rate, t, .04); L.g.gain.setTargetAtTime(Math.sqrt(w[i] / (wsum || 1)) * LAYER_GAIN[i], t, .05);
     });
     // on the gas the exhaust is bright; off it, dull and quieter
-    this.lp.frequency.setTargetAtTime(Math.min(cut, 900 + load * 5500 + eff * 2000), t, .06);
+    this.lp.frequency.setTargetAtTime(Math.min(cut, 800 + load * 3600 + eff * 1500), t, .06);
     this.out.gain.setTargetAtTime(g, t, .06); this.pan.pan.setTargetAtTime(pan, t, .06);
   }
   // slamming on the brakes: a recorded tyre squeal, k = how hard (0..1)

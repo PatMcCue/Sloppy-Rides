@@ -45,7 +45,7 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
@@ -896,7 +896,7 @@ function applySettings() {
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(game ? res.rung : baseRung()); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
-  setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
+  setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
@@ -918,7 +918,7 @@ function applySettings() {
 const VOL = { music: { max: .6 }, sfx: { max: 1 } };
 function volSet(key, v) {
   SET[key] = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20 * VOL[key].max;
-  if (key === 'music') setVolume('music', SET.music); else { setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx); }
+  if (key === 'music') setVolume('music', SET.music); else { setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx); }
   persist('fryhard.settings', JSON.stringify(SET));
   document.querySelectorAll(`.vslider[data-set="${key}"]`).forEach(paintVol);
 }
