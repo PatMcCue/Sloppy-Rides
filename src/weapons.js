@@ -271,9 +271,10 @@ export class Loadout {
         this.beam.visible = true; this.beamT = .05; this.beam.position.copy(from); this.beam.lookAt(end); this.beam.scale.set(1, 1, from.distanceTo(end));
         if (Math.random() < dt * 7) sfx.zap(from);
         if (Math.random() < .6) g.fx.emit('mist', end.clone(), { vel: V(rnd(-1, 1), 1, rnd(-1, 1)), size: .5, grow: 1.5, life: .6 });
-        for (let q = 0; q < 2; q++) g.fx.emit('mist', from.clone().lerp(end, Math.random()), { vel: V(rnd(-.6, .6), rnd(-.2, .6), rnd(-.6, .6)), size: .3, grow: .9, life: .45, tint: '#cfefff', opacity: .7 }); // frost hanging along the beam
+        const lite = (g.fx.budget || 5200) < 2000, puffs = dt * 60 * (lite ? 2 : 5);
+        for (let q = 0; q < puffs; q++) g.fx.emit('mist', from.clone().lerp(end, Math.random()), { vel: V(rnd(-.8, .8), rnd(-1.2, .3), rnd(-.8, .8)), size: rnd(.25, .45), grow: rnd(1.1, 1.9), life: rnd(.6, 1.2), tint: '#e6f7ff', opacity: .7, grav: 1.4 }); // dry-ice vapour boiling off the beam and sinking
         if (hit && Math.random() < .5) g.fx.emit('flash', end.clone(), { size: .9, grow: .5, life: .06, tint: '#bff0ff', opacity: .8 });
-        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 34 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); if (Math.random() < .5) g.fx.emit('mist', tr.center().add(V(rnd(-1.2, 1.2), 1.8, rnd(-1.2, 1.2))), { vel: V(rnd(-.5, .5), rnd(1, 2.2), rnd(-.5, .5)), size: .5, grow: 1.6, life: .9, tint: '#dff6ff', opacity: .8 }); } // frost steams off the roof of whoever you're freezing
+        const tr = hit?.object.userData.truck; if (tr) { tr.hit(end, f, 30 * dt, 0, 'freeze', this.truck); tr.frozen = Math.max(tr.frozen, .5); this.frostbite(tr, end, f, dt, lite); if (Math.random() < .5) g.fx.emit('mist', tr.center().add(V(rnd(-1.2, 1.2), 1.8, rnd(-1.2, 1.2))), { vel: V(rnd(-.5, .5), rnd(1, 2.2), rnd(-.5, .5)), size: .5, grow: 1.6, life: .9, tint: '#dff6ff', opacity: .8 }); } // frost steams off the roof of whoever you're freezing
         const br = hit?.object.userData.breakable; if (br) { br.hit(end, f, 30 * dt, .05, 'freeze'); br.frozen = (br.frozen || 0) + dt; if (br.frozen > 1.2 && !br.broken) { br.hp -= 25; br.frozen = 0; sfx.glass(); for (let k = 0; k < 8; k++) g.fx.chunk(end.clone(), V(rnd(-3, 3), rnd(2, 5), rnd(-3, 3)), true); if (br.hp <= 0) br.smash(); } }
         break;
       }
@@ -416,15 +417,27 @@ export class Loadout {
     this.sawGrind = (this.sawGrind || 0) + dt;
     sawSpray(g, B, dt, me.body.velocity, this);
   }
+  // what the freezer does to a truck it stays on: ice builds up, then cracks off in a chunk of real damage every 0.8 s,
+  // while cold fog rolls out from under it along the ground
+  frostbite(tr, at, f, dt, lite) {
+    const g = this.game, c = tr.center(), gy = g.heightAt(c.x, c.z);
+    for (let n = dt * (lite ? 14 : 42); n > 0; n--) { if (n < 1 && Math.random() > n) break; const a = Math.random() * 6.3, d = V(Math.cos(a), 0, Math.sin(a)); g.fx.emit('mist', V(c.x + d.x * 2, gy + rnd(.2, .8), c.z + d.z * 2), { vel: d.multiplyScalar(rnd(1.6, 4)).setY(rnd(0, .4)), size: rnd(.7, 1.1), grow: rnd(2.4, 3.8), life: rnd(1.1, 1.8), tint: '#f2fbff', opacity: .75, grav: .2 });
+      if (n % 2 < 1) g.fx.emit('mist', V(c.x + d.x * .4, c.y + rnd(.8, 1.9), c.z + d.z * .4), { vel: V(rnd(-.8, .8), rnd(1.4, 3), rnd(-.8, .8)), size: rnd(.5, .8), grow: rnd(1.8, 2.8), life: rnd(.8, 1.4), tint: '#f2fbff', opacity: .7, grav: -.4 }); } // and boils off the roof, where you can see it over your own cab
+    if (this.frostOn !== tr || g.time - (this.frostAt ?? -9) > .6) { this.frostOn = tr; this.frostT = 0; }
+    this.frostAt = g.time; if ((this.frostT += dt) < .8) return;
+    this.frostT = 0; tr.hit(at, f, 24, .4, 'freeze', this.truck); sfx.glass(at);
+    for (let k = 0; k < (lite ? 6 : 14); k++) g.fx.chunk(at.clone(), V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), true);
+    for (let k = 0; k < (lite ? 4 : 10); k++) g.fx.emit('mist', at.clone(), { vel: V(rnd(-3, 3), rnd(0, 2.5), rnd(-3, 3)), size: .6, grow: 2.2, life: rnd(.8, 1.3), tint: '#dff6ff', opacity: .7 });
+  }
   // Cold air pours off the freezer chest: a slow sheet of fog that spills over the rim and sinks, heavier while it fires
   vapor(i, dt, on) {
     const g = this.game, m = this.mounts[i], tv = this.truck.body.velocity;
-    this.vapAcc += dt * (on ? 38 : 15) * ((g.fx.budget || 5200) < 2000 ? .5 : 1);
+    this.vapAcc += dt * (on ? 80 : 30) * ((g.fx.budget || 5200) < 2000 ? .5 : 1);
     while (this.vapAcc >= 1) {
       this.vapAcc--;
       const side = Math.random() * 4 | 0, u = rnd(-1, 1), lx = side < 2 ? (side ? .31 : -.31) : u * .31, lz = side < 2 ? u * .26 : (side === 2 ? .26 : -.26);
       const p = m.localToWorld(V(lx, .24, lz)), out = V(lx, 0, lz).normalize().transformDirection(m.matrixWorld);
-      g.fx.emit('mist', p, { vel: out.multiplyScalar(rnd(.25, .7)).add(V(0, rnd(-.5, -.1), 0)).addScaledVector(tv, .8), size: rnd(.2, .34), grow: rnd(1.2, 2), life: rnd(1.2, 2), opacity: on ? .55 : .45, grav: 1.6 });
+      g.fx.emit('mist', p, { vel: out.multiplyScalar(rnd(.25, .7)).add(V(0, rnd(-.5, -.1), 0)).addScaledVector(tv, .8), size: rnd(.24, .42), grow: rnd(1.5, 2.6), life: rnd(1.4, 2.4), opacity: on ? .55 : .42, grav: 1.6 });
       if (on && Math.random() < .5) { const d = m.localToWorld(V(rnd(-.2, .2), .1 + rnd(-.2, .2), .5)); g.fx.emit('mist', d, { vel: V(0, rnd(-.6, -.2), 0).addScaledVector(tv, .8), size: .14, grow: .8, life: .8, opacity: .35, grav: 1.4 }); } // curling off the dish lip
     }
   }

@@ -117,6 +117,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   weapons (`LOB`: meatball, popper) launch through `Loadout.lob()` (solves the arc onto the bracketed rival, with lead);
   `Loadout.landing()` predicts the landing spot and hitfx.js draws it as a ground ring + arrow (orange = locked on). Each driver has one of the
   two as a 4th To Go, open from level 1. Meatball bodies carry `userData.by` so hits credit the shooter.
+- Freezer Ray (Pat, 2026-12-22): the beam does steady damage plus a chunk every 0.8 s it stays on one truck (`Loadout.frostbite`: ice
+  cracks off, fog rolls out from under it and off its roof); a full charge is ~63 of 100 on an unarmoured truck.
 - Rumble (`rumble.js`): per player, short `hit(k, strong, weak, ms, curve, delay)`s that fade plus per-frame `hold(k, s, w)`
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
