@@ -103,8 +103,9 @@ const kind = (g, list) => list.map(a => { const A = g.attributes[a]; return A ? 
 const _white = new THREE.Color('#fff'), NO_HOOK = THREE.Object3D.prototype.onBeforeRender;
 
 export class TruckBatch {
-  constructor(scene, { wear, props = false } = {}) {
-    this.scene = scene; this.wear = wear; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
+  constructor(scene, { wear, props = false, goo = null } = {}) {
+    this.scene = scene; this.wear = wear; this.goo = goo; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
+    this.bodies = new Map(); // a truck's body -> the truck: `goo(truck)` gives the tile its stuck-on food is on (goo.js), carried in the alpha of each piece's colour
     this.solo = new Map(); this.looks = new Map(); this.soloT = 0; // pieces drawing themselves for want of company: piece -> its material, look -> its pieces
   }
   // a look's batch: its own material (white, so the instance colour is the colour) or, for a material many pieces share
@@ -143,6 +144,7 @@ export class TruckBatch {
   }
   /** Batch a truck: its body tree and its wheels. */
   adopt(truck) {
+    if (this.goo) this.bodies.set(truck.m.root, truck);
     const roots = [truck.m.root, ...truck.m.wheels.map(w => w.group)];
     for (const r of roots) { this.roots.add(r); r.traverse(o => this.join(o)); }
   }
@@ -181,19 +183,21 @@ export class TruckBatch {
       const iid = M.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
     }
-    const h = { o, ents, g, mat: o.material, ver: vers(g), kind: kind(g, ents[0].list || []), dent, wv: -1, moves: 0, vis: null, mask: o.layers.mask };
+    const h = { o, ents, g, mat: o.material, ver: vers(g), kind: kind(g, ents[0].list || []), dent, goo: this.gooOf(o), wv: -1, moves: 0, vis: null, mask: o.layers.mask };
     o.layers.mask = 1 << BATCH_LAYER; this.hosts.set(o, h); o.updateWorldMatrix(true, false); this.place(h); return true;
   }
   // a material in use here: its look and colour are read once a frame, however many pieces wear it
   watched(m) {
     let w = this.watch.get(m); if (!w) this.watch.set(m, (w = { m, st: state(m), bad: false, col: new THREE.Color().copy(m.color || _white), cv: 0, n: 0 })); w.n++; return w;
   }
+  gooOf(o) { if (!this.goo) return 0; let p = o; while (p.parent && p.parent !== this.scene) p = p.parent; const t = this.bodies.get(p); return t ? this.goo(t) : 0; }
+  tint(h, e) { e.cv = e.w.cv; const M = e.B.mesh; M.setColorAt(e.iid, e.w.col); M._colorsTexture.image.data[e.iid * 4 + 3] = 1 + (e.B.mat.userData.gooU ? h.goo : 0); }
   // put a piece's instances where it is, in its colour
   place(h) {
     const o = h.o; h.wv = o._wv;
     for (const e of h.ents) {
       if (e.lone) { e.lone.matrixWorld.copy(o.matrixWorld); continue; }
-      e.B.mesh.setMatrixAt(e.iid, o.matrixWorld); ball(e, o); if (e.B.tint && e.cv !== e.w.cv) { e.cv = e.w.cv; e.B.mesh.setColorAt(e.iid, e.w.col); }
+      e.B.mesh.setMatrixAt(e.iid, o.matrixWorld); ball(e, o); if (e.B.tint && e.cv !== e.w.cv) this.tint(h, e);
     }
   }
   // Is any of this piece's looks common enough for a batch? Looks that aren't get noted down (`own`: that part draws
@@ -259,10 +263,10 @@ export class TruckBatch {
   /** Once a frame, after the trucks have moved and before drawing. */
   tick(dt = 0) {
     const S = this.scene, ON = 1 << BATCH_LAYER;
-    for (const r of this.roots) if (!r.parent) this.roots.delete(r);
+    for (const r of this.roots) if (!r.parent) { this.roots.delete(r); this.bodies.delete(r); }
     for (const w of this.watch.values()) { w.bad = state(w.m) !== w.st; const c = w.m.color; if (c && !c.equals(w.col)) { w.col.copy(c); w.cv++; } }
     for (const h of this.hosts.values()) {
-      const o = h.o, g = o.geometry; let p = o, vis = !o.userData.far; while (p && p !== S) { if (!p.visible) vis = false; p = p.parent; }
+      const o = h.o, g = o.geometry; let p = o, top = o, vis = !o.userData.far; while (p && p !== S) { if (!p.visible) vis = false; top = p; p = p.parent; }
       if (p !== S) { this.leave(h, 'gone'); continue; }
       if (o.layers.mask !== ON || o.material !== h.mat) { this.leave(h, 'look'); continue; } // moved between layers by someone else (the cab view hiding what's by your head) or repainted: it draws itself
       let bad = false; for (const e of h.ents) if (e.w.bad) bad = true; if (bad) { this.leave(h, 'look'); continue; }
@@ -276,9 +280,10 @@ export class TruckBatch {
         h.ver = v; for (const e of h.ents) if (!e.lone) { e.B.mesh.setGeometryAt(e.gid, e.d); ball(e, o); } // dented or scorched: copy the new shape in
       }
       if (vis !== h.vis) { for (const e of h.ents) if (e.lone) e.lone.visible = vis; else e.B.mesh.setVisibleAt(e.iid, vis); h.vis = vis; }
+      if (this.goo) { const t = this.bodies.get(top), n = t ? this.goo(t) : 0; if (n !== h.goo) { h.goo = n; for (const e of h.ents) if (e.B?.tint) this.tint(h, e); } }
       if (!vis) continue;
       if (o._wv !== h.wv) { if (this.props && dt && ++h.moves > RESTLESS) { this.leave(h, 'moving', 3); continue; } this.place(h); }
-      else for (const e of h.ents) if (e.cv !== e.w.cv && e.B?.tint) { e.cv = e.w.cv; e.B.mesh.setColorAt(e.iid, e.w.col); }
+      else for (const e of h.ents) if (e.cv !== e.w.cv && e.B?.tint) this.tint(h, e);
     }
     if ((this.soloT += dt) > 1) { this.soloT = 0; this.checkSolo(); }
     // pieces that left: try them again every second or so
@@ -296,6 +301,6 @@ export class TruckBatch {
   dispose() {
     this.disposing = true; for (const h of [...this.hosts.values()]) this.leave(h, 'dispose'); this.disposing = false;
     for (const B of this.batches.values()) { this.scene.remove(B.mesh); B.mesh.dispose(); B.mat.dispose(); }
-    this.batches.clear(); this.hosts.clear(); this.roots.clear(); this.solo.clear(); this.looks.clear(); this.waitFor.length = 0; this.watch.clear();
+    this.batches.clear(); this.hosts.clear(); this.roots.clear(); this.bodies.clear(); this.solo.clear(); this.looks.clear(); this.waitFor.length = 0; this.watch.clear();
   }
 }

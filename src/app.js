@@ -55,11 +55,12 @@ import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
 import { initModels } from './models.js';
 import { RUSH, Wind, rushFrame, rushOf, tickRush, widen } from './rush.js';
-import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabFrame, cabWarm } from './cab.js';
+import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabGoo, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
 import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
@@ -241,7 +242,7 @@ function tickLens(dt) {
     if (game?.underwater?.() && W.live) W.reset();
     // cab view: cut the water to the glass, and let the wipers drag it off
     const Q = glassQ[k] = game && cabRig(k) ? cabGlassQuad(k, cams[k]) : null; P.uniforms.useQ.value = Q ? 1 : 0; if (Q) Q.forEach((p, i) => P.uniforms.q.value[i].set(p[0], p[1]));
-    const sweeps = game && cabRig(k) ? cabWipers(k, dt, W.live || game.storm?.kind === 'rain') : null;
+    const sweeps = game && cabRig(k) ? cabWipers(k, dt, cabGoo(k, game, dt) || W.live || game.storm?.kind === 'rain') : null;
     if (sweeps && W.live && W.w) wipe(W, sweeps, cams[k]);
     if (!W.live || !dt) { P.enabled = W.live; return; }
     dt = Math.min(dt, .05); // a long frame shouldn't fling runners across the glass
@@ -1134,6 +1135,8 @@ function startMatch(seats) {
 const sights = k => { const f = game.players[k], aim = game.aimOf(f); return { aim, land: f?.loadout?.landing(aim) }; };
 // textures seen at a glancing angle (road lines, signs, ground) stay crisp instead of breaking into dots
 const MAXANI = R.capabilities.getMaxAnisotropy();
+// a truck's own materials can carry stuck-on food (goo.js): marked before surface.js builds their shader. Not the wheels: they turn, the stains wouldn't
+function gooReady(t) { if (game.goo) t.m.root.traverse(o => { if (o.isMesh && !o.userData.outline) for (const m of [].concat(o.material)) if (!m.userData.wear) m.userData.goo = true; }); }
 const closeUps = () => GFX[SET.gfx]?.rich && !LOWMEM; // reflections in truck paint, bare metal (paint.js): High only
 const truckRoots = t => [t.m.root, ...t.m.wheels.map(w => w.group)];
 function sharpen(scene) {
@@ -1242,15 +1245,16 @@ function buildMatch() {
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); if (closeUps()) dressTruck(truckRoots(t), game.paintEnv); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); if (closeUps()) dressTruck(truckRoots(t), game.paintEnv); gooReady(t); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js)
   if (game.envK != null) game.S.environmentIntensity = game.envK;
   if (closeUps()) try { capturePaintEnv(game, R); for (const t of game.trucks) dressTruck(truckRoots(t), game.paintEnv); } catch (e) { console.warn('paint', e); }
+  if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   try { setupWetLights(game); } catch (e) { console.warn('wet lights', e); } // signs and headlights on wet ground, High only (wetlights.js; needs the solid map)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
@@ -1737,7 +1741,7 @@ function frame(ts) {
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   const live = game && rp.scene === game.S; if (live) game.S.updateMatrixWorld(); // once for the whole frame: the culling, the batches and every view drawn below all read it
-  if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); batchTick(rawDt); }
+  if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);

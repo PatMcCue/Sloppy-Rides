@@ -359,7 +359,7 @@ export class Game {
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
     t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35); } };
-    t.focus = (by, at) => this.focus(by, at); t.onShotHit = (id, at, dir, by) => this.shotLanded(by, id, at, dir, true);
+    t.focus = (by, at) => this.focus(by, at); t.onShotHit = (id, at, dir, by) => this.shotLanded(by, id, at, dir, true, t);
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
@@ -413,7 +413,7 @@ export class Game {
     for (const f of this.players) { const t = f.truck; if (!t || t.dead) continue; const d = t.body.position.distanceTo(at); if (d < range) { const k = 1 - d / range; rumble.hit(f.human - 1, s * k * k, s * .6 * k, ms, 1.4); } }
   }
   blastAt(p, power, src, by, spare) {
-    const was = this.act, using = by?.using; if (by) this.focus(by, p, using); // a rival's blast on another rival is turned down; near you it isn't
+    const was = this.act, using = by?.using; if (by) { this.focus(by, p, using); this.goo?.blast(by, was?.w || using, p, power); } // a rival's blast on another rival is turned down; near you it isn't
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
     this.level.onBlast?.(this, p, power); // levels can react: the lake's ice breaks
@@ -509,7 +509,8 @@ export class Game {
     this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
   }
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
-  shotLanded(by, id, at, dir, hit) {
+  shotLanded(by, id, at, dir, hit, truck) {
+    if (hit) this.goo?.hit(by, id, truck, at, dir); // some of it stays on (goo.js)
     if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
     if (hit) {
       fx.emit('flash', at, { size: light ? .9 : 1.9, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
@@ -595,7 +596,7 @@ export class Game {
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
     this.pickups.update(dt);
-    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.marks?.update(dt); this.grass?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
+    this.updateGeysers(dt); this.updateSlicks(dt); this.sauce?.update(dt); this.goo?.update(dt); this.marks?.update(dt); this.grass?.update(dt); if (this.puddles) this.updatePuddles(dt); if (this.mud) updateMud(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.time >= this.timers[i].t) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.fx.update(dt);
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
@@ -902,6 +903,7 @@ export class Game {
     music.heat(this.heat);
   }
   dispose() {
+    this.goo?.dispose();
     for (const fn of this.cleanups) try { fn(); } catch (e) { /* keep tearing down */ }
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
