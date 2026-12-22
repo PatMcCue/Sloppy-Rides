@@ -122,12 +122,17 @@ export const pops = {
     }
     c.restore(); this.dirty = true;
   },
-  // the aiming target for lobbed weapons: a ring lying on the ground where the shot will come down, orange once it's locked on a rival
+  // where a lobbed shot (meatball, popper) will come down: a small faint crosshair, open in the middle (Pat: keep it subtle).
+  // Once a rival is bracketed the shot goes to it, so the brackets do the job alone.
   target(c, proj, land, u) {
-    const mid = proj(W.copy(land.at)); if (!mid) return;
-    const r = land.lock ? 2.6 + mid[2] * .02 : 1.7 + mid[2] * .03, ax = mid[0], ay = mid[1] - (9 + 3 * Math.sin(performance.now() / 160)) * u, ring = k => { c.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, s = proj(W.set(land.at.x + Math.cos(a) * r * k, land.at.y, land.at.z + Math.sin(a) * r * k)); if (!s) return false; if (i) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); } return true; };
-    c.save(); c.lineJoin = 'round'; c.globalAlpha = .9;
-    for (const [w, col] of [[6.5, '#000a'], [3.4, land.lock ? '#ff7a2a' : '#fff3c4']]) { c.lineWidth = w * Math.max(.6, u); c.strokeStyle = c.fillStyle = col; if (ring(1)) c.stroke(); if (!land.lock) { c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - 9 * u, ay - 14 * u); c.lineTo(ax + 9 * u, ay - 14 * u); c.closePath(); c.stroke(); c.fill(); } } // the arrow keeps it readable far off, where the ring is nearly edge-on
+    if (land.lock) return; const s = proj(W.copy(land.at)); if (!s) return;
+    const k = Math.max(.75, u), gap = 5 * k, len = 5 * k;
+    c.save(); c.translate(s[0], s[1]); c.lineCap = 'round';
+    for (const [w, col, a] of [[3.6, '#000', .4], [1.7, '#fff8e8', .8]]) {
+      c.globalAlpha = a; c.lineWidth = w * k; c.strokeStyle = c.fillStyle = col; c.beginPath();
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x * gap, y * gap); c.lineTo(x * (gap + len), y * (gap + len)); }
+      c.stroke(); c.beginPath(); c.arc(0, 0, w * .6 * k, 0, 7); c.fill();
+    }
     c.restore(); this.dirty = true;
   },
   text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {
