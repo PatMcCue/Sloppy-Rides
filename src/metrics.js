@@ -17,6 +17,8 @@ const rand = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random(
 const uuid7 = () => { const b = crypto.getRandomValues(new Uint8Array(16)); let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); } b[6] = 0x70 | (b[6] & 15); b[8] = 0x80 | (b[8] & 63); const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 
+// set at build time for uploads whose host name isn't known for sure (npm run build:gamejolt)
+const SITE = typeof __SITE__ !== 'undefined' ? __SITE__ : '';
 // where this copy is running, so test plays in the artifact or a downloaded file can be told from itch players
 function buildKind() {
   const h = location.hostname;
@@ -25,7 +27,7 @@ function buildKind() {
   if (/claude|anthropic/.test(h)) return 'artifact';
   if (/crazygames|1001juegos/.test(h) || /crazygames/.test(document.referrer)) return 'crazygames';
   if (h === 'localhost' || /^(127\.|192\.168\.|10\.)/.test(h) || h === '') return 'dev';
-  return 'web';
+  return SITE || 'web';
 }
 // coarse families only: enough to spot "Safari is slow" without telling anyone apart
 function family() {

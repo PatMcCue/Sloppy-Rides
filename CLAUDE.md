@@ -28,6 +28,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
   not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
 
+- Game Jolt upload: `npm run build:gamejolt` → `dist-gamejolt/` + `sloppy-rides-gamejolt.zip` (copy it to `/mnt/project-files/gamejolt/`).
+  The plain build with play stats tagged `build=gamejolt` (`__SITE__`); no CrazyGames SDK.
+
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
   with `python3 -m http.server`. SwiftShader is slow: game time runs well behind wall time.
