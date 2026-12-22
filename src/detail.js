@@ -112,7 +112,7 @@ function patchGrain(mat, strength) {
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetHere * wU) + wetSky * wetHere * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * wPud); }
-      ${glow ? `if (rich > 0.5 && uSrcN > 0 && gDist < 120.0) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (1.0 - 0.75 * gSoft) * mix(0.55, 1.0, wPud), mix(0.15, 0.04, wPud * wetHere), gBump * mix(0.12, 0.02, wPud));` : ''}
+      ${glow ? `if (rich > 0.5 && uSrcN > 0 && gDist < 120.0) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (1.0 - 0.95 * gSoft) * mix(0.55, 1.0, wPud), mix(0.15, 0.04, wPud * wetHere), gBump * mix(0.12, 0.02, wPud));` : ''}
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
