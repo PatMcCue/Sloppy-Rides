@@ -84,6 +84,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
 - `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
   (`knock()`), stabiliser and self-righting, generated underbody.
+- Handling lives in `DRIVE` (truck.js): cruising top speed 22 m/s x engine^.7 (pull fades out near it; only nitrous goes
+  past, up to ~34, then `bleed` eases it back), steering lock and turn-in that narrow with speed, `settle` (nose stops
+  swinging when you let go), tyre grip and the handbrake's rear share; `t.reach` reins in short wheelbases. Sticks and the
+  touch stick go through `easeSteer` (input.js); keyboards don't.
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
