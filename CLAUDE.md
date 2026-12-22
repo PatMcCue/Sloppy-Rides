@@ -79,7 +79,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `cab.js`: first-person cab view (D-pad right on any pad, V / `;` on keyboards; horn is D-pad up). Seat found from the
   truck's `windshield*` parts; own-truck meshes between eye and glass (and roof lamps over the cab) move to layers
   `CAB+j` (j != k) so only that player's camera skips them; the cockpit (dash, pillars, wheel, gauges, dice, wipers,
-  permit sticker) and the crack glass live on layer `CAB+k`. 12 crack kinds (`CRACKS`), one more per ~7.4% damage;
+  permit sticker) and the crack glass live on layer `CAB+k`. The opening is laid out in degrees from the
+  eye (`VIEW`, `seatOf`), not at the truck's real glass size, so every truck sees the same amount of road (a player: "could hardly see
+  anything", 2026-12-22): keep the middle clear, no visor, thin pillars, wheel rim just over the dash. `paneGeo` fades cracks and dust in front of the
+  driver. Own-truck bits beside or just ahead of the seat (door mirrors, awning fringe, trinkets) are hidden from that player's camera. 12 crack kinds (`CRACKS`), one more per ~7.4% damage;
   `cabGlassQuad` masks the LENS water/mud/snow to the windshield, `cabWipers` sweep it off. Hooks: `__fh.cabOn[k]`, `__fh.cabRig(k)`.
 - `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
 - `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
