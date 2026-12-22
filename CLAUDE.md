@@ -84,6 +84,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `game.js`: one match — physics world, fighters, scoring, blasts, fires, puddles, headlights.
 - `truck.js`: vehicle physics, damage, dents, parts, wheels (`WHP`, `canLoseWheel`, axle drag), knockback
   (`knock()`), stabiliser and self-righting, generated underbody.
+- Handling lives in `DRIVE` (truck.js): cruising top speed 22 m/s x engine^.7 (pull fades out near it; only nitrous goes
+  past, up to ~34, then `bleed` eases it back), steering lock and turn-in that narrow with speed, `settle` (nose stops
+  swinging when you let go), tyre grip and the handbrake's rear share; `t.reach` reins in short wheelbases. Sticks and the
+  touch stick go through `easeSteer` (input.js); keyboards don't.
 - `vehicles/*.js` + `vkit.js`: each truck's model, livery, menu art. `roster.js`: drivers, stats, taunts.
 - `input.js`: pads (standard mapping) + keyboard. `switch2.js`: Switch 2 Pro Controller over USB-C in Chrome/Edge —
   WebUSB sends SDL's wake-up handshake, WebHID reads report 0x09, exposed as a standard-layout pad. No Bluetooth.
@@ -111,6 +115,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
   lost wheels, axle drag, boost; weapon trigger feel is `KICK` in weapons.js; `g.quake(at, s, range)` for trains/blasts.
+  Switch 2 Pro rumble needs the game's own link (`sw2.live`): on Chrome's raw view of the pad the buttons work and rumble can't.
+  `sw2.connect()` therefore asks for HID (buttons + rumble) before USB (wake-up); on the raw view (`noRumble()` in app.js) a
+  feed line at BATTLE! and a "Turn on rumble" button in the pause menu say so. `_rumReset()` clears stuck reports on a new link.
   Standard pads: `vibrationActuator.playEffect('dual-rumble')`. Switch 2 Pro (`?nosw2rumble` = off; once gas/brake died mid-match with it on, so switch2.js re-wakes a pad quiet > 0.6 s; F9 = live readout of reports in/out); `sw2.rumble(s, w)` streams HID report 0x02
   every 12 ms (SDL's `UpdateRumble` encoding, amps capped at 29000). Setting `SET.rumble` (On 1 / Light .5 / Off 0).
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
@@ -138,7 +145,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
-  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
+  the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`
+  (Low preset, or a match that starts on the bottom two rungs): one explosion flash light, no fire glows, player
+  headlight spots only at night; runs before the first draw so nothing compiles twice. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour
@@ -168,6 +178,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
+  (`startAuto`/`tickAuto`/`stopAuto` in app.js) while the tally and unlock boxes play; the clock stops while a box is
+  open and the match waits for the last one (`auto.tallied`). Play now -> `playNow()`, quick match -> `nextLot()` with
+  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops it.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).

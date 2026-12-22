@@ -645,7 +645,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -830,6 +830,9 @@ $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
 const sw2Go = how => { (how === 'bt' ? sw2.connectBle() : sw2.connect()).finally(() => { lastKind = ''; refreshGlyphs(); }); sw2.status ||= 'Connecting…'; };
 $('cSw2').onclick = () => sw2Go('usb'); $('cSw2Bt').onclick = () => sw2Go('bt');
+$('pRumble').onclick = () => sw2Go('usb');
+// playing on Chrome's own view of a Switch 2 pad: buttons work, rumble can't. True while that's costing the player rumble
+const noRumble = () => SET.rumble > 0 && !sw2.live && !!input.seats?.some(s => s.pad?.raw);
 $('tSw2Usb').onclick = () => sw2Go('usb'); $('tSw2Bt').onclick = () => sw2Go('bt');
 // the title's connect line: only where it can work (Chrome/Edge on a computer) and until a Switch 2 pad is live
 const SW2_HOW = { usb: 'USB link', bt: 'Bluetooth link', helper: 'helper window' };
@@ -1179,7 +1182,7 @@ function newGame() {
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
-  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (game.envK != null) game.S.environmentIntensity = game.envK;
+  const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js) if (game.envK != null) game.S.environmentIntensity = game.envK;
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
@@ -1211,8 +1214,32 @@ function newGame() {
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
-$('rAgain').onclick = () => rAction.again(); $('rMenu').onclick = () => rAction.menu();
+$('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick = () => { stopAuto(); rAction.menu(); };
+$('rNext').onclick = () => { const go = auto?.go; stopAuto(); go?.(); };
 let rAction = { again: () => newGame(), menu: () => quit() };
+// Straight into the next match (Pat 2026-12-21; PostHog: players who finished a match and played again stayed 4-8 min).
+// The results card counts AUTO_SECS down on its big button while the points tally and unlock boxes play. The clock
+// stands still while an unlock box is open (each takes ~4 s, so two or three of them would never fit in 8 s) and the
+// next match waits for the last box to land. Moving to another button, or Rematch / Back, stops it.
+const AUTO_SECS = 8;
+let auto = null; // { left, go, label, tallied }
+function startAuto(label, go) {
+  auto = { left: AUTO_SECS, go, label, tallied: false, tick: Math.ceil(AUTO_SECS) };
+  const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${AUTO_SECS}</b><i style="width:100%"></i>`;
+}
+function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = auto.label; auto = null; }
+function tickAuto(dt) {
+  if (!auto || screen !== 'results') return;
+  if (focused !== $('rNext')) return stopAuto(); // they moved off it: they want something else
+  if (!revealing()) auto.left = Math.max(0, auto.left - dt);
+  const b = $('rNext'), s = Math.ceil(auto.left), bar = b.querySelector('i'), num = b.querySelector('b');
+  if (num && +num.textContent !== s) { num.textContent = s; if (s <= 3 && s > 0) sfx.click(); }
+  if (bar) bar.style.width = (auto.left / AUTO_SECS * 100).toFixed(1) + '%';
+  if (auto.left <= 0 && auto.tallied && !revealing()) { const go = auto.go; auto = null; go(); }
+}
+// what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
+// to the next open lot with the same drivers and weapons (Rematch keeps the lot)
+function nextLot() { for (let k = 1; k <= LEVELS.length; k++) { const i = (st.level + k) % LEVELS.length; if (lotOpen(i)) return i; } return st.level; }
 function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
 function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; notes.close(); const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') { st.tour = null; endFree(); } go(t); }
 
@@ -1256,7 +1283,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
+    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
@@ -1427,7 +1454,7 @@ function results() {
     g.awarded = true;
     const list = g.players.filter(f => f.char.id in PG.KITS).map(f => ({ charId: f.char.id, kills: f.kills, score: f.score, place: rows.indexOf(f) + 1, won: g.over.winner === f, round: !!st.tour && g.over.winner === f }));
     tally(PG.award(list));
-  }
+  } else setTimeout(() => { if (auto) auto.tallied = true; }, 0); // nothing to count (already awarded): the countdown just runs
   $('rTitle').textContent = g.player2 && g.over.winner.human ? `Player ${g.over.winner.human} wins!` : g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
   const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, end = won && final && ENDINGS[g.over.winner.char.id];
@@ -1447,6 +1474,11 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
+  $('rNext').hidden = true; $('rAgain').hidden = false; auto = null;
+  if (!T) {
+    if (st.quick) startAuto('Next match', () => playNow());
+    else { const i = nextLot(); startAuto(`Next match: ${LEVELS[i].name}`, () => { st.level = i; startMatch(st.seats); }); }
+  } else if (won && !final) { $('rAgain').hidden = true; startAuto(`Next lot: ${LEVELS[TOUR[T.round + 1]].name}`, rAction.again); }
   $('results').classList.toggle('won', !!end);
   if (end) {
     let photo = ''; try { comp.render(); photo = R.domElement.toDataURL('image/jpeg', .82); } catch (e) { /* no photo, then */ }
@@ -1504,6 +1536,7 @@ async function tally(res) {
   // the unlocks: each flashes up in front as a big card, then drops into the stack beside the results card
   const show = [...cards.flatMap(x => x.r.weapons.map(w => () => weaponCard(x.c, w))), ...(res.lots || []).map(id => () => lotCard(id)), ...res.drivers.map(id => () => driverCard(id))];
   for (const f of show) { if (!live()) break; await wait(350); const it = f(); if (!it) continue; if (live()) await reveal(it.item, it.el); it.el.style.visibility = ''; }
+  if (auto && live()) auto.tallied = true; // the countdown may go now
   paintRoster();
   function levelUp(x, lv) {
     x.el.querySelector('.plv i').textContent = lv; x.el.querySelector('.ptitle').textContent = PG.titleFor(lv);
@@ -1561,12 +1594,13 @@ function frame(ts) {
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
-  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title();
+  if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title(); if (screen === 'pause') $('pRumble').hidden = !(noRumble() && sw2.supported);
   if (game) game.players.forEach((f, k) => { const q = input.ps[k]; if (q && !!q.report !== HS[k].held) { HS[k].held = !!q.report; if (screen === 'hud') $('hReport' + sfxOf(k)).hidden = !HS[k].held; hudT = 0; } });
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view

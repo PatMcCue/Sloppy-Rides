@@ -85,6 +85,10 @@ export class Game {
     const S = (this.S = new THREE.Scene());
     const W = (this.W = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) }));
     W.broadphase = new CANNON.SAPBroadphase(W); W.allowSleep = true; W.solver.iterations = 10;
+    // cannon's default contact bookkeeping is a triangle of n*(n-1)/2 flags that it wipes before every physics step: with
+    // a level's thousand-odd bodies that wipe alone was the biggest single cost of the game's logic (14% of a frame's
+    // JavaScript, three times a frame). This one remembers only the pairs that actually touched, keyed by body id.
+    W.collisionMatrix = new CANNON.ObjectCollisionMatrix(); W.collisionMatrixPrevious = new CANNON.ObjectCollisionMatrix();
     const mats = (this.mats = { ground: new CANNON.Material('ground'), chassis: new CANNON.Material('chassis'), debris: new CANNON.Material('debris'), prop: new CANNON.Material('prop') });
     W.defaultContactMaterial.friction = .4;
     W.addContactMaterial(new CANNON.ContactMaterial(mats.ground, mats.chassis, { friction: .25, restitution: .05 }));
@@ -574,6 +578,17 @@ export class Game {
     if (!this.over && this.time >= this.timeLimit) { const L = this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
+  }
+  // Slow machines (Low graphics, or a match that starts on the bottom quality rungs): every point or spot light in the scene
+  // is looped over by every lit pixel and re-sent with every shader switch, even at zero brightness. Keep one explosion
+  // flash, drop the two fire glows, and the player's headlight spots unless it's night. Called before the first frame
+  // is drawn, so no shader is built twice.
+  liteLights(tod) {
+    const off = L => { L.parent?.remove(L); if (L.target) L.target.parent?.remove(L.target); };
+    if (tod !== 'night') this.heads.forEach(off);
+    this.fx.lights.slice(1).forEach(L => off(L.l)); this.fx.lights.length = 1;
+    this.fx.fireLights.forEach(off);
+    this.lite = true;
   }
   updateHeadlights() {
     const t = this.truck, m = t.m.root;

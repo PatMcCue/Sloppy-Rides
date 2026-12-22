@@ -45,7 +45,16 @@ const WHP = 160; // wheel toughness
 // Boost: every truck carries a little nitrous. A full tank is about three seconds of shove; it starts refilling a
 // moment after you let go and takes about twelve seconds to fill from empty. Run it dry and it has to refill to a
 // quarter before it lights again, so it comes in bursts, not a constant hum. Java (the espresso pickup) tops it up.
-export const DRIVE = { highCut: .105, from: 10 }; // the top-end ease-off (see Truck.drive)
+// Handling (Pat 2026-12-22, after a reviewer found the trucks too fast and twitchy to aim). `top` is a stock engine's
+// cruising speed in m/s: before this nothing capped it, and a truck was past 30 after three seconds of open road.
+export const DRIVE = {
+  top: 22, java: 1.25, reverse: 13,       // cruise, x this on Jolt Java, flat out backwards
+  bleed: 5,                               // m/s² a truck sheds while it's over its cruise (a boost running out)
+  lock: .55, lockMin: .1, lockAt: 13,     // steering angle standing still, the least it narrows to, the speed that halves the difference
+  turnIn: 8, turnInFast: 4.5, unwind: 11, // how quickly the wheels answer: at low speed, at speed, and back to straight
+  settle: 5,                              // how firmly the nose stops swinging once you let go of the stick
+  grip: 2.9, slide: .34,                  // tyre grip, and the share of it the rear keeps under the handbrake
+};
 export const NITRO = { drain: 33, refill: 8.5, delay: 1.1, relight: 25, minStart: 12, thrust: 13, topSpeed: 36 };
 
 export class Truck {
@@ -73,7 +82,7 @@ export class Truck {
     m.wheels.forEach(w => {
       scene.attach(w.group);
       v.addWheel({ radius: m.physics.wheelRadius, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 38, suspensionRestLength: .38,
-        frictionSlip: 2.4 * grip, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 1.4e5, rollInfluence: .04,
+        frictionSlip: DRIVE.grip * grip, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 1.4e5, rollInfluence: .04,
         axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: C3(w.pos), maxSuspensionTravel: .4,
         customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true });
     });
@@ -81,6 +90,8 @@ export class Truck {
     // the wheels feel the ground, kerbs, ramps and heavy things, but not loose junk (debris 8, light props 32): a real
     // wheel crushes or flicks a trash can, it doesn't climb it and perch the truck on top
     v.world = Object.create(world, { rayTest: { value: (from, to, res) => world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~(8 | 32) }, res) } });
+    // a short wheelbase turns in much quicker for the same steering angle: rein the little trucks in part of the way
+    const wz = m.wheels.map(w => w.pos.z); this.reach = Math.min(1, ((Math.max(...wz) - Math.min(...wz)) / 3.6) ** .6);
     this.wheelHp = m.wheels.map(() => WHP); this.wheelLost = m.wheels.map(() => false); this.wheelBodies = [];
     this.wheelDefaults = v.wheelInfos.map(w => ({ radius: w.radius, rest: w.suspensionRestLength, travel: w.maxSuspensionTravel, slip: w.frictionSlip }));
     // hubcaps are parts too: they pop off first
@@ -99,10 +110,11 @@ export class Truck {
     this.throttle = throttle; this.handbrake = !!brake;
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
     const v = this.vehicle, sp = this.speed();
-    // Pat (2026-12-14): every truck ~5% slower at the top end. Trucks have no hard cap (the arenas run out first), so the
-    // pull eases off above ~10 m/s instead: the launch off the line is unchanged, and the speed you reach down any
-    // straight is ~5% lower for everyone, keeping each truck's engine rating and the nitrous shove on top.
-    const cruise = sp * throttle > 0 ? 1 - DRIVE.highCut * Math.max(0, Math.min(1, (Math.abs(sp) - DRIVE.from) / 4)) : 1;
+    // cruising speed: the launch keeps its full shove, the pull fades out as the truck nears its top speed, and only
+    // the nitrous goes past it. Over the top (a boost just ended) it eases back down instead of coasting at boost speed.
+    const D = DRIVE, top = this.topSpeed = D.top * this.engine ** .7 * (this.boost > 0 ? D.java : 1), lim = throttle < 0 ? D.reverse : top;
+    const cruise = sp * throttle > 0 ? Math.max(0, 1 - (Math.abs(sp) / lim) ** 3) : 1;
+    if (sp > top && !this.boosting && this.contacts >= 3) { const b = this.body, k = 1 - Math.min(sp - top, D.bleed * dt) / sp; b.velocity.x *= k; b.velocity.z *= k; }
     const force = 3800 * this.engine * cruise * (this.boost > 0 ? 1.8 : 1) * throttle * (sp * throttle < 0 ? 1.6 : 1) * (this.m.physics.mass / 950);
     const nLost = this.wheelLost.filter(Boolean).length, limp = nLost ? 1.15 : 1; // enough to keep moving, not enough to make up the drag
     if (!nLost) { for (const i of [2, 3]) v.applyEngineForce(-force, i); for (const i of [0, 1]) v.applyEngineForce(-force * .35, i); }
@@ -110,16 +122,20 @@ export class Truck {
       const on = v.wheelInfos.map((w, i) => !this.wheelLost[i] && w.suspensionForce > 0), n = on.filter(Boolean).length || 1;
       v.wheelInfos.forEach((_, i) => v.applyEngineForce(on[i] ? -force * 2.7 * limp / n : 0, i));
     }
-    const maxSteer = .55 - Math.min(.3, Math.abs(sp) * .012);
-    this.steer = (this.steer || 0) + (steer * maxSteer - (this.steer || 0)) * Math.min(1, dt * 8);
+    // steering narrows and slows with speed, so a nudge at full pelt lines up a shot instead of throwing the nose past it
+    const pace = Math.min(1, Math.abs(sp) / top), drift = brake && Math.abs(sp) > 7 && !this.dead;
+    const maxSteer = this.reach * (drift ? D.lock - Math.min(.3, Math.abs(sp) * .012) : D.lockMin + (D.lock - D.lockMin) / (1 + (sp / D.lockAt) ** 2)); // the handbrake gives you the full lock back to throw it round
+    const want = steer * maxSteer, was = this.steer || 0, ease = Math.abs(want) < Math.abs(was) || want * was < 0;
+    this.steer = was + (want - was) * Math.min(1, dt * (ease ? D.unwind : drift ? D.turnIn : D.turnIn + (D.turnInFast - D.turnIn) * pace));
     v.setSteeringValue(this.steer, 0); v.setSteeringValue(this.steer, 1);
     // handbrake at speed is a drift: the back end lets go (rear grip drops, the fronts ease off a touch), steering
     // swings the tail round, throttle powers you through it. Let go and the rear grips back up over a moment.
     // At low speed it's still just a brake.
-    const drift = brake && Math.abs(sp) > 7 && !this.dead;
-    this.drifting = drift; this.rearGrip = drift ? .42 : Math.min(1, (this.rearGrip ?? 1) + dt * 1.6);
+    this.drifting = drift; this.rearGrip = drift ? D.slide + (1 - this.reach) * .8 : Math.min(1, (this.rearGrip ?? 1) + dt * 2.4);
     for (let i = 0; i < 4; i++) v.setBrake(drift ? (i >= 2 ? 1.5 : 0) : brake ? 60 : (throttle === 0 ? 4 : 0), i);
-    if (drift && Math.abs(steer) > .2) { const b = this.body, w = b.angularVelocity.y, want = steer * 1.7; if (Math.abs(w) < Math.abs(want) || w * want < 0) b.angularVelocity.y += (want - w) * Math.min(1, dt * 3); }
+    // let go of the stick and the nose settles where it points (not mid-drift, in the air or just after a hit)
+    if (!drift && !this.dead && Math.abs(steer) < .1 && Math.abs(sp) > 5 && this.contacts >= 3 && this.rearGrip > .8 && this.time - (this.lastKnockT ?? -9) > .5 && !nLost) this.body.angularVelocity.y *= 1 - Math.min(1, dt * D.settle);
+    if (drift && Math.abs(steer) > .2) { const b = this.body, w = b.angularVelocity.y, spin = steer * 1.7; if (Math.abs(w) < Math.abs(spin) || w * spin < 0) b.angularVelocity.y += (spin - w) * Math.min(1, dt * 3); }
   }
   // ---------- boost ----------
   boostTick(want, dt) {
@@ -500,7 +516,7 @@ export class Truck {
     // and ice (set by the level each frame): about half the grip, so everything slides but still steers
     const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .45 : 1;
     const rg = this.rearGrip ?? 1, gk = grip * 100 + rg;
-    if (gk !== (this.lastGrip ?? 101)) { this.lastGrip = gk; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip * (i >= 2 ? rg : .85 + .15 * Math.min(1, (rg - .42) / .58)); }); }
+    if (gk !== (this.lastGrip ?? 101)) { this.lastGrip = gk; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip * (i >= 2 ? rg : .85 + .15 * Math.min(1, (rg - DRIVE.slide) / (1 - DRIVE.slide))); }); }
     // drifts hold an angle instead of spinning out: past ~45 degrees of slide (65 off the handbrake) the yaw that would
     // widen it is reined in, and while you slide your momentum bends toward the nose so a drift carries speed
     if (!this.dead && this.contacts >= 3) { const hv = Math.hypot(vel.x, vel.z); if (hv > 5) {

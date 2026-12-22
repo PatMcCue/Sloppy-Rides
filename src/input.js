@@ -22,6 +22,8 @@ let padName = '', prevBtn = [], lastPad = null;
 addEventListener('gamepadconnected', e => { padName = e.gamepad.id; });
 addEventListener('gamepaddisconnected', () => { padName = ''; });
 const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
+/** Steering off a stick: gentle near the middle for lining up a shot, still full lock at the rim. */
+export const easeSteer = x => x * (.6 + .4 * Math.abs(x));
 
 // Split screen (2 to 4 players): who drives with what.
 //   a pad for everyone: player N gets pad N, and player 1 has the keyboard too
@@ -54,7 +56,7 @@ function drive(p, kb) {
   const N = nin(p);
   return {
     throttle: Math.max(-1, Math.min(1, val(B.RT) - val(B.LT) + (k('up') ? 1 : 0) - (k('down') ? 1 : 0))),
-    steer: Math.max(-1, Math.min(1, -dz(p?.axes[0] || 0) + (k('left') ? 1 : 0) - (k('right') ? 1 : 0))),
+    steer: Math.max(-1, Math.min(1, -easeSteer(dz(p?.axes[0] || 0)) + (k('left') ? 1 : 0) - (k('right') ? 1 : 0))),
     camX: dz(p?.axes[2] || 0, .2), camY: dz(p?.axes[3] || 0, .2),
     brake: btn(N ? B.LB : B.A) || k('brake'),
     fire1: btn(N ? B.Y : B.RB) || k('fire1'),
@@ -97,7 +99,7 @@ export const input = {
     if (n === 1) for (const q of pads.slice(1)) { const o = this.ps[0], e = drive(q, null); for (const k in o) o[k] = typeof o[k] === 'number' ? (Math.abs(e[k]) > Math.abs(o[k]) ? e[k] : o[k]) : o[k] || e[k]; }
     const out = this.ps[0];
     const T = touch.read(); out.tap = touch.tap; // the on-screen kit (phones) adds to player one
-    if (T) { out.steer = Math.max(-1, Math.min(1, out.steer + T.steer)); out.throttle = Math.max(-1, Math.min(1, out.throttle + T.throttle)); for (const k of ['fire1', 'fire2', 'special', 'boost', 'brake', 'flip']) out[k] = out[k] || T[k]; }
+    if (T) { out.steer = Math.max(-1, Math.min(1, out.steer + easeSteer(T.steer))); out.throttle = Math.max(-1, Math.min(1, out.throttle + T.throttle)); for (const k of ['fire1', 'fire2', 'special', 'boost', 'brake', 'flip']) out[k] = out[k] || T[k]; }
     // menu edges: true only on the frame a button goes down, on any pad
     const p = pads[0] || null;
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);

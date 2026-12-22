@@ -40,7 +40,9 @@ export const rumble = {
       } else p.hits.length = 0;
       p.hs = p.hw = 0;
       const pad = on ? input.padFor(k) : p.pad;
-      if (pad !== p.pad) { send(p.pad, 0, 0, p); p.pad = pad; p.sent.s = p.sent.w = 0; }
+      // the same pad can come back as a new object (Chrome hands out fresh snapshots): that's not a change of pad
+      if (pad !== p.pad && !(pad && p.pad && pad.index === p.pad.index && pad.id === p.pad.id)) { send(p.pad, 0, 0, p); p.pad = pad; p.sent.s = p.sent.w = 0; }
+      p.pad = pad;
       send(pad, s, w, p);
     });
   },
