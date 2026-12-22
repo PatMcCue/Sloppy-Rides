@@ -164,11 +164,14 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .rv.dead{opacity:.45}.rv.me{background:#2a1a10e6}
 #hud .feed{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:min(560px,calc(60*var(--vw)))}
 #hud .feed div{background:#000a;padding:3px 12px;font:600 15px Rubik,sans-serif;text-align:center;border-radius:3px}
-#hud .feed div b{font-weight:800}
+#hud .feed div b{font-weight:800}#hud .feed .r2,#hud .feed .r1{font-size:13px;background:#0007}
+html.driving,html.driving *{cursor:none!important}
 #hud .big{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font:400 clamp(34px,calc(6*var(--vw)),72px)/1 Bungee,sans-serif;color:var(--mustard);text-shadow:0 4px 0 var(--ketchup),0 0 30px #000}
 #hud .big small{display:block;font:600 clamp(15px,calc(2*var(--vw)),20px) Rubik,sans-serif;color:var(--cream);text-shadow:0 1px 3px #000;margin-top:10px}
+/* notes to the player that aren't a wreck or the end sit low, clear of the fight */
+#hud .big.low{top:auto!important;bottom:92px;transform:translateX(-50%);font-size:clamp(22px,calc(3*var(--vw)),36px)}#hud .big.low small{margin-top:4px}#hud.quad>.big.low{bottom:calc(50% + 66px)}#hud.quad .p2 .big.low{bottom:66px}
 #hud .report{position:absolute;left:18px;top:140px;width:min(250px,calc(34*var(--vw)));max-height:calc(46*var(--vh));overflow:auto;background:#140d18d9;border:2px solid #f6ecd633;padding:8px 10px;font-size:13px}
-#hud .rhint{position:absolute;left:18px;top:117px;font:600 12px Rubik,sans-serif;opacity:.6;text-shadow:0 1px 2px #000;transition:opacity .2s}#hud .rhint .glyph{font-size:11px}
+#hud .rhint{position:absolute;left:18px;top:117px;font:600 12px Rubik,sans-serif;opacity:.6;text-shadow:0 1px 2px #000;transition:opacity .2s}#hud .rhint.quiet{opacity:0}#hud .rhint .glyph{font-size:11px}
 #hud .buff{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);display:flex;gap:6px}#hud .buff span{font:400 14px Bungee,sans-serif;padding:3px 10px;border-radius:3px;background:#000a}
 #hud .buff .java{color:#ffb060}#hud .buff .foil{color:#e8f0ff;background:#4a5a74cc}#hud .buff .cited{color:#fff;background:#c4161ccc}#hud.flying>.buff{display:none}
 #hud .rhint.ping{opacity:1;color:var(--mustard);background:#000a;padding:2px 8px 2px 4px;border-radius:3px}
@@ -198,7 +201,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud.finale{box-shadow:inset 0 calc(11*var(--vh)) 0 #000,inset 0 calc(-11*var(--vh)) 0 #000}#hud.finale>:not(.big):not(.fade):not(.flash){display:none}#hud.finale .big{top:auto;bottom:calc(13*var(--vh));transform:translateX(-50%);left:50%}
 #hud .p2{position:absolute;left:50%;top:0;right:0;bottom:0;display:none;pointer-events:none}#hud.split .p2{display:block}#hud.flying .p2{display:none}
 #hud.split::before{content:'';position:absolute;left:calc(50% - 2px);top:0;bottom:0;width:4px;background:#000;box-shadow:0 0 0 1px #f6ecd633;z-index:0}
-#hud.split .hp{width:min(280px,calc(21*var(--vw)))}#hud.split .hp .nm{font-size:13px;white-space:nowrap;gap:8px}#hud.split .hp .nm b{overflow:hidden;text-overflow:ellipsis}#hud.split .hp .nm span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud.split .hp{width:min(280px,calc(21*var(--vw)))}#hud.split .hp .nm{font-size:13px;white-space:nowrap;gap:8px}#hud.split .hp .nm b{overflow:hidden;text-overflow:ellipsis}#hud.split .hp .nm span{display:none}
 #hud.split .wpn{width:min(180px,calc(15*var(--vw)))}#hud.split>.wpn{right:calc(50% + 14px)}#hud .p2 .wpn{right:auto;left:14px}
 #hud .p2 .hp{left:auto;right:18px}#hud .p2 .rhint{left:auto;right:18px}#hud .p2 .report{left:auto;right:18px}#hud .p2 .radar{left:auto;right:14px}#hud .p2 .scr{left:auto;right:156px;text-align:right}
 #hud.split>.timer{top:8px;bottom:auto;font-size:14px;z-index:1}#hud.split .rivals{top:42px;right:auto;left:calc(50% - 80px);width:160px;opacity:.9;z-index:1}#hud.split>.feed{top:auto;bottom:150px;width:min(400px,calc(38*var(--vw)))}#hud.split .feed div{font-size:13px}
@@ -216,7 +219,8 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 #hud.quad>.buff{bottom:calc(50% + 40px)}#hud.quad .p2 .buff{bottom:40px}
 #hud.quad>.timer{top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:2;font-size:13px}#hud.quad .rivals{display:none}
 #hud.trio .rivals::before{content:'Scoreboard';font:400 22px Bungee,sans-serif;color:var(--mustard);margin-bottom:6px}#hud.trio .rivals{display:flex;left:calc(50% + calc(6*var(--vw)));right:calc(6*var(--vw));top:calc(50% + calc(6*var(--vh)));width:auto;opacity:1}#hud.trio .rivals .rv{font-size:14px}
-#hud.quad>.feed{top:calc(50% + 22px);bottom:auto;width:min(360px,calc(40*var(--vw)));z-index:2}#hud.quad .feed div{font-size:12px}
+#hud.quad>.feed{top:calc(50% + 20px);bottom:auto;left:auto;right:calc(50% + 10px);transform:none;align-items:flex-end;width:min(360px,calc(28*var(--vw)));z-index:2} /* the free strip beside player 3's panel: centred, it sat on player 4's */
+#hud.split .big.low{width:250px}#hud.split .big.low small{font-size:14px}#hud.quad .feed div{font-size:12px}
 #hud .scr{position:absolute;left:156px;bottom:14px;transform-origin:left bottom;font:400 22px Bungee,sans-serif;text-shadow:0 2px 0 #000}#hud .scr small{display:block;font:600 12px Rubik,sans-serif;opacity:.75}
 
 /* ---------- pause / results ---------- */
