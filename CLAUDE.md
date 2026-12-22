@@ -215,6 +215,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- First visit (2026-12-22): `firstVisit()` / `straightIn()` in app.js send a new browser from the boot loader into the warm-up match,
+  no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
+  keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:
+  `straight_in`, `title_press` {button}, `rotate_prompt`, `load_ms` on app_open; session_end last_screen 'boot' = left while loading.
 - Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The
   Google Fonts link there kept the page (and the boot loader) unpainted until Google answered. Fonts now live in `src/fonts/`
   (`@font-face` right after the loader script; licences in `public/font-licenses.txt`; latin subset only). Match load: `newGame()` puts up `loadCover`

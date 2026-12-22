@@ -4,7 +4,7 @@
 
 **Anonymous play stats.** To make the game better, Sloppy Rides counts a few things about how it gets played:
 which lots and trucks people pick, how long matches last, whether they're won, lost or quit, which screen people
-stop at, the graphics setting, whether you're on a controller or the keyboard, rough frame rate and how busy the
+stop at, which title button they press, how long the game took to load, the graphics setting, whether you're on a controller or the keyboard, rough frame rate and how busy the
 processor and graphics chip were, the graphics chip maker (e.g. "Intel" or "Apple", never the model), your screen's
 sharpness, how many processor cores you have, and your operating system and browser family (e.g. "macOS, Chrome").
 
