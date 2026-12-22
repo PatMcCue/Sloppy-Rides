@@ -57,6 +57,7 @@ import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
 import { initModels } from './models.js';
+import { RUSH, Wind, rushFrame, rushOf, tickRush, widen } from './rush.js';
 import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabGoo, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
@@ -357,6 +358,8 @@ function buildRungs(q) {
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
   return L;
 }
+// wind streaks on a boost: thick on High, some on Medium, a few on Low and on a machine that's struggling
+const windN = () => { const n = { high: 420, medium: 170 }[SET.gfx] || 60; return res.rung >= res.rungs.length - 3 ? Math.min(n, 60) : n; };
 function setShadow(size) {
   const L = game?.sun; if (!L) return;
   L.castShadow = !!size;
@@ -1248,6 +1251,7 @@ function buildMatch() {
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
+  game.wind = new Wind(game.S, game, cams);
   const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
   singlePass(game.S); ownDepth(game.S);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
@@ -1388,6 +1392,7 @@ function chaseCam(dt, inp, k = 0) {
   const t = game.players[k].truck, cam = cams[k], p = t.m.root.position.clone(), f = V(0, 0, 1).applyQuaternion(t.m.root.quaternion); f.y = 0; if (f.lengthSq() < .01) f.set(0, 0, 1); f.normalize();
   const yaw = Math.atan2(f.x, f.z);
   if (!game.player2 && game.camOverride?.(cam, t, dt)) return; // a level's own shot (e.g. following your truck down through the ice)
+  tickRush(k, t, dt); const rush = rushOf(k);
   if (cabCam(game, k, cam, dt, inp, game.fx.shake)) { camStates[k] = null; return; } // in the cab (cab.js); the chase camera starts fresh behind you when you leave
   if (!camStates[k]) camStates[k] = { yaw, look: 0, pitch: 0, pos: p.clone().add(V(-f.x * 10, 5, -f.z * 10)) };
   const s = camStates[k];
@@ -1401,7 +1406,7 @@ function chaseCam(dt, inp, k = 0) {
   const L = game.players[k].loadout, busyNow = !t.dead && (!!game.aimOf(game.players[k]) || L?.slots.some(q => q.on || game.time - (q.firedT ?? -9) < 1.2));
   if (busyNow) s.busyT = game.time; const busy = !t.dead && game.time - (s.busyT ?? -9) < 2; // held 2 s, so a rival flicking in and out of the sights doesn't bob the camera
   s.aimK = (s.aimK || 0) + ((busy ? 1 : 0) - (s.aimK || 0)) * Math.min(1, dt * (busy ? 1.6 : .9));
-  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8, hgt = (t.dead ? 7 : 3.9 + s.aimK * 2.2) - s.pitch * 2.5;
+  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8 - rush * RUSH.closer, hgt = (t.dead ? 7 : 3.9 + s.aimK * 2.2 - rush * RUSH.lower * (1 - s.aimK)) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6));
   // keep the camera out of hills, walls, shop interiors and scenery: walk the line from the truck to the camera (camguard.js)
@@ -1417,7 +1422,7 @@ function chaseCam(dt, inp, k = 0) {
   const aim = p.clone().add(V(0, 1.3 - s.aimK * .3, 0)).addScaledVector(f, t.dead ? 0 : 3 + s.aimK * 5);
   if (!s.aim || s.aim.distanceToSquared(aim) > 100) s.aim = aim; else s.aim.lerp(aim, 1 - Math.exp(-dt * 16));
   cam.lookAt(s.aim);
-  const fov = 60 + (t.boosting ? 9 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); } // boost: the world stretches past you
+  widen(cam, 60, RUSH.chase * rush * (1 - RUSH.aim * s.aimK)); // boost: the world stretches past you (rush.js)
 }
 
 // ---------- HUD ----------
@@ -1701,6 +1706,7 @@ function frame(ts) {
     else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(paused ? 0 : dt, input.ps[k] || {}, k); }
+    rushFrame(cams, dt, paused || screen === 'results'); game.wind.tick(windN());
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);
@@ -1807,4 +1813,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

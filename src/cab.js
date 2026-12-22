@@ -15,6 +15,7 @@ import { Box, Cyl } from './shape.js';
 import { toon } from './kit.js';
 import { BATCH_LAYER } from './truckbatch.js';
 import { gooPane } from './goo.js';
+import { RUSH, rushOf, widen } from './rush.js';
 
 export const CAB = 20;
 const SWEEP = 2.35; // how far the wipers swing, radians
@@ -287,7 +288,7 @@ export function cabCam(game, k, cam, dt, inp, shake = 0) {
   cam.quaternion.copy(r.q).multiply(_y);
   cam.position.copy(r.eye).applyMatrix4(root.matrixWorld);
   if (shake) cam.position.add(V((Math.random() - .5) * shake, (Math.random() - .5) * shake, (Math.random() - .5) * shake).multiplyScalar(.25));
-  const fov = VIEW.fov + (t.boosting ? 8 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (t.boosting ? 5 : 2.5)); cam.updateProjectionMatrix(); }
+  widen(cam, VIEW.fov, RUSH.cab * rushOf(k));
   // the dash: wheel turns, needle reads speed, the check-engine light comes on below 40%, dice swing with the corners
   r.wheel.rotation.z = (t.steer || 0) * 3.2;
   r.needle.rotation.z = -(Math.PI * .8 + Math.min(1, Math.abs(t.speed()) * 2.237 / 80) * Math.PI * 1.4) + Math.PI;
