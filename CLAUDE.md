@@ -111,6 +111,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   buzzes; the strongest goes to `input.padFor(k)` once a frame (app.js `frame`, only while `rumble.live`). Trucks of human
   players get `t.feel(...)` / `t.feelHold(...)` (game.js spawn): crashes in `Truck.impact`, weapon hits, blasts, landings,
   lost wheels, axle drag, boost; weapon trigger feel is `KICK` in weapons.js; `g.quake(at, s, range)` for trains/blasts.
+  Switch 2 Pro rumble needs the game's own link (`sw2.live`): on Chrome's raw view of the pad the buttons work and rumble can't.
+  `sw2.connect()` therefore asks for HID (buttons + rumble) before USB (wake-up); on the raw view (`noRumble()` in app.js) a
+  feed line at BATTLE! and a "Turn on rumble" button in the pause menu say so. `_rumReset()` clears stuck reports on a new link.
   Standard pads: `vibrationActuator.playEffect('dual-rumble')`. Switch 2 Pro (`?nosw2rumble` = off; once gas/brake died mid-match with it on, so switch2.js re-wakes a pad quiet > 0.6 s; F9 = live readout of reports in/out); `sw2.rumble(s, w)` streams HID report 0x02
   every 12 ms (SDL's `UpdateRumble` encoding, amps capped at 29000). Setting `SET.rumble` (On 1 / Light .5 / Off 0).
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
@@ -138,7 +141,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
-  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
+  match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
+  the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`
+  (Low preset, or a match that starts on the bottom two rungs): one explosion flash light, no fire glows, player
+  headlight spots only at night; runs before the first draw so nothing compiles twice. Default preset by GPU class (`GPU`): Intel/AMD integrated start on Medium.
   `cull.js` stops drawing pieces under 3 px (outlines 6 px) of radius on a 1080-line screen (layers, not `visible`);
   `bake.js collapseGroups` draws a multi-material mesh once per distinct material. Draw calls are the main cost
   (700-2,200 a frame). Trucks: `truckbatch.js` draws every truck's pieces in shared BatchedMeshes (one per look, colour

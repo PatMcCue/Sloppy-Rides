@@ -72,25 +72,34 @@ export const sw2 = {
   get how() { return !this.live ? '' : this._ble ? 'bt' : 'usb'; },
   _usb: null, _hid: null, _ble: null, _win: null, _last: -1e9, _cal: { l: null, r: null }, _busy: false, _other: 0,
 
-  // a click on "Connect" (USB-C): ask for whichever permission is still missing (each needs its own click), then wake the pad
+  // a click on "Connect" (USB-C). HID first: that link is the one that reads the buttons AND carries the rumble. It used to
+  // ask for USB first, and if the second picker never came (the click had gone stale by then, or another tab held the USB
+  // side) the pad was awake, Chrome's own view of it drove the game, and rumble was silently gone. In this order a
+  // half-finished connect leaves the pad asleep, so nobody plays on without noticing, and a pad that is already awake
+  // needs only this one picker.
   async connect() {
     if (!this.allowed && window.top !== window) return this.helper('usb');
     if (!this.supported) { this.status = 'This browser has no USB access. Use Chrome or Edge.'; return; }
+    const stale = () => this.nav.userActivation?.isActive === false; // a picker only opens within a few seconds of a click
     try {
-      if (!this._usb) {
-        this._usb = (await this.nav.usb.getDevices()).find(match) || await this.nav.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
-        await this._wake();
-      }
       if (!this._hid) {
-        const have = (await this.nav.hid.getDevices()).find(match);
-        if (have) await this._listen(have);
-        else if (this.nav.userActivation?.isActive !== false) { const [d] = await this.nav.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] }); if (d) await this._listen(d); }
-        else { this.status = 'Woken up. Click Connect once more to let the game read its buttons.'; return; }
+        let h = (await this.nav.hid.getDevices()).find(match);
+        if (!h) { if (stale()) { this.status = 'Click USB-C again and pick the controller.'; return; } [h] = await this.nav.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] }); }
+        if (!h) { this.status = 'No controller picked. Plug it in with a USB-C cable and try again.'; return; }
+        await this._listen(h);
       }
-      if (!this._hid) this.status = 'Click Connect once more and pick the controller to let the game read its buttons.';
+      this._usb ||= (await this.nav.usb.getDevices()).find(match) || null;
+      if (!this._usb) {
+        for (let i = 0; i < 8 && !this.live; i++) await sleep(50); // already awake (an earlier visit, Steam)? then its reports are coming in
+        if (this.live) { this.status = 'Connected.'; return; }
+        if (stale()) { this.status = 'Nearly there. Click USB-C once more and pick the controller again to wake it up.'; return; }
+        this._usb = await this.nav.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+      }
+      await this._wake().catch(e => { if (!this.live) throw e; this.status = 'Connected.'; }); // USB side taken by another tab, but it's awake and talking to us
     } catch (e) {
       this.status = /NotFound|No device selected/i.test(e.message || e.name) ? 'No controller picked. Plug it in with a USB-C cable and try again.'
         : /SecurityError|permissions policy|disallowed/i.test(e.message + e.name) ? 'This page blocks USB. Try Bluetooth, or play the downloaded Sloppy Rides.html in Chrome.'
+        : /claim|in use/i.test(e.message) ? 'Another tab or app (Steam?) is using the controller. Close it and try again.'
         : 'Could not connect: ' + (e.message || e);
     }
   },
@@ -99,9 +108,9 @@ export const sw2 = {
   async auto() {
     if (this.supported && this.allowed) try {
       const u = (await this.nav.usb.getDevices()).find(match), h = (await this.nav.hid.getDevices()).find(match);
+      if (h && !this._hid) await this._listen(h); // first, and whatever happens to the wake-up: it may be awake already
       if (u && !this._usb) { this._usb = u; await this._wake(); }
-      if (h && !this._hid) await this._listen(h);
-    } catch (e) { /* stays manual */ }
+    } catch (e) { if (this.live) this.status = 'Connected.'; /* otherwise it stays manual */ }
     // a pad paired here before, if Chrome remembers it (getDevices is still behind a flag in some versions): connect when it shows up
     if (this.btSupported && this.btAllowed && this.nav.bluetooth.getDevices && !this._ble) try {
       for (const d of await this.nav.bluetooth.getDevices()) {
@@ -135,7 +144,7 @@ export const sw2 = {
       if (!d._sloppy) { d._sloppy = 1; d.addEventListener('gattserverdisconnected', () => this._bleLost(d)); }
       const server = await d.gatt.connect(), svc = await server.getPrimaryService(BLE.svc);
       const [inp, cmd, resp] = await Promise.all([BLE.input, BLE.cmd, BLE.resp].map(u => svc.getCharacteristic(u)));
-      this._bleRumble = await svc.getCharacteristic(BLE.rumble).catch(() => null);
+      this._rumReset(); this._bleRumble = await svc.getCharacteristic(BLE.rumble).catch(() => null);
       // command replies: one waiter at a time, like the USB side
       let waiter = null;
       resp.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; const w = waiter; waiter = null; w?.(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
@@ -207,7 +216,7 @@ export const sw2 = {
     this._winTimer = setInterval(() => {
       if (!w.closed) { paint(); if (this.live && !this._toldBack) { this._toldBack = true; st.textContent = 'Connected. Go back to the game (keep this window open).'; } return; }
       clearInterval(this._winTimer); this._win = null; this.nav = navigator; this._toldBack = false;
-      this._usb = null; this._hid = null; this._ble = null; this._bleRumble = null; this.pad = null; clearInterval(this._rum.timer); this._rum.timer = 0;
+      this._usb = null; this._hid = null; this._ble = null; this._bleRumble = null; this.pad = null; this._rumReset();
       this.status = 'The helper window was closed, so the controller let go. Click USB-C or Bluetooth again.';
     }, 400);
     this.status = 'Finish connecting in the small window that just opened (keep it open while you play).';
@@ -255,9 +264,9 @@ export const sw2 = {
 
   async _listen(h) {
     if (!h.opened) await h.open();
-    this._hid = h;
+    this._hid = h; this._rumReset();
     const pad = this._makePad(ID('USB'));
-    h.addEventListener('inputreport', e => {
+    h.oninputreport = e => { // (a property, not addEventListener: listening to the same pad twice replaces the first)
       // with report ids the id comes separately; without, it's the first byte
       const v = e.data; let o; const D = this.diag; D.ids[e.reportId] = (D.ids[e.reportId] || 0) + 1; D.n++;
       if (e.reportId === REPORT_PRO) o = -1; else if (e.reportId === 0 && v.byteLength && v.getUint8(0) === REPORT_PRO) o = 0; else { this._other = e.reportId; return; }
@@ -265,7 +274,7 @@ export const sw2 = {
       D.b3 = b(3); D.b4 = b(4); D.len = v.byteLength;
       this._decode(pad, b); this._last = pad.timestamp = performance.now();
       if (!/Connected/.test(this.status)) this.status = 'Connected.';
-    });
+    };
     this.status = this._usb ? 'Connected. Press a button.' : 'Listening… plug it in by USB-C.';
   },
 
@@ -294,27 +303,31 @@ export const sw2 = {
   rumble(strong, weak) {
     const lo = Math.round(Math.max(0, Math.min(1, strong)) * 29000), hi = Math.round(Math.max(0, Math.min(1, weak)) * 29000);
     const r = this._rum; r.lo = lo; r.hi = hi;
-    if ((lo || hi) && !r.timer && (this._hid || this._bleRumble)) { r.timer = setInterval(() => this._rumbleSend(), 12); this._rumbleSend(); }
+    if ((lo || hi) && !r.timer && performance.now() >= r.wait && (this._hid || this._bleRumble)) { r.timer = setInterval(() => this._rumbleSend(), 12); this._rumbleSend(); }
   },
-  _rum: { lo: 0, hi: 0, seq: 0, timer: 0, busy: false, fails: 0 },
+  // busy = when the report now going out was handed over (0 = none); wait = leave it alone until then
+  _rum: { lo: 0, hi: 0, seq: 0, timer: 0, busy: 0, fails: 0, wait: 0 },
+  _rumReset() { const r = this._rum; clearInterval(r.timer); r.timer = r.busy = r.fails = r.wait = 0; }, // a new link starts clean: the old one's stuck or refused reports don't count against it
   _rumbleSend() {
     const r = this._rum, h = this._hid, bt = !h && this._bleRumble;
-    if ((!h && !bt) || r.fails > 20 || !this.live) { clearInterval(r.timer); r.timer = 0; return; } // input stopped coming: don't keep writing to it
-    if (r.busy) return; // the last one is still going out: skip a beat rather than queue them up
+    if ((!h && !bt) || !this.live) { clearInterval(r.timer); r.timer = 0; return; } // input stopped coming: don't keep writing to it
+    const now = performance.now();
+    if (r.fails > 20) { clearInterval(r.timer); r.timer = r.fails = 0; r.wait = now + 1000; return; } // refused over and over: rest a second, then try again (it used to give up until the page was reloaded)
+    if (r.busy && now - r.busy < 300) return; // the last one is still going out: skip a beat rather than queue them up (one that never comes back, from a pulled cable, is written off)
     const d = new Uint8Array(63), hf = 0x187, lf = 0x112, ha = r.hi, la = r.lo; // SDL's default frequencies
     d[0] = 0x50 | (r.seq++ & 0x0f);
     d[1] = hf & 0xff; d[2] = (ha >> 4 & 0xfc) | (hf >> 8 & 0x03); d[3] = (ha >> 12 | lf << 4) & 0xff; d[4] = (la & 0xc0) | (lf >> 4 & 0x3f); d[5] = la >> 8 & 0xff;
     d.copyWithin(0x10, 0, 6);
     const last = !ha && !la; if (last) { clearInterval(r.timer); r.timer = 0; }
-    r.busy = true; this.diag.sent++;
-    (h ? h.sendReport(0x02, d) : bt.writeValueWithoutResponse(d)).then(() => { r.fails = 0; this.rumbleOk = true; }, e => { r.fails++; this.rumbleErr = e.message || String(e); if (r.fails === 3) console.warn('Switch 2 rumble report refused:', this.rumbleErr); }).finally(() => { r.busy = false; });
+    r.busy = now; this.diag.sent++;
+    (h ? h.sendReport(0x02, d) : bt.writeValueWithoutResponse(d)).then(() => { r.fails = 0; this.rumbleOk = true; this.rumbleErr = ''; }, e => { r.fails++; this.rumbleErr = e.message || String(e); if (r.fails === 3) console.warn('Switch 2 rumble report refused:', this.rumbleErr); }).finally(() => { if (r.busy === now) r.busy = 0; });
   },
   rumbleOk: false, rumbleErr: '',
   diag: { n: 0, ids: {}, b3: 0, b4: 0, len: 0, sent: 0, rewakes: 0 }, // for the test readout: input reports by id, last button bytes, rumble reports sent
 
   _drop(kind) {
     if (kind === 'usb') this._usb = null;
-    if (kind === 'hid') { this._hid = null; this.pad = null; clearInterval(this._rum.timer); this._rum.timer = 0; }
+    if (kind === 'hid') { this._hid = null; this.pad = null; this._rumReset(); }
     if (!this._usb && !this._hid) this.status = 'Unplugged.';
   },
 };
@@ -328,9 +341,11 @@ if (sw2.supported) {
   sw2.auto();
   // a pad that was streaming and went quiet for over half a second (it happened once mid-match with rumble on, and
   // gas and brake died): stop the rumble and send the wake-up sequence again, at most every 3 s
-  let lastWake = 0;
+  let lastWake = 0, lastLook = 0;
   setInterval(() => {
-    const quiet = performance.now() - sw2._last;
+    const t = performance.now(), stalled = t - lastLook > 500; lastLook = t;
+    if (stalled) return; // the page itself was busy (a level loading): the pad's reports are waiting in line, not missing
+    const quiet = t - sw2._last;
     if (!sw2._hid || !sw2._usb || sw2._busy || sw2._last < 0 || quiet < 600 || quiet > 60000 || performance.now() - lastWake < 3000) return;
     lastWake = performance.now(); sw2.diag.rewakes++; sw2.rumble(0, 0); clearInterval(sw2._rum.timer); sw2._rum.timer = 0;
     sw2._wake().catch(() => {});
