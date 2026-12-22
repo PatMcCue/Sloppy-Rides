@@ -221,7 +221,7 @@ export class Truck {
   scorchW(pW, r, a) { this.scorch(this.world2local(pW), r, a); }
   hit(at, dir, dmg, sev, cause, by) {
     if (this.dead || this.ghost > 0) return;
-    if (by && by !== this) this.lastHit = { by, t: this.time, w: by.using };
+    if (by && by !== this) this.lastHit = { by, t: this.time };
     if (this.shieldT > 0) { sev *= .35; dmg *= .4; } // the foil takes it
     this.hitAt = at.clone(); this.hitAtT = this.time; // where the damage pop rises from (hitfx.js)
     const p = this.world2local(at), d = this.dir2local(dir);
@@ -249,10 +249,10 @@ export class Truck {
     const n = V3(c.ni), dirW = isI ? n.negate() : n;
     const pW = isI ? V3(c.bi.position).add(V3(c.ri)) : V3(c.bj.position).add(V3(c.rj));
     const ot = other.userData?.truck, thrower = other.userData?.by;
-    if (thrower && thrower !== this) this.lastHit = { by: thrower, t: this.time, w: 'meatball' }; // whoever fired it gets the credit
+    if (thrower && thrower !== this) this.lastHit = { by: thrower, t: this.time }; // whoever fired it gets the credit
     if (ot) {
       if (ot.ghost > 0) return;
-      this.lastHit = { by: ot, t: this.time, w: 'crash' };
+      this.lastHit = { by: ot, t: this.time };
       const myZ = this.world2local(pW).z, theirZ = ot.world2local(pW).z;
       if (this.truckHitScale) sev = Math.min(2.4, sev * this.truckHitScale); // ramming-only matches: bumpers are the weapons
       // who rammed whom: the truck that brought the speed into the crash takes much less of it, the one it hit takes more,
@@ -312,7 +312,7 @@ export class Truck {
   // Rockets, mines, exploding propane
   blast(pW, power, radius = 6, by) {
     const c = V3(this.body.position), dist = c.distanceTo(pW); if (dist > radius + 3) return;
-    if (by && by !== this && !this.dead) this.lastHit = { by, t: this.time, w: by.using }; // after the range check: a blast across the map used to claim whatever hurt this truck next
+    if (by && by !== this && !this.dead) this.lastHit = { by, t: this.time }; // after the range check: a blast across the map used to claim whatever hurt this truck next
     const fall = Math.max(0, 1 - dist / (radius + 3));
     const push = c.clone().sub(pW).normalize(); push.y = Math.max(push.y, .45); push.normalize();
     if (this.ghost > 0) return;

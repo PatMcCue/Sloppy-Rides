@@ -173,12 +173,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Hits you can read in a crowd (reviewer + Pat, 2026-12-22). `Game.focus(by, at, weaponId)` … `focus()` brackets everything a
   truck fires (loadout update, each shot, mines, blasts, `after()` timers): yours, and anything aimed at or within 12 m of a
   player, runs at full level; rivals' own scraps get `fx.dim` = `heard.k` = .5 (thinner smoke, fewer sparks, quieter, always
-  positioned). It also sets `truck.using`, which `hit`/`blast` store as `lastHit.w`: that's the word under the damage number
-  (`TAG` in hitfx.js; signature moves use their own name). A fresh hit lights up the truck's silhouette (`lit`, drawn on the
-  2D canvas so smoke/rain can't cover it) and plays `sfx.confirm`, which bypasses `bus.world` and dips it; damage a truck
-  picks up later within 3 s still scores but doesn't flash or ding. Off-screen hits show at the rim with an arrow.
-  `trails.js`: one mesh of ribbons behind shots (`LOOK` = colour/width/hang per weapon id; give a new weapon a line there and
-  in `TAG`), plus a dot on your slow shots (hitfx). `Game.shotLanded` = the coloured splash for hits and misses.
+  positioned). It also sets `truck.using` (the weapon id, for trail colours). Pat rejected lighting up the hit truck's outline and
+  naming the weapon under the number (2026-12-22): don't bring them back. A fresh hit gets the starburst and `sfx.confirm`, which bypasses `bus.world` and dips it; damage a truck
+  picks up later within 3 s still scores but shows no starburst or ding. Off-screen hits show at the rim with an arrow.
+  `trails.js`: one mesh of ribbons behind shots (`LOOK` = colour/width/hang per weapon id; give a new weapon a line there), plus a dot on your slow shots (hitfx). `Game.shotLanded` = the coloured splash for hits and misses.
 - Teaching new players (a streamer, 2026-12-20: lost, weapons "do nothing", ramming hurt him): `coach.js` = first-match
   tips on a card under the HUD (each weapon + its button and a how-to line from `HOW`, aim brackets, ramming, special,
   ammo); a tip retires after it's been done in 2 matches (`sloppy.coach`, in SAVE_KEYS); Settings Tips On/Off, `?notips`,

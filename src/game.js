@@ -358,10 +358,10 @@ export class Game {
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35, t.lastHit.w); } };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35); } };
     t.focus = (by, at) => this.focus(by, at); t.onShotHit = (id, at, dir, by) => this.shotLanded(by, id, at, dir, true);
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
-    t.onPropane = p => { const by = t.lastHit?.by, w = by?.using; if (by) by.using = 'propane'; this.blastAt(p, .9, null, by); if (by) by.using = w || null; };
+    t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     if (f.human) { const k = f.human - 1; t.feel = (s, w, ms, c, d) => rumble.hit(k, s, w, ms, c, d); t.feelHold = (s, w) => rumble.hold(k, s, w); } // this player's pad (rumble.js)
@@ -492,11 +492,11 @@ export class Game {
   // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
   // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
   // fresh: this damage is the hit itself. Whatever else a truck runs into in the next 3 s still scores for you, but only
-  // a real hit flashes the truck and plays the hit sound.
-  dealt(by, victim, lost, dot, fresh = true, w) {
+  // a real hit shows the starburst and plays the hit sound.
+  dealt(by, victim, lost, dot, fresh = true) {
     if (by === this.player) { this.stat.dealt += lost; this.stat.hit1 ??= Math.round(this.live); }
     const k = by.human - 1, at = victim.hitAt && victim.time - (victim.hitAtT ?? -9) < .15 ? victim.hitAt : null;
-    pops.damage(victim, k, lost * 10, at, this.time, fresh && !dot, this.weaponTag(w, by));
+    pops.damage(victim, k, lost * 10, at, this.time, fresh && !dot);
     const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot && fresh) h[k].acc += lost; h[k].at = at || victim.center();
   }
   // Whose fight is being simulated right now: set around everything a truck fires, so its sounds, sparks and smoke come out
@@ -508,7 +508,6 @@ export class Game {
     if (f && !f.human && !f.bot?.target?.fighter?.human) { k = .5; const p = at || by.body.position; for (const h of this.players) if (h.truck && Math.hypot(h.truck.body.position.x - p.x, h.truck.body.position.z - p.z) < 12) { k = 1; break; } }
     this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
   }
-  weaponTag(w, f) { return w === 'sig' ? f.char.sig.name.toUpperCase() : w || ''; }
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
   shotLanded(by, id, at, dir, hit) {
     if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
