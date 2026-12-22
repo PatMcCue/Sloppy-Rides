@@ -45,7 +45,7 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
@@ -885,7 +885,10 @@ const GPU = (() => {
 })();
 // laptops with built-in graphics start on Medium (fewer shapes, a 1024 shadow map): on High most of them ran at 20-30 fps
 const gfxDefault = touch.on || GPU === 'software' ? 'low' : /^(intel|amd-igpu)$/.test(GPU) ? 'medium' : 'high';
-const SET = Object.assign({ gfx: gfxDefault, music: .3, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+const SET = Object.assign({ gfx: gfxDefault, music: .18, sfx: 1, rumble: 1, tips: true, diff: 'normal', stats: statsDefault() }, (() => { try { return JSON.parse(localStorage.getItem('fryhard.settings')) || {}; } catch (e) { return {}; } })());
+// Music starts at 30% of its slider (Pat 2026-12-22; it was 50%). Every visit saves all the settings, so a browser that still has the
+// old starting level moves down with it, once; anyone who picked another level keeps theirs
+if (!SET.mus30) { if (SET.music === .3) SET.music = .18; SET.mus30 = 1; }
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
@@ -893,7 +896,7 @@ function applySettings() {
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(game ? res.rung : baseRung()); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
-  setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx);
+  setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
@@ -915,7 +918,7 @@ function applySettings() {
 const VOL = { music: { max: .6 }, sfx: { max: 1 } };
 function volSet(key, v) {
   SET[key] = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20 * VOL[key].max;
-  if (key === 'music') setVolume('music', SET.music); else { setVolume('sfx', SET.sfx); setVolume('engine', .4 * SET.sfx); }
+  if (key === 'music') setVolume('music', SET.music); else { setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx); }
   persist('fryhard.settings', JSON.stringify(SET));
   document.querySelectorAll(`.vslider[data-set="${key}"]`).forEach(paintVol);
 }

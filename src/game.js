@@ -883,7 +883,7 @@ export class Game {
     for (const f of this.fighters) {
       const t = f.truck; if (!t) continue;
       if (f.engine?.alive && !f.engine.rec && engineSamplesReady()) { f.engine.stop(); f.engine = null; } // the recordings finished loading: swap the synth out
-      if ((!f.engine || !f.engine.alive) && audioReady() && !engineSamplesLoading()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .7 });
+      if ((!f.engine || !f.engine.alive) && audioReady() && !engineSamplesLoading()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .5 });
       if (f.human === 1 && !f.started && audioReady() && (this.time || 0) < 4) f.started = engineStart(f.char.voice || 'v8');
       f.engine?.update(dt, t.speed(), t.throttle || 0, t.center(), !t.dead);
       // slamming on the brakes at speed (brake held against the way you're rolling): the tyres howl, once per stop
