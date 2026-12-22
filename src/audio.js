@@ -62,6 +62,7 @@ export function unlockAudio() {
       const verb = AC.createConvolver(); verb.buffer = makeImpulse(1.9, 3.2); const verbOut = AC.createGain(); verbOut.gain.value = .55; verb.connect(verbOut).connect(master);
       const room = AC.createConvolver(); room.buffer = makeImpulse(.7, 2, 6000); const roomOut = AC.createGain(); roomOut.gain.value = .5; room.connect(roomOut).connect(master);
       const sfxB = AC.createGain(); sfxB.gain.value = vol.sfx; sfxB.connect(master);
+      const world = AC.createGain(); world.connect(sfxB); // every one-shot except your own hit confirm, which dips this for a moment so it reads through a crowd
       const musB = AC.createGain(); musB.gain.value = vol.music; musB.connect(master);
       // the music's reverb is fed after the music fader: it used to be sent before it, so with music turned down (or off) its reverb kept playing
       const musVerb = AC.createGain(); musVerb.gain.value = .22; musB.connect(musVerb).connect(verb);
@@ -69,7 +70,7 @@ export function unlockAudio() {
       // music ducks a little under big explosions so they hit harder
       // one tap per bus, so when something goes wrong we can say where it started
       const probes = {}; for (const [k, n] of Object.entries({ sfx: sfxB, music: musB, engine: engB, reverb: verbOut, room: roomOut })) { const a = AC.createAnalyser(); a.fftSize = 512; n.connect(a); probes[k] = a; }
-      bus = { master, sfx: sfxB, music: musB, engine: engB, verb, room, probes };
+      bus = { master, world, sfx: sfxB, music: musB, engine: engB, verb, room, probes };
       if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', tryResume); }
     }
     if (AC.state !== 'running') tryResume();
@@ -124,6 +125,10 @@ export function setVolume(k, v) { vol[k] = v; if (bus) (k === 'master' ? bus.mas
 export function getVolume(k) { return vol[k]; }
 export function listen(pos, right) { if (Number.isFinite(pos.x + pos.y + pos.z)) listener.pos.copy(pos); if (right && Number.isFinite(right.x + right.y + right.z)) listener.right.copy(right); }
 
+// Whose fight the sounds being made right now belong to (Game.focus sets it). Yours play at full level and never get
+// dropped because a rival fired the same gun a moment ago; two rivals scrapping with each other play quieter, and always
+// from where they are (some weapon sounds pass no position, and used to play dead centre whoever fired).
+export const heard = { k: 1, own: false, at: null };
 // Where a sound is, relative to the camera: loudness, stereo, how muffled, how late.
 const _d = new THREE.Vector3();
 function place(at, range = 1) {
@@ -136,8 +141,9 @@ function place(at, range = 1) {
 }
 // Output chain for one sound: [input] -> distance filter -> pan -> sfx bus (+ reverb send). Cleans itself up.
 function out(at, { wet = .18, range = 1, dur = 1, room = 0, busName = 'sfx', minGain = .015 } = {}) {
-  const p = place(at, range); if (p.g < minGain) return null;
-  const inp = AC.createGain(), lp = AC.createBiquadFilter(), pan = AC.createStereoPanner(), g = AC.createGain();
+  const far = !at && heard.at, p = place(at || heard.at, range); if (busName === 'sfx') { p.g *= heard.k; busName = 'world'; }
+  if (far) p.g = Math.max(p.g, minGain); if (p.g < minGain) return null;
+  const inp = AC.createGain(), lp = AC.createBiquadFilter(), pan = AC.createStereoPanner(), g = AC.createGain(); if (busName === 'hit') busName = 'sfx'; // past the dip
   lp.type = 'lowpass'; lp.frequency.value = p.cut; pan.pan.value = p.pan; g.gain.value = p.g;
   inp.connect(lp).connect(pan).connect(g).connect(bus[busName]);
   const send = AC.createGain(); send.gain.value = wet * (.6 + (1 - p.g) * .8); g.connect(send).connect(bus.verb);
@@ -151,6 +157,7 @@ let live = 0, dropped = 0;
 let offline = false; // true while a song is being built into an OfflineAudioContext: those notes aren't live sounds
 function track(src) { if (offline) return; live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
 function busy(key, gap, prio = 0) {
+  if (heard.own) { key += ':me'; prio++; } else if (heard.k < 1) prio--;
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
   if (voices > 70 - prio * 20 || live > 220 - prio * 50) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
   lastPlay.set(key, now); return false;
@@ -415,14 +422,18 @@ export const sfx = {
   inflate(at) { if (!ok() || busy('inflate', .3)) return; const o = out(at, { wet: .1, range: .9, dur: 1.4 }); if (!o) return; nz(o.node, o.t, 1.2, .18, 400, 2400, 'bandpass', 1.4, { att: .5, shape: 'lin' }); },
   // your own hit landed (game.js hitFeel): a tight low punch and a crisp knock, close up and centred because it's yours.
   // A run of hits climbs a whole step each, so a long burst sounds like it's winding up. v 0..1, chain 0..8.
+  // On top sits a short two-note steel "tink" up where engines, rain and explosions leave room, and everything else
+  // dips under it for a tenth of a second: nothing else in the game makes that sound, so it always means "you hit them".
   confirm(v = .5, chain = 0) {
-    if (!ok() || busy('confirm', .05)) return; const o = out(null, { wet: .05, dur: .7 }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
-    const node = AC.createGain(); node.gain.value = .5; node.connect(o.node);
+    if (!ok() || busy('confirm', .05, 2)) return; const o = out(null, { wet: .05, dur: .7, busName: 'hit' }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
+    const node = AC.createGain(); node.gain.value = .56; node.connect(o.node);
+    const w = bus.world.gain; w.cancelScheduledValues(t); w.setTargetAtTime(1 - .3 - .3 * v, t, .008); w.setTargetAtTime(1, t + .09 + .06 * v, .09);
     osc(node, t, 'sine', 160, 52, .13 + v * .06, .75 * v + .15, { att: .001 });              // the punch
     nz(node, t, .03, .45 * v + .12, 5200, 2600, 'bandpass', 1.1, { att: .0004 });           // the knock
     if (has('metal-heavy')) layer(node, t, 'metal-heavy', .18 + .22 * v, 1.2 * Math.min(1.6, up));
     if (has('debris') && v > .8) layer(node, t + .03, 'debris', .18);
-    osc(node, t + .004, 'triangle', 520 * up, 520 * up, .08, .03 + .03 * v);                 // a faint ping that rises with the run
+    const f = 1320 * up; osc(node, t + .002, 'triangle', f, f, .07, .1 + .1 * v); osc(node, t + .032, 'triangle', f * 1.5, f * 1.5, .11 + .1 * v, .08 + .12 * v); // the tink, rising with the run
+    if (v > .7) osc(node, t + .032, 'sine', f * 2.25, f * 2.25, .3, .06 * v);                 // a big one rings on
   },
   ding(at) { // the strongman bell
     if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);

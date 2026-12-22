@@ -9,7 +9,7 @@ import { surfaceSampler, TyreMarks } from './tyremarks.js';
 import { GrassCarpet } from './grass.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
-import { Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
+import { heard, Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
 import { Truck } from './truck.js';
@@ -24,6 +24,7 @@ import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 import { rumble } from './rumble.js';
 import { pops } from './hitfx.js';
+import { Trails, shotColor } from './trails.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -99,7 +100,7 @@ export class Game {
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
-    this.fx = new FX(S, 0);
+    this.fx = new FX(S, 0); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = []; this.fires = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
@@ -356,9 +357,10 @@ export class Game {
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot); } };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35, t.lastHit.w); } };
+    t.focus = (by, at) => this.focus(by, at); t.onShotHit = (id, at, dir, by) => this.shotLanded(by, id, at, dir, true);
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
-    t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
+    t.onPropane = p => { const by = t.lastHit?.by, w = by?.using; if (by) by.using = 'propane'; this.blastAt(p, .9, null, by); if (by) by.using = w || null; };
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
     t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
     if (f.human) { const k = f.human - 1; t.feel = (s, w, ms, c, d) => rumble.hit(k, s, w, ms, c, d); t.feelHold = (s, w) => rumble.hold(k, s, w); } // this player's pad (rumble.js)
@@ -410,6 +412,7 @@ export class Game {
     for (const f of this.players) { const t = f.truck; if (!t || t.dead) continue; const d = t.body.position.distanceTo(at); if (d < range) { const k = 1 - d / range; rumble.hit(f.human - 1, s * k * k, s * .6 * k, ms, 1.4); } }
   }
   blastAt(p, power, src, by, spare) {
+    const was = this.act, using = by?.using; if (by) this.focus(by, p, using); // a rival's blast on another rival is turned down; near you it isn't
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
     this.level.onBlast?.(this, p, power); // levels can react: the lake's ice breaks
@@ -443,6 +446,7 @@ export class Game {
       }
     }
     this.quake(P, Math.min(1, power * .8), 26, 380); // a near miss still shakes the seat (a direct hit adds its own in Truck.blast)
+    if (by) this.focus(was?.by, was ? p : null, was?.w);
   }
   // everything a weapon can hurt, minus the one shooting
   // built once per frame (per shooter) and reused by every weapon and shot that frame
@@ -486,11 +490,33 @@ export class Game {
   }
   // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
   // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)
-  dealt(by, victim, lost, dot) {
+  // fresh: this damage is the hit itself. Whatever else a truck runs into in the next 3 s still scores for you, but only
+  // a real hit flashes the truck and plays the hit sound.
+  dealt(by, victim, lost, dot, fresh = true, w) {
     if (by === this.player) { this.stat.dealt += lost; this.stat.hit1 ??= Math.round(this.live); }
     const k = by.human - 1, at = victim.hitAt && victim.time - (victim.hitAtT ?? -9) < .15 ? victim.hitAt : null;
-    pops.damage(victim, k, lost * 10, at, this.time);
-    const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot) h[k].acc += lost; h[k].at = at || victim.center();
+    pops.damage(victim, k, lost * 10, at, this.time, fresh && !dot, this.weaponTag(w, by));
+    const h = this.hits || (this.hits = [0, 1, 2, 3].map(() => ({ acc: 0, cd: 0, chain: 0, lastT: -9, punch: 0 }))); if (!dot && fresh) h[k].acc += lost; h[k].at = at || victim.center();
+  }
+  // Whose fight is being simulated right now: set around everything a truck fires, so its sounds, sparks and smoke come out
+  // at the right level. Yours and anything aimed at (or going off near) a player: full. Two rivals at it: turned down.
+  // focus(by, at, weapon id) ... focus() to clear.
+  focus(by, at, w = null) {
+    if (this.act) this.act.by.using = null; this.act = by ? { by, w } : null;
+    const f = by?.fighter; let k = 1; if (by) by.using = w;
+    if (f && !f.human && !f.bot?.target?.fighter?.human) { k = .5; const p = at || by.body.position; for (const h of this.players) if (h.truck && Math.hypot(h.truck.body.position.x - p.x, h.truck.body.position.z - p.z) < 12) { k = 1; break; } }
+    this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
+  }
+  weaponTag(w, f) { return w === 'sig' ? f.char.sig.name.toUpperCase() : w || ''; }
+  // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
+  shotLanded(by, id, at, dir, hit) {
+    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
+    if (hit) {
+      fx.emit('flash', at, { size: light ? .9 : 1.9, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
+      if (!light) for (let i = 0; i < 12 * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16, Math.random() * 9 + 1, v() * 16).addScaledVector(back, 5), size: .2, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
+    }
+    if (!light || Math.random() < .4) for (let i = 0; i < (light ? 2 : hit ? 9 : 5) * q; i++) fx.emit('sauce', at, { vel: new THREE.Vector3(v() * 8, 2 + Math.random() * 4, v() * 8).addScaledVector(back, 2.5), size: .14 + Math.random() * .16, grow: .12, life: .5 + Math.random() * .4, tint: c }); // bits of lunch
+    if (!hit && !light) for (let i = 0; i < 3 * q; i++) fx.emit('dust', at, { vel: new THREE.Vector3(v() * 3, 1.2, v() * 3), size: .5, grow: 1.8, life: .7, opacity: .5 });
   }
   // Which rival a player's guns are lined up on (hitfx.js draws brackets on it): the nearest one inside a narrow cone
   // ahead, within gun range. Nothing in ramming-only matches or with no weapons.
@@ -549,7 +575,7 @@ export class Game {
       if (!t.dead && !this.hold && f.stuckT > .8 && t.up().y > .8 && this.time - (f.nudgeT || -9) > 1.5) { f.nudgeT = this.time; const side = this.openSide(t, Math.sign(inp.throttle)); if (side) t.nudge(Math.sign(inp.throttle), side); }
       if (f.human && inp.flip && !f.prevFlip && !t.dead && (t.up().y < .5 || Math.abs(t.speed()) < 1)) { if (t.up().y < .5) t.flip(); else t.unstick(); f.stuckT = 0; }
       else if (f.stuckT > 4) { t.unstick(); f.stuckT = 0; if (f.human) this.say('Wedged. Towed you back a few feet.'); }
-      f.loadout.update(dt, inp);
+      this.focus(t, null); f.loadout.update(dt, inp); this.focus();
       if (f.human) f.prevFlip = inp.flip;
     }
     this.W.step(1 / 60, dt, input.substeps || 4);
@@ -564,7 +590,7 @@ export class Game {
     }
     if (this.terrainBody) this.settleDebris();
     for (const d of this.debris) syncBody(d.obj, d.body);
-    updateShots(this, dt); updateMines(this, dt);
+    updateShots(this, dt); updateMines(this, dt); this.focus(); this.trails.update(dt);
     let nb = 0; for (const b of this.breakables) { b.update(dt); if (b.burning) nb++; } this.burningN = nb + this.fires.length;
     this.updateFires(dt); this.fx.camPos = this.cam.position; waterTick(this, dt);
     this.pickups.update(dt);
@@ -744,7 +770,7 @@ export class Game {
     const along = tb.velocity.x * dx + tb.velocity.z * dz; if (along < 4) { tb.velocity.x += dx * (4 - along); tb.velocity.z += dz * (4 - along); }
     br.hit(new THREE.Vector3(cb.position.x, cb.position.y + .3, cb.position.z), new THREE.Vector3(dx, 0, dz), 14 / (br.toughness || 1), .9, 'crash');
   }
-  after(sec, fn) { this.timers.push({ t: this.time + sec, fn }); }
+  after(sec, fn) { const a = this.act; this.timers.push({ t: this.time + sec, fn: a ? () => { this.focus(a.by, null, a.w); fn(); this.focus(); } : fn }); } // a volley's later shots still know who fired them
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there
   groundAt(x, z, y) {
     const r = this._gr || (this._gr = new CANNON.RaycastResult()); r.reset();

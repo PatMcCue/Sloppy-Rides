@@ -162,7 +162,7 @@ const _c3 = new THREE.Color(), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quater
 
 export class FX {
   constructor(scene, floorY = 0) {
-    this.scene = scene; this.floorY = floorY; this.parts = []; this.shake = 0;
+    this.scene = scene; this.floorY = floorY; this.parts = []; this.shake = 0; this.dim = 1; // dim < 1 while two rivals' own fight is drawn (Game.focus): thinner, shorter smoke and fewer sparks, so yours stands out
     this.glow = new Layer(scene, TEX.glow, true, 3000); this.puff = new Layer(scene, TEX.billow, false, 2500, 1);
     this.flame = new Layer(scene, TEX.flame, true, 2500, 2, .45); this.blaze = new Layer(scene, TEX.billow, true, 1500, 3, .6);
     this.layers = [this.glow, this.puff, this.blaze, this.flame];
@@ -207,6 +207,7 @@ export class FX {
   }
   // kind: fire | smoke | spark | flash | dust | steam | water | mist
   emit(kind, pos, o = {}) {
+    const D = this.dim; if (D < 1 && Math.random() > .4 + D * .5) return null;
     const L = kind === 'tongue' ? this.flame : kind === 'fire' || kind === 'fireball' ? this.blaze : kind === 'spark' || kind === 'flash' || kind === 'ember' ? this.glow : this.puff;
     const n = this.parts.length, cap = this.budget || 5200; if (n > cap || (n > cap * .6 && kind === 'smoke' && Math.random() < (n / cap - .6) * 2.5)) return null; // thin the smoke before hitting the cap
     const k = KIND[kind] || KIND.smoke, v = o.vel;
@@ -217,6 +218,7 @@ export class FX {
     if (o.tint) { const c = TINTS[o.tint] || (TINTS[o.tint] = new THREE.Color(o.tint)); p.c = [c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r * .85, c.g * .85, c.b * .85]; }
     else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
     else p.c = k;
+    if (D < 1) { if (p.soft) { p.op *= .4 + D * .5; p.life *= .4 + D * .5; } else if (kind === 'flash') { p.op *= D; p.s0 *= .8; p.s1 *= .8; } }
     this.parts.push(p); return p;
   }
   chunk(pos, vel, glass, trail) { // trail: a burning bit that smokes as it flies
@@ -226,6 +228,7 @@ export class FX {
       rx: Math.random() * 6, ry: Math.random() * 6, sx: Math.random() * 12, sy: Math.random() * 12, trail: trail ? 1.1 + Math.random() * .6 : 0 });
   }
   light(pos, color, intensity, life, dist = 30) {
+    intensity *= this.dim;
     let best = this.lights[0]; for (const L of this.lights) if (L.l.intensity < best.l.intensity) best = L;
     best.l.position.copy(pos); best.l.color.set(color); best.l.distance = dist; best.i0 = intensity; best.age = 0; best.life = life; best.l.intensity = intensity;
   }
@@ -262,7 +265,7 @@ export class FX {
     for (let i = 0; i < 14 * P; i++) { d.set(R(), Math.random() * .8 + .3, R()).normalize(); this.chunk(pos, d.multiplyScalar(7 + Math.random() * 10), false, i < 4 * P * busy); }
     this.ring(pos, 7 * P);
     if (low) this.scorch(pos, 3.5 * P);
-    if (camPos) this.shake = Math.max(this.shake, P * .9 * Math.max(0, 1 - camPos.distanceTo(pos) / 45));
+    if (camPos) this.shake = Math.max(this.shake, this.dim * P * .9 * Math.max(0, 1 - camPos.distanceTo(pos) / 45));
     sfx.boom(power, pos);
   }
   // a fire that keeps burning, per frame. After Pat's dumpster-fire reference: orange tongues that lick and fork out of

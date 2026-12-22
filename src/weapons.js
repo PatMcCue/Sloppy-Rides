@@ -202,7 +202,7 @@ export class Loadout {
         s.ammo -= cost; s.cd = s.w.cd; this.use(s, i, dt);
       }
     });
-    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { this.character.sig.fn(this); this.sigCd = this.sigMax; t.feel?.(.5, .55, 280, 1.4); }
+    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { const n0 = this.game.shots.length; this.game.focus(t, null, 'sig'); this.character.sig.fn(this); for (let k = n0; k < this.game.shots.length; k++) this.trail(this.game.shots[k], 'sig'); this.game.focus(t, null); this.sigCd = this.sigMax; t.feel?.(.5, .55, 280, 1.4); }
     this.prev = { ...inp };
     // spinning saw blade animation
     this.sawTick(dt);
@@ -211,6 +211,16 @@ export class Loadout {
   }
 
   use(s, i, dt) {
+    const g = this.game, n0 = g.shots.length, d0 = g.dyn.length; g.focus(this.truck, null, s.w.id);
+    this.fire(s, i, dt);
+    for (let k = n0; k < g.shots.length; k++) this.trail(g.shots[k], s.w.id);
+    if (s.w.id === 'meatball' && g.dyn.length > d0) { const d = g.dyn[g.dyn.length - 1]; d.body.userData.by = this.truck; this.trail({ m: d.obj }, 'meatball', 1.6); if (this.truck.fighter?.human) this.muzzle(d.obj.position, this.fwd(), 1); }
+    if (s.w.id === 'mine' && g.mines.length) g.mines[g.mines.length - 1].w = 'mine';
+    g.focus(this.truck, null);
+  }
+  // a ribbon behind the shot: bright for a player's, thin for one coming at a player, none for rivals' own scraps
+  trail(sh, id, secs) { const g = this.game, own = this.truck.fighter?.human; sh.w = id; if (sh.tr) return; sh.tr = true; if (own || (g.fx.dim === 1 && id !== 'fry')) g.trails?.follow(sh.m, id, own ? 1 : .4, secs, own ? own - 1 : -1); }
+  fire(s, i, dt) {
     const g = this.game, f0 = this.fwd(), from = this.mountPos(i).add(f0.clone().multiplyScalar(.8));
     // aim help: guns on a tall roof fired dead level and sailed over a low truck up close. With a rival in the brackets
     // (Game.aimOf: a narrow cone ahead), straight-shooting weapons point at its middle instead.
@@ -535,7 +545,7 @@ export class Loadout {
   }
   // a flash and a puff where the shot leaves, big enough to read past a roof sign from the chase camera
   muzzle(from, f, k = 1) {
-    const fx = this.game.fx, at = from.clone().addScaledVector(f, .4);
+    const fx = this.game.fx, at = from.clone().addScaledVector(f, .4); if (this.truck.fighter?.human) k *= 1.35; // your own shots leave with a bigger flash
     fx.emit('flash', at, { size: .8 * k, grow: .6 * k, life: .07, opacity: .95 });
     if (Math.random() < .5 || k > .9) fx.emit('smoke', at, { vel: f.clone().multiplyScalar(2).add(V(0, .8, 0)), size: .25 * k, grow: 1.1 * k, life: .5, shade: .75, opacity: .4 });
   }
@@ -579,11 +589,12 @@ export class Loadout {
     if (this.beam && (this.beamT -= dt) <= 0) this.beam.visible = false;
   }
 }
+const BOOMS = { rocket: 1, mortar: 1 }; // these end in an explosion: no need for a splat on top
 // Shots and mines are shared by everyone, so the game steps them once per frame.
 export function updateShots(g, dt) {
   const shots = g.shots; if (!shots.length) return;
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.life -= dt; s.tick?.(dt);
+    const s = shots[i]; g.focus(s.by, s.m.position, s.w); if (!s.tr) s.by.fighter?.loadout?.trail(s, s.w || s.by.using || 'sig'); s.life -= dt; s.tick?.(dt);
     if (s.grav) s.v.y -= s.grav * dt;
     if (s.home) { // homing: rival trucks first, then anything breakable in front
       let best = null, bd = 60; const dir = s.v.clone().normalize();
@@ -603,6 +614,7 @@ export function updateShots(g, dt) {
       const at = hit ? hit.point.clone() : s.m.position.clone().setY(Math.max(gy + .1, s.m.position.y)), dir = s.v.clone().normalize();
       g.S.remove(s.m); shots.splice(i, 1);
       if (!hit && !ground) { s.onEnd?.(at); continue; }
+      if (!(s.w in BOOMS)) g.shotLanded(s.by, s.w, at, dir, !!hit?.object.userData.truck);
       if (s.onHit) { s.onHit(at.addScaledVector(dir, -.2), dir, hit); continue; }
       const br = hit?.object.userData.breakable || hit?.object.userData.truck;
       if (br) { br.hit(at, dir, s.dmg || 5, .25, 'gun', s.by); if (br.isTruck && Math.random() < .45) sfx.hitMat('metal', at); br.push(at, dir, s.push || 60); }
@@ -620,6 +632,6 @@ export function updateMines(g, dt) {
       const P = new CANNON.Vec3(m.pos.x, m.pos.y + .42, m.pos.z);
       for (const d of [...g.dyn, ...g.trucks]) { const b = d.body; if (d.ghost > 0 || d.dead) continue; if (b.type === CANNON.Body.DYNAMIC && b.mass > 50 && b.position.distanceTo(P) < 2.6) { m.t = .12; sfx.click(); break; } }
     }
-    if ((m.t -= dt) <= 0) { g.S.remove(m.m); g.mines.splice(i, 1); g.blastAt(m.pos.clone().setY(m.pos.y + .32), m.power, null, m.by); }
+    if ((m.t -= dt) <= 0) { g.S.remove(m.m); g.mines.splice(i, 1); g.focus(m.by, m.pos, 'mine'); g.blastAt(m.pos.clone().setY(m.pos.y + .32), m.power, null, m.by); }
   }
 }
