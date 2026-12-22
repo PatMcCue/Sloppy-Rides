@@ -406,7 +406,7 @@ let lastKind = '';
 function refreshGlyphs() {
   const k = padKind(); if (k === lastKind) return; lastKind = k;
   for (const a of ['ok', 'back', 'y', 'start', 'lr']) document.querySelectorAll('.g-' + a).forEach(e => e.innerHTML = G(a));
-  const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'No controller yet. Plug one in or pair it,<br>then press any button.';
+  const name = input.padName ? `<b>Controller connected</b><br>${input.padName.replace(/\(.*?\)/g, '').slice(0, 60)}` : touch.on ? 'Touch controls on. Tap to pick,<br>tap the sign up top to go back.' : 'Drive with W A S D, fire with Space.<br>Controllers work too: plug one in, press any button.';
   $('padName').innerHTML = name; renderControls();
 }
 const CONTROL_ROWS = [['gas', 'Gas'], ['brake', 'Brake / reverse'], ['steer', 'Steer'], ['look', 'Look around'], ['fire1', 'Weapon 1'], ['fire2', 'Weapon 2'], ['sig', 'Signature move'], ['boost', 'Boost (hold)'], ['hand', 'Handbrake'], ['flip', 'Flip back over'], ['honk', 'Horn'], ['view', 'Cab view / chase view'], ['report', 'Damage report (hold)'], ['pause', 'Pause']];
@@ -701,6 +701,9 @@ document.addEventListener('mouseover', e => { const t = e.target.closest?.('[dat
 
 // ---------- title ----------
 // title: one player or several, then quick match or tournament, then the battle settings, then Start
+// what people press on the title, and whether a phone or tablet got the turn-sideways screen (metrics.js)
+$('title').addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.id) track('title_press', { button: b.id }); });
+const sideways = matchMedia('(orientation:portrait) and (max-width:820px)'), sidewaysUp = () => touch.on && sideways.matches; // same test as touch.js #rotate
 $('tPlay').onclick = () => playNow();
 $('tSingle').onclick = () => { st.tour = null; st.players = 1; st.chosen = []; go('mode'); };
 $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.chosen = []; go('mode'); };
@@ -1758,7 +1761,7 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  show_('title'); refreshGlyphs(); renderControls(); cgLoaded();
+  show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
   (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
 })();

@@ -40,7 +40,7 @@ const blocked = !METRICS.key || (METRICS.skip?.dev && kind === 'dev' && !/[?&]st
 const privacySignal = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
 
 let enabled = false, id = null, sent = 0, queue = [], timer = 0, base = null;
-const session = { id: uuid7(), t0: performance.now(), screen: 'title', seen: new Set(), matches: 0, finished: 0, wins: 0 };
+const session = { id: uuid7(), t0: performance.now(), screen: 'boot', seen: new Set(), matches: 0, finished: 0, wins: 0 };
 
 /** Default for the Share stats setting: on, unless the browser asks not to be tracked. */
 export const statsDefault = () => !privacySignal;
@@ -54,7 +54,7 @@ export function setStatsEnabled(on) {
   if (!on) { queue.length = 0; store.set(ID_KEY, null); id = null; return; }
   id = store.get(ID_KEY);
   const fresh = !id; if (fresh) { id = rand(); store.set(ID_KEY, id); }
-  track('app_open', { first_run: fresh, returning_session: !fresh });
+  track('app_open', { first_run: fresh, returning_session: !fresh, load_ms: Math.round(performance.now()) });
   // the last visit ended without the page closing normally: a phone killing the tab for memory leaves exactly this
   if (lastCrumb) { track('unclean_exit', lastCrumb); lastCrumb = null; }
 }
