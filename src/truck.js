@@ -248,7 +248,8 @@ export class Truck {
     const isI = c.bi === this.body;
     const n = V3(c.ni), dirW = isI ? n.negate() : n;
     const pW = isI ? V3(c.bi.position).add(V3(c.ri)) : V3(c.bj.position).add(V3(c.rj));
-    const ot = other.userData?.truck;
+    const ot = other.userData?.truck, thrower = other.userData?.by;
+    if (thrower && thrower !== this) this.lastHit = { by: thrower, t: this.time }; // a meatball: whoever fired it gets the credit
     if (ot) {
       if (ot.ghost > 0) return;
       this.lastHit = { by: ot, t: this.time };
@@ -513,8 +514,8 @@ export class Truck {
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.foil) { this.shieldT -= dt; const m = this.foil.userData.mat; m.opacity = this.shieldT < 2 ? (Math.sin(this.shieldT * 20) > 0 ? .4 : .12) : .4; if (this.shieldT <= 0 || this.dead) this.unwrapFoil(); }
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
-    // and ice (set by the level each frame): about half the grip, so everything slides but still steers
-    const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .45 : 1;
+    // and ice (set by the level each frame): about three quarters of the grip: a little loose, but it goes where you point it
+    const slippy = (this.slipT = Math.max(0, (this.slipT || 0) - dt)) > 0, grip = slippy ? .2 : this.onIce ? .72 : 1;
     const rg = this.rearGrip ?? 1, gk = grip * 100 + rg;
     if (gk !== (this.lastGrip ?? 101)) { this.lastGrip = gk; this.vehicle.wheelInfos.forEach((wi, i) => { if (!this.wheelLost[i]) wi.frictionSlip = this.wheelDefaults[i].slip * grip * (i >= 2 ? rg : .85 + .15 * Math.min(1, (rg - DRIVE.slide) / (1 - DRIVE.slide))); }); }
     // drifts hold an angle instead of spinning out: past ~45 degrees of slide (65 off the handbrake) the yaw that would

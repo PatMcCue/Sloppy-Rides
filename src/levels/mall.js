@@ -160,7 +160,6 @@ export const mall = {
       g.fountain = V(0, 1.9, -46);
       for (let i = 0; i < 6; i++) P.bench(g, Math.cos(i / 6 * Math.PI * 2 + .3) * 9, -46 + Math.sin(i / 6 * Math.PI * 2 + .3) * 7, -(i / 6 * Math.PI * 2 + .3) - Math.PI / 2);
       xmasTree(g, 16, -48, 3.2); xmasTree(g, -16, -48, 2.4);
-      for (const x of [-26, 26]) for (const z of [-52, -42]) { block(g, 2.4, .8, 2.4, toon('#8a7a68'), x, 0, z, 0, { outline: .02 }); xmasTree(g, x, z, .8, false); }
       // a giant inflatable snowman, tethered and wobbling
       const sm = new THREE.Group(); sm.position.set(-38, 0, -46); const white = toon('#f4f4fa');
       sm.add(PO(new THREE.Mesh(new Ball(2.2, 16, 12), white), 0, 2.1, 0), PO(new THREE.Mesh(new Ball(1.6, 16, 12), white), 0, 5.2, 0), PO(new THREE.Mesh(new Ball(1.1, 16, 12), white), 0, 7.4, 0));
@@ -176,10 +175,10 @@ export const mall = {
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
     for (const r of ROWS) {
       for (let x = -40; x <= 96; x += 34) P.lampPost(g, x, r, ((x + 40) / 34) % 2 ? 0 : Math.PI, 9);
-      for (let k = 0; k < 54; k++) { const x = -54.6 + k * 2.8; if (x < -48 && r > 30) continue; if (Math.random() < .2) P.junkCar(g, x, r + (Math.random() < .5 ? -3 : 3.2), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols)); }
+      for (let k = 0; k < 54; k++) { const x = -54.6 + k * 2.8; if (x < -48 && r > 30) continue; if (Math.random() < .13) P.junkCar(g, x, r + (Math.random() < .5 ? -3 : 3.2), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols)); }
     }
     for (const [x, z] of [[-20, -6], [30, 14], [70, -26], [10, 34], [58, 54]]) cartCorral(g, x, z, Math.PI / 2);
-    for (let i = 0; i < 14; i++) shoppingCart(g, rnd(-50, 96), rnd(-36, 66), rnd(0, 6.3));
+    for (let i = 0; i < 9; i++) shoppingCart(g, rnd(-50, 96), rnd(-36, 66), rnd(0, 6.3));
     for (let i = 0; i < 6; i++) P.trashCan(g, rnd(-50, 50), FRONT + 4.5);
     P.hydrant(g, -46, -38); P.hydrant(g, 46, -38); P.hydrant(g, 90, 40);
     dumpster(g, 96, -52, -Math.PI / 2, 'CRINKLE CUT COMMONS'); dumpster(g, -96, -36, Math.PI / 2, 'FRYER\'S DEPT STORE');
@@ -213,7 +212,7 @@ export const mall = {
       g.onDeck = []; for (const [x, z] of [[gx - 8, gz + 6], [gx + 6, gz - 4]]) { const c = P.crate(g, x, z, { y: DECK_Y }); }
       for (let k = 0; k < 4; k++) P.cone(g, gx - 10 + k * 5, gz + 12);
       // under the deck: dark, a couple of cars, a flickering tube light
-      for (let k = 0; k < 4; k++) if (Math.random() < .6) P.junkCar(g, gx - 14 + k * 8, gz + 8, Math.PI / 2, pick(cols));
+      for (const k of [0, 3]) if (Math.random() < .6) P.junkCar(g, gx - 14 + k * 8, gz + 8, Math.PI / 2, pick(cols));
     }
 
     // ---------- Christmas-tree lot (east), with a trailer and string lights ----------

@@ -451,6 +451,22 @@ export const sfx = {
     for (let i = 0; i < 16; i++) { const tt = t + Math.pow(Math.random(), 1.5) * .7, f = 2800 + Math.random() * 5200; osc(sy, tt, 'sine', f, f * .99, .08 + Math.random() * .2, .05 * (1 - (tt - t))); }
     sprinkle(sy, t + .1, .8, 14, 3000, 9000, .1, 10);
   },
+  chainlink(at, s = 1) { // a chain-link fence taking a truck: the whole mesh jingling, the wire singing in its frame, a post clanging
+    if (!ok() || busy('chainlink', .07, 2)) return; const v = Math.min(1.3, Math.max(.15, s)), len = .5 + v * .8, o = out(at, { wet: .16, range: 1.2 + v * .3, dur: len + .6 }); if (!o) return; const { node, t } = o;
+    sprinkle(node, t, len, 26 + Math.round(v * 44), 2600, 7800, .2 * v + .04, 14);                                                  // hundreds of loose links ticking on each other
+    for (let i = 0, n = 3 + Math.round(v * 3); i < n; i++) nz(node, t + i * (.075 + Math.random() * .02), .1, .26 * v * Math.pow(.72, i), 5200 + Math.random() * 1400, 3600, 'bandpass', 2.4, { att: .008 }); // the mesh slapping back and forth: shing-shing-shing
+    if (v > .4) { metal(node, t, 310 + Math.random() * 70, .5 + v * .4, .06 * v, 5); osc(node, t, 'triangle', 128, 118, .35, .16 * v); if (has('metal-light')) layer(node, t, 'metal-light', .34 * v, 1.25 + Math.random() * .2); } // the pipe frame
+    if (v > .7) for (let i = 0; i < 3; i++) metal(node, t + .12 + Math.random() * .4, 1500 + Math.random() * 1300, .16, .025, 3); // ties pinging off
+  },
+  freeze(at, s = 1) { // ice racing across open water: a rising glassy crackle, then a creak as it locks
+    if (!ok() || busy('freeze', .2)) return; const o = out(at, { wet: .3, range: 1.2, dur: 2.4 }); if (!o) return; const { node, t } = o;
+    sprinkle(node, t, 1.9, 60, 3000, 9000, .13 * s, 11); nz(node, t, 1.7, .07 * s, 2600, 7000, 'bandpass', 3, { att: .9 });
+    for (let i = 0; i < 9; i++) { const f = 1500 + i * 230 + Math.random() * 260; osc(node, t + i * .18 + Math.random() * .08, 'sine', f, f * 1.03, .22, .03 * s); }
+  },
+  iceLock(at, s = 1) { // the last gap closing: a dull knock through the sheet and that long falling zing lake ice makes
+    if (!ok() || busy('iceLock', .2)) return; const o = out(at, { wet: .35, range: 1.3, dur: 1.4 }); if (!o) return; const { node, t } = o;
+    osc(node, t, 'sine', 105, 55, .3, .4 * s); nz(node, t, .06, .35 * s, 5200, 2400, 'highpass', 1); osc(node, t + .02, 'sine', 2100, 320, .5, .06 * s); sprinkle(node, t + .03, .4, 10, 2500, 8000, .1 * s, 9);
+  },
   shatter(at, big = 1) { // a lamp head or a window letting go: a sharp crack, then a cascade of glass hitting the ground
     if (!ok() || busy('shatter', .08)) return; const o = out(at, { wet: .25, range: 1.3, dur: 2 }); if (!o) return; const { t } = o;
     const sy = mix(o, 'glass', .3);
