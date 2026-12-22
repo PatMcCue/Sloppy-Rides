@@ -326,7 +326,7 @@ function layout(n) {
 // no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
 // not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
 // If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
-const res = { max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
+const res = { of: undefined, age: 0, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
@@ -377,6 +377,11 @@ function applyRung(i) {
 const richRoom = () => !GPUQ || !GPUQ.ms || GPUQ.ms < 10;
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
+  // a match's opening seconds: the first second and a half of drawing (first use of every shader and texture) says nothing about
+  // the machine, and a step down made this early is taken back sooner. One start-up stutter used to leave a fast computer on
+  // a blurry picture for twenty seconds or more: all of a first visit's opening, which goes straight into a match (Pat 2026-12-22)
+  if (res.of !== game) { res.of = game; res.age = 0; } res.age += rawDt; if (res.age < 1.5) return; // (the menus' first moments too: a step down there carried on into the match)
+  const early = res.age < 15;
   res.acc += rawDt; res.n++; if (res.acc < .5) return;
   const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
   const now = performance.now(), gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
@@ -390,10 +395,10 @@ function adaptRes(rawDt) {
     if (++res.slow >= 3) {
       res.slow = 0;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + res.wait; const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
+      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
     }
   } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || richRoom())) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
-    res.slow = 0; if (++res.calm >= 8) { applyRung(res.rung - 1); res.calm = 0; }
+    res.slow = 0; if (++res.calm >= (early ? 4 : 8)) { applyRung(res.rung - 1); res.calm = 0; }
   } else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitN); });
