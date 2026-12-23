@@ -49,8 +49,8 @@ export function wear(mat) {
         // scenery's big size is stretched down the walls: rain streaks and faded bands instead of blotches (a truck keeps the blotches)
         float wA = wearTri(vWearP * 0.85, wW), wB = wearTri(vWearP * ${goo ? '0.19' : 'vec3(0.42, 0.035, 0.42)'} + 0.37, wW), wC = wearTri(vWearP * 2.9 + 0.71, wW);
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);${leafy ? `
-        { float lf = (wA - 0.5) * 2.4 + (wC - 0.5) * 1.8; diffuseColor.rgb *= clamp(1.0 + lf, 0.45, 1.45); // sprays of leaves: lit tips, dark gaps between (the same two lookups, so it's free)
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.68), clamp(lf, 0.0, 0.6)); }` : ''}
+        { float lf = smoothstep(0.42, 0.6, wC * 0.6 + wA * 0.4 + (wB - 0.5) * 0.2); // sprays of leaves: lit tips, dark gaps between (the same lookups, so it's free)
+          diffuseColor.rgb *= mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf); }` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty

@@ -347,6 +347,17 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.
   Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks.
 
+- Ground and light baked per lot (2026-12-23, Pat asleep: "make graphics better while not sacrificing frame rate"; rule: draws and graphics memory at or below before).
+  `sitemap.js`: `buildSiteMap(g)` = one small map per match over the lot (R how open to the sky, G tyre ruts, stains, dry patches), read by the ground shader; a level asks
+  for it with `wear(g, w, d, {...})` or `g.siteWear = {...}`, its own marks in `extra(c, W, H, ppm)` ((0, 0) = north-west corner). `bakeGlow(g)` = what lamps, signs and lit
+  windows throw on ground, walls and trucks at night / sunset / indoors (`findGlows` in wetlights.js finds them; knocked-over lamps are taken out). So a light source is just a bright
+  MeshBasicMaterial: no lights to add. `bulbs.js` = strings of bulbs in one draw.
+  `groundExtra` on a floor material = a level's own shader lines (lake `ICE`, `slopes()` in lkit.js = rock and moss on steep terrain).
+  `mats.js` `surf(kind, u, v, tint)` = shared boards, plate, concrete, iron, stone, bark. `servicewall.js` = doors, meters, vents, shutters for blank walls from one sheet (`building()` does backs and
+  sides by itself). `groundpaint.js` = stall lines and lettering as thin quads (never paint a lot-sized transparent picture: 16 MB). `bank(..., { soil: floorMesh })` draws a hump in the floor's own dirt.
+  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`.
+  `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
+
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.

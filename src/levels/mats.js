@@ -30,6 +30,10 @@ const DRAW = {
     for (let x = 0; x < w; x += 16) { const g = c.createLinearGradient(x, 0, x + 16, 0); g.addColorStop(0, '#8b9092'); g.addColorStop(.35, '#dde0e0'); g.addColorStop(.7, '#9fa4a5'); g.addColorStop(1, '#6d7273'); c.fillStyle = g; c.fillRect(x, 0, 16, h); }
     flecks(c, w, h, 1500, ['rgba(0,0,0,.1)', 'rgba(110,56,22,.2)'], 4); for (const y of [0, h / 2]) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, y, w, 3); for (let x = 6; x < w; x += 32) { c.fillStyle = '#4a4d4e'; c.fillRect(x, y + 9, 4, 4); const g = c.createLinearGradient(0, y + 12, 0, y + 12 + R(20, 90)); g.addColorStop(0, 'rgba(126,60,22,.6)'); g.addColorStop(1, 'rgba(126,60,22,0)'); c.fillStyle = g; c.fillRect(x - 1, y + 12, R(3, 7), 90); } }
   },
+  chips(c, w, h) { // playground bark: splintery flakes lying every way, each with its own little shadow; tiles without a seam
+    c.fillStyle = '#4a2c16'; c.fillRect(0, 0, w, h); const COL = ['#8a5a30', '#6a4220', '#a87444', '#5c3a1c', '#bd8a54', '#7a4c28', '#94683c'];
+    for (let i = 0; i < 1500; i++) { const x = R(0, w), y = R(0, h), l = R(7, 19), t = R(3, 6.5), a = R(0, 3.14); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -20 || x + dx > w + 20 || y + dy < -20 || y + dy > h + 20) continue; c.save(); c.translate(x + dx, y + dy); c.rotate(a); c.fillStyle = 'rgba(20,10,4,.5)'; c.fillRect(-l / 2 + 1.5, -t / 2 + 2, l, t); c.fillStyle = COL[i % COL.length]; c.fillRect(-l / 2, -t / 2, l, t); c.fillStyle = 'rgba(255,226,180,.22)'; c.fillRect(-l / 2, -t / 2, l, 1.2); c.restore(); } }
+  },
   stone(c, w, h) {
     c.fillStyle = '#6f675c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const x = R(0, w), y = R(0, h), q = R(2, 7.5), v = R(118, 226), a = R(0, 3); c.fillStyle = 'rgba(20,15,10,.55)'; c.beginPath(); c.ellipse(x + 1.2, y + 1.8, q, q * .72, a, 0, 7); c.fill(); c.fillStyle = `rgb(${v},${v * .95},${v * .87})`; c.beginPath(); c.ellipse(x, y, q, q * .7, a, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(x - q * .2, y - q * .22, q * .5, q * .3, a, 0, 7); c.fill(); }
   },
