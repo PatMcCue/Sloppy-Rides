@@ -19,6 +19,7 @@ import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './c
 import { TruckBatch, batchStats } from './truckbatch.js';
 import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
+import { STORIES, PRIZES, storyOf, storyAt, clearStop } from './story.js';
 import * as CANNON from 'cannon-es';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -658,13 +659,14 @@ function paintRally(g, w, h) {
 
 // ---------- screens and controller navigation ----------
 let screen = 'title', game = null, paused = false;
+const STORY_TEST = !!window.SLOPPY_STORY_TEST; // Pat's test copy: opens on the title and lets you play any stop
 const st = { level: 0, driver: 0, picks: [], players: 1, chosen: [], mode: 'quick' };
 function show_(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -698,7 +700,7 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { sfx.click(); ({ mode: () => go('title'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+function back() { sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
@@ -714,11 +716,11 @@ addEventListener('keydown', e => {
 addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unlockAudio); addEventListener('click', unlockAudio);
 // phones: a tap skips the fly-over; the sign at the top of a menu is the back button
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
-for (const id of ['mode', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
+for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
-for (const id of ['battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
+for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
   const to = BACK_TO[id]?.(); if (!to) return; const label = 'Back to ' + to;
   const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
@@ -767,10 +769,48 @@ function endFree() { if (!st.freeSaved) return false; Object.assign(BATTLE, st.f
 $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
 $('mTour').onclick = () => { st.mode = 'tour'; go('battle'); };
 $('mBack').onclick = () => go('title');
+$('mStory').onclick = () => go('story');
+if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>two drivers to try, five stops each</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
+// ---------- story mode (story.js): one driver, five short matches, a goal each ----------
+const lotIx = id => LEVELS.findIndex(L => L.id === id), driverIx = id => ROSTER.findIndex(c => c.id === id);
+const stopLot = o => LEVELS[lotIx(o.lot)].name.replace(/^The /, '');
+function renderStory() {
+  $('sCards').innerHTML = '';
+  for (const S of STORIES) {
+    const c = ROSTER[driverIx(S.id)], at = storyAt(S.id), el = document.createElement('article'); el.className = 'scard'; el.style.setProperty('--c', c.color);
+    const going = at.stop > 0;
+    el.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><div class="sh"><small>${c.truck}</small><h3>${S.name}</h3><p>${S.about}</p></div>
+      <ol>${S.stops.map((o, k) => `<li><button class="${at.best[k] || ''}${k === at.stop ? ' now' : ''}" data-k="${k}"${STORY_TEST || k <= at.stop || at.done ? ' data-nav' : ' disabled'}><i>${at.best[k] === 'won' ? '✓' : k + 1}</i><b>${stopLot(o)}</b><span>${STORY_TEST || k <= at.stop || at.done ? o.say : '? ? ?'}</span></button></li>`).join('')}</ol>
+      <button class="play" data-nav>${going ? `Continue: stop ${at.stop + 1} of ${S.stops.length}` : at.done ? 'Play it again' : 'Start the story'}</button>`;
+    el.querySelector('.play').onclick = () => startStory(S.id); el.querySelectorAll('li button').forEach(b => { b.onclick = () => startStory(S.id, +b.dataset.k); });
+    $('sCards').append(el);
+  }
+}
+// Straight into the stop: the driver is the story's, with the weapons you last took in it (their starters at first)
+function startStory(id, stop = storyAt(id).stop) {
+  endPlayNow(); endFree(); if (!st.storySaved) st.storySaved = { ...BATTLE };
+  Object.assign(BATTLE, { time: 3, weather: 'calm', win: 'wrecks', tod: 'native', weapons: 'all', diff: st.storySaved.diff });
+  st.tour = null; st.players = 1; st.chosen = []; st.mode = 'story'; st.story = { id, stop, tries: st.story?.id === id && st.story.stop === stop ? st.story.tries : 0 };
+  st.level = lotIx(storyOf(id).stops[stop].lot); st.driver = driverIx(id); st.picks = PG.starterPicks(id);
+  startMatch();
+}
+function endStory() { if (!st.storySaved) return false; Object.assign(BATTLE, st.storySaved); st.storySaved = null; st.story = null; return true; }
+const storyStop = () => st.story && storyOf(st.story.id).stops[st.story.stop];
+// who's in the lot: the stop's own cast first (guards before the ones the Hotline calls), then whoever's around
+function storyRivals(o, me) {
+  const cast = (o.cast || []).map(id => ROSTER.find(c => c.id === id)), n = o.rivals + (o.callers || 0) - cast.length;
+  const rest = ROSTER.filter(c => c !== me && c.id !== 'inspector' && !cast.includes(c)).sort(() => Math.random() - .5).slice(0, n);
+  return [...cast, ...(o.boss ? [{ ...BOSS, armor: .62 }] : []), ...rest]; // softer than the Tournament's final Grimsby: there are fewer of you to wear him down
+}
+function storyRules(rules, o, level) {
+  if (o.starter) starterRules(rules, level);
+  return Object.assign(rules, { story: o, timeLimit: o.secs, fragLimit: o.starter ? 3 : Infinity, lives: 0, storm: false, win: o.goals.some(x => x.kind === 'points') ? 'points' : 'wrecks' });
+}
 function renderMode() {
   $('mHead').firstChild.textContent = st.players > 1 ? 'Multiplayer' : 'Single player';
   $('mSub').textContent = st.players > 1 ? 'split screen on one couch · 2 to 4 players' : 'you against the county';
   $('mTour').innerHTML = `Tournament<small>${TOUR.length} lots in a row${st.players > 1 ? ', together: any of you wins, you all go on' : ', one driver, no take-backs'}</small>`;
+  $('mStory').hidden = st.players > 1; $('mStory').innerHTML = 'Story<small>one driver, five short stops, something to settle</small>';
   $('mQuick').innerHTML = 'Quick match<small>pick a lot, pick a truck, wreck</small>';
 }
 // ---------- battle settings: the chalkboard of house rules ----------
@@ -839,7 +879,7 @@ function playNow() {
 // minute matches with up to 6 rivals, storms and night, and 14 of 16 finished first matches were losses.
 // Finishing one is what kept people: those players stayed 4-8 minutes. `?nostarter` turns it off for testing.
 const STARTER = 1, starterOff = new URLSearchParams(location.search).has('nostarter');
-const starterOn = () => !starterOff && !st.tour && !st.free && st.players === 1 && PG.progress().played < STARTER;
+const starterOn = () => !starterOff && !st.story && !st.tour && !st.free && st.players === 1 && PG.progress().played < STARTER;
 function starterRules(rules, level) {
   Object.assign(rules, { starter: true, timeLimit: 120, fragLimit: 3, lives: 0, win: 'wrecks', storm: false });
   if ((rules.tod === 'native' ? NATIVE_TOD[level.id] : rules.tod) === 'night') rules.tod = 'day';
@@ -851,6 +891,7 @@ function starterRules(rules, level) {
 const FIRST = 'sloppy.visited', firstQ = new URLSearchParams(location.search);
 function firstVisit() {
   if (firstQ.has('first')) return true;
+  if (STORY_TEST) return false;
   if (firstQ.has('title') || navigator.webdriver || !starterOn()) return false;
   try { return !localStorage.getItem(FIRST); } catch (e) { return false; } // no storage: it would happen on every visit
 }
@@ -953,7 +994,7 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); paintBack(id); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); if (id === 'story') { renderStory(); setFocus(focusDefault.story()); } paintBack(id); }
 
 // ---------- level select ----------
 // Three rows of four. The bottom row starts sealed (PG.LOCKED_LOTS): a blacked-out postcard with a question mark
@@ -1132,12 +1173,12 @@ function startMatch(seats) {
   const humans = seats.map(x => ROSTER[x.driver]), bossRound = st.tour && st.tour.round === TOUR.length - 1;
   const starter = !st.tour && starterOn(); // checked before st.players can change: rematches rebuild from st.config
   const nRivals = Math.min(starter ? 3 : 99, Math.max(1, BATTLE.rivals - (bossRound ? 1 : 0)));
-  const others = ROSTER.filter(c => !humans.includes(c) && !(bossRound && c.id === 'inspector')).sort(() => Math.random() - .5).slice(0, nRivals);
+  const stop = storyStop(), others = stop ? storyRivals(stop, humans[0]) : ROSTER.filter(c => !humans.includes(c) && !(bossRound && c.id === 'inspector')).sort(() => Math.random() - .5).slice(0, nRivals);
   if (bossRound) others.push(BOSS); // the final: the Health Inspector shows up
   const pool = WEAPONS.filter(w => allowedWeapon(w.id));
   const randomLoadout = () => { const roof = pool.filter(w => w.where === 'roof' && (w.kind === 'ammo' || BATTLE.weapons === 'power')), other = pool.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], players: seats.map((x, i) => ({ char: humans[i], loadoutIds: x.picks.filter(allowedWeapon) })), rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })),
-    skillBoost: starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
+    skillBoost: stop ? (stop.starter ? -.18 : -.14 + st.story.stop * .02) + ({ easy: -.08, normal: 0, hard: .15 }[BATTLE.diff] || 0) : starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
 // what player k's guns are lined up on, and where a lobbed weapon (meatball, popper) would come down
@@ -1224,10 +1265,10 @@ const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SE
 // frame of the match has been drawn.
 const loadCover = { on: false, pending: false,
   to(p, ms) { for (const [q, f] of [['.fill', p - 100], ['.rig', p]]) { const e = $('mload').querySelector(q); e.style.transitionDuration = ms + 'ms'; e.style.transform = `translateX(${f}%)`; } },
-  text(place, name, blurb) { $('mlPlace').textContent = place; $('mlName').textContent = name; $('mlBlurb').textContent = blurb; },
+  text(place, name, blurb, html) { $('mlPlace').textContent = place; $('mlName').textContent = name; if (html) $('mlBlurb').innerHTML = html; else $('mlBlurb').textContent = blurb; },
   show() {
     const el = $('mload'), L = st.config.level; clearTimeout(this.timer); this.on = this.pending = true; this.ready = 0;
-    this.text(L.place || '', L.name, L.blurb || ''); el.classList.remove('out'); el.hidden = false;
+    const o = storyStop(); this.text(o ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length}` : L.place || '', L.name, L.blurb || '', o && `<q>${o.line}</q><em>${o.say}.</em>`); el.classList.remove('out'); el.hidden = false;
     this.to(0, 0); void el.offsetWidth; this.to(55, 5000);
   },
   tick() { // every frame, after the draw
@@ -1248,8 +1289,9 @@ function buildMatch() {
   const c = st.config; crumb(crumbOf('build', c), true);
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
+  else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1285,7 +1327,7 @@ function buildMatch() {
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
   R.setRenderTarget(null);
   game.S.remove(warm);
-  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, $('iBlurb').textContent);
+  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
@@ -1296,7 +1338,7 @@ function buildMatch() {
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.story ? 'story' : st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.story ? st.story.stop + 1 : st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined, straight: st.straight ? 1 : undefined });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
@@ -1328,8 +1370,8 @@ function tickAuto(dt) {
 // what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
 // to the next open lot with the same drivers and weapons (Rematch keeps the lot)
 function nextLot() { for (let k = 1; k <= LEVELS.length; k++) { const i = (st.level + k) % LEVELS.length; if (lotOpen(i)) return i; } return st.level; }
-function quitLabel() { return `Quit to ${st.quick || st.tour ? 'Title' : 'Level Select'}`; }
-function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; notes.close(); const t = endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') { st.tour = null; endFree(); } go(t); }
+function quitLabel() { return `Quit to ${st.story ? 'the Story' : st.quick || st.tour ? 'Title' : 'Level Select'}`; }
+function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills, deaths: game?.player?.deaths }); endGame(); input.players = 1; layout(1); st.chosen = []; rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35; notes.close(); const t = endStory() ? to || 'story' : endPlayNow() ? to || 'title' : to || (st.tour ? 'title' : 'levels'); if (t === 'title') { st.tour = null; endFree(); } go(t); }
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
@@ -1337,7 +1379,8 @@ const FLY = 8.5, FADE = .55, BEAT = .85;
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
-  $('iPlace').textContent = (st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || '') + forecast(); $('iName').textContent = L.name; $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
+  const stop = storyStop();
+  $('iPlace').textContent = (stop ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length} · ` : st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || '') + forecast(); $('iName').textContent = L.name; $('iBlurb').innerHTML = stop ? `<q>${stop.line}</q><em>${stop.say}.</em>` : ''; if (!stop) $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
@@ -1377,7 +1420,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
+    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); if (st.story) game.say(`${storyStop().say}.`, 6, '#ffc23a', 3); game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
@@ -1467,9 +1510,10 @@ function radar(who = game.player, x = '', cam = gameCam) {
   for (const pool of g.radarRings || []) for (const q of pool) if (q.on) { const [x, y] = map(q.p.x, q.p.z); c.beginPath(); c.arc(x, y, Math.max(6, q.r * k), 0, 7); c.fillStyle = (g.time * 6 | 0) % 2 ? '#ff2a1477' : '#ff2a1433'; c.fill(); c.strokeStyle = '#ff4a2a'; c.lineWidth = 3; c.stroke(); }
   for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff', spare: '#7aff8a' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
   c.restore();
+  if (g.story && who === g.player) for (const m of g.story.marks) { const at = m.at(); let [x, y] = map(at.x, at.z); const dx = x - H, dy = y - H, d = Math.hypot(dx, dy), lim = H - 14; if (d > lim) { x = H + dx / d * lim; y = H + dy / d * lim; } c.beginPath(); c.arc(x, y, 9 + 3 * Math.sin(g.time * 6), 0, 7); c.lineWidth = 4; c.strokeStyle = '#ff7a2a'; c.stroke(); } // the story's targets
   const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
   for (const f of g.fighters) {
-    if (f === who || f.truck.dead) continue; const t = f.truck, q = t.center(); let [x, y] = map(q.x, q.z);
+    if (f === who || f.away || f.truck.dead) continue; const t = f.truck, q = t.center(); let [x, y] = map(q.x, q.z);
     const dx = x - H, dy = y - H, d = Math.hypot(dx, dy), lim = H - 12, off = d > lim; if (off) { x = H + dx / d * lim; y = H + dy / d * lim; } // off the scope: pinned to the rim
     const v = RV.set(0, 0, 1).applyQuaternion(t.body.quaternion), h = Math.atan2(-(v.x * cs - v.z * sn), v.x * sn + v.z * cs);
     if (off) { c.globalAlpha = .75; tri(x, y, Math.atan2(dy, dx) + Math.PI / 2, f.char.color, 9); c.globalAlpha = 1; } else tri(x, y, h, f.char.color, 13);
@@ -1499,9 +1543,9 @@ function hud() {
   const g = game, me = g.player;
   const lives = g.rules.lives, pts = g.rules.win === 'points';
   // the board is the top three and the players: everyone else is on the radar (three-player games have a whole corner for it)
-  $('hRivals').innerHTML = [...g.fighters].sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).filter((f, i) => i < 3 || f.isPlayer || g.players.length === 3).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
+  $('hRivals').innerHTML = g.fighters.filter(f => !f.away).sort((a, b) => pts ? b.score - a.score : lives ? (a.out - b.out) || g.livesLeft(b) - g.livesLeft(a) || b.kills - a.kills : b.kills - a.kills || b.score - a.score).filter((f, i) => i < 3 || f.isPlayer || g.players.length === 3).map(f => `<div class="rv${f.truck.dead || f.out ? ' dead' : ''}${f.isPlayer ? ' me' : ''}" style="border-color:${f.char.color}"><span></span><span class="n">${f.isPlayer ? (g.player2 ? `P${f.human} · ` : 'You · ') : ''}${f.char.truck}</span><span class="k">${pts ? (f.score >= 1e4 ? Math.round(f.score / 1000) + 'k' : f.score.toLocaleString()) : lives ? (f.out ? 'OUT' : '♥'.repeat(g.livesLeft(f))) : f.kills}</span><span class="b"><i style="width:${f.truck.dead ? 0 : f.truck.integrity}%"></i></span></div>`).join('');
   $('hFeed').innerHTML = feedLines(g).map(x => `<div class="r${x.rank || 1}" style="opacity:${Math.min(1, x.t * 1.5)}">${x.who ? `<b style="color:${x.color}">${x.who}:</b> “${x.s}”` : x.color ? `<span style="color:${x.color}">■</span> ${x.s}` : x.s}${x.n > 1 ? ` ×${x.n}` : ''}</div>`).join('');
-  const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : `first to ${g.fragLimit}`}`;
+  const left = Math.max(0, g.timeLimit - g.time); $('hTimer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · ${pts ? 'most points wins' : lives ? 'last truck standing' : g.story?.text || `first to ${g.fragLimit}`}`; $('hTimer').classList.toggle('goal', !!g.story);
   if (st.free) { const t = me.truck.center(); $('hFree').innerHTML = `<b>Free drive</b>${Gk('note', 0)} leave a note for the developer · ${Math.round(t.x)}, ${Math.round(t.z)}`; }
   $('hFlash').style.opacity = g.flash > 0 ? .8 : (me.truck.hurtT && me.truck.time - me.truck.hurtT < .15 ? .35 : 0);
 }
@@ -1537,7 +1581,8 @@ function hudFor(me, x, hs) {
   if (me.score - (hs.score ?? me.score) >= 40) $$('hScore').animate([{ transform: 'scale(1.22)', color: '#ffd23a' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); hs.score = me.score; // it counts up when you land one
   $$('hScore').innerHTML = `${me.score.toLocaleString()}<small>score · ${me.kills} wrecked · ${me.deaths} lost</small>`;
   let big = '';
-  if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
+  if (g.over && g.story) big = g.over.winner === me ? 'GOT IT<small>On to the next one</small>' : `OUT OF TIME<small>${st.story ? storyStop().say : ''}</small>`;
+  else if (g.over) big = g.over.winner === me ? 'YOU WIN<small>Last truck frying</small>' : g.over.winner.human ? `P${g.over.winner.human} WINS<small>Settle it in the parking lot</small>` : `${g.over.winner.char.truck.toUpperCase()} WINS<small>Better luck next service</small>`;
   else if (me.out) big = 'OUT<small>No lives left. Cheer from the curb.</small>';
   else if (t.dead) { const k = t.lastHit?.by; big = `WRECKED<small>${k && k !== t ? `by ${k.name} · ` : ''}back on the road in ${Math.max(0, Math.ceil(me.respawnAt - g.time))}${g.rules.lives ? ` · ${g.livesLeft(me)} ${g.livesLeft(me) === 1 ? 'life' : 'lives'} left` : ''}</small>`; }
   else if (t.ghost > 0 && g.time > 2) big = '<small>Back in it. Debris can\'t touch you for a moment.</small>';
@@ -1557,11 +1602,12 @@ function results() {
   if (!g.awarded) { // points for each human's driver; the card below plays them back
     g.awarded = true;
     const list = g.players.filter(f => f.char.id in PG.KITS).map(f => ({ charId: f.char.id, kills: f.kills, score: f.score, place: rows.indexOf(f) + 1, won: g.over.winner === f, round: !!st.tour && g.over.winner === f }));
-    tally(PG.award(list));
+    const S = st.story, last = S && S.stop === storyOf(S.id).stops.length - 1 && g.over.winner.isPlayer && !storyAt(S.id).done;
+    tally(PG.award(list, last ? PRIZES.find(id => !PG.driverOpen(id)) : null));
   } else setTimeout(() => { if (auto) auto.tallied = true; }, 0); // nothing to count (already awarded): the countdown just runs
   $('rTitle').textContent = g.player2 && g.over.winner.human ? `Player ${g.over.winner.human} wins!` : g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
-  const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, end = won && final && ENDINGS[g.over.winner.char.id];
+  const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, S = st.story, SS = S && storyOf(S.id), sLast = S && S.stop === SS.stops.length - 1, end = won && (final || sLast) && ENDINGS[g.over.winner.char.id];
   // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
   $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
   if (!T) {
@@ -1578,8 +1624,10 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
-  $('rNext').hidden = true; $('rAgain').hidden = false; auto = null;
-  if (!T) {
+  $('rNext').hidden = true; $('rAgain').hidden = false; auto = null; $('rStory').hidden = true;
+  if (S) storyResults(S, SS, won, sLast);
+  else if (!T) {
+    if (!g.player2) offerStory(g, won);
     if (st.quick) startAuto('Next match', () => playNow());
     else { const i = nextLot(); startAuto(`Next match: ${LEVELS[i].name}`, () => { st.level = i; startMatch(st.seats); }); }
   } else if (won && !final) { $('rAgain').hidden = true; startAuto(`Next lot: ${LEVELS[TOUR[T.round + 1]].name}`, rAction.again); }
@@ -1597,6 +1645,26 @@ function results() {
   $('results').classList.toggle('crowd', rows.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = rows.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.deaths}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
   show_('results');
+}
+
+// a stop's results: won, or missed twice, moves on; the first miss gives you another go at it
+function storyResults(S, SS, won, last) {
+  S.tries = won ? 0 : (S.tries || 0) + 1; const on = won || (S.tries >= 2 && !last), stop = SS.stops[S.stop], next = SS.stops[S.stop + 1];
+  const at = on ? clearStop(S.id, S.stop, won) : storyAt(S.id), again = () => startStory(S.id, S.stop), go_ = () => startStory(S.id, S.stop + 1);
+  $('rTour').innerHTML = SS.stops.map((o, k) => `<span class="${k === S.stop ? (won ? 'done' : 'lost') : at.best[k] === 'won' ? 'done' : at.best[k] ? 'lost' : ''}">${stopLot(o).split(' ').slice(0, 2).join(' ')}</span>`).join('');
+  $('rMenu').textContent = 'Back to the Story'; $('rAgain').textContent = won ? 'Play this stop again' : 'Try it again'; rAction = { again, menu: () => quit() };
+  if (won && last) { $('rTitle').textContent = 'The end!'; $('rLine').textContent = `${SS.name}: all ${SS.stops.length} stops. Read all about it.`; $('rAgain').textContent = 'Another story'; rAction.again = () => quit(); return; }
+  $('rTitle').textContent = won ? `Stop ${S.stop + 1} of ${SS.stops.length}: done` : 'Not this time';
+  $('rLine').textContent = won ? `Next: ${next.line}` : on ? `The road goes on without it. Next: ${next.line}` : `${stop.say}. ${last ? 'He is still out there.' : 'One more go, then the road moves on.'}`;
+  if (on) startAuto(`Next stop: ${stopLot(next)}`, go_); else { $('rAgain').hidden = true; startAuto('Try it again', again); }
+}
+// after a drop-in match: one button beside the countdown, nothing else changes. The match you just won with a driver who
+// has a story counts as their first stop; anybody else is pointed at the first story they haven't finished
+function offerStory(g, won) {
+  const mine = storyOf(g.player.char.id), S = mine && !storyAt(mine.id).done ? mine : STORIES.find(x => !storyAt(x.id).done); if (!S) return;
+  if (S === mine && won && !storyAt(S.id).stop) clearStop(S.id, 0, true);
+  const at = storyAt(S.id), c = ROSTER[driverIx(S.id)], b = $('rStory'); b.hidden = false;
+  b.innerHTML = `Play ${c.truck}'s story<small>${at.stop ? `${at.stop} of ${S.stops.length} done` : `${S.stops.length} short stops`}</small>`; b.onclick = () => { stopAuto(); endPlayNow(); startStory(S.id); };
 }
 
 // ---------- the points tally on the results card ----------
