@@ -247,6 +247,11 @@ export class FX {
   }
   light(pos, color, intensity, life, dist = 30) {
     intensity *= this.dim;
+    // close to the ground it lights everything around it at point-blank range: capped by its height, and shared with flashes already going off
+    // beside it, or a firework going off low (or three blasts in a row) blanked the whole screen
+    const h = Math.max(1.5, pos.y - (this.heightAt ? this.heightAt(pos.x, pos.z) : this.floorY)); let by = 1;
+    for (const L of this.lights) if (L.l.intensity > 1 && L.l.position.distanceToSquared(pos) < 144) by += .5 * L.l.intensity / (L.i0 || 1);
+    intensity = Math.min(intensity, 32 * h ** 1.4) / by;
     let best = this.lights[0]; for (const L of this.lights) if (L.l.intensity < best.l.intensity) best = L;
     best.l.position.copy(pos); best.l.color.set(color); best.l.distance = dist; best.i0 = intensity; best.age = 0; best.life = life; best.l.intensity = intensity;
   }
