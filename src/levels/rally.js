@@ -328,7 +328,7 @@ export const rally = {
       const x = p.x + rnd(-2.5, 2.5), z = p.z + rnd(-2.5, 2.5), rx = rnd(2, 3.4), h0 = g.heightAt(x, z);
       if ([[rx, 0], [-rx, 0], [0, rx], [0, -rx]].some(([dx, dz]) => Math.abs(g.heightAt(x + dx, z + dz) - h0) > .2)) continue;
       if (g.puddles && g.inPuddle(x, z)) continue;
-      const m = P.puddle(g, x, z, rx, rx * .6, yaw); m.material.color.set('#4a3a26'); m.material.metalness = .55; made++;
+      P.puddle(g, x, z, rx, rx * .6, yaw, '#5a4128'); made++;
     }
     // spawns and pickups follow the course
     g.spawns = [.035, .14, .27, .4, .52, .64, .77, .9].map(t => { const p = at(t), d = tangent(t); return { pos: p, yaw: Math.atan2(d.x, d.z) }; });

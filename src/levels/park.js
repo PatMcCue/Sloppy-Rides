@@ -113,9 +113,8 @@ function parkSheet() {
     for (const [a, b] of [[[-44, -44], [-30, -20]], [[60, -37], [40, -15]], [[20, 54], [10, 42]], [[-86, -30], [-80, -10]], [[42, -70], [20, -60]]]) { c.lineWidth = 1.4 * ppm; c.beginPath(); c.moveTo(X(a[0]), Z(a[1])); c.lineTo(X(b[0]), Z(b[1])); c.stroke(); }
     for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(150,120,80,${rnd(.12, .28)})`; c.beginPath(); c.ellipse(X(rnd(-100, 100)), Z(rnd(-86, 86)), rnd(1, 4) * ppm, rnd(.8, 3) * ppm, rnd(0, 3), 0, 7); c.fill(); }
     // playground: wood chips inside a timber edge
-    c.fillStyle = '#7a4e2a'; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.fill();
-    c.save();
-    c.restore(); c.strokeStyle = '#5a3a1e'; c.lineWidth = .45 * ppm; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.stroke();
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.fill(); c.restore(); // a hole: the bark is its own mesh (build)
+    c.strokeStyle = '#5a3a1e'; c.lineWidth = .45 * ppm; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.stroke();
     // sculpture garden: crushed-granite floor
     c.fillStyle = 'rgba(200,184,150,.85)'; c.beginPath(); c.roundRect(X(SCU.x0 + 4), Z(SCU.z0 + 2), (SCU.x1 - SCU.x0 - 8) * ppm, (SCU.z1 - SCU.z0 - 6) * ppm, 6 * ppm); c.fill();
     c.save(); c.clip(); speckle(c, W, H, 9000, ['#d8c8a8', '#b8a888', '#e0d4b8', '#a89878'], 2); c.restore();

@@ -112,7 +112,7 @@ export const mall = {
     const ROWS = [-26, -6, 14, 34, 54];
     { // stalls: x -60..100, z -40..70
       const G = groundPaint(g); for (const r of ROWS) { for (let x = -56; x <= 96; x += 2.8) { G.line(x, r - 5.5, x, r - .5, .2, '#f0f0e6', .8); G.line(x, r + .5, x, r + 5.5, .2, '#f0f0e6', .8); } G.line(-56, r, 96, r, .3, '#f2c230', .85); }
-      G.words('FIRE LANE · NO PARKING · NO DERBIES', 20, -36, 2, 0, '#ff5a46', .85); for (const [x, z] of [[-40, 4], [60, 24], [20, 44]]) G.words('→', x, z, 4, 0, '#fff', .7); G.done();
+      G.words('FIRE LANE · NO PARKING · NO DERBIES', 20, -36, 2, 0, '#e8604c', .6); for (const [x, z] of [[-40, 4], [60, 24], [20, 44]]) G.words('→', x, z, 4, 0, '#fff', .7); G.done();
     }
     const road = paint(1024, 128, (c, w, h) => { c.fillStyle = '#2a2a30'; c.fillRect(0, 0, w, h); speckle(c, w, h, 3000, ['#34343a', '#202024'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 24, 4); c.fillStyle = '#ddd'; c.fillRect(0, 4, w, 3); c.fillRect(0, h - 7, w, 3); });
     decal(g, 220, 12, road, 0, 80, 0, .018);
