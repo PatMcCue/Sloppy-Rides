@@ -15,6 +15,7 @@ import { sky, precip } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
 import { building } from './buildings.js';
+import { mallGuard } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const FRONT = -60;            // the mall's storefront line (z)
@@ -183,7 +184,7 @@ export const mall = {
     P.hydrant(g, -46, -38); P.hydrant(g, 46, -38); P.hydrant(g, 90, 40);
     dumpster(g, 96, -52, -Math.PI / 2, 'CRINKLE CUT COMMONS'); dumpster(g, -96, -36, Math.PI / 2, 'FRYER\'S DEPT STORE');
     for (let k = 0; k < 6; k++) P.cone(g, 34 + k * 3, -36);
-    // a mall-security golf cart, abandoned mid-patrol
+    // mall security, on patrol in a golf cart
     { const gc = new THREE.Group(); gc.position.set(48, 0, -40); gc.rotation.y = .6;
       gc.add(PO(new THREE.Mesh(new Box(1.3, .7, 2.4), toon('#f4f4f0')), 0, .6, 0), PO(new THREE.Mesh(new Box(1.3, .08, 1.8), toon('#222')), 0, 2, -.2));
       for (const s of [-1, 1]) for (const z of [-.8, .6]) gc.add(PO(new THREE.Mesh(new Cyl(.04, .04, 1.2), chrome()), s * .6, 1.4, z));
@@ -191,7 +192,7 @@ export const mall = {
       for (const s of [-1, 1]) { const p = PO(new THREE.Mesh(new THREE.PlaneGeometry(2, .5), toon('#fff', { map: st })), s * .66, .65, 0); p.rotation.y = s * Math.PI / 2; gc.add(p); }
       const bar = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa020').multiplyScalar(3) }); bar.userData.noBake = true; gc.add(PO(new THREE.Mesh(new Box(.8, .12, .2), bar), 0, 2.1, -.2));
       gc.traverse(o => o.isMesh && (o.castShadow = true));
-      topple(g, gc, .7, .9, 1.2, { name: 'Security cart', points: 250, release: { mass: 280 }, onRelease() { g.say('Mall security has been neutralized.'); } }); }
+mallGuard(g, gc, bar); }
 
     // ---------- parking garage: two levels, a ramp up the east side, parapets, columns ----------
     {

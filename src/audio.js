@@ -655,6 +655,14 @@ export const sfx = {
     if (!ok() || busy('whistle', .4, 2)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
     osc(o.node, o.t, 'sine', 2400, 700, 1.5, .09, { att: .05 }); nz(o.node, o.t, 1.5, .05, 3000, 1500, 'bandpass', 6, { att: .1 });
   },
+  buzz(at) { // a swarm going past: two saws beating against each other
+    if (!ok() || busy('buzz', .3, 1)) return; const o = out(at, { wet: .05, range: 1.1, dur: .8 }); if (!o) return; const { node, t } = o, f = 205 + Math.random() * 40;
+    osc(node, t, 'sawtooth', f, f * 1.08, .6, .05, { att: .12 }); osc(node, t, 'sawtooth', f * 1.03, f * .97, .6, .05, { att: .12 }); nz(node, t, .5, .03, 900, 700, 'bandpass', 4, { att: .1 });
+  },
+  siren(at) { // a golf cart's idea of a siren: two small, hopeful notes
+    if (!ok() || busy('siren', .5, 1)) return; const o = out(at, { wet: .1, range: 1.3, dur: .9 }); if (!o) return; const { node, t } = o;
+    osc(node, t, 'square', 760, 1180, .26, .06, { att: .02 }); osc(node, t + .28, 'square', 1180, 760, .26, .06, { att: .02 });
+  },
   lifeguard(at) { // a pea whistle: two hard blasts with the trill in them
     if (!ok() || busy('lifeguard', 2)) return; const o = out(at, { wet: .2, range: 4, dur: 1.4 }); if (!o) return;
     for (const dt of [0, .42]) for (let k = 0; k < 9; k++) osc(o.node, o.t + dt + k * .035, 'square', 2900, 2700, .034, .02, { att: .003 });

@@ -12,6 +12,7 @@ import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
+import { crowdGift } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 // the floor: a rounded rectangle, A x B half-size with corners of radius R. Everything else is laid out from it.
@@ -353,7 +354,7 @@ function hypeSystem(g, fans) {
     if (at) H.focus = { p: at.clone(), t: 2.5 };
     if (k > .7) for (let i = 0; i < 2; i++) H.pyroQ.push({ t: g.time + i * .25, i: nearestPyro(g, at) + i });
   };
-  return H;
+  crowdGift(g, H, A, B); return H;
 }
 function nearestPyro(g, at) { if (!at) return Math.floor(Math.random() * g.pyros.length); let best = 0, bd = Infinity; g.pyros.forEach((p, i) => { const d = p.distanceTo(at); if (d < bd) { bd = d; best = i; } }); return best; }
 
@@ -523,7 +524,7 @@ export const stadium = {
       { pos: V(-38, 0, -36) }, { pos: V(38, 0, 36) }];
     for (const s of g.spawns) s.yaw = Math.atan2(-s.pos.x, -s.pos.z);
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.pickupSpots = [{ kind: 'oil', pos: V(0, 2.6, 0) }, { kind: 'oil', pos: V(-46, 2.2, 0) }, { kind: 'oil', pos: V(46, 2.2, 0) }, { kind: 'oil', pos: V(0, 0, 39) },
+    g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, 0), gift: true }, { kind: 'ammo', pos: V(0, 0, 0), gift: true }, { kind: 'oil', pos: V(0, 2.6, 0) }, { kind: 'oil', pos: V(-46, 2.2, 0) }, { kind: 'oil', pos: V(46, 2.2, 0) }, { kind: 'oil', pos: V(0, 0, 39) },
       { kind: 'ammo', pos: V(-23, 0, 0) }, { kind: 'ammo', pos: V(23, 0, 0) }, { kind: 'ammo', pos: V(0, 0, -23) }, { kind: 'ammo', pos: V(-55, 0, -29) }, { kind: 'ammo', pos: V(55, 0, 29) }, { kind: 'ammo', pos: V(0, 0, 23) }];
   },
 

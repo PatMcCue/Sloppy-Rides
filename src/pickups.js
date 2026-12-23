@@ -141,11 +141,11 @@ export class Pickups {
     looks ??= makeLooks();
     this.game = game; this.list = [];
     // two of the restock crates each match become power-ups: a quad espresso (speed) and a roll of foil (shield)
-    spots = spots.map(s => ({ ...s })); const am = spots.filter(s => s.kind === 'ammo').sort(() => Math.random() - .5);
+    spots = spots.map(s => ({ ...s })); const am = spots.filter(s => s.kind === 'ammo' && !s.gift).sort(() => Math.random() - .5);
     if (am.length >= 3) { am[0].kind = 'java'; am[1].kind = 'foil'; }
     if (am.length >= 4) am[2].kind = 'spare'; // just the one, and it takes a while to come back
     if (game.rules?.weapons === 'ram') for (const s of spots) if (s.kind === 'ammo') s.kind = 'oil'; // nothing to restock in a ramming match: fry oil instead
-    for (const { kind, pos } of spots) {
+    for (const { kind, pos, gift } of spots) { // gift: not lying there from the start; something on the lot hands it out (the stadium's crowd)
       const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
       const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);
       const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
@@ -153,7 +153,7 @@ export class Pickups {
       ring.position.y = .04; root.add(ring);
       const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
       game.S.add(root);
-      this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, active: true, t: 0, phase: Math.random() * 6 });
+      root.visible = !gift; this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, gift, active: !gift, t: gift ? Infinity : 0, phase: Math.random() * 6 });
     }
   }
   nearest(kind, from) { let best = null, bd = Infinity; for (const p of this.list) if (p.active && p.kind === kind) { const d = p.pos.distanceTo(from); if (d < bd) { bd = d; best = p; } } return best; }
@@ -166,7 +166,7 @@ export class Pickups {
         const t = f.truck; if (!t || t.dead) continue;
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
         if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
-        p.active = false; p.root.visible = false; p.t = { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind];
+        p.active = false; p.root.visible = false; p.t = p.gift ? Infinity : { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind]; p.onTake?.(f);
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35', 2.2, undefined, 3); }
         else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors. Boost is bottomless for 5 seconds.', 2.2, undefined, 3); else g.shout?.(t, 'Caffeinated!'); }
         else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20', 2.2, undefined, 3); }

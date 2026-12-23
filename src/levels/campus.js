@@ -22,6 +22,7 @@ import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround, wear, rampAt } from './lkit.js';
 import { topple, picnicTable } from './school.js';
+import { streamDunks } from '../gags.js';
 import { grassTex, lawnMacro, tree, parkLamp } from './park.js';
 import { bush, crushable, groundY } from '../dressing.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
@@ -631,7 +632,7 @@ function setupTrain(g) {
         if (t.dead || E.hit.has(t)) continue; const c = t.center();
         if (c.z > lo && c.z < hi && Math.abs(c.x - RX) < 3.1 && c.y < top + 6) {
           E.hit.add(t); const side = Math.sign(c.x - RX) || 1, dir = V(side * .7, .35, E.dir).normalize();
-          t.hit(c.clone().add(V(0, 0, -E.dir * 1.2)), dir, 120, 1.4, 'ram', null); t.push(c, dir, 4800); t.damage(55, 'Hit by the 4:15 freight');
+          t.hit(c.clone().add(V(0, 0, -E.dir * 1.2)), dir, 120, 1.4, 'ram', null); t.push(c, dir, 4800); g.stampEvent('freight', null, t); t.damage(55, 'Hit by the 4:15 freight');
           g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4); g.say(`${t.name} lost an argument with the 4:15 freight`);
         }
       }
@@ -986,7 +987,7 @@ export const campus = {
     ter.mesh.material.aoMap = lawnMacro(); ter.mesh.material.aoMapIntensity = 1; ter.mesh.material.needsUpdate = true;
     const sheet = new THREE.Mesh(ter.mesh.geometry, new THREE.MeshToonMaterial({ map: campusSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     sheet.material.map.anisotropy = 8; sheet.receiveShadow = true; sheet.renderOrder = 0; sheet.userData.ground = true; g.add(sheet); g.noBake.push(sheet);
-    g.isWater = (x, z) => isStream(x, z);
+    g.isWater = (x, z) => isStream(x, z); streamDunks(g, g.isWater, WY);
     town(g); capitolGrounds(g); hospital(g); adamsRib(g); setupTrain(g); skyBridge(g); kaneko(g); halls(g); goudy(g); plazaAndQuad(g); millStream(g); campusProps(g);
 
     // spawns all round campus (the game turns each toward open ground) and pickups

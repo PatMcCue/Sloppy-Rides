@@ -317,6 +317,18 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   that glitchy. `Wind` = one instanced draw of world-fixed specks stretched by the view's own speed, all in the shader, per view in split
   screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
+- Loyalty Card (Pat 2026-12-22): `stamps.js` = three stamps per lot (`STAMPS`: name, how-to, and `smash` prop names or an `on` event with a
+  `when` test), saved in `sloppy.stamps`; `completion()` = the game out of 100 (stamps 45, weapons 20, drivers 15, lots 10, finished stories 10, counting only what
+  has to be earned). `Game.addScore` feeds smashes, `g.stampEvent(name, fighter|null, victim, data)` the rest (null = whichever player last hit
+  the victim; rival stamps are off in Free drive). A prop renamed or without points breaks its stamp. Page = `card.js` (title card, pause menu);
+  unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
+- `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
+  train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
+- `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it
+  2.5 s; `g.crane`), `beehives` (rally; `g.bees`, lost in any `waterAt`), `movieGoers` (drive-in cars honk when blocked), `mallGuard` (`g.guard`, steers by
+  `g.clearance`), `iceMachine` (lake rink, leaves `slipT` cells), `waterFight` (camp bell; harmless, `t.soakT` rinses goo), `crowdGift` (stadium; pickup spots with
+  `gift: true` start hidden), `pinata` (park, no collider: trucks swing it). A self-driving prop is a `topple` whose static body is moved by `steer()` until it's
+  knocked over. Never call these inside `onGround` (it lifts whatever is added, and instanced meshes with it).
 
 - Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; live since 2026-12-22 with Pat's OK): `STORIES` = five stops per
   driver (El Jefe, Glaze Daze, Habana 406), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for

@@ -276,6 +276,7 @@ export class Goo {
     const wy = t.sunk || t.wet ? p.y + 1 : g.waterAt?.(p.x, p.z), under = wy != null ? wy - p.y - S.o[1] + .25 : -1;
     if (under > .1) { rate = Math.max(rate, .7); top = g.storm?.kind === 'rain' && under < .2 ? 99 : under + Math.min(2.4, Math.max(0, sp - 2) * .3); /* the faster through it, the higher it throws the water */ }
     else if (g.puddles && sp > 4 && g.inPuddle(p.x, p.z)) { rate = Math.max(rate, .5); top = 1; }
+    if (t.soakT > 0) { t.soakT -= dt; rate = 1.2; top = 99; } // hit by a water balloon
     for (const y of g.geysers || []) { const q = y.pos || y.p; if (q && Math.hypot(q.x - p.x, q.z - p.z) < 3.4) { rate = 1.2; top = 99; } }
     if ((S.chk = (S.chk || 0) + dt) > 2) { S.chk = 0; let n = 0, k = 0; for (let i = 3; i < S.px.length; i += 4 * 61) { n++; if (S.px[i] > 80) k++; } S.cover = k / n; if (!S.run.length && !S.px.some((v, i) => (i & 3) === 3 && v > 8)) return this.drop(S); }
     if (S.cover > .4) rate = Math.max(rate, .012); // caked all over: the oldest slowly flakes off, so the paint job is never lost for good
