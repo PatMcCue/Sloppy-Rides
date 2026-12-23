@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _rr = new CANNON.RaycastResult();
 // how far, and how well lined up, each weapon wants to be before it fires
 const AIM = {
-  fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 38, cone: .15 }, waffle: { max: 40, cone: .14 }, popper: { min: 8, max: 34, cone: .2 },
+  fry: { max: 38, cone: .18 }, rocket: { max: 55, cone: .7 }, mortar: { min: 12, max: 34, cone: .2 }, meatball: { max: 38, cone: .15 }, waffle: { max: 40, cone: .14 }, popper: { min: 8, max: 34, cone: .2 }, melt: { max: 32, cone: .16 }, soup: { min: 6, max: 34, cone: .2 }, press: { max: 7, cone: .35 },
   harpoon: { max: 24, cone: .12 }, shotgun: { max: 11, cone: .3 }, flame: { max: 10, cone: .5 }, freeze: { max: 26, cone: .12 },
   soda: { max: 16, cone: .2 }, saw: { max: 5, cone: .6 }, ram: { min: 5, max: 14, cone: .15 }, mine: { max: 16, behind: true },
 };
@@ -150,7 +150,7 @@ export class Bot {
       });
       if (L.sigCd <= 0 && Math.random() < dt * 1.5) {
         const id = this.f.char.id;
-        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18) || (id === 'lobster' && td < 26 && Math.abs(ta) < .22) || (id === 'curry' && td < 13 && Math.abs(ta) < .35) || (id === 'brunch' && td < 34 && Math.abs(ta) < .4) || (id === 'inspector' && td < 36 && Math.abs(ta) < .35) || (id === 'greekish' && td < 45) || (id === 'habana' && td < 24 && Math.abs(ta) < .3)) o.special = true;
+        if ((id === 'glaze' && t.integrity < 55) || (id === 'bill' && td < 9) || ((id === 'jefe' || id === 'sprinkles') && td < 40 && Math.abs(ta) < .25) || (id === 'dill' && td < 22 && Math.abs(ta) > 2.4) || (id === 'kernel' && td < 13) || (id === 'wurst' && td < 32 && Math.abs(ta) < .18) || (id === 'lobster' && td < 26 && Math.abs(ta) < .22) || (id === 'curry' && td < 13 && Math.abs(ta) < .35) || (id === 'brunch' && td < 34 && Math.abs(ta) < .4) || (id === 'inspector' && td < 36 && Math.abs(ta) < .35) || (id === 'greekish' && td < 45) || (id === 'habana' && td < 24 && Math.abs(ta) < .3) || (id === 'cheddar' && td < 38 && Math.abs(ta) < .5)) o.special = true;
       }
     }
     return o;

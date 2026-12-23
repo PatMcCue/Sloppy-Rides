@@ -26,8 +26,8 @@ export function resetProgress() { P = blank(); store.save(P); }
 // ---------- weapons: two slots, three choices each, per driver ----------
 // To Go = anything that leaves the truck; Dine In = what stays on it or gets left behind.
 export const SLOTS = [{ id: 'togo', name: 'To Go' }, { id: 'dinein', name: 'Dine In' }];
-export const CATEGORY = { fry: 'togo', rocket: 'togo', mortar: 'togo', waffle: 'togo', popper: 'togo', meatball: 'togo', shotgun: 'togo', flame: 'togo', freeze: 'togo', soda: 'togo',
-  saw: 'dinein', ram: 'dinein', mine: 'dinein', harpoon: 'dinein' };
+export const CATEGORY = { fry: 'togo', rocket: 'togo', mortar: 'togo', waffle: 'togo', popper: 'togo', meatball: 'togo', shotgun: 'togo', flame: 'togo', freeze: 'togo', soda: 'togo', melt: 'togo', soup: 'togo',
+  press: 'dinein', saw: 'dinein', ram: 'dinein', mine: 'dinein', harpoon: 'dinein' };
 // First of each list is what the driver starts with. Every kit has at least one "Big guns only" weapon per slot.
 export const KITS = {
   jefe: [['rocket', 'shotgun', 'fry', 'popper'], ['saw', 'mine', 'ram']],
@@ -42,11 +42,12 @@ export const KITS = {
   brunch: [['fry', 'meatball', 'freeze', 'waffle'], ['mine', 'harpoon', 'saw']],
   greekish: [['fry', 'flame', 'meatball', 'waffle'], ['ram', 'saw', 'harpoon']],
   habana: [['shotgun', 'rocket', 'soda', 'popper'], ['ram', 'mine', 'saw']],
+  cheddar: [['melt', 'popper', 'waffle', 'soup'], ['press', 'mine', 'ram']],
   inspector: [['freeze', 'soda', 'mortar', 'popper'], ['mine', 'harpoon', 'ram']],
 };
 export const kitOf = id => KITS[id] || KITS.jefe;
 // which driver level opens each kit spot: [slot][choice]
-// (the fourth To Go, Waffle Discs or Jalapeño Poppers, is open from the start while Pat tries them out)
+// (the fourth To Go, Waffle Discs, Jalapeño Poppers or Soup of the Day, is open from the start while Pat tries them out)
 const OPENS_AT = [[1, 2, 4, 1], [1, 3, 5]];
 
 // ---------- driver levels ----------

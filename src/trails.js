@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // colour, width (m), seconds it hangs, { a: opacity, soft: no white-hot core and no dot on the shot }, by weapon id ('sig' = a signature move, 'sauce' = anything unlisted)
 const LOOK = {
   fry: ['#ffd23a', .1, .13], rocket: ['#ff5a1e', .6, .9], mortar: ['#ffe27a', .5, 1], meatball: ['#c22a14', .3, .32, { a: .5, soft: true }], harpoon: ['#ffb020', .42, .7],
-  shotgun: ['#ff4a1e', .16, .22], waffle: ['#ffc04a', .5, .6], popper: ['#8be04a', .5, .8], sig: ['#ffe9a0', .5, .6], sauce: ['#ffd23a', .26, .4],
+  shotgun: ['#ff4a1e', .16, .22], waffle: ['#ffc04a', .5, .6], popper: ['#8be04a', .5, .8], melt: ['#ffb52e', .16, .3, { a: .35, soft: true }], soup: ['#e8602a', .4, .5, { a: .5, soft: true }], sig: ['#ffe9a0', .5, .6], sauce: ['#ffd23a', .26, .4],
 };
 export const shotColor = id => (LOOK[id] || LOOK.sauce)[0];
 const MAX = 40, P = 14, COL = {};

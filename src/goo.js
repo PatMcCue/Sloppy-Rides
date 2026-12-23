@@ -25,14 +25,15 @@ export const FOOD = {
   cola:    ['#3b1705', .55, 2.2, .7, .06],
   cheese:  ['#ffac1c', 1, .32, 1.15, .42],
   syrup:   ['#9a4a0c', .8, .55, 1, .34],
+  soup:    ['#d8481a', .7, 1.6, .9, .1],
   mustard: ['#e2b007', 1, .35, .9, .2],
   ketchup: ['#c0140a', .9, .5, .6, .14],
   butter:  ['#ffdc78', .7, .7, .7, .1],
 };
 // what a weapon leaves on whoever it hits; signature moves go by driver
-const SHOT = { meatball: ['sauce', 1], waffle: ['syrup', .75], harpoon: ['mustard', .7], fry: ['ketchup', .16], shotgun: ['salsa', .14] };
-const BLAST = { rocket: ['salsa', .9], popper: ['cheese', 1.3], mortar: ['butter', .6] };
-const SIG = { jefe: ['verde', 1], brunch: ['syrup', 1.4], wurst: ['mustard', 1.4], kernel: ['butter', .6] };
+const SHOT = { meatball: ['sauce', 1], waffle: ['syrup', .75], harpoon: ['mustard', .7], fry: ['ketchup', .16], shotgun: ['salsa', .14], melt: ['cheese', 1.2], press: ['cheese', .9] };
+const BLAST = { rocket: ['salsa', .9], popper: ['cheese', 1.3], mortar: ['butter', .6], soup: ['soup', 1.3] };
+const SIG = { jefe: ['verde', 1], brunch: ['syrup', 1.4], wurst: ['mustard', 1.4], kernel: ['butter', .6], cheddar: ['cheese', 1.6] };
 
 export const gooU = { map: { value: null }, m: { value: Array.from({ length: SLOTS }, () => new THREE.Matrix4()) }, rich };
 
