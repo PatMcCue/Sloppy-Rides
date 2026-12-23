@@ -602,7 +602,7 @@ function floorCannons(g) {
   const lamp = new THREE.InstancedMesh(new Cyl(.3, .3, .08, 12), lampM, 8), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(1, 1, 1), dim = new THREE.Color('#3a1206');
   pts.forEach((p, i) => {
     M.compose(V(p.x, .275, p.z), Q, S1); base.setMatrixAt(i, M); M.compose(V(p.x, .9, p.z), Q, S1); nozzle.setMatrixAt(i, M); M.compose(V(p.x, 1.27, p.z), Q, S1); lamp.setMatrixAt(i, M); lamp.setColorAt(i, dim);
-    g.solid(null, [[.75, .3, .75]], { pos: V(p.x, .3, p.z), quat: Q });
+    g.solid(null, [[.75, .65, .75]], { pos: V(p.x, .65, p.z), quat: Q }); // up to the nozzle's lip: a base-high one hung trucks by the belly
   });
   for (const m of [base, nozzle, lamp]) { m.castShadow = m === base; g.add(m); g.noBake.push(m); }
   g.cannons = { lamp, guns: pts.map(p => ({ p, mouth: V(p.x, 1.3, p.z), st: 0, t: 0, hit: new WeakSet() })), next: 9 + Math.random() * 4, shows: 0 };

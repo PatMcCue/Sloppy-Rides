@@ -833,7 +833,7 @@ function millStream(g) {
       } else {
         const ph = .9, pm = STONE();
         put(bg, bx(.5, ph, L), pm, s * (B.w / 2 + .1), ph / 2, 0, { ol: .03 }); put(bg, bx(.65, .14, L + .1), WHITE(), s * (B.w / 2 + .1), ph + .07, 0, { shadow: false });
-        bg.updateMatrixWorld(true); g.solid(null, [[.25, ph / 2, L / 2]], { pos: bg.localToWorld(V(s * (B.w / 2 + .1), ph / 2, 0)), quat: bg.quaternion });
+        bg.updateMatrixWorld(true); g.solid(null, [[.25, .75, L / 2]], { pos: bg.localToWorld(V(s * (B.w / 2 + .1), .75, 0)), quat: bg.quaternion }); // taller than it looks: at its real height trucks climbed it at an angle and hung there
         for (const e of [-1, 1]) { const lp = bg.localToWorld(V(s * (B.w / 2 + .1), 0, e * (L / 2 - .3))); onGround(g, () => parkLamp(g, lp.x, lp.z)); }
       }
     }

@@ -298,6 +298,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Driving room (2026-12-22): gaps between solid things are truck-wide (6 m+) or shut, never in between; rally's solid
   trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's low bridges have stone spillways so a
   wading truck climbs over. Measure with eight wandering bots (no damage, truck-truck contact off) counting nudges/tows.
+- Low solid things (Pat 2026-12-23: "roll over them as a speed bump"): a static collider with its top .5-1.1 m up hangs trucks by the belly. Make
+  it a `bump()` (lkit.js: only wheels feel it, h <= .5: desert rocks, rally logs) or give it a collider over 1.2 m so bumpers stop cleanly (planters,
+  basins, bridge parapets, stadium cannons). `squeezeProps` also spits out any loose thing up to 400 kg under a stopped truck. Test loops must
+  `await null` per step or leaning on a post never knocks it over.
 - Knocked-loose props (`release`, props.js `letGo`): the body's centre moves from its foot to its middle on release
   (`settleCentre`; `g.dyn` entry's `off` keeps the picture in step), else wide things sit back down and trucks ghost
   through them. `ownCentre: true` opts out (windmill). Low light ones become hittable again (`solidAgain`). `fall(other, pre)`
