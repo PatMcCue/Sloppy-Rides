@@ -163,6 +163,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Explosions (Pat 2026-12-22: "too repetitive"): `sfx.boom` deals one of eight kinds (`BLASTS`: pop, snap, crack, whump, crunch, slam,
   double, roll; `BLAST_FOR` = which fit a power), none of the last three. `sample()` skips a group's last ~60% of files, `even`
   levels them by loudness. No long filtered noise in a blast (Pat: "staticy"): the fire is a recording (`fire-roar`), tails are panels, pans and glass. Engines sit at `ENGINE_MIX` = .2 of the Effects slider (was .4: "tone down"), rivals at level .5.
+  A match starts with one soft bell (`sfx.orderIn`), then 3-2-1 ticks and a double service bell over a thump (`sfx.countdown`). No horn there (Pat 2026-12-22).
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
