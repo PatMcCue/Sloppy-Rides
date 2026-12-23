@@ -1802,7 +1802,7 @@ function frame(ts) {
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !paused && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
-  clock.update(ts); const rawDt = clock.getDelta(), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
+  clock.update(ts); const rawDt = Math.max(0, clock.getDelta()), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
