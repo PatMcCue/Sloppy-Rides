@@ -14,6 +14,8 @@
 // a shape shared by a hundred trees is simplified once.
 import * as THREE from 'three';
 import { MeshoptSimplifier as MS } from 'meshoptimizer';
+import { seen, walk as walked } from './fastloop.js';
+import { touch, tree } from './bare.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let ready = false; MS.ready.then(() => { ready = true; }).catch(() => {});
@@ -194,7 +196,7 @@ export function lighten(root, { skipOutline = null, far = false, bounds = null }
       p.frustumCulled = false;
     } else p = new THREE.Mesh(c.shadow, mat);
     if (o.customDepthMaterial) p.customDepthMaterial = o.customDepthMaterial;
-    p.castShadow = true; p.receiveShadow = false; p.layers.set(SHADOW_LAYER); p.raycast = noRay;
+    p.castShadow = true; p.receiveShadow = false; p.layers.set(SHADOW_LAYER); p.raycast = noRay; p._leaf = true;
     p.userData.lodProxy = true; p.userData.noBake = true; p.matrixAutoUpdate = false; // sits exactly on its host
     o.add(p); o.castShadow = false;
     lodStats.meshes++; lodStats.shadowIn += triCount(g) * (o.isInstancedMesh ? o.count : 1); lodStats.shadowOut += triCount(c.shadow) * (o.isInstancedMesh ? o.count : 1);
@@ -216,10 +218,12 @@ function allOutside(im, B) {
 
 // pick near or far copies by distance to the nearest camera (split screen: any camera close enough gets the near one)
 const _w = new THREE.Vector3();
+let lodTurn = 0;
 export function tickLod(root, cams) {
   const list = root.userData.lodList; if (!list?.length || !cams.length) return;
-  let w = 0;
+  let w = 0, i = lodTurn = (lodTurn + 1) & 3; if (lodStats.all) i = -1; // a quarter of them each frame
   for (const e of list) {
+    if (i >= 0 && (i++ & 3) !== 0) { list[w++] = e; continue; }
     const o = e.o; let top = o; while (top.parent) top = top.parent;
     if (top !== root) { o.geometry = e.near; continue; } // gone from the level (smashed, towed): drop it, or the list holds it forever
     list[w++] = e;
@@ -287,13 +291,13 @@ export class ShadowBatch {
       if (B.mesh.instanceCount + 1 > B.mesh.maxInstanceCount) B.mesh.setInstanceCount(B.mesh.maxInstanceCount * 2);
       const id = B.mesh.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       p.castShadow = false; // the batch casts for it now
-      this.byProxy.set(p, { p, B, id, g, gid, m: new Float32Array(16).fill(NaN), vis: null }); this.stats.adopted++;
+      this.byProxy.set(p, { p, B, id, g, gid, wv: -1, moves: -1, vis: null, top: null }); this.stats.adopted++;
     });
     this.stats.slots = this.byProxy.size;
   }
   release(root) {
     if (!root) return;
-    root.traverse(p => { const e = this.byProxy.get(p); if (!e) return; e.B.mesh.deleteInstance(e.id); this.byProxy.delete(p); p.castShadow = true;
+    root.traverse(p => { const e = this.byProxy.get(p); if (!e) return; e.B.mesh.deleteInstance(e.id); this.byProxy.delete(p); p.castShadow = true; touch(p);
       // last user of that shape gone (a towed wreck's panels): give its room back, or every respawn's truck stayed in the batch
       const B = e.B, n = B.uses.get(e.gid) - 1; if (n > 0) { B.uses.set(e.gid, n); return; }
       B.uses.delete(e.gid); B.geos.delete(e.g); B.mesh.deleteGeometry(e.gid); B.holes++; });
@@ -303,13 +307,14 @@ export class ShadowBatch {
   tick() {
     const S = this.scene;
     for (const e of this.byProxy.values()) {
-      let o = e.p, vis = true; while (o && o !== S) { if (!o.visible) vis = false; o = o.parent; }
-      if (o !== S) { this.release(e.p); continue; } // fell out of the scene some other way
+      if (e.moves !== tree.moves) { e.moves = tree.moves; e.top = null; }
+      if (e.top !== null && e.top._skip === walked.frame) continue; // far off and still (fastloop.js)
+      const up = seen(e.p.parent, S), vis = up > 0 && e.p.visible;
+      if (up < 0) { this.release(e.p); continue; } // fell out of the scene some other way
+      if (e.top === null) { let p = e.p; while (p.parent !== S) p = p.parent; e.top = p; }
       if (vis !== e.vis) { e.B.mesh.setVisibleAt(e.id, vis); e.vis = vis; }
       if (!vis) continue;
-      const w = e.p.matrixWorld.elements; let same = true;
-      for (let i = 0; i < 16; i++) if (w[i] !== e.m[i]) { same = false; break; }
-      if (!same) { e.m.set(w); e.B.mesh.setMatrixAt(e.id, e.p.matrixWorld); }
+      if (e.wv !== e.p._wv) { e.wv = e.p._wv; e.B.mesh.setMatrixAt(e.id, e.p.matrixWorld); }
     }
   }
   dispose() {

@@ -19,6 +19,8 @@
 // frame, and it is drawn even with the truck behind the camera), and six trucks had over a hundred of them. A piece with
 // several materials splits up: the common ones go to their batches and a stand-in mesh draws each one that's its alone.
 import * as THREE from 'three';
+import { touch, tree } from './bare.js';
+import { seen, walk as walked } from './fastloop.js';
 
 export const BATCH_LAYER = 29;
 const MIN_SHARE = 3; // pieces that must share a look before it gets a batch
@@ -104,7 +106,7 @@ const _white = new THREE.Color('#fff'), NO_HOOK = THREE.Object3D.prototype.onBef
 
 export class TruckBatch {
   constructor(scene, { wear, props = false, goo = null } = {}) {
-    this.scene = scene; this.wear = wear; this.goo = goo; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
+    this.scene = scene; this.turn = 0; this.wear = wear; this.goo = goo; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
     this.bodies = new Map(); // a truck's body -> the truck: `goo(truck)` gives the tile its stuck-on food is on (goo.js), carried in the alpha of each piece's colour
     this.solo = new Map(); this.looks = new Map(); this.soloT = 0; // pieces drawing themselves for want of company: piece -> its material, look -> its pieces
   }
@@ -183,7 +185,7 @@ export class TruckBatch {
       const iid = M.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
     }
-    const h = { o, ents, g, mat: o.material, ver: vers(g), kind: kind(g, ents[0].list || []), dent, goo: this.gooOf(o), wv: -1, moves: 0, vis: null, mask: o.layers.mask };
+    const h = { o, ents, g, mat: o.material, ver: vers(g), kind: kind(g, ents[0].list || []), dent, goo: this.gooOf(o), wv: -1, moves: 0, top: null, moves0: -1, vis: null, mask: o.layers.mask };
     o.layers.mask = 1 << BATCH_LAYER; this.hosts.set(o, h); o.updateWorldMatrix(true, false); this.place(h); return true;
   }
   // a material in use here: its look and colour are read once a frame, however many pieces wear it
@@ -255,7 +257,7 @@ export class TruckBatch {
   }
   leave(h, why, wait = 0) {
     for (const e of h.ents) this.drop(e);
-    this.hosts.delete(h.o); if (h.o.layers.mask === 1 << BATCH_LAYER) h.o.layers.mask = h.mask;
+    this.hosts.delete(h.o); if (h.o.layers.mask === 1 << BATCH_LAYER) { h.o.layers.mask = h.mask; touch(h.o); }
     if (why === 'look' || why === 'geo' || why === 'moving') { batchStats.left++; this.strikes.set(h.o, (this.strikes.get(h.o) || 0) + 1); this.waitFor.push({ o: h.o, t: -wait }); } // may come back once it looks batchable again
   }
   /** Everything this batch puts on screen (paint.js leaves the trucks out of the reflection shot). */
@@ -264,13 +266,17 @@ export class TruckBatch {
   tick(dt = 0) {
     const S = this.scene, ON = 1 << BATCH_LAYER;
     for (const r of this.roots) if (!r.parent) { this.roots.delete(r); this.bodies.delete(r); }
-    for (const w of this.watch.values()) { w.bad = state(w.m) !== w.st; const c = w.m.color; if (c && !c.equals(w.col)) { w.col.copy(c); w.cv++; } }
+    let sick = false, tinted = false; let turn = this.turn = (this.turn + 1) & 3, i = 0; // looks and shapes are checked in turns, a quarter a frame; things that dent, every frame
+    for (const w of this.watch.values()) { if ((i++ & 3) === turn) w.bad = state(w.m) !== w.st; if (w.bad) sick = true; const c = w.m.color; if (c && !c.equals(w.col)) { w.col.copy(c); w.cv++; tinted = true; } }
     for (const h of this.hosts.values()) {
-      const o = h.o, g = o.geometry; let p = o, top = o, vis = !o.userData.far; while (p && p !== S) { if (!p.visible) vis = false; top = p; p = p.parent; }
-      if (p !== S) { this.leave(h, 'gone'); continue; }
+      i++; const o = h.o; if (h.moves0 !== tree.moves) { h.moves0 = tree.moves; h.top = null; } if (h.top !== null && h.top._skip === walked.frame && !tinted) continue; // far off and still: looked at every fourth frame, like its matrices (fastloop.js)
+      const up = seen(o.parent, S); if (up < 0) { this.leave(h, 'gone'); continue; }
+      const vis = up > 0 && o.visible && !o.userData.far; if (h.top === null) { let p = o; while (p.parent !== S) p = p.parent; h.top = p; }
+      if (vis === h.vis && h.top._moved !== walked.frame && !sick && !tinted && !h.dent && (i & 3) !== turn) continue; // sat still, looks the same
+      const g = o.geometry;
       if (o.layers.mask !== ON || o.material !== h.mat) { this.leave(h, 'look'); continue; } // moved between layers by someone else (the cab view hiding what's by your head) or repainted: it draws itself
-      let bad = false; for (const e of h.ents) if (e.w.bad) bad = true; if (bad) { this.leave(h, 'look'); continue; }
-      const v = vers(g);
+      if (sick) { let bad = false; for (const e of h.ents) if (e.w.bad) bad = true; if (bad) { this.leave(h, 'look'); continue; } }
+      const v = h.dent || g !== h.g || (i & 3) === turn ? vers(g) : h.ver;
       if (g !== h.g) { // the far/near copy swap (lod.js): point the instance at the other shape
         const e = h.ents[0], gid = h.ents.length === 1 && !h.dent && kind(g, e.list) === h.kind ? this.geoFor(e.B, g, e.list) : -1;
         if (gid < 0) { this.leave(h, 'geo'); continue; }
@@ -280,7 +286,7 @@ export class TruckBatch {
         h.ver = v; for (const e of h.ents) if (!e.lone) { e.B.mesh.setGeometryAt(e.gid, e.d); ball(e, o); } // dented or scorched: copy the new shape in
       }
       if (vis !== h.vis) { for (const e of h.ents) if (e.lone) e.lone.visible = vis; else e.B.mesh.setVisibleAt(e.iid, vis); h.vis = vis; }
-      if (this.goo) { const t = this.bodies.get(top), n = t ? this.goo(t) : 0; if (n !== h.goo) { h.goo = n; for (const e of h.ents) if (e.B?.tint) this.tint(h, e); } }
+      if (this.goo) { const t = this.bodies.get(h.top), n = t ? this.goo(t) : 0; if (n !== h.goo) { h.goo = n; for (const e of h.ents) if (e.B?.tint) this.tint(h, e); } }
       if (!vis) continue;
       if (o._wv !== h.wv) { if (this.props && dt && ++h.moves > RESTLESS) { this.leave(h, 'moving', 3); continue; } this.place(h); }
       else for (const e of h.ents) if (e.cv !== e.w.cv && e.B?.tint) this.tint(h, e);

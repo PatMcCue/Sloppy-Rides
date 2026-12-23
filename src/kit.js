@@ -85,7 +85,7 @@ export function addOutline(mesh, w = .025) {
     for (let i = 0; i < n; i++) { const j = grp[i], x = sum[j], y = sum[j + 1], z = sum[j + 2], l = Math.hypot(x, y, z) || 1; on[i * 3] = x / l; on[i * 3 + 1] = y / l; on[i * 3 + 2] = z / l; }
     g.setAttribute('outlineNormal', new THREE.BufferAttribute(on, 3));
   }
-  const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; mesh.add(o); return o;
+  const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; o._leaf = true; mesh.add(o); return o;
 }
 
 // A box subdivided finely enough to dent, with per-vertex colour (for scorch) and a copy of its original shape.

@@ -6,7 +6,8 @@ import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
-import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
+import { sortByProgram, updateScene, walk, singlePass, ownDepth } from './fastloop.js';
+import { bareStats, leafOff, leafOn } from './bare.js';
 import { addCull, tickCull, cullStats } from './cull.js';
 import { rich } from './rich.js';
 import { setupWetLights } from './wetlights.js';
@@ -330,7 +331,7 @@ function layout(n) {
 // no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
 // not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
 // If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
-const res = { of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
+const res = { overlap: 0, loose: false, tryUntil: 0, tryFails: 0, of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
@@ -355,7 +356,10 @@ function buildRungs(q) {
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
   // the High-only extras (rich.js) sit on a rung of their own above everything: same pixels and same buffers as the plain
   // top rung below it, so a computer that can't spare the time drops the extras first and nothing else
-  if (q.rich && !LOWMEM) L.unshift({ ...L[0], rich: true });
+  L.forEach((r, i) => r.step = i); // how far down it is, for the play stats: the same numbers whether or not there are extras above
+  // On a retina screen the light is worth more than the last pixels: it costs about a tenth of a frame, the step from 1.5 to 2 dots per
+  // pixel three quarters. So there the extras stay on down to 1.5 and only then make way; coarser screens have the one rung on top.
+  if (q.rich && !LOWMEM) { const fine = L.filter(r => r.pr >= 1.5); if (top > 1.5) L.splice(0, fine.length, ...fine.map(r => ({ ...r, rich: true })), fine[fine.length - 1]); else L.unshift({ ...L[0], rich: true }); }
   // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
   // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
@@ -371,7 +375,8 @@ function setShadow(size) {
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function setRich(on) { rich.value = on ? 1 : 0; softenSun(game?.sun, on); }
-const baseRung = () => res.rungs[0]?.rich ? 1 : 0; // where the plain picture starts: the extras rung above it isn't a step down from anything
+const baseRung = () => Math.max(0, res.rungs.findIndex(r => !r.rich)); // where the plain picture starts, under the rungs with the extras
+const startRung = () => Math.min(1, baseRung()); // one below the very top: retina 1.75 with the extras (fewer pixels to fill than the plain 2 it used to open on), else plain
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
   blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false); setRich(!!r.rich);
@@ -395,7 +400,11 @@ function adaptRes(rawDt) {
   const gpu = GPUQ?.ms || 0, cpu = perf.upd + perf.ren;
   if (!even) res.held = false; else if (!res.held && gpu > 0 && gpu < 13 && cpu < 13) { res.held = true; res.capRung = -1; res.capUntil = 0; }
   if (res.held && gpu < 20 && cpu < 20) ms = 16.7;
-  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11);
+  // Some chips (Apple's) work on two frames at once, and then the time they report is longer than the frame it's from: Pat's Mac ran the desert
+  // at a steady 60 with "19.8 ms" on the clock, a blurry rung and no extras. A reading as long as the frame, while every frame is on time, proves it. From then
+  // on the reading alone doesn't bar the way up: after twelve calm seconds the next rung gets a try, and is dropped again quickly if it's too much.
+  if (gpu > 0 && ms < 17.4 && !res.held && gpu > ms * .95) { if (++res.overlap >= 6) res.loose = true; } else if (!res.loose) res.overlap = 0;
+  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11), tryUp = !gpuRoom && res.loose && gpu < 24 && res.tryFails < 2;
   // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
   // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
   // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
@@ -403,13 +412,16 @@ function adaptRes(rawDt) {
   // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
   if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
-    if (++res.slow >= 3) {
-      res.slow = 0; if (res.rung < baseRung()) res.richFails = (res.richFails || 0) + 1;
+    const trying = now < res.tryUntil;
+    if (++res.slow >= (trying ? 2 : 3)) {
+      res.slow = 0; if (trying) { res.tryFails++; res.tryUntil = 0; }
+      const n = ms > 60 ? 4 : ms > 30 ? 2 : 1, B = baseRung(), to = res.rung < B && n > 1 ? Math.max(res.rung + n + (B === 1 ? 1 : 0), B) : res.rung + n; // under ~16 fps: four rungs at once (a lone extras rung doesn't count as one)
+      if (res.rung < B && to >= B) res.richFails = (res.richFails || 0) + 1;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
+      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); applyRung(to);
     }
-  } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || richRoom())) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
-    res.slow = 0; if (++res.calm >= (early ? 4 : 8)) { applyRung(res.rung - 1); res.calm = 0; }
+  } else if (ms < 17.4 && res.rung > 0 && (gpuRoom || tryUp) && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || (tryUp ? !(res.richFails >= 2) : richRoom()))) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
+    res.slow = 0; if (++res.calm >= (tryUp ? 24 : early ? 4 : 8)) { if (tryUp) res.tryUntil = now + 8000; applyRung(res.rung - 1); res.calm = 0; }
   } else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitN); });
@@ -957,11 +969,11 @@ setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
-  const steps = res.rung - baseRung(); // how far below the plain top rung (-1: the extras are on)
+  const steps = res.rung - startRung(); // how far from where the ladder starts
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(baseRung() + (game ? steps : 0)); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
+  applyRung(startRung() + (game ? steps : 0)); // a new preset starts one below its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1835,11 +1847,11 @@ function frame(ts) {
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
-  const live = game && rp.scene === game.S; if (live) game.S.updateMatrixWorld(); // once for the whole frame: the culling, the batches and every view drawn below all read it
+  const live = game && rp.scene === game.S; if (live) updateScene(game.S, game.cams || [gameCam]); // once for the whole frame: the culling, the batches and every view drawn below all read it
   if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
-  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else { if (live) leafOff(game.S); try { if (splitN > 1 && game) renderSplit(); else comp.render(); } finally { leafOn(); } } if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   if (live) { game.S.matrixWorldAutoUpdate = true; slimShadow(R, game.sun); }
   loadCover.tick();
   if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
@@ -1869,7 +1881,7 @@ const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.playe
   return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
-  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: Math.max(0, res.rung - baseRung()), rung_low: Math.max(0, res.low - baseRung()), rungs: res.rungs.length - baseRung(), rich: baseRung() ? +(res.rung === 0) : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
+  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rungs[res.rung].step, rung_low: res.rungs[res.low].step, rungs: res.rungs[res.rungs.length - 1].step + 1, rich: baseRung() ? +!!res.rungs[res.rung].rich : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
   A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
 });
@@ -1921,4 +1933,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
