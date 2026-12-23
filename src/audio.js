@@ -761,7 +761,15 @@ export const sfx = {
     if (!ok()) return; const o = out(null, { wet: .35, dur: 3 }); const seq = [784, 659, 784, 880, 784, 659, 523, 587, 659];
     seq.forEach((f, i) => { metal(o.node, o.t + i * .14, f, .6, .07, 3); });
   },
-  countdown(final) { if (!ok()) return; const o = out(null, { wet: .2, dur: 1 }); const f = final ? 880 : 440; osc(o.node, o.t, 'square', f, f, final ? .5 : .18, .07); osc(o.node, o.t, 'sine', f * 2, f * 2, .3, .05); },
+  // a match starts like an order at the counter, not with a horn (Pat 2026-12-22: "less abrasive but satisfying"):
+  // one soft tap of the bell when you press start, three soft ticks, then the service bell twice over a deep thump
+  orderIn() { if (!ok()) return; const o = out(null, { wet: .2, dur: 1.4 }); if (!o) return; pick(o.node, o.t, 'bell', 0, .2, .84); },
+  countdown(final) {
+    if (!ok()) return; const o = out(null, { wet: .22, dur: 1.8 }); if (!o) return; const { node, t } = o;
+    if (!final) { osc(node, t, 'sine', 440, 440, .2, .16, { att: .004 }); osc(node, t, 'triangle', 880, 880, .09, .04, { att: .004 }); return; }
+    if (has('bell')) { pick(node, t, 'bell', 0, .26, .84); pick(node, t + .15, 'bell', 0, .36, .84); } else { osc(node, t, 'sine', 1560, 1560, .5, .1); osc(node, t + .15, 'sine', 1560, 1560, .9, .14); }
+    if (has('sub')) pick(node, t, 'sub', 3, .6); osc(node, t, 'sine', 120, 48, .35, .35, { att: .004 });
+  },
   // the unlock reveal (reveal.js): a riser while the crate rattles, then the hit. `step` counts reveals in a row:
   // each one lands a whole tone higher, so a pile of unlocks climbs like a jackpot
   unlockRise(step = 0) {

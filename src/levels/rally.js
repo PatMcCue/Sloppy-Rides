@@ -13,7 +13,7 @@ import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -199,13 +199,15 @@ function redwood(g, x, z, s = 1) {
   g.add(grp); g.solid(null, [[r0 * .85, 3, r0 * .85, V(0, 3, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } });
   return grp;
 }
-// a fallen giant: mossy on top, a root plate at one end. Solid (you bounce off it like a kerb, it doesn't move).
+// a fallen giant, half sunk in the needles: mossy on top, a root plate at one end. Low enough to bump over from any side
+// (it used to be knee-high and solid, and hung trucks up by the belly); the root plate breaks off if you clip it.
 function fallenLog(g, x, z, yaw, s = 1) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; const L = rnd(7, 11) * s, r = rnd(.45, .65) * s;
-  const log = new THREE.Mesh(new Cyl(r * .85, r, L, 10).rotateZ(Math.PI / 2), toon('#fff', { map: barkTex(g) })); log.position.y = r * .8; log.castShadow = true; grp.add(log);
-  const moss = new THREE.Mesh(new Cyl(r * 1.02, r * 1.04, L * .8, 10, 1, true, -.9, 1.8).rotateZ(Math.PI / 2), toon('#4e6e30')); moss.position.y = r * .8; grp.add(moss);
-  const root = new THREE.Mesh(new THREE.CylinderGeometry(r * 2.2, r * 1.6, .5, 9).rotateZ(Math.PI / 2), toon('#5a3a26')); root.position.set(L / 2, r * 1.4, 0); root.castShadow = true; grp.add(root);
-  g.add(grp); g.solid(null, [[L / 2, r * .8, r * .9, V(0, r * .8, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } });
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; const L = rnd(7, 11) * s, r = rnd(.45, .65) * s, h = Math.min(.48, r), cy = h - r; // h: how much of it shows
+  const log = new THREE.Mesh(new Cyl(r * .85, r, L, 10).rotateZ(Math.PI / 2), toon('#fff', { map: barkTex(g) })); log.position.y = cy; log.castShadow = true; grp.add(log);
+  const moss = new THREE.Mesh(new Cyl(r * 1.02, r * 1.04, L * .8, 10, 1, true, -.9, 1.8).rotateZ(Math.PI / 2), toon('#4e6e30')); moss.position.y = cy; grp.add(moss);
+  const root = new THREE.Mesh(new THREE.CylinderGeometry(r * 2.2, r * 1.6, .5, 9).rotateZ(Math.PI / 2), toon('#5a3a26')); root.position.set(L / 2, r * .6, 0); root.castShadow = true; grp.add(root);
+  g.add(grp); bump(g, x, z, { len: L, r: r + .7, h, yaw, mat: 'pine' });
+  P.snapOff(g, [root], { x: x + Math.cos(yaw) * L / 2, z: z - Math.sin(yaw) * L / 2, r: r * 1.6, name: 'Root plate', points: 15, mass: 25, keep: .93 });
 }
 function splitRail(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, .55, z); grp.rotation.y = yaw; const wood = toon('#8a6a48');

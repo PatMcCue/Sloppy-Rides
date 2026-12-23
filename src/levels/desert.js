@@ -12,7 +12,7 @@ import { sky } from './sky.js';
 import { tumbleweeds } from '../tumbleweed.js';
 import { crushable } from '../dressing.js';
 import { maybeScavenger } from '../critters.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable, dumpster } from './school.js';
 
@@ -243,18 +243,16 @@ export const desert = {
     }
     // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
     for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
-    // rocks: the big ones are solid (round, so you glance off rather than stop dead); the small ones jolt you as you
-    // bounce over them, with a crunch of gravel. None of them on the highway or in the wash.
-    for (let i = 0; i < 30; i++) {
-      const rr = rnd(.5, 1.6), x = rnd(-104, 104), z = rnd(20, 84), r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.scale.y = .6; r.castShadow = true; g.add(r);
-      const road = Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9;
-      if (rr >= 1 && !road) { const b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(rr * .8)); b.position.set(x, -.2 * rr, z); b.userData = { mat: 'stone' }; g.W.addBody(b); }
-      else crushable(g, x, z, rr * .8, (t, sp, dir) => {
-        const tb = t.body; tb.velocity.y = Math.max(tb.velocity.y, Math.min(3.2, 1 + rr * 1.6)); tb.velocity.x *= .93; tb.velocity.z *= .93;
-        const side = V(-dir.z, 0, dir.x); tb.angularVelocity.x += side.x * rnd(-1.2, 1.2); tb.angularVelocity.z += side.z * rnd(-1.2, 1.2);
-        const at = V(x, .4 * rr, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
-        sfx.impact?.('stone', Math.min(1, .4 + rr * .4), at); g.fx.sparks?.(at, 4);
-      }, { once: false, min: 3, mat: 'stone', tall: rr });
+    // rocks: low and flat enough to roll over like a speed bump, with a crunch and a puff of dust (Pat 2026-12-23: the
+    // old knee-high solid ones caught trucks by the belly). None on the highway or in the wash and its banks.
+    for (let i = 0; i < 42; i++) {
+      const rr = rnd(.5, 1.6), h = .2 + rr * .18, x = rnd(-104, 104), z = rnd(20, 84); if (Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 15) continue;
+      const r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.rotation.y = rnd(0, 6.3); r.scale.set(1.1, h / rr / .93, 1.1); r.castShadow = true; g.add(r);
+      bump(g, x, z, { r: rr * 1.25, h });
+      crushable(g, x, z, rr * .8, (t, sp) => {
+        const at = V(x, h, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
+        sfx.impact?.('stone', Math.min(1, .2 + rr * .3 + sp * .02), at); t.feel?.(.25 + rr * .2, .4, 110); if (sp > 8) g.fx.sparks?.(at, 4);
+      }, { once: false, min: 3, mat: 'stone', tall: h });
     }
     // (the far mesas are the backdrop's now: horizons.js desert)
     tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
