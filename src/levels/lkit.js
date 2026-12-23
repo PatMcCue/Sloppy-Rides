@@ -74,6 +74,7 @@ export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = 
   const pos = [], geo = new THREE.BufferGeometry();
   faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 4, pos[i + 2] / 4); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); // a textured one gets 4 m tiles, laid from above
   const m = new THREE.Mesh(geo, [mat, sideMat]); m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
   addOutline(m, .03); g.add(m); return m;
 }

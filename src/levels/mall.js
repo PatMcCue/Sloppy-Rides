@@ -153,7 +153,12 @@ export const mall = {
     {
       const rim = new THREE.Mesh(new Cyl(5, 5.3, .8, 28, 1, true), toon('#b8ac98')); rim.position.set(0, .4, -46); addOutline(rim, .03); g.add(rim);
       g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.4, .6, 1.4, V(Math.cos(a) * 5, .6, Math.sin(a) * 5) /* taller than the rim, so a bumper can't ride up and hang on it */, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(0, 0, -46), quat: new THREE.Quaternion() });
-      const water = new THREE.Mesh(new THREE.CircleGeometry(4.9, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', metalness: .5, roughness: .1, emissive: '#1a4a6a', emissiveIntensity: .6 })); water.position.set(0, .55, -46); g.add(water);
+      const poolT = paint(256, 256, (c, w, h) => { // tiled bottom, a net of light over it, darker toward the rim, small change
+        c.fillStyle = '#2f7f96'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(12,50,66,.55)'; c.lineWidth = 1; for (let k = 0; k < w; k += 9) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); }
+        c.strokeStyle = 'rgba(214,250,250,.38)'; for (let i = 0; i < 90; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(7, 17); c.lineWidth = rnd(.8, 2.2); c.beginPath(); for (let k = 0; k <= 7; k++) { const a = k / 7 * 6.283, r = q * (.75 + .25 * Math.sin(k * 2.4 + i)); c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } c.stroke(); }
+        for (let i = 0; i < 70; i++) { c.fillStyle = pick(['#d8a848', '#c87840', '#dfe4e4']); c.beginPath(); c.arc(rnd(30, w - 30), rnd(30, h - 30), 1.6, 0, 7); c.fill(); }
+        const e = c.createRadialGradient(w / 2, h / 2, w * .24, w / 2, h / 2, w * .5); e.addColorStop(0, 'rgba(6,24,40,0)'); e.addColorStop(1, 'rgba(6,24,40,.75)'); c.fillStyle = e; c.fillRect(0, 0, w, h); });
+      const water = new THREE.Mesh(new THREE.CircleGeometry(4.9, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', metalness: .5, roughness: .1, emissive: '#6a96a8', emissiveIntensity: .5, emissiveMap: poolT })); water.position.set(0, .55, -46); g.add(water);
       const tier = new THREE.Mesh(new Cyl(1.6, .5, 1.8, 18), toon('#b8ac98')); tier.position.set(0, .9, -46); addOutline(tier, .02); g.add(tier);
       g.fountain = V(0, 1.9, -46);
       for (let i = 0; i < 6; i++) P.bench(g, Math.cos(i / 6 * Math.PI * 2 + .3) * 9, -46 + Math.sin(i / 6 * Math.PI * 2 + .3) * 7, -(i / 6 * Math.PI * 2 + .3) - Math.PI / 2);
