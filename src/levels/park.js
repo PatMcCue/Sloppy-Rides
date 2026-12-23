@@ -967,7 +967,7 @@ function plaza(g) {
   const { x, z } = PLZ;
   const rim = PO(new THREE.Mesh(new Cyl(4.4, 4.7, .7, 28, 1, true), toon('#b8ac98')), x, .35, z); addOutline(rim, .03); g.add(rim);
   g.add(PO(new THREE.Mesh(new THREE.RingGeometry(4.2, 4.55, 28).rotateX(-Math.PI / 2), toon('#d8ccb8')), x, .71, z));
-  g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.35, .35, 1.25, V(Math.cos(a) * 4.45, .35, Math.sin(a) * 4.45), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(x, 0, z), quat: new THREE.Quaternion() });
+  g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.35, .6, 1.25, V(Math.cos(a) * 4.45, .6, Math.sin(a) * 4.45) /* taller than the rim, so a bumper can't ride up and hang on it */, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(x, 0, z), quat: new THREE.Quaternion() });
   // the basin water (waterkit.js): knee-deep and clear down to the tiles, foam round the rim and the pedestal, and
   // the spray landing in it keeps it ringing
   const bed = (bx, bz) => { const r = Math.hypot(bx - x, bz - z); return r > 4.3 || r < 1.05 ? 1 : .05; };

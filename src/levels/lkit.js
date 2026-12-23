@@ -61,6 +61,22 @@ export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = 
   const m = new THREE.Mesh(geo, [mat, sideMat]); m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
   addOutline(m, .03); g.add(m); return m;
 }
+// Something low that stays put and that you roll over: a rock, a fallen log. Only the wheels feel it (they climb the
+// slope and the truck hops over it like a speed bump); the chassis passes above it, so there is nothing for a bumper to
+// ride up on and no way to end up perched with the wheels in the air. Keep h to .5 or less (that's the room under a
+// truck) and sink or flatten the model to match. A dome of radius r, or with `len` a ridge that long on local x.
+export const BUMP = 64; // its own collision group: bots, cameras and shots ignore it, loose junk still lands on it
+export function bump(g, x, z, { r, h, len = 0, yaw = 0, mat = 'stone' }) {
+  let b;
+  if (len) {
+    const X = len / 2, Z = r, T = .16, v = [[-X - r, 0, -Z], [X + r, 0, -Z], [X + r, 0, Z], [-X - r, 0, Z], [-X, h, -T], [X, h, -T], [X, h, T], [-X, h, T]];
+    b = g.convex(v, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  } else {
+    const R = (r * r + h * h) / (2 * h); // the cap of a big buried ball
+    b = new CANNON.Body({ mass: 0, material: g.mats.ground }); b.addShape(new CANNON.Sphere(R)); b.position.set(x, h - R, z); g.W.addBody(b);
+  }
+  b.collisionFilterGroup = BUMP; b.collisionFilterMask = ~4; b.userData = { mat, bump: true }; return b;
+}
 // Paint a building face: brick or block, rows of windows (some lit), optional sign band.
 export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40,20,15,.35)', block = false, win = true, lit = .35, trim = '#e8e0cc', sign = null, signCol = '#c4161c', banner = null, door = null, ppm = 24 } = {}) {
   const w = Math.min(2048, Math.round(wm * ppm)), h = Math.min(1024, Math.round(hm * ppm)), sx = w / wm, sy = h / hm;

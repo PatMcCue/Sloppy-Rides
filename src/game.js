@@ -696,7 +696,9 @@ export class Game {
   squeezeProps() {
     for (const c of this.W.contacts) {
       const bi = c.bi, bj = c.bj, ti = bi.collisionFilterGroup === 4;
-      const sq = b => b.collisionFilterGroup === LIGHT || b.userData?.car; // light props, and a parked car a truck has ended up on
+      const slow = (ti ? bi : bj).velocity.lengthSquared() < 4;
+      const sq = b => b.collisionFilterGroup === LIGHT || b.userData?.car // light props, and a parked car a truck has ended up on
+        || slow && b.type === CANNON.Body.DYNAMIC && b.mass <= 400 && !b.userData?.truck; // anything else loose once it has stopped the truck: a chess table, a bear locker, a carousel horse under the axle
       if (!(ti ? sq(bj) : sq(bi) && bj.collisionFilterGroup === 4)) continue;
       const tb = ti ? bi : bj, pb = ti ? bj : bi, t = tb.userData?.truck; if (!t || t.dead) continue;
       const upN = ti ? -c.ni.y : c.ni.y; // how much the contact pushes the truck upward
