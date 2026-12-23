@@ -17,6 +17,16 @@ import { blob } from '../blobs.js';
 import { crushable } from '../dressing.js';
 import { iceMachine } from '../gags2.js';
 
+// Ice with something in it. White fractures lie on the surface; darker ones and strings of trapped bubbles sit deeper, slid
+// along by the angle you look from, so the sheet has a thickness as you drive over it. Wind has left snow lying in ragged
+// tongues, matt where the ice around it shines.
+const ICE = { key: 'ice', frag: `
+        { vec3 iV = normalize(cameraPosition - vec3(vGrainW.x, 0.0, vGrainW.y)); vec2 iP = iV.xz / max(iV.y, 0.22); float iN = 1.0 - smoothstep(25.0, 110.0, length(vViewPosition));
+          float c1 = 1.0 - smoothstep(0.0, 0.055, texture2D(detailMap, vGrainW * vec2(0.043, 0.05)).r), c2 = 1.0 - smoothstep(0.0, 0.2, texture2D(detailMap, (vGrainW + iP * 0.55) * 0.027 + 0.31).r);
+          vec4 iD = texture2D(detailMap, (vGrainW + iP * 0.9) * 0.16 + 0.6); float iB = smoothstep(0.72, 0.95, iD.g) * smoothstep(0.46, 0.56, iD.a);
+          diffuseColor.rgb *= 1.0 - c2 * 0.34 * (0.35 + 0.65 * iN); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.95, 1.0), clamp(c1 * 0.75 + iB * 0.5 * iN, 0.0, 0.85));
+          iSnow = smoothstep(0.525, 0.585, texture2D(grainMap, vGrainW * vec2(0.011, 0.024) + 0.13).r + (gA - 0.5) * 0.22 + (gB - 0.5) * 0.35);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.98) * (0.93 + gA * 0.14), iSnow * 0.92); }`, frag2: '\n roughnessFactor = mix(roughnessFactor, 0.95, iSnow);' };
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
 const onIce = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1;
@@ -122,17 +132,25 @@ const SHACKS = [ // name on the door, wall colour, roof colour
   ['THE OFFICE', '#c4161c', '#3a3a40'], ['NO BITES', '#2f6fb0', '#e8e0cc'], ['REEL LIFE', '#e8a020', '#3a2a20'], ['DAD\'S', '#2a8a4a', '#5a3a2a'],
   ['FISH HOUSE 7', '#7a3a8a', '#3a3a40'], ['GONE FISHIN', '#f4ecd2', '#c4161c'], ['WALLEYE WORLD', '#1c2f55', '#e8a020'], ['BAIT & SWITCH', '#d06a2a', '#3a3a40'],
 ];
+let _plank = null; // sun-bleached boards in greys, tinted by each shack's own paint: a little window, nail lines, snow stuck along the bottom
+const plankTex = () => _plank || (_plank = paint(256, 256, (c, w, h) => {
+  for (let x = 0; x < w; x += 22) { const v = 196 + rnd(-26, 40); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, 0, 22, h); for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(0,0,0,${rnd(.04, .13)})`; c.fillRect(x + rnd(1, 18), rnd(0, h * .6), 1.5, rnd(40, 130)); } c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x, 0, 2.5, h); }
+  for (const y of [34, 200]) for (let x = 6; x < w; x += 22) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, 3, 3); c.fillRect(x + 9, y, 3, 3); }
+  c.fillStyle = '#f2eee2'; c.fillRect(84, 62, 88, 74); const gr = c.createLinearGradient(92, 70, 164, 128); gr.addColorStop(0, '#6d8ca4'); gr.addColorStop(.5, '#25323e'); gr.addColorStop(1, '#4b6478'); c.fillStyle = gr; c.fillRect(92, 70, 72, 58); c.fillStyle = '#fbfdff'; c.beginPath(); c.moveTo(80, 140); c.quadraticCurveTo(128, 124, 176, 140); c.lineTo(176, 146); c.lineTo(80, 146); c.fill();
+  for (let i = 0; i < 60; i++) { const x = rnd(0, w), q = rnd(8, 26); c.fillStyle = 'rgba(250,252,255,.55)'; c.beginPath(); c.ellipse(x, h, q, q * rnd(.5, 1.3), 0, 0, 7); c.fill(); }
+}));
 function shack(g, x, z, yaw, [name, wall, roof]) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
   const t = paint(256, 256, (c, w, h) => { c.fillStyle = wall; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(0, y, w, 2); }
     c.fillStyle = '#2a2420'; c.fillRect(w * .32, h * .3, w * .36, h * .7); c.fillStyle = '#f4ecd2'; c.fillRect(w * .26, h * .1, w * .48, h * .14);
     c.font = '900 22px "Permanent Marker", cursive'; c.fillStyle = '#1c1c1c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, w / 2, h * .17); grime(c, w, h, 200, .15); });
-  const side = toon(wall), body = PO(new THREE.Mesh(new Box(2.4, 2.2, 3), [side, side, side, side, toon('#fff', { map: t }), side]), 0, 1.25, 0); addOutline(body, .03);
+  const side = toon(wall, { map: plankTex() }), body = PO(new THREE.Mesh(new Box(2.4, 2.2, 3), [side, side, side, side, toon('#fff', { map: t }), side]), 0, 1.25, 0); addOutline(body, .03);
   const r = PO(new THREE.Mesh(new Cyl(.01, 2.1, 1, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon(roof)), 0, 2.85, 0); addOutline(r, .03);
   const snowCap = PO(new THREE.Mesh(new Cyl(.01, 1.95, .5, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 1.3), toon('#f4f8ff')), 0, 3.12, 0);
   const pipe = PO(new THREE.Mesh(new Cyl(.08, .08, 1.4, 8), chrome()), .7, 3.3, -.8);
+  const drift = PO(new THREE.Mesh(new THREE.SphereGeometry(1, 14, 5, 0, 6.2832, 0, Math.PI / 2).scale(1.9, .34, 2.2), toon('#eef3fa')), .25, 0, -.2); // snow blown up round the sills
   const skids = [-.9, .9].map(s => PO(new THREE.Mesh(new Box(.15, .15, 3.4), toon('#5a4030')), s, .08, 0));
-  grp.add(body, r, snowCap, pipe, ...skids); grp.traverse(o => o.isMesh && (o.castShadow = true));
+  grp.add(body, r, snowCap, pipe, drift, ...skids); grp.traverse(o => o.isMesh && (o.castShadow = true));
   g.smokers.push(grp.localToWorld ? { grp, off: V(.7, 4, -.8) } : null);
   return topple(g, grp, 1.2, 1.3, 1.5, { name: 'Ice shack', points: 150, release: { mass: 220 }, onRelease() { sfx.crunch(1, grp.position); g.say(`Somebody flattened ${name}.`); } });
 }
@@ -158,30 +176,32 @@ export const lake = {
   blurb: 'The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Explosions blow holes in it: drive into open water and you go through. Splinter the fish shacks, jump the pressure ridge, and stay away from the fish-fry propane.',
   build(g) {
     const S = g.S; g.smokers = [];
-    S.background = new THREE.Color('#c8d4e4'); S.fog = new THREE.Fog('#c2cddc', 80, 290);
-    sky(g, { top: '#7a90b0', top2: '#9aaccc', mid: '#c8d4e4', bot: '#dde4ee', ground: '#d0dae8', dir: V(.2, .55, -.8), body: 'sun', bodySize: 34, bodyColor: '#f4f0e8', glowInner: 'rgba(255,255,250,.6)', glowOuter: 'rgba(220,230,255,.2)',
+    S.background = new THREE.Color('#c8d4e4'); S.fog = new THREE.Fog('#c3d5ea', 95, 350);
+    sky(g, { top: '#3f74bc', top2: '#6f9fd6', mid: '#b4cfea', bot: '#e2ebf4', ground: '#d0dae8', dir: V(.2, .55, -.8), body: 'sun', bodySize: 34, bodyColor: '#f4f0e8', glowInner: 'rgba(255,255,250,.6)', glowOuter: 'rgba(220,230,255,.2)',
       clouds: { n: 44, lit: '#f4f6fa', shade: '#a8b4c8', rim: null, el: [.03, .5], opacity: .95, drift: .006 }, birds: 'crows' });
-    g.add(new THREE.HemisphereLight('#dfe8ff', '#8a9ab0', 1.5));
-    keyLight(g, '#fff6e8', 1.4, V(.2, .55, -.8), 50);
+    g.add(new THREE.HemisphereLight('#cfe0ff', '#8fa6c4', 1.3));
+    keyLight(g, '#fff0d4', 2.1, V(.2, .55, -.8), 50);
     g.bounds = { x: 112, z: 86 };
     g.addWater({ y: .02, test: (x, z) => g.holes.some(h => swallows(h) && inHole(h, x, z, .92 * openK(h))), envAt: V(0, 3, 0) });
     { const w = new THREE.Mesh(holeShapes()[0].surf, holeWater()); w.position.y = -500; g.add(w); } // so the hole water's shader is built (and gets the reflections) before the match, not at the first hole
     g.holes = []; g.danger = (x, z) => g.holes.some(h => swallows(h) && Math.hypot(h.x - x, h.z - z) < h.r * h.shp.sh.max * HOLE_K + 1.5); // rivals steer round open water
 
     // ---------- snow everywhere, the lake's ice on top: blue-white, scratched, with snow drifts ----------
-    const snowT = paint(256, 256, (c, w, h) => { c.fillStyle = '#eef2f8'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#ffffff', '#dfe6f0', '#e8eef6'], 3); });
-    snowT.wrapS = snowT.wrapT = THREE.RepeatWrapping; snowT.repeat.set(60, 60);
+    const snowT = paint(256, 256, (c, w, h) => { c.fillStyle = '#e9eff7'; c.fillRect(0, 0, w, h); // wind-packed: long low ridges, blue in the hollows
+      for (let i = 0; i < 46; i++) { const x = rnd(0, w), y = rnd(0, h), l = rnd(24, 70), b = rnd(-7, 7), t = rnd(3, 9); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) for (const [o, col] of [[t * .7, 'rgba(150,176,212,.17)'], [0, 'rgba(255,255,255,.4)']]) { c.strokeStyle = col; c.lineWidth = t; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + dx - l, y + dy + o); c.quadraticCurveTo(x + dx, y + dy + b + o, x + dx + l, y + dy + o); c.stroke(); } }
+      speckle(c, w, h, 3500, ['#ffffff', '#dce5f0', '#f4f8fc'], 2); });
+    snowT.wrapS = snowT.wrapT = THREE.RepeatWrapping; snowT.repeat.set(44, 44);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), toon('#fff', { map: snowT })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; holeCut(ground.material); g.add(ground);
-    const iceT = paint(2048, 1400, (c, w, h) => {
-      const g2 = c.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w / 2); g2.addColorStop(0, '#9cc4dc'); g2.addColorStop(.8, '#b8d6e8'); g2.addColorStop(1, '#dbe8f2'); c.fillStyle = g2; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; for (let i = 0; i < 260; i++) { c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 4; k++) c.lineTo(x += rnd(-60, 60), y += rnd(-30, 30)); c.stroke(); } // skate scratches
-      c.strokeStyle = 'rgba(40,80,110,.35)'; c.lineWidth = 1.5; for (let i = 0; i < 40; i++) { c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 8; k++) c.lineTo(x += rnd(-40, 40), y += rnd(-40, 40)); c.stroke(); } // cracks
-      for (let i = 0; i < 70; i++) { c.fillStyle = 'rgba(250,252,255,.6)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(20, 90), rnd(8, 30), rnd(0, 3), 0, 7); c.fill(); } // drifts
-      for (let i = 0; i < 26; i++) { const x = rnd(w * .15, w * .85), y = rnd(h * .15, h * .85); c.fillStyle = '#16303e'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); c.strokeStyle = '#e8f2fa'; c.lineWidth = 3; c.stroke(); } // auger holes
-      c.save(); c.translate(w * .5, h * .78); words(c, 'SCHMALTZ LAKE ICE DERBY · 41ST ANNUAL', 0, 0, 34, 'rgba(196,22,28,.55)'); c.restore();
+    // The ice itself: the map only holds what's big (deep blue out in the middle, milky thin stuff at the edge, a few cloudy
+    // pans, the anglers' holes). The cracks, trapped bubbles and blown snow come from the ground shader's own texture (ICE below).
+    const iceT = paint(1024, 700, (c, w, h) => {
+      const g2 = c.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w / 2); g2.addColorStop(0, '#5fa3c8'); g2.addColorStop(.55, '#83bbd8'); g2.addColorStop(.86, '#a9d0e4'); g2.addColorStop(1, '#dbe8f2'); c.fillStyle = g2; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(26, 120), col = pick(['206,232,244', '64,128,166', '150,205,224']), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.3)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); }
+      for (let i = 0; i < 26; i++) { const x = rnd(w * .15, w * .85), y = rnd(h * .15, h * .85); c.fillStyle = '#16303e'; c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fill(); c.strokeStyle = '#e8f2fa'; c.lineWidth = 1.8; c.stroke(); } // auger holes
     });
     const ice = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: iceT, roughness: .34, metalness: .05, envMapIntensity: .8 }));
-    ice.scale.set(LAKE.rx, 1, LAKE.rz); ice.position.set(LAKE.x, .015, LAKE.z); ice.receiveShadow = true; holeCut(ice.material); g.add(ice);
+    ice.scale.set(LAKE.rx, 1, LAKE.rz); ice.position.set(LAKE.x, .015, LAKE.z); ice.receiveShadow = true; holeCut(ice.material); ice.material.userData.groundExtra = ICE; g.add(ice);
+    decal(g, 62, 4.6, paint(1024, 76, (c, w, h) => { c.clearRect(0, 0, w, h); words(c, 'SCHMALTZ LAKE ICE DERBY · 41ST ANNUAL', w / 2, h / 2, 42, 'rgba(196,22,28,.6)'); }), LAKE.x, LAKE.z + LAKE.rz * .56, 0, .03, { transparent: true });
     // ---------- under the ice: only ever seen through a hole or when your truck goes down ----------
     // the underside of the ice (faces down, so from above it's invisible), the lake bed, and a murk bubble that hides
     // the sky and the far shore while the camera is underwater
@@ -289,9 +309,7 @@ export const lake = {
       }
       for (let k = 0; k < 6; k++) P.propaneTank(g, tx + 6 + (k % 3) * .8, tz - 4 + Math.floor(k / 3) * .8);
       // the lodge: log walls, a deer-antler sign, a porch
-      const logT = paint(512, 256, (c, w, h) => { for (let y = 0; y < h; y += 20) { c.fillStyle = ['#7a4a2a', '#6a3e22', '#83542e'][(y / 20) % 3]; c.fillRect(0, y, w, 19); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, y + 18, w, 2); }
-        for (let i = 0; i < 4; i++) { c.fillStyle = '#ffd88a'; c.fillRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); c.strokeStyle = '#3a2412'; c.lineWidth = 4; c.strokeRect(w * (.1 + i * .22), h * .35, w * .1, h * .25); } grime(c, w, h, 400, .15); });
-      void logT; building(g, { x: 40, z: -72, w: 24, d: 12, floors: 1, gh: 4.4, fh: 2.6, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#f0f4fa', parapet: false, cornice: false, rooftop: false, lit: .7, sideWindows: true, shops: [{ name: 'BAIT & TACKLE', sub: 'LEECHES · MINNOWS · WAXIES', col: '#ffd84a', theme: 'bait', band: '#3a2412' }, { name: 'FISH FRY', sub: 'FRIDAYS · BROASTED CHICKEN', col: '#f4ecd2', theme: 'diner', band: '#3a2412' }] });
+      building(g, { x: 40, z: -72, w: 24, d: 12, floors: 1, gh: 4.4, fh: 2.6, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#f0f4fa', parapet: false, cornice: false, rooftop: false, lit: .7, sideWindows: true, shops: [{ name: 'BAIT & TACKLE', sub: 'LEECHES · MINNOWS · WAXIES', col: '#ffd84a', theme: 'bait', band: '#3a2412' }, { name: 'FISH FRY', sub: 'FRIDAYS · BROASTED CHICKEN', col: '#f4ecd2', theme: 'diner', band: '#3a2412' }] });
       const roofL = PO(new THREE.Mesh(new Cyl(.01, 9.5, 4, 4, 1).rotateY(Math.PI / 4).scale(1.8, 1, .95), toon('#f0f4fa')), 40, 9, -72); addOutline(roofL, .04); g.add(roofL);
       const ls = paint(1024, 200, (c, w, h) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, w, h); words(c, 'THE WALLEYE LODGE', w / 2, h * .42, 70, '#f4ecd2'); c.font = '700 26px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('BAIT · BEER · BROASTED CHICKEN · WEIGH-IN HERE', w / 2, h * .82); });
       g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(14, 2.7), toon('#fff', { map: ls })), 40, 8.2, -65.9));

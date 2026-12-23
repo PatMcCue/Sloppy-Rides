@@ -28,10 +28,11 @@ export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shado
   if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
 }
 // A wedge you can drive up, starting at height y0: rises along local +z by h over len
+// mat null: solid but not drawn (swell() draws a hump of the floor's own ground over it)
 export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails = null } = {}) {
   const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .5;
   const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
-  const m = new THREE.Mesh(new Box(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
+  const m = mat ? new THREE.Mesh(new Box(wid, t, L), mat) : new THREE.Object3D(); if (mat) { m.castShadow = m.receiveShadow = true; addOutline(m, .03); }
   m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); grp.add(m);
   if (sides) { // filled sides so it reads as a structure, not a floating plank
     const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0); sh.lineTo(len / 2, 0); sh.lineTo(len / 2, h); sh.lineTo(-len / 2, 0);
@@ -50,16 +51,32 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails
 // A bank you can drive over from any side: a flat top (w x d, height h) with a launch slope `front` m long on local -z,
 // a slope `back` m long on +z, and sloped ends `ends` m long, so there is no wall anywhere to pin a truck against.
 // One convex solid, mesh and collider built from the same corners.
-export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat }) {
+// soil: the level's flat floor mesh. The hump is then drawn as a rounded swell of that same ground, one skin with the floor
+// (same material, texture running straight on, no outline), a few centimetres proud at the foot so there's no seam.
+export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null }) {
   const X = w / 2 + ends, v = [[-X, 0, -d / 2 - front], [X, 0, -d / 2 - front], [X, 0, d / 2 + back], [-X, 0, d / 2 + back],
     [-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]];
   const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
   g.convex(v, faces, V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  if (soil) return swell(g, x, z, yaw, { w, d, h, front, back, ends, soil });
   const pos = [], geo = new THREE.BufferGeometry();
   faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, [mat, sideMat]); m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
   addOutline(m, .03); g.add(m); return m;
+}
+export function swell(g, x, z, yaw, { w, d, h, front, back, ends, soil }) {
+  const X = w / 2 + ends + 1.2, Z0 = -d / 2 - front - 1.2, Z1 = d / 2 + back + 1.2, nx = 22, nz = 18, gp = soil.geometry.parameters, c = Math.cos(yaw), s = Math.sin(yaw);
+  const pos = [], uv = [], idx = [], smin = (a, b, k) => { const t = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - t * t * k * .25; }, kr = Math.min(.35, h * .2);
+  const at = (px, pz) => { const f = smin(smin((px + X - 1.2) / ends, (X - 1.2 - px) / ends, .25), smin((pz - Z0 - 1.2) / front, (Z1 - 1.2 - pz) / back, .25), .25) * h, up = smin(f, h, kr) + .03; // the hull's own planes, corners rounded off
+    const e = up + .35; return e <= 0 ? -.04 : up > .2 ? up : Math.max(-.04, -.04 + .24 * Math.pow(Math.max(0, (up + .2) / .4), 1.6)); }; // and the foot running out into the floor
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const px = -X + 2 * X * i / nx, pz = Z0 + (Z1 - Z0) * j / nz, wx = x + px * c + pz * s, wz = z - px * s + pz * c, edge = i === 0 || j === 0 || i === nx || j === nz;
+    pos.push(wx, edge ? -.05 : at(px, pz), wz); uv.push((wx - soil.position.x) / gp.width + .5, -(wz - soil.position.z) / gp.height + .5);
+    if (i && j) { const a = j * (nx + 1) + i, b = a - 1, e = a - nx - 1, f = e - 1; idx.push(f, b, e, b, a, e); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, soil.material); m.receiveShadow = m.castShadow = true; g.add(m); return m;
 }
 // Something low that stays put and that you roll over: a rock, a fallen log. Only the wheels feel it (they climb the
 // slope and the truck hops over it like a speed bump); the chassis passes above it, so there is nothing for a bumper to
@@ -170,7 +187,8 @@ export function onGround(g, fn) {
 // Fine speckle tiles well up close but reads as one flat colour from across the lot. This lays one big
 // transparent sheet over the floor with the large-scale story: patches of darker and lighter ground,
 // donuts and tire tracks, oil stains, cracks (hard surfaces) or drifts (sand, snow). One draw call.
-export function wear(g, w, d, { x = 0, z = 0, y = .01, dark = '#000', light = '#fff', patches = 70, tracks = 26, stains = 22, cracks = 0, drifts = 0, strength = 1, res = 1024 } = {}) {
+export function wear(g, w, d, { x = 0, z = 0, y = .01, dark = '#000', light = '#fff', patches = 70, tracks = 26, stains = 22, cracks = 0, drifts = 0, strength = 1, res = 1024, extra = null } = {}) {
+  if (g.gq > .5) { g.siteWear = { dark, light, patches, tracks, stains, cracks, drifts, strength, extra }; return null; } // Medium and High: part of the ground's own shading (sitemap.js), not another layer to draw
   const R = Math.random, ppm = res / Math.max(w, d); // pixels per metre
   const tex = paint(res, Math.round(res * d / Math.max(w, d)), (c, W, H) => {
     c.clearRect(0, 0, W, H);

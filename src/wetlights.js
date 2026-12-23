@@ -71,7 +71,7 @@ function glowOf(m) {
 const CELL = 8;
 function sourcesOf(o, G, out, skip, grp) { // grp: the part of the mesh this material covers
   const g = o.geometry, P = g.attributes.position, I = g.index, uv = g.attributes.uv, all = I ? I.count : P.count, first = grp ? grp.start / 3 : 0, tris = Math.min(grp ? grp.count : Infinity, all) / 3; if (!P || tris > 6000) return;
-  const count = o.isInstancedMesh ? Math.min(o.count, 200) : 1, cells = new Map(); if (count * tris > 40000) return;
+  const count = o.isInstancedMesh ? Math.min(o.count, 800) : 1, cells = new Map(); if (count * tris > 40000) return;
   for (let n = 0; n < count; n++) {
     M4.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(n, M4); M4.premultiply(o.matrixWorld); }
     for (let t = first; t < first + tris; t++) {
@@ -99,16 +99,21 @@ function sourcesOf(o, G, out, skip, grp) { // grp: the part of the mesh this mat
   }
 }
 
+/** Every shining thing in the lot, as rectangles and balls (also what the baked light in sitemap.js starts from). */
+export function findGlows(g) {
+  const trucks = new Set(); for (const t of g.trucks) { trucks.add(t.m.root); for (const x of t.m.wheels) trucks.add(x.group); }
+  const B0 = g.bounds, skip = p => Math.abs(p.x) > B0.x + 30 || Math.abs(p.z) > B0.z + 30, list = [];
+  g.S.updateMatrixWorld(true);
+  (function walk(o) { if (!o.visible || o.userData.backdrop || trucks.has(o)) return; if (o.isMesh && !o.userData.outline && !o.isBatchedMesh) { const M = o.material; for (const grp of Array.isArray(M) ? o.geometry.groups : [null]) { const m = grp ? M[grp.materialIndex] : M, G = glowOf(m); if (G) { G.both = m.side === THREE.DoubleSide; sourcesOf(o, G, list, skip, grp); } } } for (const c of o.children) walk(c); })(g.S);
+  return list;
+}
 /** Once per match, after the level is built and welded: list what glows, and refill the shader's list before every view is drawn. */
 export function setupWetLights(g) {
   U.uSrcN.value = 0; U.uDamp.value = 0;
   if (!rich.build) return;
   const night = g.atmo?.tod === 'night', rain = g.storm?.kind === 'rain'; if (!night && !rain) return;
   U.uDamp.value = night && !rain ? 1 : 0; // a clear night: the blacktop still has puddles standing in its low spots
-  const trucks = new Set(); for (const t of g.trucks) { trucks.add(t.m.root); for (const x of t.m.wheels) trucks.add(x.group); }
-  const B0 = g.bounds, skip = p => Math.abs(p.x) > B0.x + 30 || Math.abs(p.z) > B0.z + 30, list = [];
-  g.S.updateMatrixWorld(true);
-  (function walk(o) { if (!o.visible || o.userData.backdrop || trucks.has(o)) return; if (o.isMesh && !o.userData.outline && !o.isBatchedMesh) { const M = o.material; for (const grp of Array.isArray(M) ? o.geometry.groups : [null]) { const m = grp ? M[grp.materialIndex] : M, G = glowOf(m); if (G) { G.both = m.side === THREE.DoubleSide; sourcesOf(o, G, list, skip, grp); } } } for (const c of o.children) walk(c); })(g.S);
+  const list = g.glowList || findGlows(g); g.glowList = null;
   // a string of little bulbs is one soft line, not forty sources
   const small = list.filter(s => s.kind === 0), out = list.filter(s => s.kind); while (small.length) {
     const a = small.shift(), box = new THREE.Box3().setFromCenterAndSize(a.at, v.set(a.hw * 2, a.hh * 2, a.hw * 2)); let lit = a.hw * a.hh; const col = a.col.clone().multiply(a.m.color); let n = 1;

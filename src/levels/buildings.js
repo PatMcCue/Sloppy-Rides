@@ -9,6 +9,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { words, grime, speckle } from './lkit.js';
+import { serviceWall } from './servicewall.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -239,6 +240,10 @@ export function building(g, o) {
   }
   // ---------- drainpipes, a fire escape, a ghost sign on the side ----------
   for (const s of [-1, 1]) { cyl(grp, .09, H, T('#6a6a68'), s * (w / 2 - .3), H / 2, F + .1, 8); box(grp, .3, .3, .3, T('#6a6a68'), s * (w / 2 - .3), H - .1, F + .1, { ol: 0 }); }
+  if (o.service !== false) { // doors, shutters, vents and meters on the sides and the back
+    serviceWall(grp, { z: -F, ry: Math.PI, len: w, h: gh, every: 4.2 });
+    for (const s of [-1, 1]) serviceWall(grp, { x: s * w / 2, ry: s * Math.PI / 2, len: d, h: gh, every: 3.4, kinds: ['meter', 'door', 'louver', 'window', 'fan'] });
+  }
   if (o.fireEscape != null && floors > 0) {
     const ex = o.fireEscape, m = T('#2a2a2c');
     for (let f = 0; f < floors; f++) {

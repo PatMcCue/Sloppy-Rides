@@ -9,7 +9,7 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { reel } from './reels.js';
 import { topple, picnicTable } from './school.js';
@@ -86,35 +86,46 @@ export const drivein = {
     keyLight(g, '#cfd8ff', 1.4, V(.4, 1, .3));
     g.bounds = { x: 92, z: 82 };
     // gravel lot
-    const grav = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a5248'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268', '#3e3830'], 2.5); });
-    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(50, 50);
+    const grav = paint(512, 512, (c, w, h) => { c.fillStyle = '#6a6054'; c.fillRect(0, 0, w, h); // crushed stone: thousands of little lit pebbles over dirt that shows through in patches
+      for (let i = 0; i < 22; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(40, 110), col = pick(['70,58,44', '132,122,106', '92,78,60']); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q); gr.addColorStop(0, `rgba(${col},.45)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x + dx - q, y + dy - q, q * 2, q * 2); } }
+      for (let i = 0; i < 5200; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(1, 3.4), v = rnd(78, 168); c.fillStyle = 'rgba(16,12,10,.5)'; c.beginPath(); c.ellipse(x + 1, y + 1.4, q, q * .8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v + 6},${v},${v - 12})`; c.beginPath(); c.ellipse(x, y, q, q * .75, rnd(0, 3), 0, 7); c.fill(); } });
+    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(60, 60);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#fff', { map: grav })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
-    wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9 }); // cars parked here every Friday since 1956
+    wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9, extra(c, W, H, ppm) { // lanes packed pale by seventy summers of tyres, and an oil spot in every parking space
+      const X = x => W / 2 + x * ppm, Z = z => H / 2 + z * ppm; for (const L of LOTS) for (const rz of ROWS) {
+        for (const o of [-6.6, -5.1]) for (let x = -19; x < 19; x += 1.1) { const q = rnd(.7, 1.3) * ppm, px = X(L.x + x), pz = Z(rz + o + Math.sin(x * .3 + rz) * .25), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); }
+        for (let k = 0; k < 7; k++) { const q = rnd(.5, 1.2) * ppm, px = X(L.x - 13.2 + k * 4.4 + rnd(-.4, .4)), pz = Z(rz + 2.6 + rnd(-.5, .5)), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); } }
+    } }); // cars parked here every Friday since 1956
     const grassT = paint(256, 256, (c, w, h) => { c.fillStyle = '#2a3a22'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#34462a', '#22301c', '#3a4e2e'], 2); }); grassT.wrapS = grassT.wrapT = THREE.RepeatWrapping; grassT.repeat.set(12, 4);
     decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015);
 
     // ---------- the screens, the movies, the light beams ----------
     g.screens = LOTS.map(L => screen(g, L.x, L.screen));
     // ---------- humped rows (whoop-de-doos) with speaker posts and parked cars ----------
-    const hump = toon('#6a6258'), cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
+    const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
     const watching = []; // the cars with somebody in them
     for (const L of LOTS) for (const rz of ROWS) {
-      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, hump);   // up (heading north)
-      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, hump);         // and down
+      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, null);   // up (heading north)
+      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, null);         // and down
+      swell(g, L.x, rz, 0, { w: 33.4, d: 0, h: .6, front: 3.2, back: 3.2, ends: .5, soil: ground });
       for (let k = 0; k < 8; k++) speaker(g, L.x - 15.4 + k * 4.4, rz + 3.6);
       for (let k = 0; k < 7; k++) if (Math.random() < .2) watching.push(P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols)));
     }
     movieGoers(g, watching);
+    for (const sc of g.screens) sc.draw(sc.ctx, sc.cv.width, sc.cv.height, 0); // so the screens already count as light when the lot's glow is worked out
+    // ---------- strings of warm bulbs: swagged along the top of the fence and round both screens (one draw for the lot) ----------
+    {
+      const at = [], run = (ax, az, bx, bz, y, span, sag) => { const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 1.15); for (let k = 0; k <= n; k++) { const u = k / n, q = (u * L / span) % 1; at.push([ax + (bx - ax) * u, y - sag * 4 * q * (1 - q), az + (bz - az) * u]); } };
+      run(-93.7, -83, -93.7, 83, 3.5, 9, .75); run(93.7, -83, 93.7, 83, 3.5, 9, .75); run(-93, -83.7, 93, -83.7, 3.5, 9, .75);
+      for (const L of LOTS) { for (const y of [4.1, 22.1]) run(L.x - 20.6, SCREEN_Z + .45, L.x + 20.6, SCREEN_Z + .45, y, 1e3, 0); for (const s of [-1, 1]) for (let y = 5.2; y < 22; y += 1.13) at.push([L.x + s * 20.6, y, SCREEN_Z + .45]); }
+      const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf78').multiplyScalar(2.4) }), at.length), M = new THREE.Matrix4();
+      at.forEach(([x, y, z], i) => m.setMatrixAt(i, M.makeTranslation(x, y, z))); m.computeBoundingSphere(); m.userData.noBake = m.material.userData.noBake = true; g.add(m);
+      const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .06, 3.6, 5), toon('#4a3828'), 62), ps = []; for (let z = -83; z <= 83; z += 9) ps.push([-93.75, z], [93.75, z]); for (let x = -93; x <= 93 && ps.length < 62; x += 9) ps.push([x, -83.75]);
+      ps.slice(0, 62).forEach(([x, z], i) => posts.setMatrixAt(i, M.makeTranslation(x, 1.8, z))); posts.count = Math.min(62, ps.length); posts.computeBoundingSphere(); posts.userData.noBake = true; g.add(posts); // against the fence, out past the lot's edge
+    }
     // ---------- snack shack + projection booth in the middle ----------
     {
-      const shT = paint(1024, 256, (c, w, h) => {
-        c.fillStyle = '#e8dcc0'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .14); c.fillRect(0, h * .9, w, h * .1);
-        words(c, 'SNACK SHACK', w / 2, h * .32, 64, '#c4161c', '#ffd84a');
-        const menu = [['Popcorn', '$3'], ['Hot Dog', '$3.50'], ['Chili Fries', '$5'], ['Pickle (Large)', '$2'], ['Soda (Bucket)', '$4'], ['Something Grey', '$1']];
-        c.font = '700 22px Rubik, Arial'; menu.forEach(([n, p], i) => { const x = w * (.08 + (i % 3) * .3), y = h * (.58 + Math.floor(i / 3) * .15); c.fillStyle = '#1c2f55'; c.textAlign = 'left'; c.fillText(n, x, y); c.textAlign = 'right'; c.fillText(p, x + w * .24, y); });
-        grime(c, w, h, 900, .15);
-      });
-      void shT; building(g, { x: 0, z: -26, w: 22, d: 10, floors: 0, gh: 4.2, wall: 'block', color: '#e8dcc0', trim: '#c4161c', roof: '#5a4a44', rooftop: false, cornice: false, shops: [{ name: 'SNACK SHACK', sub: 'HOT DOG $3.50 · CHILI FRIES $5 · SOMETHING GREY $1', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'POPCORN', sub: 'BUCKETS · BUTTER (ASK HOW MUCH)', col: '#ffd84a', theme: 'arcadeFood', band: '#c4161c' }] });
+      building(g, { x: 0, z: -26, w: 22, d: 10, floors: 0, gh: 4.2, wall: 'block', color: '#e8dcc0', trim: '#c4161c', roof: '#5a4a44', rooftop: false, cornice: false, shops: [{ name: 'SNACK SHACK', sub: 'HOT DOG $3.50 · CHILI FRIES $5 · SOMETHING GREY $1', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'POPCORN', sub: 'BUCKETS · BUTTER (ASK HOW MUCH)', col: '#ffd84a', theme: 'arcadeFood', band: '#c4161c' }] });
       // booth on the roof with two little windows, and a beam out of each toward its screen
       block(g, 7, 3, 5, toon('#c9b8a0'), 0, 4.2, -26, 0, { outline: .03, solid: false });
       const beamM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: .08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); beamM.userData.noBake = true;

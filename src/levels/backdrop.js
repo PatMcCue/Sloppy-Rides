@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, paint } from '../kit.js';
+import { grain as noise } from '../detail.js';
 
 // ---------- seeded randomness and smooth noise (the same hills every match) ----------
 export function rng(seed = 1) { let a = seed * 2654435761 >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -37,6 +38,28 @@ function quiet(m) {
   return m;
 }
 const farToon = (o = {}) => { const m = toon('#fff', { vc: true }); m.flatShading = !!o.flat; return m; };
+
+// Mountains with a surface instead of flat facets: the ground's own noise map laid over them at mountain scale, mottled on the
+// slopes, and on anything steep drawn out into rock beds with darker gullies running down through them. Two or three
+// lookups in a texture that's already loaded, only on the pixels a hill covers.
+function rocky(m, beds = 1) {
+  m.userData.rocky = true;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.hillMap = { value: noise() }; sh.uniforms.hillBeds = { value: beds };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 hillW = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        hillW = instanceMatrix * hillW;
+      #endif
+      vHill = (modelMatrix * hillW).xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill; uniform sampler2D hillMap; uniform float hillBeds;').replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 hN = normalize(cross(dFdx(vHill), dFdy(vHill))); float hS = smoothstep(0.25, 0.75, 1.0 - abs(hN.y)); vec2 hP = vec2(vHill.x + vHill.z * 0.6, vHill.z - vHill.x * 0.6);
+      float hA = texture2D(hillMap, vHill.xz * 0.0065).r - 0.5, hC = texture2D(hillMap, vHill.xz * 0.034 + 0.3).r - 0.5;
+      float hB = texture2D(hillMap, vec2(hP.x * 0.0016 + hP.y * 0.0011, vHill.y * 0.026)).r - 0.5, hG = texture2D(hillMap, vec2(hP.x * 0.019 + hP.y * 0.007, vHill.y * 0.0022)).r - 0.5;
+      diffuseColor.rgb *= max(0.45, 1.0 + hA * 1.1 + hC * 0.7 * (1.0 - hS * 0.5) + hS * hillBeds * (hB * 1.7 + hG * 1.3));`);
+  };
+  m.customProgramCacheKey = () => 'rocky'; return m;
+}
 
 // ---------- geometry kit: low-poly parts painted with vertex colours, merged into one geometry per kind ----------
 function paintGeo(geo, c) {
@@ -327,8 +350,8 @@ export function backdrop(g, { seed = 7 } = {}) {
     const nr = rows.length;
     for (let i = 0; i < seg; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = (i + 1) * nr + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
-    geo = geo.toNonIndexed(); geo.computeVertexNormals();
-    const mat = real || cliff || strata ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : farToon({ flat: true });
+    geo.computeVertexNormals(); if (full) { const N = geo.attributes.normal; for (let j = 0; j < nr; j++) { const a = j, b = seg * nr + j, v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } // the ring closes without a crease
+    const mat = rocky(real || cliff || strata ? new THREE.MeshLambertMaterial({ vertexColors: true }) : farToon(), real || cliff ? 1 : .5);
     const m = quiet(new THREE.Mesh(geo, mat)); m.material.side = THREE.DoubleSide; root.add(m); return m;
   };
 
@@ -366,8 +389,8 @@ export function backdrop(g, { seed = 7 } = {}) {
     }
     for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
     let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx);
-    geo = geo.toNonIndexed(); geo.computeVertexNormals();
-    const m = quiet(new THREE.Mesh(geo, farToon({ flat: true }))); m.material.side = THREE.DoubleSide; root.add(m); return m;
+    geo.computeVertexNormals();
+    const m = quiet(new THREE.Mesh(geo, rocky(farToon(), .5))); m.material.side = THREE.DoubleSide; root.add(m); return m;
   };
 
   // spots for scenery: n random points in the annulus rIn..rOut (or a rect) that keep clear of the hole by `clear` m
@@ -401,7 +424,7 @@ export function backdrop(g, { seed = 7 } = {}) {
         list.forEach(([x, z, yaw, sc, ay], i) => { Pp.set(x, (absY ? ay ?? 0 : landAt(x, z)) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
         im.computeBoundingSphere(); quiet(im); im.matrixAutoUpdate = false; root.add(im); return im;
       };
-      mk(v.body, farToon({ flat: v.flat }));
+      const bm = farToon({ flat: v.flat }); mk(v.body, /sandstone|rock|butte/.test(name) ? rocky(bm) : bm);
       if (v.glow) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); mk(v.glow, gm); }
     });
   };
