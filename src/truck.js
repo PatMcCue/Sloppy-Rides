@@ -247,7 +247,7 @@ export class Truck {
     if (this.shieldT > 0) { sev *= .35; dmg *= .4; } // the foil takes it
     this.hitAt = at.clone(); this.hitAtT = this.time; // where the damage pop rises from (hitfx.js)
     const p = this.world2local(at), d = this.dir2local(dir);
-    if (sev > .05) this.dent(p, d, .35 + sev * .6, Math.min(.35, .04 + sev * .18), cause === 'blast' ? 1 : .5, cause === 'gun' ? .42 : 0);
+    if (sev > .05) this.dent(p, d, .35 + sev * .6, Math.min(.35, .04 + sev * .18), cause === 'blast' ? 1 : .5, cause === 'gun' && dmg < 10 ? .42 : 0); // fries and peppers chip paint; a waffle or a corn dog dents
     if (cause === 'gun' && Math.random() < .6) this.shed(at, dir, 2, 0);
     this.hitParts(p, .8 + sev, dmg * 1.6, dir);
     this.damage(dmg * .22, cause === 'fire' ? 'Burned' : 'Shot');

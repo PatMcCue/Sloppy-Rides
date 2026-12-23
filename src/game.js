@@ -530,10 +530,10 @@ export class Game {
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
   shotLanded(by, id, at, dir, hit, truck) {
     if (hit) this.goo?.hit(by, id, truck, at, dir); // some of it stays on (goo.js)
-    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
+    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', big = id === 'waffle' || id === 'harpoon' || id === 'melt' ? 1.5 : 1, q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
     if (hit) {
-      fx.emit('flash', at, { size: light ? .9 : 1.9, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
-      if (!light) for (let i = 0; i < 12 * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16, Math.random() * 9 + 1, v() * 16).addScaledVector(back, 5), size: .2, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
+      fx.emit('flash', at, { size: light ? .9 : 1.9 * big, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
+      if (!light) for (let i = 0; i < 12 * big * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16 * big, Math.random() * 9 * big + 1, v() * 16 * big).addScaledVector(back, 5 * big), size: .2 * big, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
     }
     if (!light || Math.random() < .4) for (let i = 0; i < (light ? 2 : hit ? 9 : 5) * q; i++) fx.emit('sauce', at, { vel: new THREE.Vector3(v() * 8, 2 + Math.random() * 4, v() * 8).addScaledVector(back, 2.5), size: .14 + Math.random() * .16, grow: .12, life: .5 + Math.random() * .4, tint: c }); // bits of lunch
     if (!hit && !light) for (let i = 0; i < 3 * q; i++) fx.emit('dust', at, { vel: new THREE.Vector3(v() * 3, 1.2, v() * 3), size: .5, grow: 1.8, life: .7, opacity: .5 });
