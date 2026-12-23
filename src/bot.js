@@ -45,9 +45,11 @@ export class Bot {
       let best = null, bs = Infinity;
       for (const ot of g.trucks) {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
-        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : this.bait ? .05 : g.rules.starter ? 2 : .9; // the Inspector came for you specifically; in starter matches the bait wants you and the rest mostly fight each other
+        if (this.crewed && ot.fighter?.bot?.crewed) continue; // the Hotline's people don't fight each other (dish.js)
+        if (this.guard && ot.center().distanceTo(this.guard.pos) > this.guard.r) continue; // guards let you go once you leave
+        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : this.bait ? .05 : g.rules.starter ? 2 : g.rules.heat?.chase ?? .9; // the Inspector came for you specifically; in starter matches the bait wants you and the rest mostly fight each other
         // no dog-piling: once two rivals are already on a player, the rest would rather fight someone else
-        if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= 2) d *= 2.5;
+        if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= (g.rules.heat?.gang ?? 2)) d *= 2.5;
         if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }
@@ -61,6 +63,7 @@ export class Bot {
     if (!goal && L.slots.every(s => s.ammo < (s.w.cost || 1) * (s.w.kind === 'meter' ? 10 : 1))) { const p = g.pickups.nearest('ammo', me); if (p) { goal = p.pos; mode = 'restock'; } }
     const tgt = this.target, tc = tgt?.center();
     if (!goal && tgt) { goal = tc.clone().addScaledVector(V().copy(tgt.body.velocity), .4); } // lead them a little
+    if (!goal && this.guard) { const a = g.time * .35 + this.f.index * 2.6, G = this.guard; goal = V(G.pos.x + Math.cos(a) * 17, 0, G.pos.z + Math.sin(a) * 17); mode = 'wander'; } // on patrol round what they're guarding
     if (!goal) { if (me.distanceTo(this.wander) < 8 || this.wander.lengthSq() === 0) this.wander.set((Math.random() - .5) * g.bounds.x * 1.4, 0, (Math.random() - .5) * g.bounds.z * 1.4); goal = this.wander; mode = 'wander'; }
     // multi-storey levels: if they're on another floor, follow the level's route (ramps) to get there
     if (g.floorOf && goal && mode !== 'wander') {

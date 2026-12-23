@@ -26,6 +26,8 @@ import { rumble } from './rumble.js';
 import { airTick } from './airtime.js';
 import { pops } from './hitfx.js';
 import { Trails, shotColor } from './trails.js';
+import { StoryRun } from './story.js';
+import { Dish } from './dish.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
@@ -110,6 +112,7 @@ export class Game {
     const pre = new Set(S.children);
     initWater(this); // levels register their water with this.addWater (waterkit.js)
     level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
+    if (rules.story?.dish) this.dish = new Dish(this, rules.story.dish); // a story stop's thing to smash
     vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
@@ -161,11 +164,17 @@ export class Game {
       const bait = this.fighters.find(f => !f.isPlayer && f.bot && !f.char.boss);
       if (bait) { this.bait = bait; bait.bot.bait = true; bait.bot.skill = .3; bait.truck.integrity = 45; bait.truck.armor = Math.min(bait.truck.armor || 1, 1); }
     }
+    if (this.rules.story) {
+      this.story = new StoryRun(this, this.rules.story);
+      if (this.dish) { const R = this.fighters.filter(f => f.bot), n = R.length - (this.rules.story.callers || 0); for (const f of R) f.bot.crewed = true; this.dish.crew(R.slice(0, n), R.slice(n)); }
+    }
     contactShadows(this);
   }
+  // a rival who isn't here yet (dish.js): the truck is built with the rest, so its shaders are ready, then leaves until it's called
+  setAside(f) { f.away = true; f.truck.dead = true; f.truck.dispose(); f.engine?.stop(); f.engine = null; }
   get truck() { return this.player.truck; }
   get weapons() { return this.player.loadout; }
-  get trucks() { return this.fighters.map(f => f.truck).filter(Boolean); }
+  get trucks() { return this.fighters.filter(f => !f.away).map(f => f.truck).filter(Boolean); }
   get score() { return this.player.score; }
 
   // ---------- building helpers used by levels and props ----------
@@ -340,6 +349,7 @@ export class Game {
     best = best || list[Math.floor(Math.random() * list.length)]; taken.push(best); return best;
   }
   spawnFighter(f, initial = false) {
+    if (f.fresh) { f.fresh = false; f.truck = null; } // called in: the truck it had was put away, not wrecked
     if (f.truck) { this.wrecks.push({ truck: f.truck, t: 18 }); f.truck.isPlayer = false; } // the old wreck stays where it died for a while, smoking
     const sp = this.spawnPoint(f, initial);
     // clear any loose junk from the landing spot so it can't flip the truck
@@ -353,13 +363,13 @@ export class Game {
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
     const sb = this.skillBoost || 0, toHuman = this.rules.starter ? .35 : Math.max(.45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
-    const botBot = this.rules.starter ? .45 : 1; // starter matches: rivals rarely wreck each other, so they don't race you to the wreck target
+    const botBot = this.rules.starter || this.rules.story ? .45 : 1; // starter matches: rivals rarely wreck each other, so they don't race you to the wreck target
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : !t.isPlayer && !by.isPlayer ? botBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
     // fresh truck by hand is worth about 1,000 on top of the 1,000 wreck bonus). A truck that fought shows a score; only
     // one that never landed a hit shows 0. Wrecks-mode standings still go by wrecks first, score only breaks ties.
-    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35); } };
+    t.onDamaged = lost => { const by = t.lastHit && t.time - t.lastHit.t < 3 ? t.lastHit.by?.fighter : null; if (f === this.player) this.stat.taken += lost; if (by && by !== f) { by.score += Math.round(lost * 10); if (by.human) this.story?.dealt(t, lost); if (by.human) this.dealt(by, t, lost, t.dot, t.time - t.lastHit.t < .35); } };
     t.focus = (by, at) => this.focus(by, at); t.onShotHit = (id, at, dir, by) => this.shotLanded(by, id, at, dir, true, t);
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
@@ -368,7 +378,7 @@ export class Game {
     if (f.human) { const k = f.human - 1; t.feel = (s, w, ms, c, d) => rumble.hit(k, s, w, ms, c, d); t.feelHold = (s, w) => rumble.hold(k, s, w); } // this player's pad (rumble.js)
     t.onBoostRam = (victim, sev) => { // a boosted nose into someone: points for players, a word from the bots
       this.fx.shake = Math.max(this.fx.shake, .5); this.fx.light(victim.center().add(new THREE.Vector3(0, 1, 0)), 0xffa040, 4, .25, 18);
-      if (f.human) { this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); t.feel?.(.9, .7, 320, 1.4); }
+      if (f.human) { if (this.story) this.story.rams++; this.addScore(Math.round(40 + sev * 40), 'BOOST RAM', null, f); t.feel?.(.9, .7, 320, 1.4); }
       else if (victim.isPlayer && Math.random() < .5) this.shout(t, BOOST_LINES[Math.floor(Math.random() * BOOST_LINES.length)]);
     };
     if (!initial) { t.ghostFor(3); this.fx.emit('flash', sp.pos.clone().setY(2), { size: 3, grow: 2, life: .3 }); }
@@ -376,7 +386,7 @@ export class Game {
     if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
   wrecked(f, killer) {
-    f.deaths++; f.respawnAt = this.time + 4.5;
+    f.deaths++; f.respawnAt = this.time + 4.5; this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
@@ -571,7 +581,7 @@ export class Game {
     this.time += dt;
     if (this.hold) { this.timeLimit += dt; input = { ...HOLD, substeps: input.substeps }; } else this.live += dt; // the intro: engines idle, nobody moves, the clock waits (live = seconds of actual fighting)
     for (const f of this.fighters) {
-      const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.bot.think(dt);
+      if (f.away) continue; const t = f.truck, inp = this.hold ? input : f.human > 1 ? (inputs[f.human - 1] || HOLD) : f.human ? input : f.bot.think(dt);
       t.drive(inp.throttle, inp.steer, inp.brake, dt, !!inp.boost);
       // stuck detection: trying to drive and going nowhere. Players get a hint, then the flip button tows them free; anyone still stuck after 4 s gets towed automatically
       if (!t.dead && !this.hold && Math.abs(inp.throttle) > .3 && Math.abs(t.speed()) < 1.2) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = Math.max(0, (f.stuckT || 0) - dt * 3);
@@ -583,7 +593,7 @@ export class Game {
     }
     this.W.step(1 / 60, dt, input.substeps || 4);
     for (const t of this.trucks) t.update(dt);
-    for (const f of this.fighters) airTick(this, f, dt); // jumps: points and a stamp on landing (airtime.js)
+    for (const f of this.fighters) if (!f.away) airTick(this, f, dt); // jumps: points and a stamp on landing (airtime.js)
     this.updateHeadlights();
     this.updateSound(dt);
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }
@@ -604,8 +614,9 @@ export class Game {
     if ((this.combo.t -= dt) < 0) this.combo.t = 0;
     this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
-    for (const f of this.fighters) { this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
-    if (!this.over && this.time >= this.timeLimit) { const L = this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
+    this.dish?.update(dt); this.story?.tick(dt);
+    for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
+    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
@@ -885,7 +896,7 @@ export class Game {
     this.heat = Math.max(0, (this.heat || 0) - dt * .06);
     const me = this.truck;
     for (const f of this.fighters) {
-      const t = f.truck; if (!t) continue;
+      const t = f.truck; if (!t || f.away) continue;
       if (f.engine?.alive && !f.engine.rec && engineSamplesReady()) { f.engine.stop(); f.engine = null; } // the recordings finished loading: swap the synth out
       if ((!f.engine || !f.engine.alive) && audioReady() && !engineSamplesLoading()) f.engine = new Engine(f.char.voice || 'v8', { spatial: f.human !== 1, level: f.human === 1 ? 1 : .5 });
       if (f.human === 1 && !f.started && audioReady() && (this.time || 0) < 4) f.started = engineStart(f.char.voice || 'v8');

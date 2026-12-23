@@ -128,7 +128,7 @@ function nightLights(g) {
     beamMat.uniforms.uK.value = g.storm ? (g.storm.kind === 'snow' || g.storm.kind === 'dust' ? .55 : .4) : .16; // more in the air to light up in a storm
     const camPos = g.cam?.position || cam;
     for (const f of g.fighters) {
-      const t = f.truck; if (!t) continue; const me = f.human === 1;
+      const t = f.truck; if (!t || f.away) continue; const me = f.human === 1;
       let k = kit.get(t);
       if (!k) {
         const root = t.m.root, heads = ['headL', 'headR'].map(n => t.parts.find(p => p.name === n)).filter(Boolean); root.updateMatrixWorld(true);
@@ -301,5 +301,5 @@ function tickStorm(g, W, dt) {
   if (W.kind !== 'indoor') { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
   if (W.wetSky0) wetSky.value.copy(W.wetSky0).lerp(new THREE.Color('#c8d0e8'), Math.min(.5, f * .5));
   // rain on the lens, now and then, while the camera's out in it
-  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 15); /* driving into it: more drops hit the glass */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
+  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 22); /* driving into it: more drops hit the glass, but it mustn't cover the view */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
 }

@@ -10,6 +10,15 @@ export function portraitURL(id, w = 240, h = 300) {
   const url = c.toDataURL('image/png'); cache.set(key, url); return url;
 }
 
+// just the outline of them, on nothing: a driver whose story isn't open yet
+export function silhouetteURL(id, w = 240, h = 300) {
+  const key = id + w + 'shape'; if (cache.has(key)) return cache.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), P = PEOPLE[id] || PEOPLE.jefe;
+  x.save(); x.scale(w / 240, h / 300); x.lineJoin = 'round'; x.lineCap = 'round'; people(x, P); x.restore();
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0b0710'; x.fillRect(0, 0, w, h);
+  const url = c.toDataURL('image/png'); cache.set(key, url); return url;
+}
+
 export function drawPortrait(x, id, W, H) {
   const P = PEOPLE[id] || PEOPLE.jefe;
   x.save(); x.scale(W / 240, H / 300); x.lineJoin = 'round'; x.lineCap = 'round';
@@ -18,15 +27,18 @@ export function drawPortrait(x, id, W, H) {
   x.strokeStyle = '#ffffff30'; x.lineWidth = 2; x.font = '700 11px "Courier Prime",monospace'; x.fillStyle = '#ffffff55';
   for (let y = 30, n = 7; y < 300; y += 38, n--) { x.beginPath(); x.moveTo(0, y); x.lineTo(240, y); x.stroke(); x.fillText(`${n}'`, 6, y - 4); }
   const fl = x.createRadialGradient(150, 90, 10, 150, 90, 170); fl.addColorStop(0, '#ffffff38'); fl.addColorStop(1, '#ffffff00'); x.fillStyle = fl; x.fillRect(0, 0, 240, 300);
-  P.back?.(x);
-  if (P.pair) { // two people on one permit: the partner a step behind and to the side, then the operator
-    x.save(); x.translate(56, 42); x.scale(.86, .86); person(x, P.pair); x.restore();
-    x.save(); x.translate(-40, 4); person(x, P); x.restore();
-  } else person(x, P);
+  P.back?.(x); people(x, P);
   // a little grain and a stapled corner, so it reads as a photo on paper
   for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? '#ffffff0c' : '#0000000e'; x.fillRect(Math.random() * 240, Math.random() * 300, 2, 2); }
   x.fillStyle = '#c9ccd2'; x.strokeStyle = INK; x.lineWidth = 2; x.beginPath(); x.rect(14, 10, 28, 6); x.fill(); x.stroke();
   x.restore();
+}
+
+function people(x, P) {
+  if (P.pair) { // two people on one permit: the partner a step behind and to the side, then the operator
+    x.save(); x.translate(56, 42); x.scale(.86, .86); person(x, P.pair); x.restore();
+    x.save(); x.translate(-40, 4); person(x, P); x.restore();
+  } else person(x, P);
 }
 
 function person(x, P) {

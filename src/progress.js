@@ -72,7 +72,7 @@ export const HIDDEN = [
   { id: 'brunch', wins: 3 },
 ];
 const hid = id => HIDDEN.find(h => h.id === id);
-export const driverOpen = id => { const h = hid(id); return !h || (h.played ? P.played >= h.played : P.wins >= h.wins); };
+export const driverOpen = id => { const h = hid(id); return !h || !!P.gifts?.includes(id) || (h.played ? P.played >= h.played : P.wins >= h.wins); };
 export const unlockHint = id => { const h = hid(id); if (!h) return ''; return h.played ? `Play ${h.played} match${h.played > 1 ? 'es' : ''} (${Math.min(P.played, h.played)} of ${h.played})` : `Win ${h.wins} matches (${Math.min(P.wins, h.wins)} of ${h.wins})`; };
 // what to chase next: the next mystery box for this driver, and the next sealed driver
 export function nextBox(id) { const lv = driverLevel(id), at = Math.min(...OPENS_AT.flat().filter(l => l > lv)); return isFinite(at) ? { level: at, pts: ptsForLevel(at) - driverPts(id) } : null; }
@@ -107,8 +107,10 @@ export function nextLot() { const h = LOCKED_LOTS.find(h => !lotOpen(h.id)); ret
 
 // ---------- the payout ----------
 // f: { charId, kills, score, place (1-based), won, round? } → the tally the results card plays back.
-export function award(list) {
+// gift: a sealed driver this match opens outright (the end of a story)
+export function award(list, gift = null) {
   const out = [], driversBefore = HIDDEN.filter(h => driverOpen(h.id)).map(h => h.id), lotsBefore = LOCKED_LOTS.filter(h => lotOpen(h.id)).map(h => h.id);
+  if (gift && !driverOpen(gift)) P.gifts = [...(P.gifts || []), gift];
   P.played++; if (list.some(f => f.won)) P.wins++; P.wrecks = (P.wrecks || 0) + list.reduce((a, f) => a + (f.kills || 0), 0);
   for (const f of list) {
     const lines = [['Showed up', 100]];

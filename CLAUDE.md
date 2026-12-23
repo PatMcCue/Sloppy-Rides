@@ -313,7 +313,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   through them. `ownCentre: true` opts out (windmill). Low light ones become hittable again (`solidAgain`). `fall(other, pre)`
   on a Breakable replaces the physics fall: `chainlink.js dropPanel` (park courts) folds the panel flat or slides it over the truck.
 - Lake holes (`lake.js`): `h.t` counts down through open (3.4 s), `FREEZE` (2.6 s, frost skin by falling alphaTest), `SCAR`
-  (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. Ice grip is the .72 in truck.js.
+  (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. A truck through the ice (`goUnder`, `sink`; `t.sunk`)
+  stays a moving body that only touches other trucks (mask 4, wheel rays off) and is steered by velocity, never by position, so trucks jostle on the
+  way down; the loop covers `g.wrecks` too (the old truck after its driver respawns). Ice grip is the .72 in truck.js.
 
 - Boost feel (`rush.js`, Pat 2026-12-22: "a stronger sense of speed"; real speeds untouched): one number per player, `rushOf(k)`, 0 cruising to ~1 at full
   boost (springs up with a small overshoot, eases off as the truck slows; x.3 under prefers-reduced-motion). It widens the chase camera
@@ -321,6 +323,17 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   that glitchy. `Wind` = one instanced draw of world-fixed specks stretched by the view's own speed, all in the shader, per view in split
   screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
+
+- Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; live since 2026-12-22 with Pat's OK): `STORIES` = five stops per
+  driver (El Jefe, Glaze Daze, Habana 406), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
+  Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
+  (`offerStory`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
+  `sloppy.story`. Stories open in order (`storyOpen`; a silhouette card until then, `silhouetteURL`) and get harder (`HEAT`: rivals' skill, Grimsby's armour, how much
+  they pick on you; Pat found the first "alittle too easy", fine for a first). An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; Grimsby has to be beaten. First story done opens Curry Up!, the second Last Brunch (`PRIZES`, `award(list, gift)`), all of them the Inspector (`storyPrize`).
+  `StoryRun` polls the goals, `pops.marks` + the radar point at what's left. `dish.js` = Grimsby's Complaint Hotline (10ish hits, bot `guard`s, calls a
+  rival in every 28 s; `f.away` = a rival who isn't here yet), placed on open ground of any lot by `openSpot`.
+  `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.
+  Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks.
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
