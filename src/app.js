@@ -927,7 +927,9 @@ function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.qu
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
 // the Loyalty Card (card.js): what's stamped, what isn't and how to get it. From the title, or a paused match
-const openCard = () => { paintCard($('card'), LEVELS, inspectorUnlocked(), game?.stamps?.got.map(s => s.id)); go('card'); $('cdList').scrollTop = 0; if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+const statMode = () => st.story ? 'story' : st.tour ? 'tournament' : st.config.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo'; // the kind of match, for the play stats
+const cardStats = () => ({ stamps: STAMPS.filter(s => hasStamp(s.id)).length, card_pct: completion(inspectorUnlocked()).pct }); // rides along on both Loyalty Card events
+const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), LEVELS, inspectorUnlocked(), game?.stamps?.got.map(s => s.id)); go('card'); $('cdList').scrollTop = 0; if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
 $('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
@@ -1320,7 +1322,7 @@ function buildMatch() {
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
-  { const me = game; game.stamps = new StampWatch(game, (s, f) => { pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
+  { const me = game; game.stamps = new StampWatch(game, (s, f) => { track('stamp', { stamp: s.id, level: s.lot, mode: statMode(), ...cardStats() }); pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1370,7 +1372,7 @@ function buildMatch() {
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
-  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: st.story ? 'story' : st.tour ? 'tournament' : c.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo', round: st.story ? st.story.stop + 1 : st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
+  matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: statMode(), round: st.story ? st.story.stop + 1 : st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined, straight: st.straight ? 1 : undefined });
 }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
