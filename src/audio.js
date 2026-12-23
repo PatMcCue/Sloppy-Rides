@@ -480,6 +480,11 @@ export const sfx = {
     const f = 1320 * up; osc(node, t + .002, 'triangle', f, f, .07, .1 + .1 * v); osc(node, t + .032, 'triangle', f * 1.5, f * 1.5, .11 + .1 * v, .08 + .12 * v); // the tink, rising with the run
     if (v > .7) osc(node, t + .032, 'sine', f * 2.25, f * 2.25, .3, .06 * v);                 // a big one rings on
   },
+  stamp(tier = 0) { // a rubber stamp on the counter: a soft thunk, and a small bell note that sits higher the longer you flew
+    if (!ok() || busy('stamp', .1)) return; const o = out(null, { wet: .06, dur: .6 }); if (!o) return; const t = o.t;
+    osc(o.node, t, 'sine', 190, 75, .1, .34, { att: .001 }); nz(o.node, t, .03, .12, 1800, 700, 'bandpass', .9);
+    const f = 660 * 2 ** ([0, 4, 7, 12][tier] / 12); osc(o.node, t + .05, 'triangle', f, f, .16 + tier * .05, .07 + tier * .015);
+  },
   ding(at) { // the strongman bell
     if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);
   },

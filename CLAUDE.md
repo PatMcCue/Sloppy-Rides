@@ -219,6 +219,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (`shout`; the corner list hides a line whose bubble was on screen; `?nobubbles` = off). Attacker side in
   `Game.hitFeel`: one `sfx.confirm` per frame (pitch climbs a step per hit in a run), rumble, `game.punch(k)` camera
   lean-in (chaseCam), hit-stop `stopT` on big chunks and wreck slow-mo `slowT` (single player only) via `game.timeK(raw)`.
+- Air time (`airtime.js`, Pat 2026-12-22): `airTick` per fighter; leave the ground at 6+ m/s, fly .45 s+, land it → points (`100 x secs^1.6`, no combo multiplier)
+  and an ink stamp (`pops.air`, `airStamp` in hitfx.js, 72% down the view, one per player). Flip +100, full spin +75, over a rival +50, roof landing half. Blasts, tows,
+  respawns don't count. All its lines are in `AIR_LINES`; numbers in `AIR`. Free drive shows the stamp without points. Sound: `sfx.stamp(tier)`.
 - Hits you can read in a crowd (reviewer + Pat, 2026-12-22). `Game.focus(by, at, weaponId)` … `focus()` brackets everything a
   truck fires (loadout update, each shot, mines, blasts, `after()` timers): yours, and anything aimed at or within 12 m of a
   player, runs at full level; rivals' own scraps get `fx.dim` = `heard.k` = .5 (thinner smoke, fewer sparks, quieter, always

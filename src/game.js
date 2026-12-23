@@ -23,6 +23,7 @@ import { updateMud } from './mud.js';
 import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 import { rumble } from './rumble.js';
+import { airTick } from './airtime.js';
 import { pops } from './hitfx.js';
 import { Trails, shotColor } from './trails.js';
 
@@ -582,6 +583,7 @@ export class Game {
     }
     this.W.step(1 / 60, dt, input.substeps || 4);
     for (const t of this.trucks) t.update(dt);
+    for (const f of this.fighters) airTick(this, f, dt); // jumps: points and a stamp on landing (airtime.js)
     this.updateHeadlights();
     this.updateSound(dt);
     for (let i = this.wrecks.length - 1; i >= 0; i--) { const w = this.wrecks[i]; w.truck.drive(0, 0, true, dt); w.truck.update(dt); if ((w.t -= dt) <= 0) { w.truck.dispose(); this.wrecks.splice(i, 1); } }

@@ -5,12 +5,14 @@
 //  - a hit you can't see (a mine behind you, a rocket round the corner) shows its number at the screen edge, with an arrow.
 //  - prop points rise off the thing you smashed ("HOT DOG CART +50") instead of only appearing in the corner list.
 //  - WRECKED stamps slam onto the truck you finished.
+//  - air stamps: land a jump and a small ink stamp under the action says what you did (airtime.js); one per player at a time.
 //  - speech bubbles: rivals' taunts pop out of their cabs (Pat's idea; `pops.bubbles = false` turns them off).
 // game.js feeds it (onDamaged / addScore / wrecked / shout); app.js calls draw() once a frame after rendering.
 import * as THREE from 'three';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const HOT = [[0, '#fff3c4', '#000'], [120, '#ffd23a', '#5a2a00'], [300, '#ff8a1e', '#4a1200'], [600, '#ff3b1f', '#2a0000'], [1000, '#ff2a6a', '#22000c']];
+const AIR_INK = ['#bfe9ff', '#7fe0d0', '#ffd23a', '#ff9a4a']; // air stamps: hop, good, big, huge
 const heat = n => { let c = HOT[0]; for (const h of HOT) if (n >= h[0]) c = h; return c; };
 
 export const pops = {
@@ -45,6 +47,8 @@ export const pops = {
     const mine = this.list.filter(q => q.kind === 'pts' && q.k === k); if (mine.length > 4) this.list.splice(this.list.indexOf(mine[0]), 1); // smashing through a market: the last few, not a wall of numbers
   },
   stamp(text, sub, truck, k, color = '#ffd23a') { this.list = this.list.filter(q => !(q.kind === 'dmg' && q.truck === truck && q.k === k)); this.list.push({ kind: 'stamp', text, sub, truck, at: truck.center().clone(), k, color, age: 0, life: 2 }); },
+  // a landed jump: what you did, how long, what it paid (0 = no score kept). tier 0..3 sizes and colours it
+  air(line, did, pts, tier, k) { this.list = this.list.filter(q => !(q.kind === 'air' && q.k === k)); this.list.push({ kind: 'air', line, did, pts, tier, k, age: 0, life: 1.7 + tier * .15, rot: (Math.random() < .5 ? -1 : 1) * (.04 + Math.random() * .03) }); },
   bubble(truck, who, line, color) {
     if (!this.bubbles) return;
     const old = this.list.findIndex(q => q.kind === 'say' && q.truck === truck); if (old >= 0) this.list.splice(old, 1);
@@ -101,7 +105,8 @@ export const pops = {
           const y = room(s[0], s[1] - (24 + t * 55) * u, sz * Math.max(4, p.what.length * .3), sz * 1.7) + sz * .35;
           this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
           this.text(c, (p.n > 1 ? `${p.n}× ` : '') + p.what.toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
-        } else if (p.kind === 'stamp') {
+        } else if (p.kind === 'air') this.airStamp(c, p, rx + rw * .5, ry + rh * .72, u * (fight ? .68 : .8));
+        else if (p.kind === 'stamp') {
           if (p.truck && !p.truck.disposed) p.at.lerp(p.truck.center(), .2);
           const s = proj(W.copy(p.at).setY(p.at.y + 1.5)); if (!s) continue;
           const t = p.age, slam = t < .14 ? 2.4 - t / .14 * 1.4 : 1 + Math.max(0, .08 - (t - .14)) * 2, a = Math.min(1, (p.life - t) / .4);
@@ -134,6 +139,20 @@ export const pops = {
       c.stroke(); c.beginPath(); c.arc(0, 0, w * .6 * k, 0, 7); c.fill();
     }
     c.restore(); this.dirty = true;
+  },
+  // a rubber stamp: worn double border, tilted, thumped down over your own back bumper: clear of the road ahead, the clock and the
+  // small notes that show at 85% of the height ("Back in it" comes up after every roof landing)
+  airStamp(c, p, x, y, u) {
+    const t = p.age, a = Math.min(1, (p.life - t) / .35, t * 14) * .94, slam = t < .11 ? 1.55 - t / .11 * .55 : 1 + Math.max(0, .04 - (t - .11) * .5), col = AIR_INK[p.tier];
+    const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = p.line.toUpperCase(), pts = p.pts ? `+${p.pts}` : '';
+    c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.lineJoin = 'round'; c.textBaseline = 'middle'; c.textAlign = 'left';
+    const f1 = `400 ${fs}px Bungee, sans-serif`, f2 = `700 ${ss}px Rubik, sans-serif`; c.font = f1; const wl = c.measureText(line).width, wp = pts ? c.measureText(pts).width + fs * .7 : 0; c.font = f2; const wd = c.measureText(p.did).width;
+    const tw = wl + wp, w = Math.max(tw, wd) + fs * 1.5, h = fs * 1.25 + ss * 1.35 + fs * .55, r = fs * .35;
+    c.fillStyle = '#140d18b8'; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, r); c.fill();
+    c.strokeStyle = col; c.lineWidth = Math.max(1.6, 2.6 * u); c.stroke();
+    c.globalAlpha = a * .6; c.lineWidth = Math.max(1, 1.1 * u); const i = 4.5 * u; c.beginPath(); c.roundRect(-w / 2 + i, -h / 2 + i, w - i * 2, h - i * 2, r * .7); c.stroke(); c.globalAlpha = a;
+    const y1 = -h / 2 + fs * .98; c.font = f1; c.fillStyle = col; c.fillText(line, -tw / 2, y1); if (pts) { c.fillStyle = '#fff8e8'; c.fillText(pts, tw / 2 - wp + fs * .7, y1); }
+    c.font = f2; c.textAlign = 'center'; c.fillStyle = '#fff8e8'; c.fillText(p.did, 0, y1 + fs * .62 + ss * .62); c.restore();
   },
   text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {
     if (a <= 0) return;
