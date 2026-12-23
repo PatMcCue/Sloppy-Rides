@@ -271,7 +271,7 @@ export class TruckBatch {
     for (const h of this.hosts.values()) {
       i++; const o = h.o; if (h.moves0 !== tree.moves) { h.moves0 = tree.moves; h.top = null; } if (h.top !== null && h.top._skip === walked.frame && !tinted) continue; // far off and still: looked at every fourth frame, like its matrices (fastloop.js)
       const up = seen(o.parent, S); if (up < 0) { this.leave(h, 'gone'); continue; }
-      const vis = up > 0 && o.visible && !o.userData.far; if (h.top === null) { let p = o; while (p.parent !== S) p = p.parent; h.top = p; }
+      const vis = up > 0 && o.visible && !o.userData.far; if (h.top === null) { let p = o; while (p !== null && p.parent !== S) p = p.parent; if (p === null) { this.leave(h, 'gone'); continue; } h.top = p; } // (taken out since `seen` looked, earlier this frame)
       if (vis === h.vis && h.top._moved !== walked.frame && !sick && !tinted && !h.dent && (i & 3) !== turn) continue; // sat still, looks the same
       const g = o.geometry;
       if (o.layers.mask !== ON || o.material !== h.mat) { this.leave(h, 'look'); continue; } // moved between layers by someone else (the cab view hiding what's by your head) or repainted: it draws itself

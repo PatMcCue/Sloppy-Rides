@@ -311,7 +311,7 @@ export class ShadowBatch {
       if (e.top !== null && e.top._skip === walked.frame) continue; // far off and still (fastloop.js)
       const up = seen(e.p.parent, S), vis = up > 0 && e.p.visible;
       if (up < 0) { this.release(e.p); continue; } // fell out of the scene some other way
-      if (e.top === null) { let p = e.p; while (p.parent !== S) p = p.parent; e.top = p; }
+      if (e.top === null) { let p = e.p; while (p !== null && p.parent !== S) p = p.parent; if (p === null) { this.release(e.p); continue; } e.top = p; }
       if (vis !== e.vis) { e.B.mesh.setVisibleAt(e.id, vis); e.vis = vis; }
       if (!vis) continue;
       if (e.wv !== e.p._wv) { e.wv = e.p._wv; e.B.mesh.setMatrixAt(e.id, e.p.matrixWorld); }
