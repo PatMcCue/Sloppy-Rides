@@ -53,7 +53,7 @@ function needs(m) {
 function lookKey(m) {
   return [m.type, id(m.map), id(m.emissiveMap), id(m.gradientMap), id(m.envMap), id(m.normalMap), id(m.roughnessMap), id(m.metalnessMap), id(m.alphaMap), id(m.aoMap), id(m.bumpMap), id(m.lightMap),
     hex(m.emissive), m.emissiveIntensity, m.vertexColors, m.side, m.alphaTest, m.opacity, m.metalness, m.roughness, m.envMapIntensity, m.flatShading, m.fog, m.toneMapped,
-    m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.wireframe, !!m.userData?.wear, !!m.userData?.paint, m.normalScale?.x, m.bumpScale].join('|');
+    m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.wireframe, !!m.userData?.wear, !!m.userData?.paint, !!m.userData?.leafy, m.normalScale?.x, m.bumpScale].join('|');
 }
 // a material we can rebuild for a batch: stock three, or worn by surface.js (we wear the copy the same way)
 const rebuildable = m => m.onBeforeCompile === PROTO_OBC || (m.userData?.wear && !m.userData?.grain);
@@ -115,7 +115,7 @@ export class TruckBatch {
     let B = this.batches.get(key); if (B) return B;
     let mat = m;
     if (!shared) {
-      mat = m.clone(); mat.userData = m.userData?.paint ? { paint: true } : {}; mat.color?.set('#ffffff'); mat.onBeforeCompile = PROTO_OBC; mat.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+      mat = m.clone(); mat.userData = m.userData?.paint ? { paint: true } : m.userData?.leafy ? { leafy: true } : {}; mat.color?.set('#ffffff'); mat.onBeforeCompile = PROTO_OBC; mat.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
       if (m.userData?.wear) this.wear?.(mat);
       mat.userData.batch = true;
     } else { // the outline ink, as a copy: one material on both batched and plain meshes made three look its shader up again at every hop between them

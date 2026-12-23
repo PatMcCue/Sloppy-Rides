@@ -82,7 +82,7 @@ function cartCorral(g, x, z, yaw) {
 }
 function xmasTree(g, x, z, s = 1, lights = true) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
-  const green = toon('#1e5a32', { vc: true });
+  const green = toon('#1e5a32', { vc: true, leafy: true });
   for (let k = 0; k < 3; k++) grp.add(PO(new THREE.Mesh(pineTier((1.3 - k * .3) * s, 1.6 * s), green), 0, (1 + k * .8) * s, 0));
   grp.add(PO(new THREE.Mesh(new Cyl(.12 * s, .14 * s, .6 * s, 6), toon('#4a3020')), 0, .3 * s, 0));
   if (lights) { const cols = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff', '#ff6af0']; for (let i = 0; i < 16; i++) { const a = i * 2.4, y = (.6 + (i / 16) * 2.2) * s, r = (1.25 - (i / 16) * .95) * s;

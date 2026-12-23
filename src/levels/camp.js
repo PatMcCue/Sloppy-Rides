@@ -132,7 +132,7 @@ function groundTex() {
 
 // ---------- trees ----------
 function pine(g, x, z, s = 1, larch = false) { // one you can knock over
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true }), trunkM = toon('#5a3a22');
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true, leafy: true }), trunkM = toon('#5a3a22');
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .3 * s, 3.4 * s, 7), trunkM); trunk.position.y = 1.7 * s; grp.add(trunk);
   for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(pineTier((2.1 - k * .45) * s, 2.5 * s), dark); c.position.y = (3 + k * 1.45) * s; c.rotation.y = rnd(0, 3); addOutline(c, .03); grp.add(c); }
   shadow(grp);
@@ -148,7 +148,7 @@ function forest(g, spots, far) {
   }
   for (const t of tiers) for (const k of Object.keys(t.attributes)) if (!['position', 'normal', 'color'].includes(k)) t.deleteAttribute(k);
   const crown = mergeGeometries(tiers);
-  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
+  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true, leafy: !far }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), cols = ['#2a4a2a', '#2f5230', '#244026', '#335a34', '#7a9a3a', '#2a4a2a'].map(c => new THREE.Color(c));
   spots.forEach(([x, z, s], i) => {
     Q.setFromAxisAngle(V(0, 1, 0), rnd(0, 6.3)); M.compose(Pv.set(x, g.heightAt(x, z) - .2, z), Q, S.set(s, s * rnd(.9, 1.2), s));

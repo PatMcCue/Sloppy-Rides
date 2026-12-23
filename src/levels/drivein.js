@@ -179,7 +179,7 @@ export const drivein = {
       const board = paint(256, 128, (c, w, h) => { for (let x = 0; x < w; x += 16) { c.fillStyle = ['#5a4030', '#4e3828', '#634634'][(x / 16) % 3]; c.fillRect(x, 0, 15, h); } grime(c, w, h, 300, .2); });
       board.wrapS = THREE.RepeatWrapping;
       for (const [w, x, z, ry] of [[190, 0, -84, 0], [168, -94, 0, Math.PI / 2], [168, 94, 0, Math.PI / 2]]) { const t = board.clone(); t.repeat.set(w / 6, 1); t.needsUpdate = true; const f = PO(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), toon('#fff', { map: t, side: THREE.DoubleSide })), x, 1.3, z); f.rotation.y = ry; g.add(f); }
-      const trunk = toon('#3a2a1a'), crown = toon('#1a2e1e', { vc: true });
+      const trunk = toon('#3a2a1a'), crown = toon('#1a2e1e', { vc: true, leafy: true });
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8);
         g.add(PO(new THREE.Mesh(new Cyl(.3 * s, .4 * s, 4 * s, 6), trunk), x, 2 * s, z)); g.add(PO(new THREE.Mesh(pineTier(3 * s, 9 * s), crown), x, 7 * s, z)); }
       for (const [x, z] of [[-88, 40], [88, 40], [-88, -10], [88, -10], [-60, 55], [60, 55]]) P.lampPost(g, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 7);

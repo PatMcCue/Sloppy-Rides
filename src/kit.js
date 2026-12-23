@@ -9,8 +9,10 @@ const ramp = (() => {
   const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
 export function toon(color, o = {}) {
-  return new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
     emissive: o.emissive || '#000', vertexColors: !!o.vc, side: o.side || THREE.FrontSide, alphaTest: o.alphaTest || 0 });
+  if (o.leafy) m.userData.leafy = true; // boughs and hedges: sprays of leaves instead of flat paint (surface.js)
+  return m;
 }
 let chromeMat;
 export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMaterial({ color: '#e8ecf0', metalness: 1, roughness: .22 }));

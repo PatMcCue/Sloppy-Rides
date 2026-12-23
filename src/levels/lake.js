@@ -164,7 +164,7 @@ function snowmobile(g, x, z, yaw, col) {
   return topple(g, grp, .45, .5, 1.1, { name: 'Snowmobile', points: 120, release: { mass: 180 } });
 }
 function pine(g, x, z, s, nd = 1) { // nd: needle density (the far shore ring gets a light dusting)
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const green = toon('#1e4a32', { vc: true }), snow = toon('#f0f4fa', { vc: true });
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const green = toon('#1e4a32', { vc: true, leafy: true }), snow = toon('#f0f4fa', { vc: true });
   grp.add(PO(new THREE.Mesh(new Cyl(.2 * s, .3 * s, 2 * s, 6), toon('#4a3020')), 0, s, 0));
   for (let k = 0; k < 3; k++) { grp.add(PO(new THREE.Mesh(pineTier((2 - k * .5) * s, 2.4 * s, undefined, { needles: nd }), green), 0, (2.2 + k * 1.5) * s, 0)); grp.add(PO(new THREE.Mesh(pineTier((1.4 - k * .4) * s, 1 * s, undefined, { needles: 0 }), snow), 0, (2.9 + k * 1.5) * s, 0)); }
   grp.traverse(o => o.isMesh && (o.castShadow = true)); return grp;
