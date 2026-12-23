@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { grain, wetK, wetSky } from './detail.js';
 import { glowU, GLOW_PARS } from './sitemap.js';
 import { gooU, GOO_VERT, GOO_FRAG } from './goo.js';
-import { paintUniforms, PAINT_VERT, PAINT_PARS, PAINT_COLOR, PAINT_LIGHT } from './paint.js';
+import { paintUniforms, PAINT_VERT, PAINT_VIEW, PAINT_PARS, PAINT_COLOR, PAINT_LIGHT, LITE_PARS, LITE_COLOR, CHAR } from './paint.js';
 
 const LIT = new Set(['MeshToonMaterial', 'MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshPhongMaterial']);
 export const surfaceK = { value: .42 };
@@ -39,15 +39,15 @@ const WEAR_TRI = `float wearTri(vec3 p, vec3 w, vec3 k) { float s = 0.5; ${side(
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint, leafy = !!mat.userData.leafy; // P: a truck's sheet metal on High (paint.js)
+  mat.userData.wear = true; const t = grain(), T = mat.userData.paint, P = T === true, leafy = !!mat.userData.leafy; // T: a truck's sheet metal (paint.js): it folds, tears and chars. P: the whole close-up treatment, High only
   const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
   const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
     sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; Object.assign(sh.uniforms, glowU); if (P) paintUniforms(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ;' + (P ? PAINT_VERT : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (P ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vec3 wearW = (wearM * vec4(transformed, 1.0)).xyz; vWearY = wearW.y; vWearXZ = wearW.xz; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ;' + (T ? PAINT_VERT : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (T ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vec3 wearW = (wearM * vec4(transformed, 1.0)).xyz; vWearY = wearW.y; vWearXZ = wearW.xz; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);' + (T ? '\n' + PAINT_VIEW : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU; ${P ? PAINT_PARS : ''}
+      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU; ${P ? PAINT_PARS : T ? LITE_PARS : ''}
       ${GLOW_PARS}
       vec3 wearX, wearD; // how fast vWearP changes across the screen (wearD: down it)
       ${WEAR_TRI}`)
@@ -60,7 +60,7 @@ export function wear(mat) {
         { float lf = smoothstep(0.42, 0.6, wC * 0.6 + wA * 0.4 + (wB - 0.5) * 0.2); // sprays of leaves: lit tips, dark gaps between (the same lookups, so it's free)
           diffuseColor.rgb *= mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf); }` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : T ? LITE_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
           float mH = vWearY - mudU.y, mN = wearTri(vWearP * 1.7 + 0.13, wW, vec3(1.7)) * 0.6 + wC * 0.4, reach = 0.7 + 1.4 * mudU.x;
           float mBand = 1.0 - smoothstep(reach * 0.6, reach, mH + (mN - 0.5) * 0.9);
@@ -76,6 +76,7 @@ export function wear(mat) {
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * 0.6; }
       #include <opaque_fragment>`);
+    if (T) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + CHAR);
     if (goo) {
       sh.uniforms.gooMap = gooU.map; sh.uniforms.gooM = gooU.m; sh.uniforms.gooRich = gooU.rich; sh.uniforms.gooSlot = slot;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + GOO_VERT.pars).replace(/(vWearP = transformed;[^\n]*)/, '$1' + GOO_VERT.main);
@@ -84,5 +85,5 @@ export function wear(mat) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', GOO_FRAG.shine + '\n#include <opaque_fragment>');
     }
   };
-  mat.customProgramCacheKey = () => (P ? 'wear-paint' : 'wear') + (leafy ? ' leaf' : '') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
+  mat.customProgramCacheKey = () => (P ? 'wear-paint' : T ? 'wear-tear' : 'wear') + (leafy ? ' leaf' : '') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
 }

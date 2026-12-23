@@ -230,7 +230,8 @@ export class Game {
     if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
     body.allowSleep = true; body.sleepSpeedLimit = .7; body.sleepTimeLimit = .35; // settle fast: resting junk costs nothing
     if (this.terrainBody) body.collisionFilterMask = ~16; // on hills, junk uses the cheap ground check in settleDebris
-    obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+    // pieces with a shadow stand-in (lod.js) already cast through the one shadow batch: switched on again here, each loose part drew its shadow twice more
+    obj.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.lodDone && !o.userData.lodProxy) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
     if (this.debris.length > (this.terrainBody ? 70 : 110)) this.removeDebris(this.debris[0]);
   };

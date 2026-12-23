@@ -3,11 +3,13 @@
 // Each truck file builds its own body and personality on top of these.
 // Conventions: +z is forward, +x is the driver's left, y up, metres. Wheels hang at y = -.25.
 import * as THREE from 'three';
-import { Box, Cyl, tyreGeometry } from '../shape.js';
+import { Box, Cyl, tyreGeometry, twins } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
 
 export { toon, chrome, paint, addOutline, panelBox };
+// trim that bends where it's hit (truck.js dent): it keeps its first shape to be hammered back to
+export function bendable(m) { const g = m.geometry; g.userData.orig = g.attributes.position.array.slice(); twins(g); return m; }
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // seeded random so every truck's grime is the same every time
@@ -175,7 +177,7 @@ export function doorTex(liveryFn, o = {}) {
 }
 export function bumpers(v, zF, zR, y, w, mat = chrome(), depth = .24) {
   for (const [nm, lb, z] of [['bumperF', 'Front bumper', zF], ['bumperR', 'Rear bumper', zR]]) {
-    const b = new THREE.Mesh(new Box(w, .22, depth), mat); b.position.set(0, y, z); addOutline(b);
+    const b = new THREE.Mesh(new Box(w, .22, depth, 9, 1, 1), mat); b.position.set(0, y, z); bendable(b); addOutline(b);
     v.part(nm, lb, b, { hp: 45, mass: 25, pivot: V(w / 2 - .1, y, z), swing: { axis: 'z', angle: .45 } });
   }
 }
