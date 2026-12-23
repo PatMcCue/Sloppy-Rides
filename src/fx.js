@@ -251,7 +251,7 @@ export class FX {
     // beside it, or a firework going off low (or three blasts in a row) blanked the whole screen
     const h = Math.max(1.5, pos.y - (this.heightAt ? this.heightAt(pos.x, pos.z) : this.floorY)); let by = 1;
     for (const L of this.lights) if (L.l.intensity > 1 && L.l.position.distanceToSquared(pos) < 144) by += .5 * L.l.intensity / (L.i0 || 1);
-    intensity = Math.min(intensity, 32 * h ** 1.4) / by;
+    intensity = Math.min(intensity, 32 * h ** 1.4, 60 * Math.max(.8, this.panelGap?.(pos) ?? 9) ** 1.4) / by;
     let best = this.lights[0]; for (const L of this.lights) if (L.l.intensity < best.l.intensity) best = L;
     best.l.position.copy(pos); best.l.color.set(color); best.l.distance = dist; best.i0 = intensity; best.age = 0; best.life = life; best.l.intensity = intensity;
   }
@@ -327,6 +327,7 @@ export class FX {
       const i = best[k]; if (i < 0) { l.intensity = 0; l.position.y = -50; return; }
       l.position.set(F[i], F[i + 1] + .9 + F[i + 3] * .4, F[i + 2]);
       l.intensity = (14 + F[i + 3] * 10) * (.8 + .12 * Math.sin(t * 17 + k * 3) + .08 * Math.sin(t * 41 + k));
+      const gap = this.panelGap?.(l.position) ?? 9; if (gap < 3) l.intensity = Math.min(l.intensity, 14 * Math.max(.6, gap) ** 1.6); // right against a truck it burned the paint out to plain yellow and hid the dents
       l.distance = 10 + F[i + 3] * 5;
     });
     F.length = 0;
