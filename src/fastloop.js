@@ -20,7 +20,8 @@ P.updateMatrix = function () { // asked for by name: always rebuilt, as before
 };
 function local(o) {
   const p = o.position, q = o.quaternion, s = o.scale;
-  if (o._mx !== p.x || o._my !== p.y || o._mz !== p.z || o._ma !== q._x || o._mb !== q._y || o._mc !== q._z || o._md !== q._w || o._mi !== s.x || o._mj !== s.y || o._mk !== s.z || o.pivot) o.updateMatrix();
+  if (o._mx !== p.x || o._my !== p.y || o._mz !== p.z || o._ma !== q._x || o._mb !== q._y || o._mc !== q._z || o._md !== q._w || o._mi !== s.x || o._mj !== s.y || o._mk !== s.z || o.pivot) { o.updateMatrix(); return true; }
+  return false;
 }
 function world(o, force) { // true if the world matrix was rebuilt
   const pv = o.parent === null ? 0 : o.parent._wv;
@@ -31,10 +32,51 @@ function world(o, force) { // true if the world matrix was rebuilt
   o._pv = pv; o._wv = ++version; o.matrixWorldNeedsUpdate = false; return true;
 }
 P.updateMatrixWorld = function (force) {
-  if (this.matrixAutoUpdate) local(this);
+  if (this.matrixAutoUpdate) {
+    if (!sweeping || force || !walk.lazy || this._calm < CALM) this._calm = local(this) ? 0 : this._calm + 1;
+    else if (((walk.frame + this.id) & 3) === 0 && local(this)) this._calm = 0; // hasn't moved on its parent for a while: asked every fourth frame
+  }
   force = world(this, force);
-  const c = this.children; for (let i = 0, l = c.length; i < l; i++) c[i].updateMatrixWorld(force);
+  const c = this.children; for (let i = 0, l = c.length; i < l; i++) { const k = c[i]; if (force || k._leaf === false || k._pv !== this._wv || k.matrixWorldNeedsUpdate) k.updateMatrixWorld(force); }
 };
+P._calm = 0; const CALM = 40; let sweeping = false; // frames since it last moved on its parent; true during updateScene
+P._leaf = false; // true: sits exactly on its parent and never moves by itself (ink outlines, shadow stand-ins)
+
+// The whole scene, once a frame. A prop far from every camera whose parts have all been still for a second is only looked into every fourth
+// frame (its own position is still checked each time): 3 frames' delay before something 60 m away starts to swing. Things that follow
+// their matrices (batches) skip it on the same frames: `_skip` holds the frame it was last passed over.
+const FAR2 = 60 * 60, STILL = 60, REACH2 = 12 * 12;
+export const walk = { frame: 0, skipped: 0, lazy: true }; // lazy: false looks at everything every frame (tests)
+P._skip = -1; P._moved = -1; P._still = 0; P._spread = -1;
+function spread(top) { // does everything in it hang together within a few metres? (a group at the origin says nothing about where its parts are)
+  const e = top.matrixWorld.elements, x = e[12], y = e[13], z = e[14]; let far = 0;
+  top.traverse(o => { const m = o.matrixWorld.elements; far = Math.max(far, (m[12] - x) ** 2 + (m[13] - y) ** 2 + (m[14] - z) ** 2); }); return far;
+}
+export function updateScene(S, cams) {
+  const n = ++walk.frame, c = S.children; walk.skipped = 0;
+  if (S.matrixAutoUpdate) local(S); if (world(S, false)) { for (let i = 0; i < c.length; i++) c[i].updateMatrixWorld(true); return; }
+  sweeping = true;
+  for (let i = 0, l = c.length; i < l; i++) {
+    const t = c[i]; if (t._calm > CALM) t._calm = CALM - 1; // a top-level object is asked every time
+    if (walk.lazy && t._still > STILL && ((i + n) & 3) !== 0 && t.children.length !== 0) {
+      if (t.matrixAutoUpdate) local(t);
+      if (!t.matrixWorldNeedsUpdate && t._pv === S._wv && t._spread <= REACH2) {
+        const e = t.matrixWorld.elements; let far = true;
+        for (let k = 0; k < cams.length; k++) { const p = cams[k].position; if ((p.x - e[12]) ** 2 + (p.y - e[13]) ** 2 + (p.z - e[14]) ** 2 < FAR2) { far = false; break; } }
+        if (far) { t._skip = n; walk.skipped++; continue; }
+      }
+    }
+    const v = version; t.updateMatrixWorld(false);
+    if (version !== v) { t._still = 0; t._moved = n; } else if (++t._still === STILL) t._spread = t.children.length ? spread(t) : 0;
+  }
+  sweeping = false;
+}
+// Is it on show, counting everything it hangs from? 1 yes, 0 no, -1 it isn't in the scene. Worked out once a frame per parent, however many ask.
+P._sf = -1; P._sv = 0;
+export function seen(o, S) {
+  if (o === S) return 1; if (o === null) return -1; if (o._sf === walk.frame) return o._sv;
+  const up = seen(o.parent, S); o._sf = walk.frame; return (o._sv = up < 0 ? -1 : up && o.visible ? 1 : 0);
+}
 P.updateWorldMatrix = function (updateParents = false, updateChildren = false, force = false) {
   const p = this.parent; if (updateParents === true && p !== null) p.updateWorldMatrix(true, false);
   if (this.matrixAutoUpdate) local(this);
@@ -123,3 +165,24 @@ CANNON.SAPBroadphase.prototype.aabbQuery = function (world, aabb, result = []) {
 // terrain levels look up two triangles per square under every wheel; the library builds a text key each time
 const H = CANNON.Heightfield.prototype;
 H.getCacheConvexTrianglePillarKey = (xi, yi, upper) => (xi * 65536 + yi) * 2 + (upper ? 1 : 0);
+// A box over bumpy ground: the library tries it against every column of ground within its bounding sphere, and works out in full,
+// face by face, that most of them don't touch. A column whose own upright box doesn't meet the truck's can't touch it, so those
+// are passed over. What's left is tried in the same order as before, so the contacts come out the same.
+const _hq = new CANNON.Quaternion(), _hv = new CANNON.Vec3(), GAP = .02;
+CANNON.Narrowphase.prototype.convexHeightfield = function (cs, hf, cp, hp, cq, hq, cb, hb, rsi, rsj, justTest) {
+  const D = hf.data, w = hf.elementSize, NX = D.length - 1, NY = D[0].length - 1, V = cs.vertices, off = _hoff;
+  // the convex shape's box, seen from the ground's own axes (z is up there)
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; hq.conjugate(_hq);
+  for (let i = 0; i < V.length; i++) {
+    cq.vmult(V[i], _hv); _hv.vadd(cp, _hv); _hv.vsub(hp, _hv); _hq.vmult(_hv, _hv); const { x, y, z } = _hv;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  const i0 = Math.max(0, Math.floor((x0 - GAP) / w)), i1 = Math.min(NX - 1, Math.floor((x1 + GAP) / w)), j0 = Math.max(0, Math.floor((y0 - GAP) / w)), j1 = Math.min(NY - 1, Math.floor((y1 + GAP) / w));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let up = 0; up < 2; up++) {
+    const a = up ? D[i + 1][j + 1] : D[i][j], b = D[i + 1][j], c = D[i][j + 1]; if (Math.max(a, b, c) < z0 - GAP) continue; // it clears the top of this triangle
+    hf.getConvexTrianglePillar(i, j, up === 1); CANNON.Transform.pointToWorldFrame(hp, hq, hf.pillarOffset, off);
+    if (cp.distanceTo(off) >= hf.pillarConvex.boundingSphereRadius + cs.boundingSphereRadius) continue;
+    if (this.convexConvex(cs, hf.pillarConvex, cp, off, cq, hq, cb, hb, null, null, justTest, HF_FACES, null) && justTest) return true;
+  }
+};
+const _hoff = new CANNON.Vec3(), HF_FACES = [0];

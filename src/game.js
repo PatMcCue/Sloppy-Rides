@@ -1,4 +1,5 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
+import { leafy } from './surface.js';
 import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
@@ -12,7 +13,7 @@ import { syncBody } from './kit.js';
 import { heard, Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
-import { Truck } from './truck.js';
+import { Truck, truckKit } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
@@ -31,7 +32,7 @@ import { Dish } from './dish.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
-const _s = new THREE.Vector3();
+const _s = new THREE.Vector3(); const _gap = new THREE.Vector3(), _gapQ = new THREE.Quaternion();
 export function trimShadows(root, minR = .42) {
   let n = 0;
   root.traverse(o => {
@@ -104,23 +105,25 @@ export class Game {
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
-    this.fx = new FX(S, 0); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
+    this.fx = new FX(S, 0); this.fx.panelGap = p => this.panelGap(p); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = []; this.fires = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
     initWater(this); // levels register their water with this.addWater (waterkit.js)
+    const gq = (this.gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })());
     level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (rules.story?.dish) this.dish = new Dish(this, rules.story.dish); // a story stop's thing to smash
     vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
-    const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
-    if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
+    if (gq > .5) groundGrain(this, level.grain ?? .55);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
+    scatter(this, gq);
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
     this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
     if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it
+    leafy(S); // crowns and bushes get the leafy shading (surface.js)
     globalThis.__fh?.preBake?.(this); // test hook: look at the level before its scenery is welded together
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
@@ -227,7 +230,8 @@ export class Game {
     if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
     body.allowSleep = true; body.sleepSpeedLimit = .7; body.sleepTimeLimit = .35; // settle fast: resting junk costs nothing
     if (this.terrainBody) body.collisionFilterMask = ~16; // on hills, junk uses the cheap ground check in settleDebris
-    obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+    // pieces with a shadow stand-in (lod.js) already cast through the one shadow batch: switched on again here, each loose part drew its shadow twice more
+    obj.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.lodDone && !o.userData.lodProxy) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
     if (this.debris.length > (this.terrainBody ? 70 : 110)) this.removeDebris(this.debris[0]);
   };
@@ -356,7 +360,7 @@ export class Game {
     for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
     const c = f.char;
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
-      spots: false, name: c.truck, engine: c.engine, grip: c.grip });
+      spots: false, name: c.truck, engine: c.engine, grip: c.grip, kit: f.kit?.made || f.kit?.steps }); f.kit = null;
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     if (this.rules.free && f.isPlayer) t.damage = function () { this.hurtT = this.time; }; // Free drive: dents and lost parts still happen, the truck never wrecks
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
@@ -386,7 +390,7 @@ export class Game {
     if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
   wrecked(f, killer, why) {
-    f.deaths++; f.respawnAt = this.time + 4.5; this.story?.onWreck(f, killer);
+    f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
@@ -402,7 +406,7 @@ export class Game {
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
     if (this.rules.lives && f.deaths >= this.rules.lives && !this.over) {
-      f.out = true; f.respawnAt = null; this.say(`${name} is OUT`, 4, f.char.color);
+      f.out = true; f.respawnAt = null; f.kit = null; this.say(`${name} is OUT`, 4, f.char.color);
       const left = this.fighters.filter(x => !x.out);
       if (left.length <= 1 || !left.some(x => x.human)) { this.end(left.length === 1 ? left[0] : this.leader()); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } }
     }
@@ -527,12 +531,21 @@ export class Game {
     this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
   }
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
+  // how far a point is from the nearest truck's bodywork (a plain box around each)
+  panelGap(p) {
+    let best = 99;
+    for (const list of [this.trucks, this.wrecks]) for (const o of list) {
+      const t = o.truck || o, b = t.body?.position; if (!b || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > 36) continue;
+      const l = _gap.set(p.x - b.x, p.y - b.y, p.z - b.z).applyQuaternion(_gapQ.copy(t.body.quaternion).invert()); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(l.x) - 1.2), Math.max(0, Math.abs(l.y - .5) - 1.4), Math.max(0, Math.abs(l.z) - 2.9)));
+    }
+    return best;
+  }
   shotLanded(by, id, at, dir, hit, truck) {
     if (hit) this.goo?.hit(by, id, truck, at, dir); // some of it stays on (goo.js)
-    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
+    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', big = id === 'waffle' || id === 'harpoon' || id === 'melt' ? 1.5 : 1, q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
     if (hit) {
-      fx.emit('flash', at, { size: light ? .9 : 1.9, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
-      if (!light) for (let i = 0; i < 12 * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16, Math.random() * 9 + 1, v() * 16).addScaledVector(back, 5), size: .2, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
+      fx.emit('flash', at, { size: light ? .9 : 1.9 * big, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
+      if (!light) for (let i = 0; i < 12 * big * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16 * big, Math.random() * 9 * big + 1, v() * 16 * big).addScaledVector(back, 5 * big), size: .2 * big, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
     }
     if (!light || Math.random() < .4) for (let i = 0; i < (light ? 2 : hit ? 9 : 5) * q; i++) fx.emit('sauce', at, { vel: new THREE.Vector3(v() * 8, 2 + Math.random() * 4, v() * 8).addScaledVector(back, 2.5), size: .14 + Math.random() * .16, grow: .12, life: .5 + Math.random() * .4, tint: c }); // bits of lunch
     if (!hit && !light) for (let i = 0; i < 3 * q; i++) fx.emit('dust', at, { vel: new THREE.Vector3(v() * 3, 1.2, v() * 3), size: .5, grow: 1.8, life: .7, opacity: .5 });
@@ -622,6 +635,7 @@ export class Game {
     this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     this.dish?.update(dt); this.story?.tick(dt);
+    let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
     for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
@@ -930,8 +944,9 @@ export class Game {
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
     // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory
-    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
-      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.dispose(); }); }); // one bad entry used to throw here and leave the old match half torn down
+    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
+      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.bumpMap?.dispose?.(); x.aoMap?.dispose?.(); x.dispose(); }); }); // (the relief maps were never let go: ~25 MB of graphics memory left behind by every match)
+      // one bad entry used to throw here and leave the old match half torn down
     // cannon keeps its last step/collide event objects in module scope with event.target = the world, so the world,
     // every body, their userData (breakables, trucks) and through them this whole match stayed alive until the next
     // match's first step: ~100 MB of JS heap held for nothing while the menus ran

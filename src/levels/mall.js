@@ -12,6 +12,7 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { cartStampede } from './setpieces.js';
 import { sky, precip } from './sky.js';
+import { groundPaint } from './groundpaint.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
 import { building } from './buildings.js';
@@ -81,7 +82,7 @@ function cartCorral(g, x, z, yaw) {
 }
 function xmasTree(g, x, z, s = 1, lights = true) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
-  const green = toon('#1e5a32', { vc: true });
+  const green = toon('#1e5a32', { vc: true, leafy: 'pine' });
   for (let k = 0; k < 3; k++) grp.add(PO(new THREE.Mesh(pineTier((1.3 - k * .3) * s, 1.6 * s), green), 0, (1 + k * .8) * s, 0));
   grp.add(PO(new THREE.Mesh(new Cyl(.12 * s, .14 * s, .6 * s, 6), toon('#4a3020')), 0, .3 * s, 0));
   if (lights) { const cols = ['#ff3a3a', '#ffd84a', '#3aff7a', '#4aa8ff', '#ff6af0']; for (let i = 0; i < 16; i++) { const a = i * 2.4, y = (.6 + (i / 16) * 2.2) * s, r = (1.25 - (i / 16) * .95) * s;
@@ -109,14 +110,10 @@ export const mall = {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ map: asph, roughness: .55, metalness: .25, envMapIntensity: .8 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
     wear(g, 226, 194, { dark: '#000', light: '#5a5a66', patches: 70, tracks: 22, stains: 60, cracks: 140, strength: 1.4 }); // oil under every space, frost heave cracks
     const ROWS = [-26, -6, 14, 34, 54];
-    const lot = paint(2048, 1536, (c, w, h) => { // stalls: x -60..100, z -40..70 (160 x 110 m)
-      const ppm = w / 160, X = x => (x + 60) * ppm, Z = z => (z + 40) * ppm; c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(240,240,230,.8)';
-      for (const r of ROWS) for (let x = -56; x <= 96; x += 2.8) { c.fillRect(X(x), Z(r - 5.5), 3, 5 * ppm); c.fillRect(X(x), Z(r + .5), 3, 5 * ppm); }
-      c.fillStyle = 'rgba(242,194,48,.85)'; for (const r of ROWS) c.fillRect(X(-56), Z(r) - 2, 152 * ppm, 4);
-      c.save(); c.translate(X(20), Z(-36)); words(c, 'FIRE LANE · NO PARKING · NO DERBIES', 0, 0, 2 * ppm, 'rgba(255,90,70,.85)'); c.restore();
-      for (const [x, z] of [[-40, 4], [60, 24], [20, 44]]) { c.save(); c.translate(X(x), Z(z)); words(c, '→', 0, 0, 4 * ppm, 'rgba(255,255,255,.7)'); c.restore(); }
-    });
-    decal(g, 160, 110, lot, 20, 15, 0, .02, { transparent: true });
+    { // stalls: x -60..100, z -40..70
+      const G = groundPaint(g); for (const r of ROWS) { for (let x = -56; x <= 96; x += 2.8) { G.line(x, r - 5.5, x, r - .5, .2, '#f0f0e6', .8); G.line(x, r + .5, x, r + 5.5, .2, '#f0f0e6', .8); } G.line(-56, r, 96, r, .3, '#f2c230', .85); }
+      G.words('FIRE LANE · NO PARKING · NO DERBIES', 20, -36, 2, 0, '#e8604c', .6); for (const [x, z] of [[-40, 4], [60, 24], [20, 44]]) G.words('→', x, z, 4, 0, '#fff', .7); G.done();
+    }
     const road = paint(1024, 128, (c, w, h) => { c.fillStyle = '#2a2a30'; c.fillRect(0, 0, w, h); speckle(c, w, h, 3000, ['#34343a', '#202024'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 24, 4); c.fillStyle = '#ddd'; c.fillRect(0, 4, w, 3); c.fillRect(0, h - 7, w, 3); });
     decal(g, 220, 12, road, 0, 80, 0, .018);
 
@@ -156,7 +153,12 @@ export const mall = {
     {
       const rim = new THREE.Mesh(new Cyl(5, 5.3, .8, 28, 1, true), toon('#b8ac98')); rim.position.set(0, .4, -46); addOutline(rim, .03); g.add(rim);
       g.solid(null, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [.4, .6, 1.4, V(Math.cos(a) * 5, .6, Math.sin(a) * 5) /* taller than the rim, so a bumper can't ride up and hang on it */, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a)]; }), { pos: V(0, 0, -46), quat: new THREE.Quaternion() });
-      const water = new THREE.Mesh(new THREE.CircleGeometry(4.9, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', metalness: .5, roughness: .1, emissive: '#1a4a6a', emissiveIntensity: .6 })); water.position.set(0, .55, -46); g.add(water);
+      const poolT = paint(256, 256, (c, w, h) => { // tiled bottom, a net of light over it, darker toward the rim, small change
+        c.fillStyle = '#2f7f96'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(12,50,66,.55)'; c.lineWidth = 1; for (let k = 0; k < w; k += 9) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); }
+        c.strokeStyle = 'rgba(214,250,250,.38)'; for (let i = 0; i < 90; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(7, 17); c.lineWidth = rnd(.8, 2.2); c.beginPath(); for (let k = 0; k <= 7; k++) { const a = k / 7 * 6.283, r = q * (.75 + .25 * Math.sin(k * 2.4 + i)); c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } c.stroke(); }
+        for (let i = 0; i < 70; i++) { c.fillStyle = pick(['#d8a848', '#c87840', '#dfe4e4']); c.beginPath(); c.arc(rnd(30, w - 30), rnd(30, h - 30), 1.6, 0, 7); c.fill(); }
+        const e = c.createRadialGradient(w / 2, h / 2, w * .24, w / 2, h / 2, w * .5); e.addColorStop(0, 'rgba(6,24,40,0)'); e.addColorStop(1, 'rgba(6,24,40,.75)'); c.fillStyle = e; c.fillRect(0, 0, w, h); });
+      const water = new THREE.Mesh(new THREE.CircleGeometry(4.9, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a5a7a', metalness: .5, roughness: .1, emissive: '#6a96a8', emissiveIntensity: .5, emissiveMap: poolT })); water.position.set(0, .55, -46); g.add(water);
       const tier = new THREE.Mesh(new Cyl(1.6, .5, 1.8, 18), toon('#b8ac98')); tier.position.set(0, .9, -46); addOutline(tier, .02); g.add(tier);
       g.fountain = V(0, 1.9, -46);
       for (let i = 0; i < 6; i++) P.bench(g, Math.cos(i / 6 * Math.PI * 2 + .3) * 9, -46 + Math.sin(i / 6 * Math.PI * 2 + .3) * 7, -(i / 6 * Math.PI * 2 + .3) - Math.PI / 2);
@@ -196,9 +198,19 @@ mallGuard(g, gc, bar); }
 
     // ---------- parking garage: two levels, a ramp up the east side, parapets, columns ----------
     {
-      const gx = -76, gz = 26, W = 40, D = 46, conc = toon('#9a9690'), concDark = toon('#6a6660');
-      const deck = block(g, W, .6, D, [conc, conc, toon('#5a5a60'), concDark, conc, conc], gx, DECK_Y - .6, gz, 0, { outline: .04 });
-      for (let x = gx - W / 2 + 3; x <= gx + W / 2 - 3; x += 8.5) for (let z = gz - D / 2 + 3; z <= gz + D / 2 - 3; z += 10) block(g, .8, DECK_Y - .6, .8, concDark, x, 0, z, 0, { outline: .02 });
+      const gx = -76, gz = 26, W = 40, D = 46, stained = (w, h, base, more) => paint(w, h, (c) => { c.fillStyle = base; c.fillRect(0, 0, w, h); speckle(c, w, h, w * 14, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.09)', 'rgba(60,40,24,.07)'], 3); more(c, w, h); grime(c, w, h, 400, .14); });
+      // board-formed concrete: pour lines, tie holes, water that's been running down from the deck for forty years
+      const concT = stained(256, 128, '#a5a199', (c, w, h) => { c.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 64) { c.fillRect(x, 0, 2, h); for (let y = 16; y < h; y += 32) { c.beginPath(); c.arc(x + 14, y, 2.5, 0, 7); c.arc(x + 50, y, 2.5, 0, 7); c.fill(); } } for (let i = 0; i < 26; i++) { const x = rnd(0, w), g2 = c.createLinearGradient(0, 0, 0, h * rnd(.4, 1)); g2.addColorStop(0, 'rgba(46,36,28,.4)'); g2.addColorStop(1, 'rgba(46,36,28,0)'); c.fillStyle = g2; c.fillRect(x, 0, rnd(2, 9), h); } });
+      concT.wrapS = concT.wrapT = THREE.RepeatWrapping; concT.repeat.set(8, 1); const conc = toon('#fff', { map: concT });
+      // the underside of the deck: a grid of beams with the shade painted into the coffers, pipes and conduit slung below
+      const under = toon('#fff', { map: stained(512, 512, '#5f5b55', (c, w, h) => { const n = 8, q = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * q + 7, y = j * q + 7, g2 = c.createRadialGradient(x + q / 2 - 7, y + q / 2 - 7, 4, x + q / 2 - 7, y + q / 2 - 7, q * .62); g2.addColorStop(0, '#6e6a62'); g2.addColorStop(1, '#26231f'); c.fillStyle = g2; c.fillRect(x, y, q - 14, q - 14); c.fillStyle = 'rgba(255,240,215,.16)'; c.fillRect(x - 3, y - 3, q - 8, 2); } for (const x of [150, 162, 402]) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x + 4, 0, 6, h); c.fillStyle = x === 402 ? '#a03a2a' : '#8d9294'; c.fillRect(x, 0, 6, h); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x + 1, 0, 1.5, h); } }) });
+      const post = toon('#fff', { map: stained(64, 256, '#8d8981', (c, w, h) => { c.fillStyle = '#e2b224'; c.fillRect(0, h * .72, w, h * .28); c.fillStyle = '#1d1c1c'; for (let k = -2; k < 6; k++) { c.beginPath(); c.moveTo(k * 24, h); c.lineTo(k * 24 + 12, h); c.lineTo(k * 24 + 12 + 40, h * .72); c.lineTo(k * 24 + 40, h * .72); c.fill(); } c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, h * .71, w, 3); c.strokeStyle = 'rgba(30,26,22,.6)'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(rnd(0, w), h * rnd(.74, 1)); c.lineTo(rnd(0, w), h * rnd(.74, 1)); c.stroke(); } }) });
+      const deck = block(g, W, .6, D, [conc, conc, toon('#5a5a60'), under, conc, conc], gx, DECK_Y - .6, gz, 0, { outline: .04 });
+      for (let x = gx - W / 2 + 3; x <= gx + W / 2 - 3; x += 8.5) for (let z = gz - D / 2 + 3; z <= gz + D / 2 - 3; z += 10) block(g, .8, DECK_Y - .6, .8, post, x, 0, z, 0, { outline: .02 });
+      { // strip lights along the drive aisles, a few dead; their light on the floor, the posts and the beams is baked (sitemap.js)
+        const tube = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe9c4').multiplyScalar(2) }), dead = toon('#8a8a86');
+        for (const x of [-12.7, 0, 12.7]) for (const z of [-15, -5, 5, 15]) { const off = (x === 0 && z === 5) || (x > 0 && z === -15); g.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.18, .08, 2.6), off ? dead : tube), gx + x, DECK_Y - .72, gz + z)); }
+      }
       // the ramp: from the lot, heading north, straight up into the gap at the east end of the deck's south wall
       rampAt(g, gx + W / 2 - 4, 0, gz + D / 2 + 15, Math.PI, 30, 7.5, DECK_Y, toon('#7a7670'), { rails: toon('#f2c230') });
       // parapets with gaps at the ramp's top and a kicker on the west edge to jump off

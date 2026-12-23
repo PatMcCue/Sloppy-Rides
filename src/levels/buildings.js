@@ -9,6 +9,7 @@ import { toon, chrome, paint, addOutline } from '../kit.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { words, grime, speckle } from './lkit.js';
+import { serviceWall } from './servicewall.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -239,6 +240,10 @@ export function building(g, o) {
   }
   // ---------- drainpipes, a fire escape, a ghost sign on the side ----------
   for (const s of [-1, 1]) { cyl(grp, .09, H, T('#6a6a68'), s * (w / 2 - .3), H / 2, F + .1, 8); box(grp, .3, .3, .3, T('#6a6a68'), s * (w / 2 - .3), H - .1, F + .1, { ol: 0 }); }
+  if (o.service !== false) { // doors, shutters, vents and meters on the sides and the back
+    serviceWall(grp, { z: -F, ry: Math.PI, len: w, h: gh, every: 4.2 });
+    for (const s of [-1, 1]) serviceWall(grp, { x: s * w / 2, ry: s * Math.PI / 2, len: d, h: gh, every: 3.4, kinds: ['meter', 'door', 'louver', 'window', 'fan'] });
+  }
   if (o.fireEscape != null && floors > 0) {
     const ex = o.fireEscape, m = T('#2a2a2c');
     for (let f = 0; f < floors; f++) {
@@ -309,17 +314,10 @@ export function building(g, o) {
   return grp;
 }
 
-const shardGeo = new THREE.BufferGeometry(); shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, .3, 0, 0, .1, .4, 0], 3)); shardGeo.computeVertexNormals();
 function shatter(g, br, pane, body, gw, gh) {
   const at = pane.getWorldPosition(V(0, 0, 0)); g.W.removeBody(body); pane.visible = false; sfx.glass(at); sfx.glass(at.clone().add(V(1, 0, 0)));
   const q = pane.getWorldQuaternion(new THREE.Quaternion()), n = V(0, 0, -1).applyQuaternion(q), side = V(1, 0, 0).applyQuaternion(q);
-  const m = mat('shard', () => new THREE.MeshStandardMaterial({ color: '#cfe4f0', roughness: .05, metalness: .6, side: THREE.DoubleSide, transparent: true, opacity: .7 }));
-  for (let i = 0; i < 22; i++) {
-    const s = new THREE.Mesh(shardGeo, m); s.scale.setScalar(rnd(.5, 1.4));
-    const b = new CANNON.Body({ mass: .5, linearDamping: .2 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.12, .02, .12)));
-    const p = at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-gh / 2, gh / 2), 0)); b.position.set(p.x, p.y, p.z);
-    const v = n.clone().multiplyScalar(rnd(1, 4)).add(V(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))); b.velocity.set(v.x, v.y, v.z); b.angularVelocity.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9));
-    b.collisionFilterGroup = 8; b.collisionFilterMask = 1 | 2 | 16; g.W.addBody(b); g.S.add(s); g.dynamic(s, b, { life: rnd(3, 6) });
-  }
+  // the fx kit's glass: every shard in the lot is one draw and no physics (each window used to be 22 of both)
+  for (let i = 0; i < 44; i++) g.fx.chunk(at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-gh / 2, gh / 2), 0)), n.clone().multiplyScalar(rnd(1, 4)).add(V(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))), true, false, null, i % 3 ? rnd(1.4, 2.6) : rnd(3, 4.5));
   for (let i = 0; i < 12; i++) g.fx.emit('spark', at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-1, 1), 0)), { vel: n.clone().multiplyScalar(4).add(V(rnd(-2, 2), rnd(0, 3), rnd(-2, 2))), size: .12, grow: .02, life: .4 });
 }

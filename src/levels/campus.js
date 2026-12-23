@@ -13,7 +13,7 @@
 //   Salem Hospital across Mission Street to the south: there, never reachable.
 // Ground is a heightfield at Y0 = 1 m so the stream can be a real channel below the lawn.
 import * as THREE from 'three';
-import { Box, Cyl, Ball, Cone } from '../shape.js';
+import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
 import * as P from '../props.js';
@@ -433,7 +433,7 @@ function capitolGrounds(g) {
   const crown = new THREE.IcosahedronGeometry(2.6, 1), cp = crown.attributes.position, col = [];
   for (let i = 0; i < cp.count; i++) { const y = cp.getY(i), k = .75 + .3 * (y / 2.6); col.push(1 * k, .78 * k, .86 * k); cp.setXYZ(i, cp.getX(i) * (1 + .12 * Math.sin(i)), y * .8, cp.getZ(i) * (1 + .12 * Math.cos(i * 1.3))); }
   crown.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); crown.computeVertexNormals();
-  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true }), spots.length), tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.2, .3, 3, 6).translate(0, 1.5, 0), T('#4a3428'), spots.length);
+  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true, leafy: true }), spots.length), tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.2, .3, 3, 6).translate(0, 1.5, 0), T('#4a3428'), spots.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   spots.forEach(([x, z], i) => { const s = rnd(.85, 1.2); q.setFromAxisAngle(V(0, 1, 0), rnd(0, 6.3)); m4.compose(p.set(x, Y0, z), q, sc.set(s, s, s)); tm.setMatrixAt(i, m4); m4.compose(p.set(x, Y0 + 3.6 * s, z), q, sc.set(s, s, s)); cm.setMatrixAt(i, m4); cm.setColorAt(i, new THREE.Color().setHSL(rnd(.92, .97), rnd(.45, .7), rnd(.82, .9))); });
   cm.castShadow = tm.castShadow = true; g.add(cm, tm); (g.noBake || (g.noBake = [])).push(cm, tm);
@@ -774,12 +774,11 @@ function plazaAndQuad(g) {
   g.solid(null, [[2.6, .35, 2.6]], { pos: V(QUAD.x, Y0 + .35, QUAD.z), quat: new THREE.Quaternion() });
   g.fountain = V(QUAD.x, Y0 + 2, QUAD.z);
   // the Star Trees: a ring of giant sequoias (planted as seedlings over a century ago), trunks too thick to knock down
-  const bark = M('redwood', () => toon('#7a3e26')), fol = M('sequoia', () => toon('#fff', { vc: true }));
+  const bark = M('redwood', () => toon('#7a3e26')), fol = M('sequoia', () => toon('#4c7448', { vc: true, leafy: 'pine' }));
   for (let k = 0; k < 5; k++) {
     const a = k / 5 * PI * 2 + .2, x = STARS.x + Math.cos(a) * 6.5, z = STARS.z + Math.sin(a) * 6.5, s = rnd(.9, 1.1), tg = new THREE.Group(); tg.position.set(x, Y0, z); tg.rotation.y = rnd(0, 6); g.add(tg);
     put(tg, cy(.55 * s, 1 * s, 22 * s, 12), bark, 0, 11 * s, 0, { ol: .03 }); put(tg, cy(1.2 * s, 1.5 * s, 1, 12), bark, 0, .5, 0);
-    for (let t = 0; t < 7; t++) { const r = (3.4 - t * .42) * s, cg2 = new THREE.ConeGeometry(r, 4.2 * s, 10, 2), p = cg2.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const yy = p.getY(i), l = .55 + .3 * (yy / (4.2 * s) + .5); p.setXYZ(i, p.getX(i) * (1 + .12 * Math.sin(i * 1.7 + t)), yy, p.getZ(i) * (1 + .12 * Math.cos(i * 2.3 + t))); col.push(.17 * l / .55, .32 * l / .55, .17 * l / .55); } cg2.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cg2.computeVertexNormals();
-      put(tg, cg2, fol, 0, (8.5 + t * 2.7) * s, 0, { ol: .03 }); }
+    for (let t = 0; t < 7; t++) { const m = put(tg, pineTier((3.3 - t * .42) * s, 4.2 * s, undefined, { needles: .2 }), fol, 0, (8.5 + t * 2.7) * s, 0, { ol: .03 }); if (m?.isObject3D) m.rotation.y = t * 1.3; }
     g.solid(null, [[.8, 6, .8]], { pos: V(x, Y0 + 6, z), quat: new THREE.Quaternion() });
   }
   const pl = paint(512, 160, (c, w, h) => { c.fillStyle = '#3a4a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c8b070'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12); words(c, 'THE STAR TREES', w / 2, 50, 40, '#e8d088', null, 'Georgia, serif', 700); c.font = 'italic 21px Georgia'; c.fillStyle = '#e8e0c8'; c.textAlign = 'center'; c.fillText('Please do not hug at more than 30 mph.', w / 2, 104); c.fillText('Class of 1942 (approximately)', w / 2, 132); });
@@ -984,6 +983,7 @@ export const campus = {
     // the ground: a heightfield at Y0 with the stream's channel and the ballast bed, grass, and the painted sheet over it
     const grass = grassTex(); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set((GX1 - GX0) / 6.5, (GZ1 - GZ0) / 6.5); grass.anisotropy = 8;
     const ter = terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 1.6, h: heightFn, map: grass });
+    g.siteWear = { dark: '#20261a', light: '#cfc8a4', patches: 110, tracks: 16, stains: 26, cracks: 40, strength: 1 }; // desire lines and mower ruts, oil on the lots (sitemap.js)
     ter.mesh.material.aoMap = lawnMacro(); ter.mesh.material.aoMapIntensity = 1; ter.mesh.material.needsUpdate = true;
     const sheet = new THREE.Mesh(ter.mesh.geometry, new THREE.MeshToonMaterial({ map: campusSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     sheet.material.map.anisotropy = 8; sheet.receiveShadow = true; sheet.renderOrder = 0; sheet.userData.ground = true; g.add(sheet); g.noBake.push(sheet);

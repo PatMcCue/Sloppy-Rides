@@ -92,6 +92,7 @@ function bushGeo(kind, seed) {
 }
 const BUSH_MAT = {};
 export function bush(g, x, z, s = 1, kind = 'green') {
+  if (groundY(g, x, z) > (g.heightAt?.(x, z) ?? 0) + 1.5) return null; // that's a cabin roof, not a flower bed
   const m = new THREE.Mesh(bushGeo(kind, Math.floor(rnd(0, 4))), BUSH_MAT[kind] || (BUSH_MAT[kind] = toon('#fff', { vc: true })));
   const root = new THREE.Group(); root.position.set(x, groundY(g, x, z), z); root.rotation.y = rnd(0, 6.3); root.scale.setScalar(s * rnd(.85, 1.15));
   m.castShadow = true; m.receiveShadow = true; addOutline(m, .02); root.add(m); g.add(root); noBake(g, root);

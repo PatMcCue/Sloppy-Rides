@@ -21,6 +21,22 @@ try { setShapeQuality(JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx 
 // How round a box's edges are: about a fifth of its thinnest side, never more than 14 cm.
 export const autoRadius = (w, h, d) => Math.min(.14, Math.min(Math.abs(w), Math.abs(h), Math.abs(d)) * .2);
 
+// A truck is a few hundred boxes and is built again at every respawn: while `memo.on`, a box asked for before is copied, not worked out
+// again (its own copy: builders move and dent them). app.js forgets them at the end of a match.
+export const memo = { on: false, boxes: new Map(), clear() { this.boxes.clear(); } };
+const ATTR = ['position', 'normal', 'uv'];
+function recall(g, k) {
+  const s = memo.boxes.get(k); if (!s) return false;
+  for (const a of ATTR) g.setAttribute(a, new THREE.BufferAttribute(s[a].slice(), a === 'uv' ? 2 : 3));
+  g.setIndex(new THREE.BufferAttribute(s.index.slice(), 1)); g.groups = s.groups.map(x => ({ ...x })); g.parameters = { ...s.parameters }; g.userData.round = s.round; g.boundingSphere = s.ball.clone(); return true;
+}
+function remember(g, k) {
+  const s = { index: g.index.array.slice(), groups: g.groups.map(x => ({ ...x })), parameters: { ...g.parameters }, round: g.userData.round, ball: g.boundingSphere.clone() };
+  for (const a of ATTR) s[a] = g.attributes[a].array.slice(); memo.boxes.set(k, s);
+}
+// a whole number for a spot in space, so that vertices at the same place can be matched up (a, b, c: rounded coordinates)
+export const spotKey = (a, b, c) => (Math.abs(a) < 65536 && Math.abs(b) < 65536 && Math.abs(c) < 65536 ? (a + 65536) * 17179869184 + (b + 65536) * 131072 + (c + 65536) : a + ',' + b + ',' + c);
+
 export class Box extends THREE.BoxGeometry {
   // o.r: edge radius in metres (default autoRadius); o.segs: segments around each rounded edge
   constructor(w = 1, h = 1, d = 1, sx = 1, sy = 1, sz = 1, o = {}) {
@@ -29,6 +45,8 @@ export class Box extends THREE.BoxGeometry {
     const m = Math.min(o.segs ?? shapeQ.segs, r < .045 ? 1 : r < .1 ? 2 : 9); // a 4 cm round is a few pixels: one chamfer catches the light just as well
     if (!m || !(r > .002)) { super(w, h, d, sx, sy, sz); return; }
     sx = Math.max(1, Math.floor(sx)); sy = Math.max(1, Math.floor(sy)); sz = Math.max(1, Math.floor(sz));
+    const key = memo.on ? `${w},${h},${d},${sx},${sy},${sz},${r},${m}` : null, known = key !== null && memo.boxes.has(key);
+    if (known) { super(w, h, d); recall(this, key); return; }
     super(w, h, d, sx + 2 * m, sy + 2 * m, sz + 2 * m);
     this.parameters = { width: w, height: h, depth: d, widthSegments: sx, heightSegments: sy, depthSegments: sz };
     this.userData.round = r;
@@ -57,7 +75,7 @@ export class Box extends THREE.BoxGeometry {
         pos.setXYZ(k, c[0] + dx * r, c[1] + dy * r, c[2] + dz * r); nor.setXYZ(k, dx, dy, dz);
       } else pos.setXYZ(k, p[0], p[1], p[2]);
     }
-    this.computeBoundingSphere();
+    this.computeBoundingSphere(); if (key !== null) remember(this, key);
   }
 }
 
@@ -67,7 +85,7 @@ export function twins(g) {
   if (g.userData.twins) return g.userData.twins;
   const pos = g.attributes.position, map = new Map(), t = new Uint32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    const k = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`;
+    const k = spotKey(Math.round(pos.getX(i) * 2000), Math.round(pos.getY(i) * 2000), Math.round(pos.getZ(i) * 2000));
     let j = map.get(k); if (j === undefined) map.set(k, (j = i)); t[i] = j;
   }
   return (g.userData.twins = t);

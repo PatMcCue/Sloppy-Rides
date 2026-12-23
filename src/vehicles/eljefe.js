@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Box, Cyl, tyreGeometry } from '../shape.js';
 import { bake } from '../bake.js';
 import { toon, chrome, paint, addOutline, panelBox } from '../kit.js';
-import { menuBoard, fenders, lamp } from './vkit.js';
+import { menuBoard, fenders, lamp, bendable } from './vkit.js';
 
 const GREEN = '#1f9d55', DARK = '#13703b', MUSTARD = '#ffc928', RED = '#d8352a';
 
@@ -123,7 +123,7 @@ export function buildElJefe({ spots = true } = {}) {
 
   // bumpers: hang off one end when loose
   for (const [nm, lb, z] of [['bumperF', 'Front bumper', 3.5], ['bumperR', 'Rear bumper', -2.8]]) {
-    const b = new THREE.Mesh(new Box(2.4, .22, .24), chrome()); b.position.set(0, -.35, z); b.castShadow = true; addOutline(b);
+    const b = new THREE.Mesh(new Box(2.4, .22, .24, 9, 1, 1), chrome()); b.position.set(0, -.35, z); b.castShadow = true; bendable(b); addOutline(b);
     part(nm, lb, b, { hp: 45, mass: 25, pivot: new THREE.Vector3(1.1, -.35, z), swing: { axis: 'z', angle: .45 } });
   }
   // grill with chrome bars

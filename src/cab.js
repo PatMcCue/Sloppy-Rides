@@ -10,6 +10,7 @@
 // Layers: camera k draws layer 0 plus CAB + k. A mesh hidden from player k gets every CAB layer but CAB + k (and
 // no 0), so the other cameras still draw it. The cockpit for player k lives on CAB + k only. Shadow cameras get
 // every CAB layer, so a hidden cab still throws its shadow.
+import { touch } from './bare.js';
 import * as THREE from 'three';
 import { Box, Cyl } from './shape.js';
 import { toon } from './kit.js';
@@ -251,15 +252,15 @@ function build(t, k, char) {
       else if (box.max.z > eye.z - .3 && box.max.z < foot + .6 && box.max.y > gb.y) hide = true; // beside or just ahead of you: door mirrors, awning fringe, dashboard trinkets
       else for (const p of targets) { ray.origin.copy(eye); ray.direction.copy(p).sub(eye); const len = ray.direction.length(); ray.direction.normalize(); if (ray.intersectBox(box, hit) && hit.distanceTo(eye) < len - .06) { hide = true; break; } }
     }
-    if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); if (glow && o.parent !== root) lamps.add(o.parent); }
+    if (hide) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); touch(o); if (glow && o.parent !== root) lamps.add(o.parent); }
   });
-  for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && (o.layers.mask === 1 || o.layers.mask === 1 << BATCH_LAYER)) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); } }); // and the housing it sits in
+  for (const lamp of lamps) lamp.traverse(o => { if (o.isMesh && (o.layers.mask === 1 || o.layers.mask === 1 << BATCH_LAYER)) { hidden.push(o); o.layers.mask = (0xf << CAB) & ~(1 << L); touch(o); } }); // and the housing it sits in
   return { t, k, G, eye, grp, glass, goo, onF, toReal, real, wipers, wheel, needle, dice, drawGauge, warn: false, hidden, q: root.quaternion.clone(), swing: 0, swingV: 0, lastV: null, wipeT: -1 };
 }
 
 function drop(k, scene) {
   const r = rigs[k]; if (!r) return; rigs[k] = null;
-  for (const o of r.hidden) o.layers.mask = 1;
+  for (const o of r.hidden) { o.layers.mask = 1; touch(o); }
   r.grp.parent?.remove(r.grp);
   r.grp.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); } });
 }
@@ -278,7 +279,7 @@ export function cabCam(game, k, cam, dt, inp, shake = 0) {
   if (!r) { r = rigs[k] = build(t, k, f.char); if (!r) return false; game.S.add(r.grp); }
   r.used = true;
   const root = t.m.root; root.updateWorldMatrix(true, false);
-  for (const o of r.hidden) if (o.layers.mask !== 1 && !isUnder(o, root)) o.layers.mask = 1; // knocked loose and flying: everyone sees it again
+  for (const o of r.hidden) if (o.layers.mask !== 1 && !isUnder(o, root)) { o.layers.mask = 1; touch(o); } // knocked loose and flying: everyone sees it again
   // the cockpit rides the truck exactly; the head lags a touch behind the truck's pitching and rolling
   r.grp.matrix.copy(root.matrixWorld); r.grp.matrixWorldNeedsUpdate = true;
   r.q.slerp(root.quaternion, 1 - Math.exp(-dt * 16)); if (r.q.angleTo(root.quaternion) > .5) r.q.copy(root.quaternion);
