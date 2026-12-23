@@ -298,7 +298,7 @@ function tickStorm(g, W, dt) {
   W.flashT += dt; const f = flashAt(W.flashT) * (W.flashK || 1);
   for (const [h, i0] of W.hemi) h.intensity = i0 * (1 + f * 2.2);
   if (W.skyMats) for (const m of W.skyMats) m.color?.setScalar(1 + f * 1.6);
-  if (W.kind !== 'indoor') { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
+  if (W.kind !== 'indoor' && !g.underwater?.()) { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
   if (W.wetSky0) wetSky.value.copy(W.wetSky0).lerp(new THREE.Color('#c8d0e8'), Math.min(.5, f * .5));
   // rain on the lens, now and then, while the camera's out in it
   if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 22); /* driving into it: more drops hit the glass, but it mustn't cover the view */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }

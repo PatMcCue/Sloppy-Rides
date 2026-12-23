@@ -64,6 +64,8 @@ const RIM_GEO = new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), SLAB_GE
 // ---------- open water: what's under a hole ----------
 // the surface of a hole: dark, glassy, rippling (waterkit.js). Each hole has its own so it can skin over on its own.
 const holeWater = () => { const m = waterMaterial({ deep: OPEN, constDepth: 8, alpha: [1, 1], scale: 1.4, strength: .7, env: .8 }); m.opacity = .7; return m; };
+const holeRim = S => new THREE.MeshBasicMaterial({ map: S.rim, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const holeSkin = S => new THREE.MeshStandardMaterial({ map: S.frost.look, alphaMap: S.frost.time, alphaTest: .99, roughness: .25, metalness: .05, emissive: '#9fe0ff', emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 // a vertical gradient (v = 0 at the bottom, 1 at the top) used for the shaft of water under a hole and the light shafts
 const vgrad = (stops) => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 256, 0, 0); stops.forEach(([o, col]) => gr.addColorStop(o, col)); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 let _deep = null;
@@ -184,6 +186,11 @@ export const lake = {
     g.bounds = { x: 112, z: 86 };
     g.addWater({ y: .02, test: (x, z) => g.holes.some(h => swallows(h) && inHole(h, x, z, .92 * openK(h))), envAt: V(0, 3, 0) });
     { const w = new THREE.Mesh(holeShapes()[0].surf, holeWater()); w.position.y = -500; g.add(w); } // so the hole water's shader is built (and gets the reflections) before the match, not at the first hole
+    { // the rest of a hole, and one fish of each kind: their shaders are built behind the loading card too (app.js adds g.warmups to its warm-up group)
+      const K = deepKit(), S = holeShapes()[0], blend = holeSkin(S), plane = m => { const o = new THREE.Mesh(RIM_GEO, m); o.receiveShadow = true; return o; }; blend.transparent = true;
+      g._fish = { list: FISH.map((_, k) => ({ m: fishModel(k), k })), t: 0, fresh: true }; for (const f of g._fish.list) f.m.visible = false;
+      g.warmups = [K.wellMat, K.capMat, K.shaftMat, K.glowMat, K.maskMat, K.chunkMat, holeRim(S), holeSkin(S), blend].map(plane).concat(g._fish.list.map(f => f.m));
+    }
     g.holes = []; g.danger = (x, z) => g.holes.some(h => swallows(h) && Math.hypot(h.x - x, h.z - z) < h.r * h.shp.sh.max * HOLE_K + 1.5); // rivals steer round open water
 
     // ---------- snow everywhere, the lake's ice on top: blue-white, scratched, with snow drifts ----------
@@ -212,10 +219,13 @@ export const lake = {
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bedT })); bed.scale.set(LAKE.rx, 1, LAKE.rz); bed.position.set(LAKE.x, -13, LAKE.z); g.add(bed);
     for (let i = 0; i < 90; i++) { const a = rnd(0, 6.3), rr = Math.sqrt(Math.random()) * .9; const weed = PO(new THREE.Mesh(new THREE.ConeGeometry(rnd(.08, .2), rnd(1, 3.4), 4), new THREE.MeshBasicMaterial({ color: pick(['#2f4a2a', '#3c5a2c', '#263d24']) })), LAKE.x + Math.cos(a) * rr * LAKE.rx, -12.4, LAKE.z + Math.sin(a) * rr * LAKE.rz); weed.rotation.z = rnd(-.3, .3); weed.position.y = -13 + weed.geometry.parameters.height / 2; g.add(weed); } // lake weed
     const murk = new THREE.Mesh(new THREE.SphereGeometry(34, 24, 12), new THREE.MeshBasicMaterial({ color: '#0b2d36', side: THREE.BackSide, fog: false })); murk.visible = false; g.add(murk);
-    const UW = { fog: new THREE.FogExp2('#0b2d36', .095), bg: new THREE.Color('#0b2d36'), on: false, saved: null, yaw: 0, a: 0 };
+    // The murk is the lake's own fog, turned dark and close. A second fog object (it was a FogExp2) makes three.js ask for every
+    // material's shader again: 72 of them were built in the frame the camera went under. 0 to 18 m follows the old curve.
+    const UW = { murk: new THREE.Color('#0b2d36'), bg: new THREE.Color('#0b2d36'), on: false, saved: null, yaw: 0, a: 0 };
     const setUnder = on => {
       UW.on = on;
-      if (on) { UW.saved = [g.S.fog, g.S.background]; g.S.fog = UW.fog; g.S.background = UW.bg; } else if (UW.saved) { [g.S.fog, g.S.background] = UW.saved; }
+      const F = g.S.fog;
+      if (on) { UW.saved = [F.color.clone(), F.near, F.far, g.S.background]; F.color.copy(UW.murk); F.near = 0; F.far = 18; g.S.background = UW.bg; } else if (UW.saved) { F.color.copy(UW.saved[0]); F.near = UW.saved[1]; F.far = UW.saved[2]; g.S.background = UW.saved[3]; UW.saved = null; }
       murk.visible = on; if (g._snow) g._snow.visible = !on; for (const h of g.holes) { h.deep.visible = !on; h.shaft.visible = on; }
     };
     // when your own truck goes through, the camera follows it down: murky green-blue, daylight pouring through the hole,
@@ -356,9 +366,9 @@ export const lake = {
     const shaft = new THREE.Mesh(S.shaft, K.shaftMat); shaft.position.set(p.x, -.1, p.z); shaft.rotation.y = yaw; shaft.scale.set(r, 1, r); shaft.visible = !!g.underwater?.(); deep.visible = !shaft.visible; g.add(shaft);
     // floating brash ice bobbing in the hole
     const chunks = []; for (let k = 0; k < 7; k++) { const a = rnd(0, 6.3), rr = rnd(.15, .75) * S.sh.at(a) * HOLE_K, c = PO(new THREE.Mesh(K.chunkGeo, K.chunkMat), Math.cos(a) * rr, .04, Math.sin(a) * rr); c.scale.set(rnd(.6, 1.4), .45, rnd(.6, 1.4)).multiplyScalar(1 / Math.max(1, r * .6)); c.rotation.y = rnd(0, 6); c.userData.ph = rnd(0, 6); grp.add(c); chunks.push(c); }
-    const rim = new THREE.Mesh(RIM_GEO, new THREE.MeshBasicMaterial({ map: S.rim, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); rim.position.y = .035; grp.add(rim);
+    const rim = new THREE.Mesh(RIM_GEO, holeRim(S)); rim.position.y = .035; grp.add(rim);
     // the skin that freezes over it, waiting
-    const skin = new THREE.Mesh(S.frost.geo, new THREE.MeshStandardMaterial({ map: S.frost.look, alphaMap: S.frost.time, alphaTest: .99, roughness: .25, metalness: .05, emissive: '#9fe0ff', emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); skin.position.y = .042; skin.receiveShadow = true; skin.visible = false; grp.add(skin);
+    const skin = new THREE.Mesh(S.frost.geo, holeSkin(S)); skin.position.y = .042; skin.receiveShadow = true; skin.visible = false; grp.add(skin);
     // broken slabs tipped up around the edge
     const slabs = [];
     for (let k = 0, n = Math.floor(rnd(6, 11)); k < n; k++) { const a = rnd(0, Math.PI * 2), e = S.sh.at(a) * HOLE_K * rnd(1.02, 1.4), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * e, .06, Math.sin(a) * e); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.5, 1.6), rnd(.8, 1.3), rnd(.5, 1.5)); addOutline(s, .02); grp.add(s); slabs.push(s); } // broken slabs tipped up round the edge
@@ -504,7 +514,8 @@ function updateFish(g, dt) {
     const dist = Math.random() < .7 ? 1.6 + Math.random() * 2 : 6 + Math.random() * 4, y = c.y + pitch * dist + (Math.random() - .5) * 1.4 - (FISH[k].flat ? .6 : 0), sp = (FISH[k].len > .6 ? .9 : 1.5) * (.8 + Math.random() * .5);
     const edge = dist * Math.tan(THREE.MathUtils.degToRad(g.cam.fov / 2)) * g.cam.aspect + FISH[k].len, start = S.fresh ? edge * (Math.random() * 1.2 - .6) : edge; S.fresh = false; // just off the side of the screen (the first of a dive is already in view)
     for (let i = 0; i < n; i++) {
-      let f = S.list.find(q => !q.m.visible && q.k === k); if (!f) { f = { m: fishModel(k), k }; g.add(f.m); S.list.push(f); }
+      let f = S.list.find(q => !q.m.visible && q.k === k); if (!f) { f = { m: fishModel(k), k }; S.list.push(f); }
+      if (!f.m.parent) g.add(f.m);
       // mostly between you and the truck, some out in the murk beyond; never above the ice or through the lake bed
       f.p = c.clone().addScaledVector(fw, dist + (Math.random() - .5) * .8).addScaledVector(rt, -dir * (start + i * .5 + Math.random() * .4)); f.p.y = Math.max(-12.6, Math.min(-.6, y + (Math.random() - .5) * .5));
       f.v = rt.clone().multiplyScalar(dir * sp).addScaledVector(fw, (Math.random() - .5) * .3); f.life = (start + edge + 2) / sp; f.ph = Math.random() * 6; f.m.visible = true;

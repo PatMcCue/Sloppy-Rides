@@ -341,6 +341,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   stays a moving body that only touches other trucks (mask 4, wheel rays off) and is steered by velocity, never by position, so trucks jostle on the
   way down; the loop covers `g.wrecks` too (the old truck after its driver respawns). Ice grip is the .72 in truck.js.
 
+- Never give `S.fog` another type of fog mid-match (Pat 2026-12-23: 4-5 s of stutter after dying on the lake): `FogExp2` for `Fog` made three build 72 shaders in the frame the
+  camera went under. Change the colour and distances of the fog that's there. A level's things that only show up later (holes, fish) go in `g.warmups`: app.js builds their shaders behind the loading card.
+
 - Boost feel (`rush.js`, Pat 2026-12-22: "a stronger sense of speed"; real speeds untouched): one number per player, `rushOf(k)`, 0 cruising to ~1 at full
   boost (springs up with a small overshoot, eases off as the truck slows; x.3 under prefers-reduced-motion). It widens the chase camera
   60 -> 77 degrees while the camera closes in 4 m (so the truck keeps its size), the cab 76 -> 86; tuning in `RUSH`. No shake: Pat called
