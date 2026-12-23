@@ -4,7 +4,7 @@ import { parkedCar, CAR_TYPES } from './cars.js'; // test hook: __fh.parkedCar(g
 import { portraitURL, silhouetteURL } from './portraits.js';
 import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
-import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
+import { Box, Cyl, Ball, setShapeQuality, memo } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
 import { sortByProgram, updateScene, walk, singlePass, ownDepth } from './fastloop.js';
 import { bareStats, leafOff, leafOn } from './bare.js';
@@ -56,7 +56,7 @@ import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
-import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
+import { toon, paint, forgetPaint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { TENT4, skipDarkLights } from './shaderdiet.js';
 import { Goo } from './goo.js';
@@ -1279,7 +1279,7 @@ function releaseMenus() {
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); forgetPaint(); memo.clear(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
@@ -1322,7 +1322,8 @@ function buildMatch() {
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); if (closeUps()) dressTruck(truckRoots(t), game.paintEnv); gooReady(t); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  { const g = game; g.kitPass = m => { if (game !== g) return; collapseGroups(m.root); if (closeUps()) dressTruck([m.root], g.paintEnv); gooReady({ m }); sharpen(m.root); }; } // done while the truck is still in the workshop (truck.js truckKit)
+  game.onTruckBuilt = t => { const all = truckRoots(t); collapseGroups(all, game.S); if (closeUps()) dressTruck(all, game.paintEnv); gooReady(t); for (const r of all) sharpen(r); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);

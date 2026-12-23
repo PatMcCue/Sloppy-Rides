@@ -82,10 +82,12 @@ function prune(o) { for (const c of [...o.children]) { prune(c); if (c.type === 
 // so that every material's faces sit together, one group per distinct material object. Nothing else changes: the
 // mesh, its material array and every reference to them stay as they were. Geometries shared by more than one mesh
 // with another multi-material mesh are left alone (it may map its groups to different materials).
-export function collapseGroups(root, scope = root) {
-  const users = new Map(), list = [];
-  scope.traverse(o => { if (o.isMesh && o.geometry && Array.isArray(o.material)) users.set(o.geometry, (users.get(o.geometry) || 0) + 1); }); // a single-material user (an ink hull) ignores groups
-  root.traverse(o => { if (o.isMesh && Array.isArray(o.material) && o.geometry?.groups.length > 1) list.push(o); });
+// roots: one object or several; scope: where else their geometries may be in use
+export function collapseGroups(roots, scope = roots) {
+  const users = new Map(), list = [], each = (r, f) => { if (Array.isArray(r)) r.forEach(x => x.traverse(f)); else r.traverse(f); };
+  each(roots, o => { if (o.isMesh && Array.isArray(o.material) && o.geometry?.groups.length > 1 && new Set(o.geometry.groups.map(x => o.material[x.materialIndex]).filter(Boolean)).size < o.geometry.groups.length) list.push(o); });
+  if (!list.length) return 0; // nothing to join: no need to look through the whole level
+  each(scope, o => { if (o.isMesh && o.geometry && Array.isArray(o.material)) users.set(o.geometry, (users.get(o.geometry) || 0) + 1); }); // a single-material user (an ink hull) ignores groups
   let saved = 0;
   for (const o of list) {
     const g = o.geometry, mats = o.material, before = g.groups.length; if (users.get(g) !== 1 || g.morphAttributes?.position) continue;

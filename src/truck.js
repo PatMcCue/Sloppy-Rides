@@ -1,6 +1,6 @@
 // A drivable, breakable truck: physics body + raycast wheels + dents + parts that loosen and fly off.
 import * as THREE from 'three';
-import { Box, Cyl } from './shape.js';
+import { Box, Cyl, memo } from './shape.js';
 import { lighten } from './lod.js';
 import { bake } from './bake.js';
 import * as CANNON from 'cannon-es';
@@ -57,15 +57,26 @@ export const DRIVE = {
 };
 export const NITRO = { drain: 33, refill: 8.5, delay: 1.1, relight: 25, minStart: 12, thrust: 13, topSpeed: 36 };
 
+// Everything about a truck that can be made before it's needed, a step at a time. A wrecked driver comes back 4.5 seconds later, and
+// building the new truck in that one frame froze the picture (some 200 ms on a budget laptop, a few dropped frames on a Mac): game.js takes one
+// step every so often while the driver waits. `pass` = the surface treatment the match gives its trucks (app.js), done here so there's little left to do.
+export function* truckKit(build, spots = false, pass = null) {
+  let m; memo.on = true; try { m = paintCached(build, () => build({ spots })); } finally { memo.on = false; } // copies of a truck share its painted textures (kit.js)
+  yield; underbody(m);
+  // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
+  const half = m.parts.length >> 1; m.parts.forEach((pt, i) => { if (i < half) bake(pt.root); });
+  yield; m.parts.forEach((pt, i) => { if (i >= half) bake(pt.root); });
+  yield; bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
+  yield; lighten(m.root, { skipOutline: new Set(m.panels) }); // lighter shadow/outline stand-ins; dentable panels keep true hulls
+  if (pass) { yield; pass(m); }
+  return m;
+}
+const finish = kit => { let r; do r = kit.next(); while (!r.done); return r.value; };
+
 export class Truck {
-  constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1 }) {
+  constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1, kit = null }) { // kit: a truckKit already under way, or what it made
     Object.assign(this, { scene, world, fx, onDebris, mats, name, engine, grip });
-    const m = (this.m = paintCached(build, () => build({ spots }))); // phones: copies of a truck share its painted textures (kit.js)
-    underbody(m);
-    // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
-    for (const pt of m.parts) bake(pt.root);
-    bake(m.root, { keep: [...m.parts.map(p => p.root), ...m.wheels.map(w => w.group), ...m.panels] });
-    lighten(m.root, { skipOutline: new Set(m.panels) }); // lighter shadow/outline stand-ins; dentable panels keep true hulls
+    const m = (this.m = !kit ? finish(truckKit(build, spots)) : kit.root ? kit : finish(kit));
     this.boost = 0; this.nitro = 100; this.boosting = false; this.boostedAt = -9; this.nitroWait = 0; this.dry = false; this.frozen = 0; this.ghost = 0; this.burnT = 0; this.lastHit = null; this.upsideT = 0; this.size = 2.4; this.burn = true;
     this.rayMeshes = []; m.root.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.noHit) { o.userData.truck = this; this.rayMeshes.push(o); } });
     scene.add(m.root);

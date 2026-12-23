@@ -12,7 +12,7 @@ import { syncBody } from './kit.js';
 import { heard, Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
 import { FX, sfx } from './fx.js';
-import { Truck } from './truck.js';
+import { Truck, truckKit } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
@@ -356,7 +356,7 @@ export class Game {
     for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
     const c = f.char;
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
-      spots: false, name: c.truck, engine: c.engine, grip: c.grip });
+      spots: false, name: c.truck, engine: c.engine, grip: c.grip, kit: f.kit?.made || f.kit?.steps }); f.kit = null;
     t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     if (this.rules.free && f.isPlayer) t.damage = function () { this.hurtT = this.time; }; // Free drive: dents and lost parts still happen, the truck never wrecks
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
@@ -386,7 +386,7 @@ export class Game {
     if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
   wrecked(f, killer, why) {
-    f.deaths++; f.respawnAt = this.time + 4.5; this.story?.onWreck(f, killer);
+    f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
@@ -402,7 +402,7 @@ export class Game {
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
     if (this.rules.lives && f.deaths >= this.rules.lives && !this.over) {
-      f.out = true; f.respawnAt = null; this.say(`${name} is OUT`, 4, f.char.color);
+      f.out = true; f.respawnAt = null; f.kit = null; this.say(`${name} is OUT`, 4, f.char.color);
       const left = this.fighters.filter(x => !x.out);
       if (left.length <= 1 || !left.some(x => x.human)) { this.end(left.length === 1 ? left[0] : this.leader()); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } }
     }
@@ -622,6 +622,7 @@ export class Game {
     this.hitFeel(dt); pops.update(dt);
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     this.dish?.update(dt); this.story?.tick(dt);
+    let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
     for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
     if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);

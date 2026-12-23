@@ -1,6 +1,6 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
-import { Box, twins, smoothNormals } from './shape.js';
+import { Box, twins, smoothNormals, spotKey } from './shape.js';
 import { shrinkCanvas, LOWMEM } from './lowmem.js';
 
 // 4-step cartoon shading ramp
@@ -19,9 +19,10 @@ export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMate
 // wreck, and a fight full of wrecks piled them up faster than the phone let go of the old ones (Pat's iPhone died a
 // minute into a stormy Rally right after a run of blasts and wrecks). Inside paintCached(key, ...) the n-th paint()
 // hands back the texture the last build under that key made, so every copy of a truck shares one set.
+// Everywhere since 2026-12-23: painting and sending up a livery again was a third of what a respawn cost. Computers forget them when the match ends.
 const PAINTED = new Map(); let scope = null;
+export function forgetPaint() { if (!LOWMEM) PAINTED.clear(); }
 export function paintCached(key, fn) {
-  if (!LOWMEM) return fn();
   let list = PAINTED.get(key); if (!list) PAINTED.set(key, list = []);
   const prev = scope; scope = { list, i: 0 };
   try { return fn(); } finally { scope = prev; }
@@ -73,11 +74,11 @@ function outlineMaterial(w) {
 export function addOutline(mesh, w = .025) {
   const g = mesh.geometry.userData.outlineGeo || mesh.geometry; if (!g.attributes.outlineNormal) {
     if (!g.attributes.normal) g.computeVertexNormals();
-    // average the normals of every vertex at the same spot (to the millimetre). Keyed once per vertex with integer
-    // strings: the old toFixed() keys, built twice per vertex, were a third of a respawn's build time
+    // average the normals of every vertex at the same spot (to the millimetre). Keyed once per vertex, by number:
+    // text keys were a third of a respawn's build time
     const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, ids = new Map(), grp = new Int32Array(n), sum = [];
     for (let i = 0; i < n; i++) {
-      const k = Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000);
+      const k = spotKey(Math.round(pos.getX(i) * 1000), Math.round(pos.getY(i) * 1000), Math.round(pos.getZ(i) * 1000));
       let id = ids.get(k); if (id === undefined) { id = sum.length; ids.set(k, id); sum.push(0, 0, 0); }
       grp[i] = id; sum[id] += nor.getX(i); sum[id + 1] += nor.getY(i); sum[id + 2] += nor.getZ(i);
     }
