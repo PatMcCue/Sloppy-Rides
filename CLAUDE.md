@@ -177,6 +177,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   and the GPU timer shows spare time: draw-submit time waits on a slow GPU, and counting it as CPU kept Windows laptops
   on the top rung at 7 fps. The two bottom rungs redraw the shadow map every 3rd/4th frame (`res.shadowEvery`; turning
   shadows off rebuilds every shader) and cull small pieces from further in (`cullStats.scale`). `sim.dtMax` = 1/20.
+  `res.held` = the browser is capping frames at an even 30 fps (power saving) while CPU and GPU sit nearly idle: not a slow machine, so the ladder
+  keeps the picture (it used to fall to the bottom rung; Pat's Mac, 2026-12-22). Needs the GPU timer, so not Safari. F3 says when it's on.
   Frames over 500 ms don't count, so test it at a small viewport (320x180 walks the ladder in SwiftShader).
   match_end has `upd_ms` (game logic) beside `cpu_ms` (logic + draw submit). Physics uses cannon's `ObjectCollisionMatrix` (game.js):
   the default array one wiped n²/2 flags before every step (14% of frame JS with ~700 bodies). `Game.liteLights(tod)`
@@ -197,6 +199,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   pieces (`MIN_SHARE`) and also runs over the level's loose props (`game.propBatch`, `props: true`); no wireframes, stencils,
   mirrored or see-through pieces. Batched pieces are culled with `userData.far`, not layers. Dynamic buffers: skip the upload
   when nothing is in use (`addUpdateRange(0, 0)` sends the whole buffer).
+- High's extras (Pat 2026-12-22: "only for high setting and make sure we aren't sacrificing performance"). `rich.js`: one uniform,
+  1 only on a rung of its own above the plain High picture (`baseRung()` = where the plain ladder starts). The game starts on the plain rung,
+  climbs to the extras when calm with the GPU under 10 ms, and drops them first; stats number rungs from the plain one (`rich` 1 = ended with
+  them on). Code for extras is only compiled when `rich.build` (High, not LOWMEM). Budget: no lights, no render targets, no draw passes.
+  `softsun.js`: contact-hardening sun shadows, steered by `L.shadow.radius` (over 8 = soft). `wetlights.js`: signs, bulbs, head and tail
+  lights mirrored by the ground shader as rectangles from a 14-entry uniform list, refilled per camera in `scene.onBeforeRender`; found
+  automatically from unlit materials brighter than paint (`g.glows`). On in rain and at night; a clear night gets damp blacktop (`uDamp`).
+  A/B: `__fh.applyRung(0)` = with extras, `(1)` = plain High.
 - Phones freeze on anything built mid-match. The warm-up `compileAsync` runs with `comp.sceneTarget` set as the render target: compiled
   for the bare screen, ~60 shaders per lot were linked a second time in the first frames (`linkProgram` calls after the intro should be 0-1).
   Prop batches are cut to size after `adoptLevel` (`settled`): none is born or grows later; what doesn't fit draws itself.

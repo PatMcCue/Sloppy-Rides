@@ -9,6 +9,8 @@ import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShape
 import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
 import { addCull, tickCull, cullStats } from './cull.js';
 import { rich } from './rich.js';
+import { setupWetLights } from './wetlights.js';
+import { softShadows, softenSun } from './softsun.js';
 import { dressTruck, capturePaintEnv, tickPaintEnv, garageEnv } from './paint.js';
 // trucks are never culled piece by piece: their pieces are drawn in batches (truckbatch.js), which own their layers
 const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for (const w of t.m.wheels) w.group.traverse(o => { o.userData.noCull = true; }); };
@@ -327,7 +329,7 @@ function layout(n) {
 // no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
 // not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
 // If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
-const res = { of: null, age: 0, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
+const res = { of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
@@ -350,11 +352,11 @@ function buildRungs(q) {
   // rebuild every shader, a freeze of seconds on exactly these machines), small pieces dropped from further in, fewer pixels
   if (q.shadow) L.push({ pr: Math.min(one, .65), shadow: Math.min(q.shadow, 1024), shadowEvery: 3, bloom: false, msaa: 0, extras: false, cull: 2 });
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
-  // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
-  // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   // the High-only extras (rich.js) sit on a rung of their own above everything: same pixels and same buffers as the plain
   // top rung below it, so a computer that can't spare the time drops the extras first and nothing else
   if (q.rich && !LOWMEM) L.unshift({ ...L[0], rich: true });
+  // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
+  // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
   return L;
 }
@@ -367,25 +369,32 @@ function setShadow(size) {
   if (L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
-function setRich(on) { rich.value = on ? 1 : 0; }
+function setRich(on) { rich.value = on ? 1 : 0; softenSun(game?.sun, on); }
 const baseRung = () => res.rungs[0]?.rich ? 1 : 0; // where the plain picture starts: the extras rung above it isn't a step down from anything
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
   blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false); setRich(!!r.rich);
   if (res.msaa !== r.msaa || res.pr !== r.pr) { res.msaa = r.msaa; applyRes(r.pr); }
 }
-// the extras are only for a graphics chip with time to spare: at least a third of a 60 Hz frame, when it can be measured
-const richRoom = () => !GPUQ || !GPUQ.ms || GPUQ.ms < 10;
+// the extras are only for a graphics chip with time to spare: at least a third of a 60 Hz frame, when it can be measured.
+// Two tries that ended in slow frames and they stay off for the rest of the visit (until the graphics setting changes)
+const richRoom = () => !(res.richFails >= 2) && (!GPUQ || !GPUQ.ms || GPUQ.ms < 10);
 function adaptRes(rawDt) {
   if (document.hidden || rawDt > .5 || intro?.wait) return; // tab switches, loading hitches and the shader warm-up don't count (a 5 fps laptop's 200-300 ms frames do)
   // a match's opening seconds: the first second and a half of drawing (first use of every shader and texture) says nothing about
   // the machine, and a step down made this early is taken back sooner. One start-up stutter used to leave a fast computer on
   // a blurry picture for twenty seconds or more: all of a first visit's opening, which goes straight into a match (Pat 2026-12-22)
-  if (res.of !== game) { res.of = game; res.age = 0; } res.age += rawDt; if (game && res.age < 1.5) return;
-  const early = !!game && res.age < 15;
-  res.acc += rawDt; res.n++; if (res.acc < .5) return;
-  const ms = res.acc / res.n * 1000; res.acc = 0; res.n = 0;
-  const now = performance.now(), gpuRoom = !GPUQ || !GPUQ.ms || GPUQ.ms < 11;
+  if (res.of !== game) { res.of = game; res.age = 0; } res.age += rawDt; if (res.age < 1.5) return; // (the menus' first moments too: a step down there carried on into the match)
+  const early = res.age < 15;
+  res.acc += rawDt; res.n++; if (rawDt > .03 && rawDt < .037) res.at30++; if (res.acc < .5) return;
+  let ms = res.acc / res.n * 1000; const even = res.at30 >= res.n * .8; res.acc = 0; res.n = 0; res.at30 = 0;
+  // A browser saving power hands out 30 frames a second, evenly, whatever the picture costs. That used to read as a slow machine and
+  // walk a Mac down to the blurriest rung with its graphics chip 5 ms busy (Pat's screenshot, 2026-12-22). Proof of such a cap: even 33 ms
+  // frames while the game, the drawing and the chip together need little. From then on only a chip busy past 20 ms counts as slow.
+  const gpu = GPUQ?.ms || 0, cpu = perf.upd + perf.ren;
+  if (!even) res.held = false; else if (!res.held && gpu > 0 && gpu < 13 && cpu < 13) { res.held = true; res.capRung = -1; res.capUntil = 0; }
+  if (res.held && gpu < 20 && cpu < 20) ms = 16.7;
+  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11);
   // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
   // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
   // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
@@ -394,7 +403,7 @@ function adaptRes(rawDt) {
   if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
     if (++res.slow >= 3) {
-      res.slow = 0;
+      res.slow = 0; if (res.rung < baseRung()) res.richFails = (res.richFails || 0) + 1;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
       res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
     }
@@ -889,13 +898,17 @@ const SET = Object.assign({ gfx: gfxDefault, music: .18, sfx: 1, rumble: 1, tips
 // Music starts at 30% of its slider (Pat 2026-12-22; it was 50%). Every visit saves all the settings, so a browser that still has the
 // old starting level moves down with it, once; anyone who picked another level keeps theirs
 if (!SET.mus30) { if (SET.music === .3) SET.music = .18; SET.mus30 = 1; }
+if (SET.gfx === 'high' && !LOWMEM) softShadows(); // before the first shader is built. Phones, Medium and Low never carry the code (picking High later in a visit gets it on the next one)
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
 setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
+  if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
+  const steps = res.rung - baseRung(); // how far below the plain top rung (-1: the extras are on)
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
+  rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(game ? res.rung : baseRung()); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
+  applyRung(baseRung() + (game ? steps : 0)); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1252,6 +1265,7 @@ function buildMatch() {
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
+  try { setupWetLights(game); } catch (e) { console.warn('wet lights', e); } // signs and headlights on wet ground, High only (wetlights.js; needs the solid map)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
   try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
@@ -1795,7 +1809,7 @@ function perfHud(rawDt) {
   if (!el.isConnected) { Object.assign(el.style, { position: 'fixed', left: '8px', top: '8px', zIndex: 99, margin: 0, padding: '6px 9px', font: '12px/1.35 ui-monospace, Menlo, monospace', color: '#eaffd8', background: 'rgba(0,0,0,.62)', borderRadius: '6px', pointerEvents: 'none', whiteSpace: 'pre' }); document.body.appendChild(el); }
   const ms = P.acc / P.n * 1000, px = R.domElement.width * R.domElement.height;
   el.textContent = `${Math.round(1000 / ms)} fps  ${ms.toFixed(1)} ms  (worst ${Math.round(P.worst * 1000)} ms)\n` +
-    `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}\n` +
+    `game ${perf.upd.toFixed(1)} ms  draw ${perf.ren.toFixed(1)} ms  gpu ${GPUQ ? GPUQ.ms.toFixed(1) + ' ms' : 'n/a'}${res.held ? '  (browser holds 30 fps)' : ''}\n` +
     `${perf.calls} draws (trucks ${batchStats.hosts} in ${batchStats.batches})  ${(perf.tris / 1e6).toFixed(2)} M tris  ${perf.programs} shaders  ${cullStats.culled}/${cullStats.list} specks off\n` +
     `scale ${res.pr.toFixed(2)}  ${(px / 1e6).toFixed(1)} M px  ${SET.gfx} rung ${res.rung + 1}/${res.rungs.length}  gpu ${GPU}  lod ${lodStats.swaps ? 'on' : 'off'}`;
   P.acc = 0; P.n = 0; P.worst = 0;

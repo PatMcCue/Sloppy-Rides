@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon } from './kit.js';
+import { rich } from './rich.js';
+import { wetLights } from './wetlights.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -70,11 +72,13 @@ export const detailOn = { value: 1 }; // 0 on Low graphics
 
 function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
-  const t = grain();
+  const t = grain(), glow = !!rich.build; // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
   mat.onBeforeCompile = sh => {
+    if (glow) Object.assign(sh.uniforms, wetLights.uniforms);
     sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.detailMap = { value: groundDetail() }; sh.uniforms.detailOn = detailOn;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;' + (glow ? '\nvSrcW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
+    if (glow) sh.vertexShader = 'varying vec3 vSrcW;\n' + sh.vertexShader;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;' + (glow ? 'float gHard = 0.0; float gSoft = 0.0; vec2 gBump = vec2(0.0);' + wetLights.pars : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
@@ -96,19 +100,23 @@ function patchGrain(mat, strength) {
           gM *= 1.0 + wGrass * ((dC.b - 0.5) * 0.9 * fNear + (dB.b - 0.5) * 0.55 * fMid);       // a mat of blades
           gM *= 1.0 + wDirt * (agg * 0.6 + (gB - 0.5) * 0.5 * fMid);                        // pebbles, damp patches
           gM *= 1.0 + wSnow * ((dB.a - 0.4) * 0.12 * fMid);                                     // wind-packed drifts
+          ${glow ? 'gHard = max(wHard, (1.0 - smoothstep(0.06, 0.14, gMx)) * (1.0 - wGrass)) * gUp; gSoft = wGrass; gBump = vec2(dB.g - 0.5 + (dC.g - 0.5) * 0.4, dB.a - 0.4 + (dC.b - 0.5) * 0.4) * fNear;' : ''}
           diffuseColor.rgb *= mix(1.0, gM, gUp);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.8), wGrass * clamp(dC.b - 0.55, 0.0, 1.0) * 1.6 * fNear); // sunlit tips go yellow-green
           gSpark = wSnow * step(0.985, dC.a) * fNear;                                           // snow glints, added after lighting
         }`)
       .replace('#include <opaque_fragment>', `
-      if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
+      float wetHere = wetK, wPud = smoothstep(0.52, 0.64, gB); // how wet this bit is; the low spots where water stands
+      ${glow ? 'if (rich > 0.5) wetHere = max(wetHere, uDamp * smoothstep(0.1, 0.5, gHard) * (0.7 + 0.25 * smoothstep(0.545, 0.59, gB + gBump.x * 0.02)));' : ''}
+      if (wetHere > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * smoothstep(0.52, 0.64, gB)); }
+        outgoingLight = outgoingLight * (1.0 - 0.3 * wetHere * wU) + wetSky * wetHere * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * wPud); }
+      ${glow ? `if (rich > 0.5 && uSrcN > 0 && gDist < 120.0) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (1.0 - 0.95 * gSoft) * mix(0.55, 1.0, wPud), mix(0.15, 0.04, wPud * wetHere), gBump * mix(0.12, 0.02, wPud));` : ''}
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grain2' + strength; mat.needsUpdate = true;
+  mat.customProgramCacheKey = () => 'grain2' + strength + glow; mat.needsUpdate = true;
 }
 export function groundGrain(g, strength = .55) {
   g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
@@ -119,7 +127,7 @@ export function groundGrain(g, strength = .55) {
     box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getSize(size);
     // the floor, fields and lots: anything big and flat, plus the terrain (whose hills past the fence made it too tall
     // for the flat test, so the rally and camp ground never got grain at all)
-    const big = size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25, lot = size.x > 10 && size.z > 10 && size.y < .6;
+    const big = size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25, lot = Math.min(size.x, size.z) > (rich.build ? 6 : 10) && size.y < .6; // High: narrow roads too, or they'd be the one dry thing in the rain
     if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; patchGrain(m.material, strength); }
   });
 }

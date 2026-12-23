@@ -50,7 +50,7 @@ export function applyAtmosphere(g, { tod = 'native', storm = false } = {}) {
   g.atmo = { tod: eff, storm, bloom: 1 };
   if (eff !== native && TOD[eff]) timeOfDay(g, eff);
   else if (eff === 'night') g.atmo.bloom = TOD.night.bloom;
-  if (eff === 'night') nightLights(g);
+  if (eff === 'night') { nightLights(g); if (!storm) wetSky.value.set('#26304a'); } // what the puddles left on a clear night mirror (High only)
   if (storm) makeStorm(g, eff);
   return g.atmo;
 }
