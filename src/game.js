@@ -1,4 +1,5 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
+import { leafy } from './surface.js';
 import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
@@ -122,6 +123,7 @@ export class Game {
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
     this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
     if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it
+    leafy(S); // crowns and bushes get the leafy shading (surface.js)
     globalThis.__fh?.preBake?.(this); // test hook: look at the level before its scenery is welded together
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });

@@ -309,7 +309,7 @@ function depot(g, x, z) {
     });
     grime(c, w, h, 1500, .12);
   });
-  const glow = paint(2048, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { if (k === 4) continue; const cx = w * (.08 + k * .105); c.fillStyle = '#a07a3a'; c.fillRect(cx - 42, h * .24, 84, h * .44); c.beginPath(); c.arc(cx, h * .24, 42, Math.PI, 0); c.fill(); } });
+  const glow = paint(1024, 256, (c, w, h) => { c.scale(.5, .5); w *= 2; h *= 2; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { if (k === 4) continue; const cx = w * (.08 + k * .105); c.fillStyle = '#a07a3a'; c.fillRect(cx - 42, h * .24, 84, h * .44); c.beginPath(); c.arc(cx, h * .24, 42, Math.PI, 0); c.fill(); } });
   const fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff' }), bm = toon('#fff', { map: brick });
   const hall = new THREE.Mesh(new Box(34, 9, 11), [bm, bm, toon('#3a3238'), bm, bm, fm]); hall.position.set(0, 4.5, 0); grp.add(hall); addOutline(hall, .05);
   serviceWall(grp, { z: 5.5, len: 34, h: 9, every: 4.4 }); for (const s of [-1, 1]) serviceWall(grp, { x: s * 17, ry: s * Math.PI / 2, len: 11, h: 9, every: 3.6, kinds: ['window', 'door', 'meter'] });

@@ -21,10 +21,19 @@ export const dirtK = { value: 1 };
 // Mud caked on a truck (mud.js): every worn material gets its own uniform (amount 0..1, ground y, wetness 0..1), made
 // here before the shader compiles (three never re-runs onBeforeCompile for a material it has already built).
 
+// Tree crowns, bushes and pine boughs get their own copy of whatever plain material they were built with, marked leafy.
+// They're known by geometry.userData.outlineGeo (foliage.js withLeaves). Runs before the level is welded.
+export function leafy(root) {
+  const twin = new Map(); root.traverse(m => {
+    if (!m.isMesh || Array.isArray(m.material) || !m.geometry?.userData.outlineGeo || m.material.userData.leafy || !LIT.has(m.material.type)) return;
+    let t = twin.get(m.material); if (!t) { twin.set(m.material, t = m.material.clone()); t.userData.leafy = true; } m.material = t;
+  });
+}
+
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint; // P: a truck's sheet metal on High (paint.js)
+  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint, leafy = !!mat.userData.leafy; // P: a truck's sheet metal on High (paint.js)
   const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
   const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
@@ -39,7 +48,9 @@ export function wear(mat) {
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
         // scenery's big size is stretched down the walls: rain streaks and faded bands instead of blotches (a truck keeps the blotches)
         float wA = wearTri(vWearP * 0.85, wW), wB = wearTri(vWearP * ${goo ? '0.19' : 'vec3(0.42, 0.035, 0.42)'} + 0.37, wW), wC = wearTri(vWearP * 2.9 + 0.71, wW);
-        diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);
+        diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);${leafy ? `
+        { float lf = (wA - 0.5) * 2.4 + (wC - 0.5) * 1.8; diffuseColor.rgb *= clamp(1.0 + lf, 0.45, 1.45); // sprays of leaves: lit tips, dark gaps between (the same two lookups, so it's free)
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.68), clamp(lf, 0.0, 0.6)); }` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
@@ -65,5 +76,5 @@ export function wear(mat) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', GOO_FRAG.shine + '\n#include <opaque_fragment>');
     }
   };
-  mat.customProgramCacheKey = () => (P ? 'wear-paint' : 'wear') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
+  mat.customProgramCacheKey = () => (P ? 'wear-paint' : 'wear') + (leafy ? ' leaf' : '') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
 }

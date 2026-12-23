@@ -241,7 +241,7 @@ export const pier = {
     S.background = new THREE.Color('#e88a6a'); S.fog = new THREE.Fog('#e89a7a', 120, 470); // far enough to see across the bay to the headlands
     sky(g, { top: '#2a2060', top2: '#5a3a80', mid: '#e8707a', bot: '#ffc488', ground: '#e89a7a', dir: V(-.2, .14, 1), body: 'sun', bodySize: 70, bodyColor: '#ffb070', glowInner: 'rgba(255,190,120,1)', glowOuter: 'rgba(255,110,90,.4)', stars: 150,
       clouds: { n: 26, lit: '#ffc0a0', shade: '#8a4a7a', rim: 'rgba(255,230,180,1)', el: [.04, .35] }, birds: 'gulls' });
-    g.add(new THREE.HemisphereLight('#ffd0b0', '#3a3a5a', 1.15));
+    g.add(new THREE.HemisphereLight('#ffd0b0', '#4a4460', 1.3));
     keyLight(g, '#ffb878', 2.4, V(-.2, .55, 1)); // low sun out over the water
 
     // ---------- the ground is land, pier and seabed: no infinite floor here ----------
@@ -256,7 +256,7 @@ export const pier = {
     g.bounds = { x: 100, z: 88 };
 
     // ---------- ground surfaces ----------
-    const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#4a4448'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#544e52', '#3e383c', '#5e585a'], 2); });
+    const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#6a625f'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#766e6a', '#5a5350', '#837b74', '#4e4745'], 2); });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(30, 16);
     const land = new THREE.Mesh(new THREE.PlaneGeometry(240, 130), toon('#fff', { map: asph })); land.rotation.x = -Math.PI / 2; land.position.set(0, 0, SHORE - 65); land.receiveShadow = true; g.add(land);
     g.siteWear = { dark: '#1a1210', light: '#c8b49c', patches: 90, tracks: 30, stains: 40, cracks: 90, drifts: 26, strength: 1.35 }; // salt, sand blown in off the beach, seventy summers of tyres (sitemap.js; Medium and High)
@@ -268,7 +268,7 @@ export const pier = {
     planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
     const bw = planks.clone(); bw.repeat.set(220 / 8, 22 / 8); bw.needsUpdate = true; decal(g, 220, 22, bw, 0, SHORE - 11, 0, .02);
     // the street behind the shops, with a crosswalk at the plaza
-    const street = paint(1024, 128, (c, w, h) => { c.fillStyle = '#2f2f35'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#3a3a40', '#26262b'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 22, 4); c.fillStyle = '#eee'; for (let k = 0; k < 8; k++) c.fillRect(w / 2 - 50 + k * 13, 8, 7, h - 16); });
+    const street = paint(1024, 128, (c, w, h) => { c.fillStyle = '#4b494c'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#585659', '#3e3c40', '#646164'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 22, 4); c.fillStyle = '#eee'; for (let k = 0; k < 8; k++) c.fillRect(w / 2 - 50 + k * 13, 8, 7, h - 16); });
     decal(g, 220, 18, street, 0, -21, 0, .02);
     // the water: a big sheet that heaves on a slow swell, wavelets on top, the sunset in it, and foam slapping the
     // seawall and wrapping round every piling (waterkit.js)

@@ -42,6 +42,11 @@ function stadiumTex() {
     c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(X(fx0), Z(fz0), 56 * ppm, 28 * ppm);
     for (let yd = 0; yd <= 100; yd += 5) { const x = X(fx0 + 5 + yd * .46); c.lineWidth = yd % 50 ? 2 : 4; c.beginPath(); c.moveTo(x, Z(fz0)); c.lineTo(x, Z(fz1)); c.stroke(); for (let h = 0; h < 5; h++) { const xx = X(fx0 + 5 + (yd + h) * .46); c.fillStyle = '#fff'; c.fillRect(xx, Z(ST.cz - 3), 1.5, 6); c.fillRect(xx, Z(ST.cz + 3), 1.5, 6); } }
     for (let yd = 10; yd < 100; yd += 10) { const n = String(yd <= 50 ? yd : 100 - yd); for (const [z, r] of [[fz0 + 4, Math.PI], [fz1 - 4, 0]]) { c.save(); c.translate(X(fx0 + 5 + yd * .46), Z(z)); c.rotate(r); words(c, n, 0, 0, 2 * ppm, 'rgba(255,255,255,.9)', null, 'Rubik, Arial', 800); c.restore(); } }
+    // a season's worth of games: chewed-up turf between the hashes and in front of each goal, line paint scuffed off with it
+    const soft = (x, z, r, col, al) => { const q = r * ppm, gr = c.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), q); gr.addColorStop(0, `rgba(${col},${al})`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(X(x) - q, Z(z) - q, q * 2, q * 2); };
+    for (let i = 0; i < 420; i++) { const x = ST.cx + rnd(-23, 23), z = ST.cz + (rnd(-1, 1) + rnd(-1, 1) + rnd(-1, 1)) * 2.6; soft(x, z, rnd(.3, 1.5), pick(['116,92,54', '92,84,44', '134,112,66']), rnd(.1, .34)); }
+    for (const s of [-1, 1]) for (let i = 0; i < 60; i++) soft(ST.cx + s * (23 + rnd(-3, 3)), ST.cz + rnd(-3, 3), rnd(.4, 1.4), '112,88,52', rnd(.1, .3));
+    for (let i = 0; i < 3600; i++) { c.fillStyle = pick(['rgba(70,50,28,.4)', 'rgba(120,150,66,.4)', 'rgba(30,58,20,.4)']); c.fillRect(X(rnd(fx0, fx1)), Z(rnd(fz0, fz1)), 1.6, rnd(2, 5)); }
     // midfield: Spuddy the fighting french fry, spatula raised
     c.save(); c.translate(X(ST.cx), Z(ST.cz)); c.fillStyle = MAROON; c.beginPath(); c.arc(0, 0, 4.4 * ppm, 0, 7); c.fill(); c.strokeStyle = GOLD; c.lineWidth = 6; c.stroke();
     c.fillStyle = GOLD; c.fillRect(-.7 * ppm, -2.8 * ppm, 1.4 * ppm, 5 * ppm); c.fillStyle = '#fff'; c.beginPath(); c.arc(-.25 * ppm, -1.6 * ppm, 6, 0, 7); c.arc(.3 * ppm, -1.6 * ppm, 6, 0, 7); c.fill();

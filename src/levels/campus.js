@@ -984,6 +984,7 @@ export const campus = {
     // the ground: a heightfield at Y0 with the stream's channel and the ballast bed, grass, and the painted sheet over it
     const grass = grassTex(); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set((GX1 - GX0) / 6.5, (GZ1 - GZ0) / 6.5); grass.anisotropy = 8;
     const ter = terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 1.6, h: heightFn, map: grass });
+    g.siteWear = { dark: '#20261a', light: '#cfc8a4', patches: 110, tracks: 16, stains: 26, cracks: 40, strength: 1 }; // desire lines and mower ruts, oil on the lots (sitemap.js)
     ter.mesh.material.aoMap = lawnMacro(); ter.mesh.material.aoMapIntensity = 1; ter.mesh.material.needsUpdate = true;
     const sheet = new THREE.Mesh(ter.mesh.geometry, new THREE.MeshToonMaterial({ map: campusSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     sheet.material.map.anisotropy = 8; sheet.receiveShadow = true; sheet.renderOrder = 0; sheet.userData.ground = true; g.add(sheet); g.noBake.push(sheet);

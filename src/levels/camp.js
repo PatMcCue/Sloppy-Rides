@@ -98,11 +98,15 @@ function groundTex() {
     // patchy colour so the meadow isn't one flat green
     for (let i = 0; i < 500; i++) { c.fillStyle = pick(['rgba(130,150,60,.18)', 'rgba(70,100,40,.2)', 'rgba(160,150,80,.16)', 'rgba(90,80,50,.16)']); c.beginPath(); c.ellipse(rnd(0, W), rnd(0, H), rnd(10, 60), rnd(8, 40), rnd(0, 3), 0, 7); c.fill(); }
     speckle(c, W, H, 70000, ['rgba(130,160,70,.5)', 'rgba(70,96,40,.5)', 'rgba(150,140,90,.45)', 'rgba(60,70,40,.45)'], 2);
+    // big soft drifts of colour across the meadow: clover, buttercups going over, damp hollows, grass gone to seed
+    for (let i = 0; i < 150; i++) { let x = rnd(0, W), y = rnd(H * .45, H); const col = pick(['168,166,78', '66,104,42', '150,128,72', '92,132,48', '56,86,40', '186,180,96']); for (let k = 0; k < 6; k++) { const q = rnd(16, 60), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.2)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); x += rnd(-40, 40); y += rnd(-30, 30); } }
+    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#f0ece0', '#c9a0d8']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .7; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
     // dirt paths worn between the buildings, the way kids actually walk
     const path = (pts, w = 3.2) => {
-      for (const [lw2, col] of [[w + 1.4, 'rgba(120,96,60,.45)'], [w, '#9a7a52'], [w * .55, 'rgba(176,146,104,.55)']]) {
-        c.strokeStyle = col; c.lineWidth = lw2 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
-      }
+      c.strokeStyle = 'rgba(146,114,74,.85)'; c.lineWidth = w * .62 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
+      // soft dabs thinning out to the sides, so the edge crumbles into the grass; pale and dusty down the middle where everybody walks
+      for (let k = 1; k < pts.length; k++) { const [ax, az] = pts[k - 1], [bx, bz] = pts[k], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (let d = 0; d < L; d += .26) { const o = rnd(-1, 1), side = Math.sign(o) * Math.abs(o) ** .7 * (w * .5 + rnd(0, .9)), mid = Math.abs(side) < w * .28, x = X(ax + (bx - ax) * d / L + nx * side), y = Z(az + (bz - az) * d / L + nz * side), q = rnd(.5, 1.3) * ppm, col = mid ? pick(['186,154,110', '170,138,96']) : pick(['140,108,70', '122,96,60', '156,124,82']), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.55)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); } }
     };
     path([[0, 33], [0, 20], [0, -13]], 5); // dock, arch, lawn, mess hall steps
     path([[0, 8], [-21.6, 6], [-40.8, 0], [-48, -12.7], [-62.4, -21.1], [-76.8, -26], [-69.6, -40.6], [-55.2, -47.9], [-72, -57.7], [-96, -55.2]]);
@@ -539,6 +543,7 @@ export const camp = {
     g.bounds = { x: 124, z: 104 };
 
     terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex(), steep: slopes('camp', '#8b8478', '#50702a') });
+    g.siteWear = { dark: '#26301a', light: '#d2c890', patches: 120, tracks: 18, stains: 6, strength: 1.35 }; // tractor ruts, cloud-soft patches (sitemap.js)
     g.isWater = (x, z) => isLake(x, z);
     g.danger = (x, z) => isLake(x, z) && g.heightAt(x, z) < WY - 1.1; // rivals stay out of their depth
 
