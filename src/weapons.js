@@ -1,14 +1,16 @@
-// The armoury: 14 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
+// The armoury: 17 weapons, two slots per truck. Ammo weapons fire shots and need ammo pickups;
 // gear weapons (saw, ram, flamethrower...) run off a meter that drains with use and refills from pickups.
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, chrome, addOutline } from './kit.js';
+import { bake } from './bake.js';
 import { sfx } from './fx.js';
 import { SawVoice, audioReady } from './audio.js';
 import { colaJetMesh } from './water.js';
 import { noodleMat, splatMat } from './sauce.js';
+import { pantryMat, halfGeo, pullRope, wheelGeometry, pailGeometry, strapGeometry, drip, slab, merge } from './cheesekit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -45,6 +47,36 @@ export const WEAPONS = [
     build() { const g = new THREE.Group(); g.add(box(.6, .45, .5, '#e8f4ff')); const frost = box(.64, .06, .54, '#f6fcff'); frost.position.y = .25; g.add(frost); for (let k = 0; k < 6; k++) { const ic = o(new THREE.Mesh(new Cone(.03, .1 + (k * 37 % 5) * .025, 5).rotateX(Math.PI), toon('#d4f2ff'))); ic.position.set(-.25 + k * .1, -.27, .26); g.add(ic); } const dish = o(new THREE.Mesh(new Cone(.28, .3, 16, 1, true).rotateX(-Math.PI / 2), toon('#7fd6ff', { side: THREE.DoubleSide }))); dish.position.set(0, .1, .4); g.add(dish); const c = new THREE.Mesh(new Ball(.07), glowM('#7fd6ff')); c.position.set(0, .1, .42); g.add(c); return g; } },
   { id: 'soda', name: 'Soda Geyser', kind: 'meter', max: 100, start: 100, pickup: 50, cd: 1.1, cost: 34, where: 'roof', blurb: 'Shakes a two-ton Fry-Cola, pops the cap and hoses whatever is in front of you clear across the lot. Soaked trucks skid.',
     build() { const g = new THREE.Group(); const b = o(new THREE.Mesh(new Cyl(.28, .28, 1, 14).rotateX(Math.PI / 2), toon('#c4161c'))); g.add(b); const neck = o(new THREE.Mesh(new Cyl(.1, .28, .35, 14).rotateX(Math.PI / 2), toon('#c4161c'))); neck.position.z = .65; g.add(neck); const lab = box(.58, .2, .5, '#fff'); g.add(lab); return g; } },
+  { id: 'melt', name: 'Cheese Pull', kind: 'ammo', max: 14, start: 8, pickup: 4, cd: .75, where: 'roof', blurb: 'A grilled cheese that pulls apart in the air. The halves whirl round a rope of hot cheddar and wrap up whoever they catch: half speed, no boost.',
+    build() { // a spring-loaded cutting board, one sandwich drawn back on it and already stringing
+      const g = new THREE.Group(), L = [slab(new Box(.72, .12, .95), 'wood'), slab(new Box(.78, .05, .1), 'crust').translate(0, .07, -.36), slab(new Box(.78, .05, .1), 'crust').translate(0, .07, .36)];
+      for (const s of [-1, 1]) L.push(sandGeo.clone().scale(.78, .78, .78).rotateY(s * Math.PI / 2).translate(s * .13, .28, .05));
+      L.push(pullGeo.clone().scale(.34, .09, .12).translate(0, .3, .05), pullGeo.clone().scale(.34, .06, .08).translate(0, .28, .28), drip(.2, .035).translate(.2, .02, .48), drip(.13, .03).translate(-.12, .02, .48));
+      g.add(o(new THREE.Mesh(merge(L), pantryMat())));
+      for (const s of [-1, 1]) { const arm = tube(.03, .95, chrome(), s * .42, .1, .08); g.add(arm); const c = new THREE.CatmullRomCurve3(Array.from({ length: 49 }, (_, k) => V(Math.cos(k * .8) * .06, Math.sin(k * .8) * .06, -.36 + k * .012))), sp = new THREE.Mesh(new THREE.TubeGeometry(c, 60, .013, 4), toon('#d2321e')); sp.position.set(s * .42, .1, .02); g.add(sp); const claw = box(.05, .26, .09, chrome()); claw.position.set(s * .42, .2, .5); claw.rotation.x = -.3; g.add(claw); }
+      bake(g); return g; } },
+  { id: 'soup', name: 'Soup of the Day', kind: 'ammo', max: 8, start: 5, pickup: 2, cd: .95, where: 'roof', blurb: 'Lobs a bucket of boiling tomato soup. It scalds whoever it lands on, then the puddle keeps simmering for anyone who drives in.',
+    build() { // a pail on a lit burner, with a ladle cocked over it like a catapult
+      const g = new THREE.Group(); g.add(box(.7, .1, .7, '#2f2b2a')); const ring = new THREE.Mesh(new THREE.TorusGeometry(.22, .022, 6, 24).rotateX(Math.PI / 2), glowM('#4aa0ff')); ring.position.y = .075; g.add(ring);
+      for (const s of [-1, 1]) for (const z of [-.2, .2]) { const leg = box(.05, .1, .05, '#1c1a1a'); leg.position.set(s * .2, .1, z); g.add(leg); }
+      const L = [soupGeo.clone().scale(.92, .92, .92).translate(0, .38, 0)]; // the ladle: a wooden handle, a steel bowl, today's soup in it
+      const bowl = new THREE.LatheGeometry([[0, -.13], [.09, -.115], [.16, -.05], [.185, .03], [.17, .035], [.14, -.03], [0, -.06]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
+      L.push(slab(new Cyl(.026, .032, 1.0, 10).rotateX(1.2), 'wood').translate(.3, .72, .2), slab(bowl, 'steel').translate(.3, .9, .72), slab(new THREE.CylinderGeometry(.155, .15, .02, 18), 'soup').translate(.3, .915, .72));
+      g.add(o(new THREE.Mesh(merge(L), pantryMat())));
+      for (const s of [-1, 1]) { const st = box(.05, .62, .07, chrome()); st.position.set(.3 + s * .07, .36, -.02); g.add(st); } const pin = tube(.03, .24, '#d2321e'); pin.rotation.set(0, Math.PI / 2, 0); pin.position.set(.3, .67, -.02); g.add(pin);
+      bake(g); return g; } },
+  { id: 'press', name: 'Panini Press', kind: 'meter', max: 100, start: 100, pickup: 50, cd: 1.5, cost: 22, where: 'front', blurb: 'A red-hot sandwich press bolted to the bumper. Snap it shut on a tailgate: it bites, holds on, sizzles, then spits them out with grill marks.',
+    build() { // a diner sandwich press: ribbed iron, hot elements between the ribs, a domed steel lid, last customer still dripping
+      const g = new THREE.Group(), iron = toon('#34302e'), glow = glowM('#ff4a12'); glow.color.multiplyScalar(.32);
+      const plate = r => { const p = new THREE.Group(), b = box(1.72, .13, 1.08, iron); b.position.z = .52; p.add(b); for (let i = 0; i < 9; i++) { const x = -.72 + i * .18, k = new THREE.Mesh(new Box(.085, .09, .98), iron); k.position.set(x, r * .09, .52); k.castShadow = true; p.add(k); if (i < 8) { const e = new THREE.Mesh(new Box(.05, .03, .94), glow); e.position.set(x + .09, r * .068, .52); p.add(e); } } return p; };
+      const low = plate(1); low.position.y = -.12; g.add(low); const under = box(1.6, .12, .96, chrome()); under.position.set(0, -.11, .5); low.add(under);
+      const jaw = plate(-1); jaw.name = 'jaw'; jaw.position.y = .12; jaw.rotation.x = -.5;
+      const lid = o(new THREE.Mesh(new Cyl(.62, .62, 1.62, 28, 1, false, -.92, 1.84).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, .55, 1).translate(0, -.14, .52), chrome())); jaw.add(lid);
+      const L = [slab(new Box(.62, .03, .3), 'badge').rotateX(.02).translate(0, .225, .5)]; for (const [x, l, k] of [[-.62, .2, .045], [-.4, .11, .035], [.1, .16, .04], [.55, .24, .05]]) L.push(drip(l, k).translate(x, -.04, 1.05));
+      jaw.add(o(new THREE.Mesh(merge(L), pantryMat())));
+      const h = tube(.055, 1.0, '#d2321e'); h.rotation.set(0, Math.PI / 2, 0); h.position.set(0, .2, 1.2); jaw.add(h); for (const s of [-.42, .42]) { const st = box(.07, .07, .3, chrome()); st.position.set(s, .13, 1.1); st.rotation.x = -.35; jaw.add(st); const kn = o(new THREE.Mesh(new Ball(.075, 12, 10), toon('#1c1a1a'))); kn.position.set(s * 1.24, .2, 1.2); jaw.add(kn); } g.add(jaw);
+      const hinge = tube(.09, 1.8, chrome()); hinge.rotation.set(0, Math.PI / 2, 0); g.add(hinge); for (const s of [-1, 1]) { const cap = tube(.12, .1, '#d2321e'); cap.rotation.set(0, Math.PI / 2, 0); cap.position.x = s * .88; g.add(cap); const on = new THREE.Mesh(new Ball(.035), glowM('#ff3a1a')); on.position.set(s * .7, -.12, 1.08); g.add(on); }
+      bake(jaw); bake(g, { keep: [jaw] }); return g; } },
   { id: 'saw', name: 'Tortilla Saw', kind: 'meter', max: 100, start: 100, pickup: 50, hold: true, drain: 6, where: 'front', blurb: 'A spinning steel comal on the bumper. Hold to spin; carves anything it touches. Blade meter.',
     build() { const g = new THREE.Group(); const arm = box(.2, .2, .5, '#2a2a2a'); g.add(arm); const blade = o(new THREE.Mesh(new Cyl(.62, .62, .05, 24), new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: .9, roughness: .3 }))); blade.position.set(0, .05, .55); blade.name = 'spin'; for (let i = 0; i < 12; i++) { const t = box(.12, .05, .06, '#e8e8e8'); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * .64, 0, Math.sin(a) * .64); t.rotation.y = -a; blade.add(t); } g.add(blade); return g; } },
   { id: 'ram', name: 'Rotisserie Ram', kind: 'meter', max: 100, start: 100, pickup: 50, cd: 1.5, cost: 25, where: 'front', blurb: 'A spit-roast spike plow. Doubles ram damage, shields your nose. Tap to charge forward.',
@@ -55,7 +87,7 @@ export const weaponById = id => WEAPONS.find(w => w.id === id);
 const KICK = {
   fry: [.04, .3, 55], rocket: [.3, .45, 200], mine: [.22, .12, 160], mortar: [.55, .28, 240, 1.4], meatball: [.45, .3, 170],
   harpoon: [.28, .5, 160], shotgun: [.7, .65, 210, 1.5], soda: [.25, .45, 260, 1], ram: [.8, .5, 380, 1.1],
-  waffle: [.2, .4, 110], popper: [.45, .3, 190],
+  waffle: [.2, .4, 110], popper: [.45, .3, 190], melt: [.3, .4, 160], soup: [.45, .25, 200], press: [.7, .5, 240, 1.3],
   flame: Object.assign([.05, .28], { hold: true }), freeze: Object.assign([0, .2], { hold: true }),
 };
 
@@ -64,7 +96,7 @@ export function mountWeapons(model, ids, spots) {
   const used = new Set(), out = ids.map(() => null);
   // things that only work touching the other truck (the saw, the spike plow) claim the bumper first; a nozzle or a
   // barrel that has to give it up goes on the roof. (Flame Grill + Rotisserie Ram used to put the spikes on the roof.)
-  const FRONT_FIRST = { saw: 0, ram: 0 }, order = ids.map((id, i) => i).sort((a, b) => (FRONT_FIRST[ids[a]] ?? 1) - (FRONT_FIRST[ids[b]] ?? 1));
+  const FRONT_FIRST = { saw: 0, ram: 0, press: 0 }, order = ids.map((id, i) => i).sort((a, b) => (FRONT_FIRST[ids[a]] ?? 1) - (FRONT_FIRST[ids[b]] ?? 1));
   for (const i of order) {
     const id = ids[i], w = weaponById(id); if (!w) continue;
     const pref = w.where === 'roof' ? ['roofA', 'roofB', 'front', 'rear'] : w.where === 'front' ? ['front', 'roofA', 'roofB'] : ['rear', 'roofB', 'roofA'];
@@ -96,9 +128,27 @@ const popperGeo = (() => { // half a jalapeño, stuffed, points forward: green p
   for (let i = 0; i < 9; i++) L.push(paintGeo(new THREE.IcosahedronGeometry(.06), '#d9963c', [Math.sin(i * 2.4) * .22, -.06 + Math.cos(i * 3.1) * .13, -.42 + i * .1])); // breading
   return mergeGeometries(L);
 })();
+// Cheddar's, all cut from one painted sheet (cheesekit.js): half a grilled cheese (corner forward, cut edge at the back),
+// the pull between two of them, the straps on a truck that's been caught, a pail of soup, and the whole wheel
+const sandGeo = halfGeo(), pullGeo = pullRope(), strapGeo = strapGeometry(), soupGeo = pailGeometry(), WHEEL_R = 1.45, WHEEL_W = 1.05, wheelGeo = wheelGeometry(WHEEL_R, WHEEL_W);
+// what the soup leaves: a glossy orange puddle with croutons, basil and a swirl of cream
+let _soupMat = null;
+function soupMat() {
+  if (_soupMat) return _soupMat;
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.scale(2, 2);
+  const blob = (r, col) => { x.fillStyle = col; x.beginPath(); for (let k = 0; k <= 60; k++) { const a = k / 60 * Math.PI * 2, rr = r * (.9 + .07 * Math.sin(a * 5 + 1) + .05 * Math.sin(a * 9)); x.lineTo(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr); } x.fill(); };
+  blob(122, 'rgba(168,44,12,.9)'); blob(112, 'rgba(216,78,28,.97)'); { const s = x.createRadialGradient(118, 116, 8, 128, 128, 108); s.addColorStop(0, 'rgba(255,138,66,.95)'); s.addColorStop(.6, 'rgba(236,98,40,.75)'); s.addColorStop(1, 'rgba(216,78,28,0)'); blob(108, s); }
+  x.lineCap = 'round'; for (const [a, b, r, w] of [[3.5, 4.5, 101, 4], [4.7, 4.95, 101, 4], [.5, 1.1, 96, 3]]) { x.strokeStyle = 'rgba(255,226,190,.8)'; x.lineWidth = w; x.beginPath(); x.arc(128, 128, r, a, b); x.stroke(); } // the wet edge catching the light
+  x.strokeStyle = 'rgba(255,238,206,.85)'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); for (let k = 0; k < 90; k++) { const a = k * .13, r = 8 + k * .75; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.stroke();
+  for (let i = 0; i < 9; i++) { x.save(); x.translate(128 + Math.cos(i * 2.4) * (34 + i * 7), 128 + Math.sin(i * 2.4) * (34 + i * 7)); x.rotate(i); x.fillStyle = 'rgba(110,30,6,.5)'; x.fillRect(-7, -6, 21, 21); x.fillStyle = '#8a4a18'; x.fillRect(-9, -9, 20, 20); x.fillStyle = '#e8b464'; x.fillRect(-10, -10, 18, 18); x.fillStyle = '#6b3410'; x.fillRect(-10, -5, 18, 2.5); x.fillRect(-10, 1, 18, 2.5); x.restore(); }
+  for (let i = 0; i < 7; i++) { x.fillStyle = '#3a7a2c'; x.beginPath(); x.ellipse(128 + Math.cos(i * 1.7 + 1) * (28 + i * 10), 128 + Math.sin(i * 1.7 + 1) * (28 + i * 10), 10, 5, i, 0, 7); x.fill(); x.strokeStyle = '#9ad070'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(128 + Math.cos(i * 1.7 + 1) * (28 + i * 10) - Math.cos(i) * 8, 128 + Math.sin(i * 1.7 + 1) * (28 + i * 10) - Math.sin(i) * 8); x.lineTo(128 + Math.cos(i * 1.7 + 1) * (28 + i * 10) + Math.cos(i) * 8, 128 + Math.sin(i * 1.7 + 1) * (28 + i * 10) + Math.sin(i) * 8); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (_soupMat = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .42, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
+}
+const puddleGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 // The lobbed weapons: how fast they leave, how much lift, and (popper) how it hops. Shared by the shot itself and by
 // Loadout.landing(), which works out where it will come down for the aiming target. World gravity is 20.
-const LOB = { meatball: { sp: 50, up: 5 }, popper: { sp: 25, up: 7, hops: 2 } }, LOB_G = 20;
+const LOB = { meatball: { sp: 50, up: 5 }, popper: { sp: 25, up: 7, hops: 2 }, soup: { sp: 27, up: 7 } }, LOB_G = 20;
 const hop = (v, n) => { v.addScaledVector(n, -1.55 * v.dot(n)); v.x *= .5; v.z *= .5; }; // a popper's bounce: lively up, slow along
 const _ray = new CANNON.RaycastResult(), _a = new CANNON.Vec3(), _b = new CANNON.Vec3();
 // the first wall, rock or trunk between two points (props are found by Game.castRay, floors and terrain by heightAt)
@@ -111,13 +161,13 @@ const floorAt = (g, x, z) => Math.max(g.heightAt(x, z), g.waterAt?.(x, z) ?? -In
 // one of everything that can appear mid-match, so its shader is compiled before the first shot
 export function warmupGroup() {
   const g = new THREE.Group(), add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
-  add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat); add(waffleGeo, foodMat); add(popperGeo, foodMat);
+  add(fryGeo, fryMat); add(pepGeo, pepMat); g.add(rocketParts.clone()); add(shellGeo, shellMat); add(kernelGeo, kernelMat); add(ballGeo, ballMat); add(dogGeo, dogMat); add(mineGeo, mineMat); add(ledGeo, ledMat); add(waffleGeo, foodMat); add(popperGeo, foodMat); add(sandGeo, pantryMat()); add(puddleGeo, soupMat());
   for (const [geo, mat] of [[new THREE.CapsuleGeometry(.02, .5, 2, 4), noodleMat], [new THREE.PlaneGeometry(1, 1), splatMat()]]) { const im = new THREE.InstancedMesh(geo, mat, 1); im.setMatrixAt(0, new THREE.Matrix4()); g.add(im); } g.add(colaJetMesh());
   add(new THREE.IcosahedronGeometry(.45, 1), glowM('#bff0ff')); add(new Cyl(.08, .08, 1, 8, 1, true), glowM('#9ae6ff'));
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), new THREE.LineBasicMaterial({ color: '#c98a3a' })));
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true;
   const cracked = new THREE.Mesh(new Box(1, 1, .1), new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, emissiveMap: t, emissive: '#fff' })); cracked.castShadow = true; g.add(cracked);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.material !== _soupMat; });
   return g;
 }
 
@@ -195,14 +245,14 @@ function sawSpray(g, B, dt, tv, L) {
   }
 }
 
-const AIMED = { fry: 1, shotgun: 1, harpoon: 1, freeze: 1, meatball: 1, flame: 1, waffle: 1 };
+const AIMED = { fry: 1, shotgun: 1, harpoon: 1, freeze: 1, meatball: 1, flame: 1, waffle: 1, melt: 1 };
 export class Loadout {
   constructor(game, truck, ids, character) {
     Object.assign(this, { game, truck, character });
     this.slots = ids.map(id => { const w = weaponById(id); return { w, ammo: w.start, cd: 0, on: false }; });
     this.mounts = mountWeapons(truck.m, ids, truck.m.mounts);
     for (const g of this.mounts) g?.traverse(o => { if (o.isMesh && !o.userData.outline) { o.userData.truck = truck; truck.rayMeshes.push(o); } });
-    this.sigCd = 0; this.sigMax = character.sig.cd || 12; this.prev = {}; this.ropes = []; this.jets = []; this.vapAcc = 0;
+    this.sigCd = 0; this.sigMax = character.sig.cd || 12; this.prev = {}; this.ropes = []; this.jets = []; this.bites = []; this.vapAcc = 0;
     this.ramSlot = this.slots.find(s => s.w.id === 'ram');
     truck.ram = this.ramSlot; // the truck asks this when it takes a hit on the nose
     // the spikes stick out past the bumper: give them a collider, so the spike tips touch first (not the grille behind them)
@@ -238,7 +288,7 @@ export class Loadout {
     // spinning saw blade animation
     this.sawTick(dt);
     this.slots.forEach((s, i) => { const m = this.mounts[i]?.getObjectByName('spin'); if (m) m.rotation.y += dt * (s.on ? 40 : 0); if (s.w.id === 'freeze' && this.mounts[i] && !t.dead) this.vapor(i, dt, s.on); });
-    this.tickRopes(dt); this.tickJets(dt);
+    this.tickRopes(dt); this.tickJets(dt); this.tickPress(dt);
   }
 
   use(s, i, dt) {
@@ -268,6 +318,9 @@ export class Loadout {
         break; }
       case 'waffle': this.waffle(from, f); break;
       case 'popper': this.popper(from, f0); break;
+      case 'melt': this.cheesePull(from, f); break;
+      case 'soup': this.soup(from, f0); break;
+      case 'press': this.press(i, f0); break;
       case 'harpoon': this.shot(dogGeo, dogMat, from, f === f0 ? f.clone().setY(.03).normalize() : f.clone(), 60, { life: 1, dmg: 15, onHit: (at, d, hit) => this.skewer(hit, at, d) }); this.muzzle(from, f, .6); sfx.whoosh(from); sfx.gun(from); break;
       case 'shotgun': for (let k = 0; k < 9; k++) { const d = f.clone().applyAxisAngle(V(0, 1, 0), rnd(-.14, .14)); d.y += rnd(-.03, .05); this.shot(pepGeo, pepMat, from, d.normalize(), 70, { life: .35, dmg: 7, push: 140, trail: k % 3 ? null : 'fire', trailK: .6 }); } this.muzzle(from, f, 1.4); sfx.boom(.25, from); sfx.gun(from); this.game.fx.shake = Math.max(this.game.fx.shake, .15); break;
       case 'flame': {
@@ -375,6 +428,114 @@ export class Loadout {
       hop(v, n); sfx.thud(.35, p); for (let k = 0; k < 5; k++) g.fx.emit('sauce', p.clone(), { vel: V(rnd(-2, 2), rnd(1, 3), rnd(-2, 2)), size: .18, grow: .1, life: .5, tint: '#ffb52e' });
       return true;
     } });
+  }
+  // ---- Cheddar's kitchen ----
+  cheesePull(from, f) { // a bola: two halves of a sandwich whirl apart on a rope of cheese, and whatever the rope catches gets wrapped
+    const g = this.game, by = this.truck, tv = by.body.velocity, m = new THREE.Group(), halves = [-1, 1].map(s => { const h = new THREE.Mesh(sandGeo, pantryMat()); h.castShadow = true; h.rotation.y = s * Math.PI / 2; h.scale.setScalar(1.45); m.add(h); return h; }), rope = new THREE.Mesh(pullGeo, pantryMat()); m.add(rope);
+    m.position.copy(from); m.rotation.y = Math.atan2(f.x, f.z); g.S.add(m);
+    const v = f.clone().multiplyScalar(44 + Math.max(0, tv.x * f.x + tv.z * f.z) * .6), side = V(f.z, 0, -f.x).normalize(); let t = 0;
+    const open = k => { const w = .2 + 1.6 * k; halves[0].position.x = -w; halves[1].position.x = w; const r = .3 - .13 * k; rope.scale.set(w * 2, r, r); return w; };
+    const bits = (at, n) => { for (let k = 0; k < n; k++) g.fx.emit('sauce', at.clone(), { vel: V(rnd(-5, 5), rnd(1, 6), rnd(-5, 5)), size: rnd(.14, .34), grow: .14, life: rnd(.5, .9), tint: k % 3 ? '#ffb52e' : '#c98a4a' }); };
+    open(0); sfx.whoosh(from); sfx.thud(.35, from); this.muzzle(from, f, .5);
+    g.shots.push({ m, by, step: dt => {
+      const p = m.position; if ((t += dt) > 1.35) { bits(p, 8); return false; }
+      const w = open(Math.min(1, t * 5)); m.rotation.y += dt * 17; rope.position.y = Math.sin(t * 30) * .05; v.y -= 3 * dt;
+      const len = v.length() * dt, dir = v.clone().normalize(); let hit = null;
+      for (const o of [0, w, -w]) { const q = o ? p.clone().addScaledVector(side, o) : p, h = g.castRay(q, dir, len + .5, by); if (h && (!hit || h.object.userData.truck && !hit.object.userData.truck)) hit = h; if (hit?.object.userData.truck) break; } // as wide as the rope is long
+      const tr = hit?.object.userData.truck, br = hit?.object.userData.breakable;
+      if (tr) { bits(hit.point, 18); this.wrap(tr, hit.point.clone(), dir, 2.6); return false; }
+      if (br) { br.hit(hit.point, dir, 30, .4, 'gun', by); br.push(hit.point, dir, 220); bits(hit.point, 8); if (!br.broken) { sfx.thud(.4, hit.point); return false; } }
+      const wall = wallBetween(g, p, p.clone().addScaledVector(dir, len + .4)); if (wall || p.y < floorAt(g, p.x, p.z) + .1) { bits(p, 12); sfx.thud(.4, p); return false; }
+      p.addScaledVector(v, dt); return true;
+    } });
+  }
+  wrap(tr, at, dir, sec) { // the rope goes round them, the bread slaps on, and they wade through it for a while
+    const g = this.game, by = this.truck; tr.hit(at, dir, 46, .4, 'gun', by); tr.push(at, dir, 900); tr.cheese(sec); g.goo?.hit(by, 'melt', tr, at, dir);
+    sfx.thud(.7, at); sfx.splash(at); sfx.hitMat('metal', at);
+    if (by.isPlayer) g.say(`${tr.name} is stuck in cheese`); else if (tr.isPlayer) g.say('Stuck in cheese. Keep your foot down!', 2.2, '#ffb52e', 3);
+    if (tr.dead) return; const root = tr.m.root, stuck = new THREE.Group(), l = root.worldToLocal(at.clone()); // half a sandwich stays on the roof until it lets go
+    const h = new THREE.Mesh(sandGeo, pantryMat()); h.castShadow = true; h.scale.setScalar(1.25); stuck.add(h); const top = tr.m.roofAt?.y ?? 1.5; stuck.position.set(Math.max(-.6, Math.min(.6, l.x)), top + .16, Math.max(-1.6, Math.min(1.6, l.z))); stuck.rotation.set(.1, rnd(0, 6), .12);
+    const wrap = new THREE.Mesh(strapGeo, pantryMat()); wrap.castShadow = true; wrap.position.set(0, top + .02, Math.max(-1.2, Math.min(.2, l.z))); root.add(stuck, wrap); g.after(sec, () => { const p = stuck.getWorldPosition(V()); root.remove(stuck, wrap); if (!tr.dead) for (let k = 0; k < 8; k++) g.fx.emit('sauce', p.clone(), { vel: V(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), size: .25, grow: .1, life: .7, tint: k % 2 ? '#ffb52e' : '#c98a4a' }); });
+  }
+  soup(from, f) { // a bucket of soup, lobbed: it goes everywhere, and what's left on the ground stays hot
+    const g = this.game, by = this.truck, m = new THREE.Mesh(soupGeo, pantryMat()); m.castShadow = true; m.position.copy(from); g.S.add(m); const v = this.lob('soup', from, f); let life = 4;
+    sfx.thud(.5, from); sfx.whoosh(from); this.muzzle(from, f, .5);
+    const slop = (at, n, sp) => { for (let k = 0; k < n; k++) { const a = Math.random() * 6.3, s = rnd(.4, 1) * sp; g.fx.emit(k % 4 ? 'sauce' : 'mist', at.clone().add(V(0, .3, 0)), k % 4 ? { vel: V(Math.cos(a) * s, rnd(2, 8), Math.sin(a) * s), size: rnd(.2, .48), grow: .3, life: rnd(.6, 1.1), tint: k % 3 ? '#e8602a' : '#f08a4a' } : { vel: V(Math.cos(a) * s * .3, rnd(1.5, 3.5), Math.sin(a) * s * .3), size: .6, grow: 2.2, life: 1.4, opacity: .5, tint: '#fff2e6' }); } };
+    const land = at => {
+      slop(at, (g.fx.budget || 5200) < 2000 ? 18 : 40, 8); sfx.splash(at); sfx.pop(at); sfx.thud(.6, at); g.fx.shake = Math.max(g.fx.shake, .1); g.goo?.blast(by, 'soup', at, 1);
+      for (const br of g.hittables(by).slice()) { const c = br.center(), d = Math.max(0, c.distanceTo(at) - br.size * .6); if (d > 3.6) continue; const k = 1 - d / 5, dir = c.clone().sub(at).setY(.3).normalize(); br.hit(at.clone().lerp(c, .6), dir, (br.isTruck ? 78 : 45) * k, .35 * k, 'soup', by); br.push(c, dir, (br.isTruck ? 1300 : 220) * k); }
+      const fl = floorAt(g, at.x, at.z), y = g.groundAt(at.x, at.z, at.y + .6) ?? (at.y - fl < 4 ? fl : null); if (y == null || g.waterAt?.(at.x, at.z) != null) return;
+      const mat = soupMat().clone(), pud = new THREE.Mesh(puddleGeo, mat), R = 3.7, T = 6; pud.receiveShadow = true; pud.renderOrder = 2; pud.position.set(at.x, y + .07, at.z); pud.rotation.y = rnd(0, 6); pud.scale.setScalar(.3); g.S.add(pud); let t = 0, tick = .3;
+      g.shots.push({ m: pud, by, w: 'soup', tr: true, step: dt => {
+        t += dt; pud.scale.setScalar(R * Math.min(1, .25 + t * 3.5)); mat.opacity = Math.min(1, (T - t) / 1.4); if (t > T) { mat.dispose(); return false; }
+        if (Math.random() < dt * 9) { const a = rnd(0, 6.3), r = R * Math.sqrt(Math.random()) * .9, p = V(at.x + Math.cos(a) * r, y + .15, at.z + Math.sin(a) * r); g.fx.emit('mist', p, { vel: V(0, rnd(.8, 1.8), 0), size: .5, grow: 1.6, life: 1.3, opacity: .35, tint: '#fff2e6', grav: -.3 }); if (Math.random() < .5) g.fx.emit('sauce', p, { vel: V(rnd(-.6, .6), rnd(1.5, 3), rnd(-.6, .6)), size: .16, grow: .08, life: .5, tint: '#f08a4a' }); } // on the simmer
+        if ((tick -= dt) <= 0) { tick = .3; for (const o of g.trucks) { const b = o.body.position; if (o === by || o.dead || o.ghost > 0 || Math.hypot(b.x - at.x, b.z - at.z) > R + .8 || Math.abs(b.y - y) > 2.4) continue; o.dot = true; o.hit(o.center().setY(y + .4), V(0, 1, 0), 7, 0, 'soup', by); o.dot = false; slop(V(b.x, y, b.z), 4, 4); } }
+        return true;
+      } });
+    };
+    g.shots.push({ m, by, step: dt => {
+      const p = m.position; if ((life -= dt) <= 0) return false;
+      v.y -= LOB_G * dt; m.rotation.x += dt * 4; m.rotation.z += dt * 2.5; if (Math.random() < dt * 45) g.fx.emit('sauce', p.clone(), { vel: V(v.x * .3 + rnd(-1, 1), rnd(0, 2), v.z * .3 + rnd(-1, 1)), size: rnd(.12, .24), grow: .1, life: .5, tint: '#e8602a' });
+      const len = v.length() * dt, dir = v.clone().normalize(), hit = g.castRay(p, dir, len + .3, by), wall = !hit && wallBetween(g, p, p.clone().addScaledVector(dir, len + .3)), q = p.clone().addScaledVector(v, dt);
+      if (hit) land(hit.point.clone().addScaledVector(dir, -.2)); else if (wall) land(wall.p.addScaledVector(wall.n, .3)); else if (q.y < floorAt(g, q.x, q.z) + .2) land(q.setY(floorAt(g, q.x, q.z) + .1)); else { p.copy(q); return true; }
+      return false;
+    } });
+  }
+  press(i, f) { // open wide and lunge a little: tickPress does the rest
+    const b = this.truck.body; b.wakeUp(); b.applyImpulse(new CANNON.Vec3(f.x * b.mass * 3.2, 0, f.z * b.mass * 3.2)); sfx.whoosh(this.mountPos(i)); this.bites.push({ i, t: 0 });
+  }
+  // The Panini Press: opens (0.14 s), snaps shut, holds whoever is in it for 0.75 s while they cook, then spits them out
+  tickPress(dt) {
+    const g = this.game, me = this.truck, OPEN = .14, HOLD = .75;
+    for (let n = this.bites.length - 1; n >= 0; n--) {
+      const B = this.bites[n], m = this.mounts[B.i], jaw = m?.getObjectByName('jaw'), T = B.on; B.t += dt; if (!jaw || me.dead) { this.bites.splice(n, 1); continue; }
+      const f = this.fwd(), at = m.localToWorld(V(0, .1, .9));
+      if (B.t < OPEN) { jaw.rotation.x = -.5 - .75 * B.t / OPEN; continue; }
+      if (!B.shut) {
+        B.shut = true; jaw.rotation.x = 0; sfx.clank(at); g.fx.sparks(at, 8, f.clone().negate());
+        let bd = 2.5; for (const t of g.trucks) { if (t === me || t.dead || t.ghost > 0) continue; const to = t.center().sub(at), d = to.length() - 2.2; if (d < bd && to.setY(0).normalize().dot(f) > .25) { bd = d; B.on = t; } }
+        if (B.on) { const t = B.on, c = t.center(), p = at.clone().lerp(c, .25); t.hit(p, f, 38, .6, 'crush', me); sfx.crunch(1.2, p); sfx.flame(p); g.goo?.hit(me, 'press', t, p, f); t.cheese(.9); this.kick('press'); g.fx.shake = Math.max(g.fx.shake, .22); if (me.isPlayer) g.say(`${t.name} got pressed`); else if (t.isPlayer) g.say('PRESSED. Extra crispy.', 2.2, '#ffb52e', 3);
+          for (let k = 0; k < 16; k++) g.fx.emit(k % 2 ? 'sauce' : 'fire', p.clone(), { vel: V(rnd(-5, 5), rnd(1, 5), rnd(-5, 5)), size: k % 2 ? .3 : .45, grow: k % 2 ? .1 : 1, life: .5, ...(k % 2 && { tint: '#ffb52e' }) }); }
+        else this.cone(at, f, 1.6, .1, br => { if (br.isTruck) return; br.hit(at, f, 95, .7, 'crash', me); br.push(at, f, 260); });
+        continue;
+      }
+      const k = (B.t - OPEN) / HOLD;
+      if (T && !T.dead && k < 1 && T.center().distanceTo(at) < 5.5) { // held: it goes where you go, smoking
+        const a = me.body.velocity, b = T.body.velocity, q = Math.min(1, dt * 9); T.body.wakeUp(); b.x += (a.x - b.x) * q; b.z += (a.z - b.z) * q; jaw.rotation.x = Math.sin(B.t * 60) * .03;
+        for (let n = dt * 40; n > Math.random(); n--) g.fx.emit('smoke', at.clone().add(V(rnd(-.8, .8), rnd(0, .5), rnd(-.4, .4))), { vel: V(rnd(-.5, .5), rnd(1.5, 3), rnd(-.5, .5)).addScaledVector(a, .6), size: .35, grow: 1.7, life: 1, shade: .6, opacity: .5 });
+        if ((B.sz = (B.sz || 0) - dt) <= 0) { B.sz = .22; T.dot = true; T.hit(at.clone().lerp(T.center(), .3), f, 8, 0, 'fire', me); T.dot = false; g.fx.sparks(at, 4, f.clone().negate()); }
+        continue;
+      }
+      if (T && !B.out) { B.out = true; if (!T.dead && k >= 1) { T.push(at, f.clone().setY(.3).normalize(), 3600); T.hit(at.clone().lerp(T.center(), .3), f, 12, .3, 'crush', me); sfx.pop(at); sfx.thud(.8, at); } }
+      jaw.rotation.x = Math.max(-.5, jaw.rotation.x - dt * 2.5); if (jaw.rotation.x <= -.5) this.bites.splice(n, 1); // eases back open
+    }
+  }
+  bigCheese() { // a whole wheel of cheddar, off the roof and down the road. It bends toward the nearest rival, rolls through what it can and bounces off what it can't
+    const g = this.game, me = this.truck, f = this.fwd().setY(0).normalize(), tv = me.body.velocity, R = WHEEL_R, m = new THREE.Group(), w = new THREE.Mesh(wheelGeo, pantryMat()); w.castShadow = true; m.add(w); m.position.copy(me.m.root.localToWorld(V(0, 3.6, 1.2))); g.S.add(m);
+    const h = f.clone(); let sp = 25 + Math.max(0, tv.x * f.x + tv.z * f.z) * .8, vy = 3.5, t = 0, bounces = 3, drip = 0, down = false; const hits = new Map(), T = 4.8;
+    sfx.launch(m.position); sfx.thud(.8, m.position);
+    const spray = (at, n, s = 6) => { for (let k = 0; k < n; k++) g.fx.emit('sauce', at.clone(), { vel: V(rnd(-s, s), rnd(1, s), rnd(-s, s)), size: rnd(.18, .5), grow: .15, life: rnd(.6, 1.1), tint: k % 3 ? '#ffb52e' : '#e08a1c' }); };
+    const end = at => { spray(at, 44, 9); sfx.splash(at); sfx.thud(1, at); g.fx.shake = Math.max(g.fx.shake, .2); g.goo?.burst(at, 'cheese', 4.5, 1.2, me); for (const o of g.trucks) if (o !== me && !o.dead && o.center().distanceTo(at) < 5) o.cheese(2); };
+    g.shots.push({ m, by: me, step: dt => {
+      const p = m.position; if ((t += dt) > T) { end(p.clone()); return false; }
+      let best = null, bs = 1e9; for (const o of g.trucks) { if (o === me || o.dead || o.ghost > 0 || (hits.get(o) ?? -9) > t - 1.6) continue; const to = o.center().sub(p).setY(0), d = to.length(); if (d > 48) continue; const dot = to.normalize().dot(h); if (dot > .2 && d * (1.6 - dot) < bs) { bs = d * (1.6 - dot); best = to; } }
+      if (best) { const a = Math.atan2(best.x, best.z) - Math.atan2(h.x, h.z), b = Math.atan2(Math.sin(a), Math.cos(a)), turn = Math.sign(b) * Math.min(Math.abs(b), dt * 1.5); h.applyAxisAngle(V(0, 1, 0), turn); m.rotation.z += (-turn / dt * .16 - m.rotation.z) * Math.min(1, dt * 6); } else m.rotation.z *= 1 - Math.min(1, dt * 4); // it leans into the turn
+      const step = sp * dt, wall = wallBetween(g, p, p.clone().addScaledVector(h, step + R * .8));
+      if (wall && wall.n.y < .5) { const n = wall.n.setY(0).normalize(); if (bounces-- <= 0) { end(wall.p); return false; } h.addScaledVector(n, -2 * h.dot(n)).normalize(); sp *= .9; vy = 4; spray(wall.p, 12); sfx.thud(1, wall.p); g.fx.shake = Math.max(g.fx.shake, .1); }
+      else p.addScaledVector(h, step);
+      vy -= 22 * dt; p.y += vy * dt; const gy = Math.max(g.groundAt(p.x, p.z, p.y) ?? -1e9, floorAt(g, p.x, p.z));
+      if (p.y < gy + R) { p.y = gy + R; if (vy < -6) { sfx.thud(1, p); sfx.crunch(.5, p); spray(V(p.x, gy + .2, p.z), 10); g.quake?.(p, .4, 18); vy *= -.28; } else vy = 0; down = true; } else if (vy === 0) down = false;
+      m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(h.x, h.z); w.rotation.x += step / R;
+      if (down && (drip -= dt) <= 0) { drip = .03; g.fx.emit('sauce', V(p.x + rnd(-.4, .4), gy + .2, p.z + rnd(-.4, .4)), { vel: V(rnd(-2, 2), rnd(1, 3.5), rnd(-2, 2)), size: rnd(.16, .34), grow: .1, life: .7, tint: '#ffb52e' }); g.fx.emit('dust', V(p.x, gy + .2, p.z), { vel: V(rnd(-1, 1), .8, rnd(-1, 1)), size: .5, grow: 2, life: .7, opacity: .35 }); }
+      for (const br of g.hittables(me).slice()) {
+        const c = br.center(), dx = c.x - p.x, dz = c.z - p.z; if (Math.hypot(dx, dz) > (br.isTruck ? 2.9 : 1 + Math.min(1.6, br.size)) || Math.abs(c.y - p.y) > 2.4) continue;
+        if ((hits.get(br) ?? -9) > t - 1.2) continue; hits.set(br, t); const at = p.clone().lerp(c, .55), away = h.clone().setY(.35).normalize();
+        if (br.isTruck) { br.hit(at, h, 105, .9, 'ram', me); br.push(at, away, 4600); br.cheese(3); g.goo?.hit(me, 'sig', br, at, h); spray(at, 26, 8); sfx.crunch(1.4, at); sfx.thud(1, at); g.fx.shake = Math.max(g.fx.shake, .25); sp *= .85; vy = 3; if (me.isPlayer) g.say(`${br.name} met the Big Cheese`); else if (br.isTruck && br.isPlayer) g.say('Hit by a wheel of cheese. It happens.', 2.2, '#ffb52e', 3); }
+        else { br.hit(at, h, 130, .8, 'crash', me); br.push(at, away, 420); if (!br.broken) sp *= .97; }
+      }
+      return true;
+    } });
+    this.trail(g.shots[g.shots.length - 1], 'wheel');
   }
   // what pulling the trigger feels like on a player's pad (rumble.js): [strong, weak, ms] for a shot, or a buzz held
   // while a hose-type weapon runs. The saw bites harder when it's in something.

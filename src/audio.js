@@ -216,7 +216,7 @@ function pick(dst, t, group, i, v, rate = 1) {
 const hash = str => { let h = 7; for (const c of String(str ?? '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 // whose horn is which: [file (0 = the long two-tone car horn, 1 = the short honk), pitch]. Big rigs low, little ones high.
 const HORNS = { inspector: [0, .7], jefe: [0, .94], sprinkles: [1, 1.18], bill: [0, .78], glaze: [1, 1.08], dill: [1, .86], kernel: [1, 1],
-  wurst: [0, .66], lobster: [0, .84], curry: [1, 1.3], brunch: [0, .74], greekish: [0, 1.06], habana: [0, 1] };
+  wurst: [0, .66], lobster: [0, .84], curry: [1, 1.3], brunch: [0, .74], greekish: [0, 1.06], habana: [0, 1], cheddar: [0, .9] };
 // a random file of a group, but never one of the last few heard: plain dice repeat themselves far more than an ear forgives.
 // even = play every file at about this loudness (rms) instead of as it comes; loose = how far the pitch wanders
 const recent = {};

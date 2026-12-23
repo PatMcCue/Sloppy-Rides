@@ -109,6 +109,7 @@ export class Truck {
     this.boostTick(boost, dt);
     this.throttle = throttle; this.handbrake = !!brake;
     if (this.frozen > 0) { throttle *= .15; steer *= .3; }
+    if (this.cheesed > 0) { throttle *= .5; steer *= .7; const sp = this.speed(), b = this.body; if (Math.abs(sp) > 9 && this.contacts >= 2) { const k = 1 - Math.min(.9, dt * 1.6); b.velocity.x *= k; b.velocity.z *= k; } } // wading through it, never stopped
     const v = this.vehicle, sp = this.speed();
     // cruising speed: the launch keeps its full shove, the pull fades out as the truck nears its top speed, and only
     // the nitrous goes past it. Over the top (a boost just ended) it eases back down instead of coasting at boost speed.
@@ -140,7 +141,7 @@ export class Truck {
   // ---------- boost ----------
   boostTick(want, dt) {
     const N = NITRO, java = this.boost > 0;
-    if (this.dead || this.frozen > 0 || this.righting || this.up().y < .3) want = false;
+    if (this.dead || this.frozen > 0 || this.cheesed > 0 || this.righting || this.up().y < .3) want = false;
     if (this.dry && this.nitro >= N.relight) this.dry = false;
     if (want && (this.dry || (!this.boosting && this.nitro < N.minStart))) { if (!this.boosting && !this.dry) this.boostDenied = this.time; want = false; }
     if (want && !this.boosting) { sfx.whoosh(this.center()); this.boostStart = this.time; this.feel?.(.35, .55, 260, 1.2); }
@@ -153,6 +154,13 @@ export class Truck {
       const k = Math.max(0, Math.min(1, (N.topSpeed - sp) / 10)) * (this.wheelLost.some(Boolean) ? .8 : 1);
       const F = b.mass * N.thrust * k * (this.engine || 1); b.applyForce(new CANNON.Vec3(f.x * F, f.y * F, f.z * F)); // through the centre: cannon's point is relative, and the world position here spun trucks round
     } else if ((this.nitroWait -= dt) <= 0 || java) this.nitro = Math.min(100, this.nitro + N.refill * (java ? 6 : 1) * dt);
+  }
+  // stuck in molten cheese (Cheddar's weapons): half the pull, no boost, long gluey strings off the wheels, for `sec` seconds
+  cheese(sec) { if (this.dead || this.ghost > 0) return; this.cheesed = Math.max(this.cheesed || 0, this.shieldT > 0 ? sec * .4 : sec); this.feel?.(.35, .2, 260, 1.2); }
+  cheeseDrip(dt) {
+    if (Math.random() > dt * ((this.fx.budget || 5200) < 2000 ? 12 : 30)) return; const i = Math.random() * 4 | 0, w = this.m.wheels[i], v = this.body.velocity, s = Math.random() < .5;
+    const at = s && w ? this.m.root.localToWorld(w.pos.clone().add(new THREE.Vector3(0, -.2, 0))) : this.m.root.localToWorld(new THREE.Vector3(Math.random() < .5 ? 1.1 : -1.1, Math.random() * 1.2, (Math.random() - .5) * 4));
+    this.fx.emit('sauce', at, { vel: new THREE.Vector3(v.x * .3 + (Math.random() - .5), s ? 2 + Math.random() * 2 : 0, v.z * .3 + (Math.random() - .5)), size: .14 + Math.random() * .2, grow: .08, life: .6, tint: Math.random() < .7 ? '#ffb52e' : '#ffd36a' });
   }
   get boostHot() { return this.time - this.boostedAt < .3; } // boosting now or a blink ago: rams land harder
   speed() { const q = this.body.quaternion, f = q.vmult(new CANNON.Vec3(0, 0, 1)); return f.dot(this.body.velocity); }
@@ -482,7 +490,7 @@ export class Truck {
     const c = V3(this.body.position);
     this.fx.explode(c.clone().add(new THREE.Vector3(0, 1, 0)), 2.5, this.camPos);
     this.body.applyImpulse(new CANNON.Vec3((Math.random() - .5) * 4000, 16000, (Math.random() - .5) * 4000), new CANNON.Vec3((Math.random() - .5) * 1.5, 0, (Math.random() - .5) * 2));
-    this.burnT = 0; this.boost = 0; this.frozen = 0;
+    this.burnT = 0; this.boost = 0; this.frozen = 0; this.cheesed = 0;
     for (const m of this.panels) scorchPanel(m, new THREE.Vector3(0, .4, 0), 7, .82);
     for (let i = 0; i < 6; i++) {
       const p = new THREE.Vector3((Math.random() - .5) * 2.4, Math.random() * 1.6 - .2, (Math.random() - .5) * 5.5);
@@ -516,6 +524,7 @@ export class Truck {
     // breadcrumbs: where the truck was moving freely, for unstick()
     if ((this.trailT = (this.trailT || 0) - dt) <= 0 && !this.dead && sp > 4 && this.up().y > .85 && !(this.heightAt && b.position.y < this.heightAt(b.position.x, b.position.z) + .3)) { this.trailT = .5; (this.trail ||= []).push({ p: V3(b.position), q: b.quaternion.clone() }); if (this.trail.length > 14) this.trail.shift(); }
     this.boost = Math.max(0, this.boost - dt); this.frozen = Math.max(0, this.frozen - dt);
+    if (this.cheesed > 0) { this.cheesed = Math.max(0, this.cheesed - dt); this.cheeseDrip(dt); }
     if (this.foil) { this.shieldT -= dt; const m = this.foil.userData.mat; m.opacity = this.shieldT < 2 ? (Math.sin(this.shieldT * 20) > 0 ? .4 : .12) : .4; if (this.shieldT <= 0 || this.dead) this.unwrapFoil(); }
     // brine slick: wheels lose most of their grip while it lasts (lost wheels keep their own setting)
     // and ice (set by the level each frame): about three quarters of the grip: a little loose, but it goes where you point it

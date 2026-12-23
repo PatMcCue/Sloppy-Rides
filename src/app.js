@@ -1576,7 +1576,7 @@ function nitroHud(t, x, k) {
 function hudFor(me, x, hs) {
   const $$ = id => $(id + x), g = game, t = me.truck, L = me.loadout, I = Math.round(t.integrity);
   $$('hReport').hidden = !hs.held;
-  $$('hBuff').innerHTML = (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
+  $$('hBuff').innerHTML = (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + (t.cheesed > .1 ? `<span class="cheesed">STUCK IN CHEESE</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
   const top = t.log[0]; if (top && top !== hs.seen) { hs.seen = top; hs.ping = g.time + 2.6; }
   const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match

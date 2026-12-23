@@ -108,6 +108,15 @@ export const ENDINGS = {
       'The trophy now rides on the dashboard next to the dominoes. Yoli says winning was her idea. Rafa says it was his. The trophy has not been asked.',
     ],
   },
+  cheddar: {
+    head: 'GRILLED CHEESE FRIDAY RETURNS',
+    deck: 'School board votes 7 to 0; members "did not want any trouble"',
+    body: [
+      'Marlene Cheddar drove from the winner\'s circle straight to the district office, parked across four spaces and asked to see the wellness wrap.',
+      'Nobody could produce one. Nobody could describe one. The vote took ninety seconds.',
+      'She is back on the serving line, Fridays only. The truck is parked by the bike rack with the griddle on. Students report the line has never been straighter.',
+    ],
+  },
   brunch: {
     head: 'A LOVELY SERVICE',
     deck: 'Graves wins, invites the losers to brunch',

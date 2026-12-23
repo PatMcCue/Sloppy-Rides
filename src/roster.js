@@ -13,6 +13,7 @@ import { buildBrunch } from './vehicles/brunch.js';
 import { buildInspector } from './vehicles/inspector.js';
 import { buildGreekish } from './vehicles/greekish.js';
 import { buildHabana } from './vehicles/habana.js';
+import { buildCheddar } from './vehicles/cheddar.js';
 import { sfx } from './fx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -155,6 +156,16 @@ export const ROSTER = [
     sig: { name: 'Tostón Storm', blurb: 'Two fans of razor-crisp plantain chips, flung like throwing stars. One stings. Eighteen of them is a different conversation.', cd: 10,
       fn(L) { L.plantainStorm(); L.game.shout(L.truck, pick(['¡Azúcar!', '¡Con cariño!', 'Mariquitas, mi amor!', '¡Wepa!'])); } },
     taunts: ['¡Wepa!', 'Too slow, mi amor.', 'Now you\'re ropa vieja. Old clothes.', 'The \'52 says hi.'],
+  },
+  {
+    id: 'cheddar', truck: "Cheddar's", driver: 'Marlene "Meltdown" Cheddar', color: '#e07a14', accent: '#d2321e',
+    build: buildCheddar, voice: 'stepvan', engine: 1.02, grip: 1, armor: .9,
+    stats: { speed: 3, armor: 4, handling: 3 },
+    bio: 'Cheddar is her married name. She says that is not why she married him, and she says it fast. Twenty-six years as a school lunch lady, until the district swapped Grilled Cheese Friday for something called a wellness wrap. She walked out with the griddle, the ladle and the hairnet. Cuts on the diagonal. Will not be taking questions about squares.',
+    menu: [['The Classic', '$8'], ['Gold Rush', '$11'], ['Tomato Soup', '$4']],
+    sig: { name: 'The Big Cheese', blurb: 'Rolls a whole wheel of cheddar off the roof. It goes after the nearest rival, flattens anything on the way, bounces off walls and leaves everyone it hits stuck in cheese.', cd: 13,
+      fn(L) { L.bigCheese(); L.game.shout(L.truck, pick(['Say cheese!', 'Heads up! Aged eighteen months!', 'Lunch is SERVED.', 'Who wants seconds?'])); } },
+    taunts: ['Single file, please.', 'The crusts stay on.', 'You\'re toast.', 'No running in my cafeteria.'],
   },
 ];
 export const byId = id => ROSTER.find(c => c.id === id);

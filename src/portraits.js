@@ -318,4 +318,26 @@ PEOPLE.habana = { // he drives; he has been told which way to turn since 1998
     },
   },
 };
+PEOPLE.cheddar = { // twenty-six years on the serving line; has seen you try to skip the vegetables
+  bg: '#a0b0bc', skin: '#efc3a4', shirt: '#f4f1e8', build: 1.08, head: { w: 50, h: 58, jaw: .95 }, blush: '#e8705a55',
+  eyes: { brow: -.24, browT: 5, browY: 21, browCol: '#8a6a5a', iris: '#3a6a5a', rx: 9, ry: 8, dy: 6 }, nose: {}, mouth: { style: 'smirk', w: 13 },
+  hairBack: x => { shape(x, '#c8b4dc', () => { x.moveTo(62, 146); x.bezierCurveTo(34, 96, 52, 18, 120, 16); x.bezierCurveTo(188, 18, 206, 96, 178, 146); x.quadraticCurveTo(150, 120, 120, 120); x.quadraticCurveTo(90, 120, 62, 146); }); }, // the beehive, rinsed lavender
+  hair: x => { // swept up off the forehead, and the hairnet over all of it
+    shape(x, '#c8b4dc', () => { x.moveTo(68, 134); x.quadraticCurveTo(66, 98, 92, 92); x.quadraticCurveTo(124, 84, 150, 94); x.quadraticCurveTo(174, 102, 172, 134); x.quadraticCurveTo(160, 108, 132, 106); x.quadraticCurveTo(92, 104, 68, 134); }, 3.5);
+    curve(x, 74, 84, 92, 46, 132, 34, 3, '#a890c4'); curve(x, 96, 92, 118, 58, 156, 50, 3, '#a890c4'); curve(x, 134, 90, 158, 78, 176, 88, 3, '#a890c4');
+    x.save(); x.beginPath(); x.moveTo(64, 140); x.bezierCurveTo(36, 96, 52, 18, 120, 16); x.bezierCurveTo(188, 18, 204, 96, 176, 140); x.quadraticCurveTo(160, 104, 120, 100); x.quadraticCurveTo(80, 104, 64, 140); x.clip();
+    x.strokeStyle = '#4a344088'; x.lineWidth = 1.3; for (let k = -14; k < 26; k++) { x.beginPath(); x.moveTo(k * 13, 0); x.lineTo(k * 13 + 150, 150); x.stroke(); x.beginPath(); x.moveTo(k * 13 + 60, 0); x.lineTo(k * 13 - 90, 150); x.stroke(); } x.restore();
+    curve(x, 64, 140, 78, 100, 120, 100, 3, '#4a3440'); curve(x, 120, 100, 162, 100, 176, 140, 3, '#4a3440');
+  },
+  glasses: (x, cx, y, sp) => { // half-moons, low on the nose, on a bead chain: she looks over them, at you
+    for (const s of [-1, 1]) { x.beginPath(); x.arc(cx + s * sp, y + 8, 15, .05, Math.PI - .05); x.closePath(); x.fillStyle = '#ffffff44'; x.fill(); x.strokeStyle = '#b8261c'; x.lineWidth = 4; x.stroke(); } line(x, [cx - 7, y + 10, cx + 7, y + 10], 3.5, '#b8261c');
+    for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { x.fillStyle = k % 2 ? '#ffb52e' : '#fff4dc'; x.beginPath(); x.arc(cx + s * (sp + 17 + 12 * Math.sin(k / 8 * 2.2)), y + 12 + k * 9, 2.6, 0, 7); x.fill(); }
+  },
+  earrings: (x, l, r, y) => { for (const ex of [l, r]) { shape(x, '#ffb52e', () => { x.moveTo(ex - 8, y + 14); x.lineTo(ex + 9, y + 14); x.lineTo(ex - 8, y + 1); }, 2.5); ell(x, ex - 3, y + 10, 2, 2, '#c97410', 0); } }, // little wedges
+  clothes: x => { // whites, a gingham collar, an apron with her name on a tag
+    for (const s of [-1, 1]) { shape(x, '#fbf6ee', () => { x.moveTo(120, 240); x.lineTo(120 + s * 34, 222); x.lineTo(120 + s * 44, 244); x.lineTo(120 + s * 16, 262); }, 3); x.fillStyle = '#d2321e99'; for (const [a, b] of [[14, 240], [26, 232], [22, 246], [34, 238]]) x.fillRect(120 + s * a - 3, b - 3, 6, 6); }
+    shape(x, '#e07a14', () => { x.moveTo(82, 300); x.lineTo(86, 262); x.quadraticCurveTo(120, 274, 154, 262); x.lineTo(158, 300); }, 3);
+    shape(x, '#fff', () => { x.rect(162, 258, 44, 20); }, 2.5); x.fillStyle = '#2a3a63'; x.font = '700 8px Rubik,sans-serif'; x.fillText('MARLENE', 165, 271);
+  },
+};
 export const HAS_PORTRAIT = id => !!PEOPLE[id];

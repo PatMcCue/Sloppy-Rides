@@ -128,6 +128,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   weapons (`LOB`: meatball, popper) launch through `Loadout.lob()` (solves the arc onto the bracketed rival, with lead);
   `Loadout.landing()` predicts the landing spot and hitfx.js draws it as a small faint crosshair (Pat: subtle; none once the brackets lock on a rival). Each driver has one of the
   two as a 4th To Go, open from level 1. Meatball bodies carry `userData.by` so hits credit the shooter. Meatballs keep a soft, thin sauce trail (`soft` in trails.js: no hot core, no dot; Pat: not such a highlight) and noodles stream off each ball (sauce.js).
+- Cheddar's (Pat, 2026-12-23; `vehicles/cheddar.js`, driver 12, Marlene): from photos of a real grilled cheese truck, so no real phone number, web address or
+  copied logo. Its weapons: Cheese Pull (`melt`: two sandwich halves on a cheese rope, `cheesePull` / `wrap`), Soup of the Day (`soup`: lobbed, leaves a 6 s
+  scalding puddle), Panini Press (`press`: front jaws, `tickPress`, bites, holds .75 s, spits the truck out) and the special `bigCheese` (a rolling, homing wheel).
+  Its look (Pat 2026-12-23: "on par with all others") comes from `cheesekit.js`: one painted 1024 sheet (`CELL`: toast, crumb, cheese, wax, soup, wood...) and one material
+  (`pantryMat`) shared by the roof sandwich, counter, launchers and shots; `slab`/`skin` map a shape onto a cell. Launchers `bake()` themselves: keep the piece count near the others'.
+  `Truck.cheese(sec)` sets `cheesed`: half throttle, heavy steering, no boost; strings drip off (`cheeseDrip`). It slows, never strands.
 - Freezer Ray (Pat, 2026-12-22): the beam does steady damage plus a chunk every 0.8 s it stays on one truck (`Loadout.frostbite`: ice
   cracks off, fog rolls out from under it and off its roof); a full charge is ~63 of 100 on an unarmoured truck.
 - Rumble (`rumble.js`): per player, short `hit(k, strong, weak, ms, curve, delay)`s that fade plus per-frame `hold(k, s, w)`

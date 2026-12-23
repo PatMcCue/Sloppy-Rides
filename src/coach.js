@@ -12,6 +12,7 @@ const HOW = {
   mortar: 'It lobs high: good over walls, bad up close.', meatball: 'Heavy and bouncy: aim straight at them.', harpoon: 'Hooks a truck and drags it along behind you.',
   shotgun: 'Brutal up close, useless far away.', flame: 'Hold it. Short range: get right on their bumper.', freeze: 'Hold the beam on them to freeze them in place.',
   waffle: 'Throw them flat. They bounce off walls.', popper: 'It bounces twice, then bursts into fire.',
+  melt: 'It opens up as it flies: a near miss still wraps them, and cheese slows them down.', soup: 'Lob it. The puddle keeps scalding whoever sits in it.', press: 'Get right on their bumper, then snap it shut.',
   soda: 'Hoses whatever is in front of you across the lot.', saw: 'Hold it and drive into them.', ram: 'Tap to lunge forward. The spikes make your rams hurt.',
 };
 const how = (L, i) => HOW[L.slots[i]?.w.id] || '';
