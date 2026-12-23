@@ -106,7 +106,7 @@ void main(){
   vDepth = -mv.z;
   // a cloud bigger than its distance would fill the screen: it thins out instead, so a truck going up beside you doesn't blind you.
   // One that has thinned to nothing isn't drawn at all (screen-filling puffs are the dearest thing here)
-  vNear = mode == 3.0 ? smoothstep(.6 + iSR.x * .45, 2.0 + iSR.x * 2.0, vDepth) : mode == 1.0 ? smoothstep(.5, 2.8 + iSR.x * .55, vDepth) : 1.0;
+  vNear = mode == 3.0 ? smoothstep(.6 + iSR.x * .45, 2.0 + iSR.x * 2.0, vDepth) : mode == 1.0 ? smoothstep(.5, 2.8 + iSR.x * .55, vDepth) : mode == 2.0 ? smoothstep(.5, 1.6 + iSR.x * 1.1, vDepth) : 1.0;
   if (vNear < .02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = projectionMatrix * mv;
 }`;
@@ -136,7 +136,7 @@ void main(){
     c = vec4(mix(fc, vec3(.035, .03, .028) * (.5 + t.b), cool * .92), vCol.a * a);
     c.a *= vNear;
   } else if (mode == 2.0) {
-    c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a * smoothstep(.02, .3, vLoc.y) * (1.0 - smoothstep(.35, .8, lick + vLoc.y * .55 - .35) * .85)); // open at the root, torn at the tip
+    c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a * smoothstep(.02, .3, vLoc.y) * (1.0 - smoothstep(.35, .8, lick + vLoc.y * .55 - .35) * .85) * vNear); // open at the root, torn at the tip
   } else c = vec4(vCol.rgb * t.rgb, vCol.a * t.a);
   float f = smoothstep(fogNear, fogFar, vDepth);
   if (additive > .5) c.a *= 1.0 - f; else c.rgb = mix(c.rgb, fogColor, f);

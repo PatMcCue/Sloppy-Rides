@@ -122,7 +122,7 @@ export class Truck {
     m.wheels.forEach((w, i) => this.parts.push({ name: 'hub' + i, label: `Hubcap ${['FL', 'FR', 'RL', 'RR'][i]}`, root: w.hubcap, hp: 10, max: 10, mass: 2,
       anchor: w.pos.clone().add(new THREE.Vector3(0, -.35, 0)), noShift: true, state: 'ok', loose: 0 }));
     // soft: a part's own bendable sheet metal (doors, bumpers), dented along with the body
-    this.parts.forEach(p => { p.phase = Math.random() * 6; p.rot = p.root.rotation.clone(); p.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.geometry.userData.orig) (p.soft ||= []).push(o); }); });
+    this.parts.forEach(p => { p.phase = Math.random() * 6; p.rot = p.root.rotation.clone(); p.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.geometry.userData.orig) (p.soft ||= []).push(o); }); if (p.soft) { p.reach = Math.max(1.4, new THREE.Box3().setFromObject(p.root).getSize(new THREE.Vector3()).length() * .55); } });
 
     body.addEventListener('collide', e => this.onCollide(e));
     this.sync();
@@ -336,12 +336,28 @@ export class Truck {
     this.damage(sev * (kind === 'ground' ? 6 : 5), kind === 'ground' ? 'Hit the ground' : 'Rammed');
     if (this.feel && sev > .1) { const g = kind === 'ground'; this.feel(Math.min(1, sev * (g ? .35 : .55) + .06), Math.min(1, sev * .5 + .12), 110 + Math.min(2, sev) * 140, 1.7); } // a crunch, sized to the hit; a scrape on the ground is more grit than thump
     this.fx.sparks(pW, 6 + sev * 12, dirW.clone().negate()); if (sev > .3 && kind !== 'ground') this.shed(pW, dirW, 2 + sev * 7, .8);
+    if (sev > .5 && kind !== 'ground') this.smash(pW, dirW, Math.min(1.6, sev));
     if (kind === 'ground') for (let i = 0; i < 4; i++) this.fx.emit('dust', pW, { vel: new THREE.Vector3((Math.random() - .5) * 4, 1, (Math.random() - .5) * 4), size: 1, grow: 3, life: 1.2 });
     // the camera shakes for your own crashes, and for others' only when they happen close to it: two rivals
     // colliding across the map used to rattle every player's view
     const near = this.feel ? 1 : this.camPos ? Math.max(0, 1 - this.camPos.distanceTo(pW) / 30) : 0;
     if (near > 0) this.fx.shake = Math.max(this.fx.shake, Math.min(.6, sev * .35) * near);
     if (snd) sfx.metalHit(snd.s, this.center(), snd.opt); else if (snd === null) sfx.crunch(sev, this.center());
+  }
+  // a hard ram, seen from the chase camera: sparks fan out sideways from between the two trucks, with a blink of light and the
+  // road dirt shaken off both of them. Once per crash, however many contacts it has
+  smash(pW, dirW, k) {
+    if (this.time - (this.smashT ?? -9) < .3) return; this.smashT = this.time;
+    const F = this.fx, side = new THREE.Vector3(-dirW.z, 0, dirW.x).normalize(), v = this.body.velocity, d = new THREE.Vector3(), n = 20 + 20 * k;
+    F.emit('flash', pW, { size: 1 + k * .8, grow: 2 + k * 1.6, life: .09, opacity: .5 });
+    for (let i = 0; i < n; i++) {
+      const s = (i & 1 ? 1 : -1) * (5 + Math.random() * 13 * k);
+      F.emit('spark', pW, { vel: d.set(side.x * s + dirW.x * rv(6) + v.x * .5, 1 + Math.random() * 7 * k, side.z * s + dirW.z * rv(6) + v.z * .5), size: .2, grow: .05, life: .35 + Math.random() * .55, streak: .045 });
+    }
+    for (let i = 0; i < 4 + 4 * k; i++) {
+      const s = (i & 1 ? 1 : -1) * (2 + Math.random() * 5);
+      F.emit('dust', _p.set(pW.x + side.x * s * .15, pW.y - .5, pW.z + side.z * s * .15), { vel: d.set(side.x * s + v.x * .4, .8 + Math.random() * 1.5, side.z * s + v.z * .4), size: .5, grow: 1.8 + k, life: .7 + Math.random() * .5, opacity: .42 });
+    }
   }
   // Rockets, mines, exploding propane
   blast(pW, power, radius = 6, by) {
@@ -374,7 +390,7 @@ export class Truck {
     let pW = null, dW;
     for (const pt of this.parts) { // bolted-on parts move with the metal under them
       if (pt.state === 'gone' || pt.noShift) continue;
-      if (pt.soft && pt.anchor.distanceTo(p) < radius + 1.4) { // and bend themselves
+      if (pt.soft && pt.anchor.distanceTo(p) < radius + pt.reach) { // and bend themselves
         if (!pW) { this.m.root.updateWorldMatrix(true, false); pW = this.m.root.localToWorld(p.clone()); dW = dir.clone().applyQuaternion(this.m.root.quaternion); }
         for (const m of pt.soft) dentWorld(m, pW, dW, radius * .8, depth * .9, crumple, .34);
       }
