@@ -302,7 +302,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
-  visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end.
+  visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end,
+  stamp ({stamp, level, mode, stamps, card_pct}: a Loyalty Card stamp earned for the first time), card_open ({from: title | pause, stamps, card_pct}).
   `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
 - Past the fence (`levels/backdrop.js` kit + `levels/horizons.js`, one function per level, called from `Game` right after
   `level.build`; the pier builds its own in `pier.js` because its coastline also shapes the sea floor): land to the
