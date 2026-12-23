@@ -21,9 +21,8 @@ import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
 import { STORIES, PRIZES, storyOf, storyAt, storyOpen, storiesDone, heatOf, clearStop } from './story.js';
 import * as CANNON from 'cannon-es';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Chain, ScenePass, FinishPass, CLEAN } from './finish.js';
+import { Chain, ScenePass, FinishPass, GlowPass } from './finish.js';
+import { slimShadow } from './slimshadow.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
@@ -58,6 +57,7 @@ import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { TENT4, skipDarkLights } from './shaderdiet.js';
 import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
@@ -91,13 +91,12 @@ const LEVELS = [
 // ---------- renderer and post ----------
 // Shadow edges: three's PCF rotates its 5 taps by per-pixel noise, which only looks right with temporal AA behind it.
 // Without TAA that noise is a speckled, dotted rim on every shadow. A fixed 3x3 grid of hardware-filtered taps
-// (a 4x4-texel tent) gives a clean soft edge instead.
+// (a 4x4-texel tent) gives a clean soft edge instead: TENT4 is that grid in four lookups (shaderdiet.js).
+skipDarkLights();
 {
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
   const a = src.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;'), b = src.indexOf(') * 0.2;', a); // three's build strips comments, so anchor on code
-  if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + `shadow = 0.0;
-				for ( int i = - 1; i <= 1; i ++ ) for ( int j = - 1; j <= 1; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vec2( float( i ), float( j ) ) * radius, shadowCoord.z ) );
-				shadow *= ( 1.0 / 9.0 );` + src.slice(b + ') * 0.2;'.length);
+  if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + TENT4 + src.slice(b + ') * 0.2;'.length);
   else console.warn('shadow filter patch did not apply: three changed its PCF code');
 }
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
@@ -110,18 +109,6 @@ $('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('st
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
-// render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
-const palOn = !/[?&]nopalette/.test(location.search); // the painting palette (palette.js); ?nopalette turns it off for comparison
-const mkChain = cam => { const c = new Chain(R, innerWidth, innerHeight), r = new ScenePass(new THREE.Scene(), cam), b = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05);
-  for (const p of [r, c.clean = new ShaderPass(CLEAN), c.glow = b, c.finish = new FinishPass(palOn)]) c.addPass(p); return { cam, comp: c, rp: r, bloom: b }; };
-const { comp, rp, bloom } = mkChain(menuCam);
-// split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
-// (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
-const mkView = () => mkChain(new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200));
-const extraViews = [mkView(), mkView(), mkView()];
-const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
-const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
-cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // ---------- water on the lens ----------
 // Spray, splashes and sinking throw water onto the camera. The water lives in a small height map per player (a 2D
 // canvas): every splash paints a fat irregular blob with spatter flung out round it and a mist of specks, and the big
@@ -132,23 +119,22 @@ cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // Trigger it with game.wetScreen(worldPos, strength 0..1).  DROPS = how much clean water sticks.
 // In the cab view (cab.js) the water is cut to the windshield's outline on screen (q0..q3, counter-clockwise), so it
 // reads as rain, mud and snow on the glass in front of you, and the wipers clear it.
-const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4]; varying vec2 vUv;
+const LENS = { uniforms: { wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
+  glsl: `uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4];
     float H(vec2 p){ return texture2D(wet, p).r; }
     float side(vec2 a, vec2 b){ vec2 d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), 1e-4); }
-    void main(){
+    vec4 lens(){
       vec3 hm = texture2D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.), snow = clamp(hm.b / max(h, .02), 0., 1.); // G/R: how much of it is mud, B/R: snow
-      vec4 base = texture2D(tDiffuse, vUv);
+      vec4 base = pic(vUv);
       float glassM = 1.;
-      if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { gl_FragColor = base; return; } }
+      if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { return base; } }
       if (fog * glassM > .005) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out
         vec2 cc = vUv - .5; float edge = smoothstep(.15, .75, length(cc * vec2(1.6, 1.)));
         float f = clamp(fog * (.55 + .6 * edge), 0., .92) * glassM; vec2 o = vec2(.004, .007) * (1. + 2. * f);
-        vec3 bl = (texture2D(tDiffuse, vUv + o).rgb + texture2D(tDiffuse, vUv - o).rgb + texture2D(tDiffuse, vUv + vec2(o.y, -o.x)).rgb + texture2D(tDiffuse, vUv - vec2(o.y, -o.x)).rgb) * .25;
+        vec3 bl = (pic(vUv + o).rgb + pic(vUv - o).rgb + pic(vUv + vec2(o.y, -o.x)).rgb + pic(vUv - vec2(o.y, -o.x)).rgb) * .25;
         base.rgb = mix(base.rgb, mix(bl, vec3(.78, .84, .9), .55), f);
       }
-      if (h < .03) { gl_FragColor = base; return; }
+      if (h < .03) { return base; }
       vec2 e = texel * 1.5;
       vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
       vec2 E = texel * 6.; // the wide slope: still curved in the middle of a fat drop, where the map tops out
@@ -157,7 +143,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       float film = smoothstep(.03, .27, h) * (1. - water); // the thin wet smear round them and along drying streaks
       float body = clamp((h - .3) * 1.6, 0., 1.);        // how thick: flat on top of a big blob, steep at the edge
       vec2 bend = -g * 2.2 - G * (2. + 4. * body);                 // a drop is a lens: the picture slides against its slope (flips it)
-      vec3 refr = texture2D(tDiffuse, vUv + bend * .07).rgb * .6 + texture2D(tDiffuse, vUv + bend * .11).rgb * .4;
+      vec3 refr = pic(vUv + bend * .07).rgb * .6 + pic(vUv + bend * .11).rgb * .4;
       float slope = length(g) * 12.;
       vec3 n = normalize(vec3(-g * 7., 1.));
       float spec = pow(max(0., dot(n, normalize(vec3(-.3, .5, .81)))), 160.) * 1.1;
@@ -165,7 +151,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       float catchL = smoothstep(.2, .7, slope) * smoothstep(0., .02, g.y) * .1; // light gathers in the lower edge
       vec3 wc = refr * (1.05 - .38 * lip) + .02 + spec + catchL;
       vec3 col = mix(base.rgb, wc, water * .92);
-      col = mix(col, texture2D(tDiffuse, vUv - g * .05).rgb * 1.03 + .01, film * .55);
+      col = mix(col, pic(vUv - g * .05).rgb * 1.03 + .01, film * .55);
       if (mud > .02) { // mud: opaque and lumpy, dark and glossy where it's thick, drying to a pale crust where it's thin (it doesn't bead away)
         float thick = smoothstep(.16, .6, h), mv = smoothstep(.07, .14, h);
         float grit = fract(sin(dot(floor(vUv / texel * .5), vec2(12.9898, 78.233))) * 43758.5453);
@@ -182,10 +168,21 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
         sc += step(.985, grit) * thick * .7; // glints off the crystals
         col = mix(col, sc, snow * sv * mix(.5, .94, thick));
       }
-      gl_FragColor = vec4(mix(base.rgb, col, glassM), base.a);
+      return vec4(mix(base.rgb, col, glassM), base.a);
     }` };
-const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
-comps.forEach((c, k) => c.insertPass(c.lens = lensPass[k], c.passes.length - 1));
+// render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
+const palOn = !/[?&]nopalette/.test(location.search); // the painting palette (palette.js); ?nopalette turns it off for comparison
+const mkChain = cam => { const c = new Chain(R, innerWidth, innerHeight), r = new ScenePass(new THREE.Scene(), cam), l = { enabled: false, uniforms: THREE.UniformsUtils.clone(LENS.uniforms), glsl: LENS.glsl }, b = new GlowPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05);
+  c.lens = l; for (const p of [r, c.glow = b, c.finish = new FinishPass(palOn, b, l)]) c.addPass(p); return { cam, comp: c, rp: r, bloom: b }; };
+const { comp, rp, bloom } = mkChain(menuCam);
+// split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
+// (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
+const mkView = () => mkChain(new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200));
+const extraViews = [mkView(), mkView(), mkView()];
+const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
+const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
+const lensPass = comps.map(c => c.lens); // water on each player's lens: finish.js draws it
+cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // the painting palette (palette.js): the last colour grade (in FinishPass), plus warmer sun, violet shadow fill and thinner haze in
 // paletteScene(). Lighter at sunset and night, which are already warm / blue. ?nopalette turns it off for comparison.
 function paletteScene() { const S = game?.S; if (!S || !palOn) return;
@@ -1341,7 +1338,7 @@ function buildMatch() {
   // compiled for the bare screen, half of them had to be built again, one after another, in the first frame of the match)
   R.setRenderTarget(comp.sceneTarget);
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
-  R.setRenderTarget(null);
+  R.setRenderTarget(null); comps.slice(0, c.players.length).forEach(x => x.finish.warm(R));
   game.S.remove(warm);
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
@@ -1842,7 +1839,7 @@ function frame(ts) {
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
-  if (live) game.S.matrixWorldAutoUpdate = true;
+  if (live) { game.S.matrixWorldAutoUpdate = true; slimShadow(R, game.sun); }
   loadCover.tick();
   if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;

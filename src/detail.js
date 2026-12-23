@@ -92,7 +92,7 @@ function patchGrain(mat, strength) {
           float wHard = (1.0 - smoothstep(0.12, 0.26, gSat)) * (1.0 - wSnow);
           float wDirt = clamp(1.0 - wGrass - wSnow - wHard, 0.0, 1.0);
           float fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
-          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
+          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = fNear > 0.0 ? texture2D(detailMap, vGrainW * 2.1 + 0.71) : vec4(0.5); // the finest layer is gone by 60 m
           float crack = wHard > 0.02 ? (1.0 - smoothstep(0.0, 0.09, texture2D(detailMap, vGrainW * 0.085).r)) * fMid : 0.0, // only blacktop pays for the crack lookup
                 agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
           float gM = 1.0;
