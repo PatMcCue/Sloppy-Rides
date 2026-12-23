@@ -73,7 +73,7 @@ export const NITRO = { drain: 33, refill: 8.5, delay: 1.1, relight: 25, minStart
 export class Truck {
   constructor({ scene, world, fx, build, mats, onDebris, spawn = new THREE.Vector3(0, 1.6, 0), spots = true, name = 'Truck', engine = 1, grip = 1 }) {
     Object.assign(this, { scene, world, fx, onDebris, mats, name, engine, grip });
-    const m = (this.m = paintCached(build, () => build({ spots }))); // phones: copies of a truck share its painted textures (kit.js)
+    const m = (this.m = paintCached(build, () => build({ spots }))); // copies of a truck share its painted textures (kit.js)
     underbody(m);
     // weld each breakable part (and the bolted-on trim) into as few meshes as possible: same look, far fewer draw calls
     for (const pt of m.parts) bake(pt.root);

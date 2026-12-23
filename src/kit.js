@@ -1,7 +1,7 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
 import { Box, twins, smoothNormals } from './shape.js';
-import { shrinkCanvas, LOWMEM } from './lowmem.js';
+import { shrinkCanvas } from './lowmem.js';
 
 // 4-step cartoon shading ramp
 const ramp = (() => {
@@ -15,13 +15,15 @@ export function toon(color, o = {}) {
 let chromeMat;
 export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMaterial({ color: '#e8ecf0', metalness: 1, roughness: .22 }));
 
-// Phones: a respawned truck repaints every texture it has (livery, signs, plates, menu boards), a few dozen canvases a
+// A respawned truck used to repaint every texture it has (livery, signs, plates, menu boards), a few dozen canvases a
 // wreck, and a fight full of wrecks piled them up faster than the phone let go of the old ones (Pat's iPhone died a
 // minute into a stormy Rally right after a run of blasts and wrecks). Inside paintCached(key, ...) the n-th paint()
-// hands back the texture the last build under that key made, so every copy of a truck shares one set.
-const PAINTED = new Map(); let scope = null;
+// hands back the texture the last build under that key made, so every copy of a truck shares one set: the garage's, the one in
+// the match, its wreck and the one that respawns. (Phones only at first; on computers each respawn cost ~200 ms and up to 20 MB of
+// graphics memory until the old set was swept up.) Not before the lettering fonts are in, or the fallback would stick.
+const PAINTED = new Map(); let scope = null, fontsIn = false;
 export function paintCached(key, fn) {
-  if (!LOWMEM) return fn();
+  if (!(fontsIn ||= document.fonts.check('400 40px Bungee'))) return fn();
   let list = PAINTED.get(key); if (!list) PAINTED.set(key, list = []);
   const prev = scope; scope = { list, i: 0 };
   try { return fn(); } finally { scope = prev; }

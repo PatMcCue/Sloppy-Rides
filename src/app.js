@@ -57,7 +57,7 @@ import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
-import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
+import { toon, paint, paintCached, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
@@ -495,7 +495,7 @@ function buildShowroom() {
   const bench = new THREE.Mesh(new Box(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
   for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new Box(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
   // every truck, parked for the title lineup
-  showTrucks = ROSTER.map(c => { const m = c.build({ spots: false }); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
+  showTrucks = ROSTER.map(c => { const m = paintCached(c.build, () => c.build({ spots: false })); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
 }
 // wheels live in world space in the game; in the showroom we hang them on the body
 function parkModel(m) {
@@ -1061,7 +1061,7 @@ ROSTER.forEach((c, i) => $('rosterBar').append(rosterButton(c, i)));
 if (!inspectorUnlocked()) { const b = document.createElement('button'); b.className = 'locked'; b.id = 'rosterLocked'; b.dataset.nav = ''; b.innerHTML = '???<small>win a Tournament or finish every story</small>'; b.onclick = () => { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); }; $('rosterBar').append(b); }
 function unlockInspector() {
   if (inspectorUnlocked()) return false;
-  ROSTER.push(INSPECTOR); const m = INSPECTOR.build({ spots: false }); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
+  ROSTER.push(INSPECTOR); const m = paintCached(INSPECTOR.build, () => INSPECTOR.build({ spots: false })); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
   $('rosterLocked')?.remove(); $('rosterBar').append(rosterButton(INSPECTOR, ROSTER.length - 1)); return true;
 }
 $('dPrev').onclick = () => stepDriver(-1); $('dNext').onclick = () => stepDriver(1);
