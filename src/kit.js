@@ -28,6 +28,8 @@ export function paintCached(key, fn) {
   const prev = scope; scope = { list, i: 0 };
   try { return fn(); } finally { scope = prev; }
 }
+// a match has begun: trucks that aren't in it leave the graphics card (their canvases stay, three sends them again when they're next drawn)
+export function paintRest(inUse) { for (const [k, list] of PAINTED) if (!inUse.has(k)) for (const t of list) t?.dispose(); }
 export function paint(w, h, fn) {
   if (scope) {
     const s = scope, k = s.i++, t = s.list[k]; if (t && t.userData.painted === w + 'x' + h) return t;

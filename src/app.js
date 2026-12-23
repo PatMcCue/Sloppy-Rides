@@ -57,7 +57,7 @@ import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
-import { toon, paint, paintCached, addOutline, chrome, outlinePx } from './kit.js';
+import { toon, paint, paintCached, paintRest, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
@@ -1329,6 +1329,7 @@ function buildMatch() {
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
   try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
+  paintRest(new Set(game.fighters.map(f => f.char.build)));
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   crumb(crumbOf('compile'), true);
