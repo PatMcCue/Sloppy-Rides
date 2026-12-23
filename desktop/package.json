@@ -1,0 +1,17 @@
+{
+  "name": "sloppy-rides-desktop",
+  "productName": "Sloppy Rides",
+  "version": "0.1.0",
+  "description": "Food truck demolition derby",
+  "author": "Pat McCue",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "node pack.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^19.0.0",
+    "electron": "45.8.2"
+  }
+}

@@ -27,6 +27,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. Game events: `loadingStart` at SDK init,
   `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
   not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
+- Desktop app for Steam (prototype, 2026-12-23): `desktop/` (Electron, own package.json; see its README). Saves mirror to one file for Steam Auto-Cloud.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`

@@ -4,3 +4,5 @@ dist-single
 dist-crazygames
 src/sfx-local
 sloppy-rides-crazygames.zip
+desktop/out
+desktop/web
