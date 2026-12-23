@@ -110,7 +110,8 @@ void main(){
   float lick = 0.0; if (mode == 2.0) { lick = vnoise(vec2(vLoc.x * 5.0 + vErode * 37.0, vLoc.y * 3.5 - time * 6.0)); uv.x += (lick - .5) * .14 * vLoc.y; }
   vec4 t = texture2D(map, uv), c;
   if (mode == 1.0) {
-    float a = clamp((t.a - vErode) / (1.0 - vErode), 0.0, 1.0);
+    vec2 rq = vLoc * 2.0 - 1.0; float old = min(1.0, vErode * 1.8), a = clamp((t.a * mix(1.0, .45 + t.b * .75, old) - vErode) / (1.0 - vErode), 0.0, 1.0);
+    a *= 1.0 - old * smoothstep(.1, .95, dot(rq, rq)); // an old puff goes soft and patchy: its hard outline read as a paper cut-out hanging in the sky
     vec2 n2 = t.rg * 2.0 - 1.0; n2 = vec2(vCS.x * n2.x - vCS.y * n2.y, vCS.y * n2.x + vCS.x * n2.y);
     vec3 N = vec3(n2, sqrt(max(0.0, 1.0 - dot(n2, n2)))), sv = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
     float w = clamp((dot(N, sv) + .4) / 1.4, 0.0, 1.0), back = pow(max(0.0, -sv.z), 3.0) * (1.0 - a) * .9; // thin edges glow when you look toward the sun
@@ -118,7 +119,9 @@ void main(){
     c.a *= vNear; // a puff right on the lens fades rather than fogging the whole screen
   } else if (mode == 3.0) {
     float fz = vnoise(vLoc * 7.0 + vErode * 2.0 + vCol.a), a = smoothstep(vErode, min(1.0, vErode + .5), t.a - (1.0 - t.a) * fz * .35), h = a * (t.b * 1.35 - .15) * (.72 + .5 * fz) - vErode * .8; // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
-    c = vec4(vCol.rgb * mix(mix(vec3(.3, .07, .02), vec3(.85, .42, .16), smoothstep(.1, .45, h)), vec3(1.15, .95, .6), smoothstep(.55, 1.0, h)), vCol.a * a); // folds between lobes stay dark red, so the ball has a shape
+    vec3 fc = vCol.rgb * mix(mix(vec3(.3, .07, .02), vec3(.85, .42, .16), smoothstep(.1, .45, h)), vec3(1.15, .95, .6), smoothstep(.55, 1.0, h)); // folds between lobes stay dark red, so the ball has a shape
+    float cool = smoothstep(.16, .5, vErode + (.5 - h) * .22); // it dies as soot with fire still showing in the cracks, not as a ball of red
+    c = vec4(mix(fc, vec3(.035, .03, .028) * (.5 + t.b), cool * .92), vCol.a * a);
     c.a *= vNear;
   } else if (mode == 2.0) {
     c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a * smoothstep(.02, .3, vLoc.y) * (1.0 - smoothstep(.35, .8, lick + vLoc.y * .55 - .35) * .85)); // open at the root, torn at the tip
