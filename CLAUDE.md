@@ -353,9 +353,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   windows throw on ground, walls and trucks at night / sunset / indoors (`findGlows` in wetlights.js finds them; knocked-over lamps are taken out). So a light source is just a bright
   MeshBasicMaterial: no lights to add. `bulbs.js` = strings of bulbs in one draw.
   `groundExtra` on a floor material = a level's own shader lines (lake `ICE`, `slopes()` in lkit.js = rock and moss on steep terrain).
-  `mats.js` `surf(kind, u, v, tint)` = shared boards, plate, concrete, iron, stone, bark. `servicewall.js` = doors, meters, vents, shutters for blank walls from one sheet (`building()` does backs and
+  `mats.js` `surf(kind, u, v, tint)` = shared boards, siding, shakes, plate, concrete, iron, stone, bark; `roofUV(geo, ridge)` lays shakes level on any pitched roof. `block()` puts
+  siding on building-sized walls that are a plain colour (sized in the geometry, so one material per colour and no extra draw). `servicewall.js` = doors, meters, vents, shutters for blank walls from one sheet (`building()` does backs and
   sides by itself). `groundpaint.js` = stall lines and lettering as thin quads (never paint a lot-sized transparent picture: 16 MB). `bank(..., { soil: floorMesh })` draws a hump in the floor's own dirt.
-  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`.
+  Grass and tyre marks ask `surfaceSampler` what the ground is: a big see-through painted sheet counts as the ground under it (`veils`). `puddle(..., yaw, silt)`: silt = muddy water colour.
+  Ground and wall shaders run on most of the screen, so a new lookup there goes behind a distance or weight test. Time old against new in one browser, frame about; one after the other drifts.
+  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })`; `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
 ## Conventions
