@@ -11,7 +11,7 @@ const ramp = (() => {
 export function toon(color, o = {}) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
     emissive: o.emissive || '#000', vertexColors: !!o.vc, side: o.side || THREE.FrontSide, alphaTest: o.alphaTest || 0 });
-  if (o.leafy) m.userData.leafy = true; // boughs and hedges: sprays of leaves instead of flat paint (surface.js)
+  if (o.leafy) m.userData.leafy = o.leafy; // boughs and hedges: sprays of leaves instead of flat paint (surface.js)
   return m;
 }
 let chromeMat;

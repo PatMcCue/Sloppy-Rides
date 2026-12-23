@@ -101,7 +101,7 @@ function groundTex() {
     speckle(c, W, H, 70000, ['rgba(130,160,70,.5)', 'rgba(70,96,40,.5)', 'rgba(150,140,90,.45)', 'rgba(60,70,40,.45)'], 2);
     // big soft drifts of colour across the meadow: clover, buttercups going over, damp hollows, grass gone to seed
     for (let i = 0; i < 150; i++) { let x = rnd(0, W), y = rnd(H * .45, H); const col = pick(['168,166,78', '66,104,42', '150,128,72', '92,132,48', '56,86,40', '186,180,96']); for (let k = 0; k < 6; k++) { const q = rnd(16, 60), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.2)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); x += rnd(-40, 40); y += rnd(-30, 30); } }
-    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#f0ece0', '#c9a0d8']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .7; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#d8cc6a', '#b8c04a']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .4; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
     // dirt paths worn between the buildings, the way kids actually walk
     const path = (pts, w = 3.2) => {
       c.strokeStyle = 'rgba(146,114,74,.85)'; c.lineWidth = w * .62 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
@@ -133,7 +133,7 @@ function groundTex() {
 
 // ---------- trees ----------
 function pine(g, x, z, s = 1, larch = false) { // one you can knock over
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true, leafy: true }), trunkM = toon('#5a3a22');
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true, leafy: 'pine' }), trunkM = toon('#5a3a22');
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .3 * s, 3.4 * s, 7), trunkM); trunk.position.y = 1.7 * s; grp.add(trunk);
   for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(pineTier((2.1 - k * .45) * s, 2.5 * s), dark); c.position.y = (3 + k * 1.45) * s; c.rotation.y = rnd(0, 3); addOutline(c, .03); grp.add(c); }
   shadow(grp);
@@ -149,7 +149,7 @@ function forest(g, spots, far) {
   }
   for (const t of tiers) for (const k of Object.keys(t.attributes)) if (!['position', 'normal', 'color'].includes(k)) t.deleteAttribute(k);
   const crown = mergeGeometries(tiers);
-  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true, leafy: !far }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
+  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true, leafy: far ? false : 'pine' }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), cols = ['#2a4a2a', '#2f5230', '#244026', '#335a34', '#7a9a3a', '#2a4a2a'].map(c => new THREE.Color(c));
   spots.forEach(([x, z, s], i) => {
     Q.setFromAxisAngle(V(0, 1, 0), rnd(0, 6.3)); M.compose(Pv.set(x, g.heightAt(x, z) - .2, z), Q, S.set(s, s * rnd(.9, 1.2), s));
