@@ -316,7 +316,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
 
-- Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; test copy only, not approved for main): `STORIES` = five stops per
+- Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; live since 2026-12-22 with Pat's OK): `STORIES` = five stops per
   driver (El Jefe, Glaze Daze, Habana 406), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
   Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
   (`offerStory`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
