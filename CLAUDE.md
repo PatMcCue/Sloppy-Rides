@@ -307,7 +307,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   through them. `ownCentre: true` opts out (windmill). Low light ones become hittable again (`solidAgain`). `fall(other, pre)`
   on a Breakable replaces the physics fall: `chainlink.js dropPanel` (park courts) folds the panel flat or slides it over the truck.
 - Lake holes (`lake.js`): `h.t` counts down through open (3.4 s), `FREEZE` (2.6 s, frost skin by falling alphaTest), `SCAR`
-  (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. Ice grip is the .72 in truck.js.
+  (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. A truck through the ice (`goUnder`, `sink`; `t.sunk`)
+  stays a moving body that only touches other trucks (mask 4, wheel rays off) and is steered by velocity, never by position, so trucks jostle on the
+  way down; the loop covers `g.wrecks` too (the old truck after its driver respawns). Ice grip is the .72 in truck.js.
 
 - Boost feel (`rush.js`, Pat 2026-12-22: "a stronger sense of speed"; real speeds untouched): one number per player, `rushOf(k)`, 0 cruising to ~1 at full
   boost (springs up with a small overshoot, eases off as the truck slows; x.3 under prefers-reduced-motion). It widens the chase camera

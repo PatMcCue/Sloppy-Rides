@@ -127,7 +127,7 @@ cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // thinning as they go and leaving a wet streak that breaks into beads as it dries. The shader thresholds the map,
 // so overlapping blobs merge like real water, and bends the picture through its slope with a dark meniscus and a
 // glint. Everything evaporates in a few seconds and the pass switches itself off when the lens is dry.
-// Trigger it with game.wetScreen(worldPos, strength 0..1).
+// Trigger it with game.wetScreen(worldPos, strength 0..1).  DROPS = how much clean water sticks.
 // In the cab view (cab.js) the water is cut to the windshield's outline on screen (q0..q3, counter-clockwise), so it
 // reads as rain, mud and snow on the glass in front of you, and the wipers clear it.
 const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
@@ -207,17 +207,18 @@ function dab(x, cx, cy, r, a, mud = 0) { // mud: 0 water, 1 mud, 2 snow // one s
   if (r < .4) return; const c = mud === 2 ? '255,0,255' : mud ? '255,255,0' : '255,0,0', g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.55, `rgba(${c},${a * .55})`); g.addColorStop(1, `rgba(${c},0)`);
   x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill();
 }
+const DROPS = .8; // how much of each splash of clean water ends up on the glass (Pat 2026-12-23: "at times a tad too much"); mud and snow are untouched
 function splat(W, cx, cy, R, w, mud, snow) { // one hit: lumpy middle, spatter thrown outward in streaks, fine mist. Mud: thicker, chunkier, fewer runs
-  const x = W.sx, M = mud || snow ? 1 : 0, C = snow ? 2 : M; x.globalCompositeOperation = 'lighter';
+  const x = W.sx, M = mud || snow ? 1 : 0, C = snow ? 2 : M, D = M ? 1 : DROPS; x.globalCompositeOperation = 'lighter';
   for (let i = 0, n = 3 + Math.floor(Math.random() * 4) + M * 3; i < n; i++) { const a = Math.random() * 6.28, d = R * Math.random() * (.55 + M * .3); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (.45 + Math.random() * .5), .75, C); }
-  for (let i = 0, n = Math.round((6 + 16 * w * Math.random() + R * .6) * (mud ? .7 : 1)); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
+  for (let i = 0, n = Math.round((6 + 16 * w * Math.random() + R * .6) * (mud ? .7 : D)); i < n; i++) { // spatter: little teardrops, stretched along the way they flew
     const a = Math.random() * 6.28, d = R * (1 + Math.random() * 2.2), r = Math.max(.8, R * (.06 + Math.random() * .18) * (1.4 - d / R / 3.2)) * (1 + M * .4), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
     dab(x, px, py, r, .9, C); dab(x, px - Math.cos(a) * r * 1.1, py - Math.sin(a) * r * 1.1, r * .65, .7, C); if (Math.random() < .3) dab(x, px - Math.cos(a) * r * 2.1, py - Math.sin(a) * r * 2.1, r * .4, .6, C);
   }
-  for (let i = 0, n = Math.round(20 * w * (mud ? .5 : 1)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, C); }
+  for (let i = 0, n = Math.round(20 * w * (mud ? .5 : D)); i < n; i++) { const a = Math.random() * 6.28, d = R * (.8 + Math.random() * 4.5); dab(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d, .8 + Math.random() * 1.6, .55 + Math.random() * .5, C); }
   if (!snow && R > 7 - 4.5 * W.air && (!mud || Math.random() < .6)) W.runners.push({ x: cx, y: cy, m: R * .62, vx: 0, wait: .25 + Math.random() * .6 + M, stall: 0, mud: M }); // heavy enough to run (mud takes a moment to let go)
   // a few more of the thicker spatter drops are heavy enough to crawl, too
-  for (let i = 0, n = snow ? 0 : Math.random() < Math.max(w, W.air) * (mud ? .4 : 1) ? 1 + Math.floor(Math.random() * (2 + W.air * 3)) : 0; i < n; i++) { /* the wind tears more of them loose */ const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
+  for (let i = 0, n = snow ? 0 : Math.random() < Math.max(w, W.air) * (mud ? .4 : D) ? 1 + Math.floor(Math.random() * (2 + W.air * 3)) : 0; i < n; i++) { /* the wind tears more of them loose */ const a = Math.random() * 6.28, d = R * (1.2 + Math.random()); W.runners.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, m: R * (.28 + Math.random() * .15), vx: 0, wait: .5 + Math.random() + M, stall: 0, mud: M }); }
   W.live = true; W.dry = 0;
 }
 function wetScreen(pos, strength = 1, kind = 'water') {
@@ -228,12 +229,12 @@ function wetScreen(pos, strength = 1, kind = 'water') {
     const facing = d < .5 ? 1 : .45 + .55 * Math.max(0, fw.dot(pos.clone().sub(cam.position).normalize()));
     const w = Math.min(1, strength * Math.max(0, 1 - d / 8) * facing); if (w <= .02) return;
     const W = lens[k], now = game.time; if (W.at === now) return; W.at = now; // at most one burst a frame
-    W.size(cam.aspect); if (W.runners.length > 26) W.runners.splice(0, W.runners.length - 26);
+    W.size(cam.aspect); const wet = kind === 'water', most = wet ? 18 : 26; if (W.runners.length > most) W.runners.splice(0, W.runners.length - most);
     if (kind === 'snow') W.fog = Math.min(1, W.fog + w * .9); // the cold powder fogs the glass
     const Q = glassQ[k]; let x0 = 0, x1 = 1, y0 = .05, y1 = .85; // in the cab: aim at the windshield's box on screen
     if (Q) { x0 = Math.max(0, Math.min(...Q.map(p => p[0]))); x1 = Math.min(1, Math.max(...Q.map(p => p[0]))); y0 = Math.max(0, 1 - Math.max(...Q.map(p => p[1]))); y1 = Math.min(1, 1 - Math.min(...Q.map(p => p[1]))); }
-    for (let i = Math.max(1, Math.round(w * 2.4 + Math.random() * w * 1.5)); i > 0; i--)
-      splat(W, W.w * (x0 + Math.random() * (x1 - x0)), W.H * (y0 + Math.random() * (y1 - y0)), W.H * (.025 + Math.random() * .05) * (.5 + w * .7), w, kind === 'mud', kind === 'snow');
+    for (let i = Math.max(1, Math.round((w * 2.4 + Math.random() * w * 1.5) * (wet ? DROPS : 1))); i > 0; i--)
+      splat(W, W.w * (x0 + Math.random() * (x1 - x0)), W.H * (y0 + Math.random() * (y1 - y0)), W.H * (.025 + Math.random() * .05) * (.5 + w * .7) * (wet ? .92 : 1), w, kind === 'mud', kind === 'snow');
   });
 }
 const glassQ = [null, null, null, null]; // per player: the windshield on screen in the cab view, else null
