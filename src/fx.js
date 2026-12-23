@@ -273,7 +273,7 @@ export class FX {
       const sp = (5 + Math.random() * 9) * sq, life = .55 + Math.random() * .55;
       this.emit('fireball', _p3, { vel: _s3.copy(d).multiplyScalar(sp), size: (.9 + Math.random() * .6) * P, grow: (2.6 + Math.random() * 1.6) * P, life });
       // the soot this lobe turns into: same path, born as the fire cools, rolls up and lingers
-      this.emit('smoke', _p3, { vel: _s3.copy(d).multiplyScalar(sp * .28).setY(d.y * sp * .3 + 1.5), size: 1.3 * P, grow: (4.5 + Math.random() * 3) * P, life: 4 + Math.random() * 3 * sq, shade: .05 + Math.random() * .06, rise: 1.3 + Math.random() * .9, delay: life * .45 });
+      this.emit('smoke', _p3, { vel: _s3.copy(d).multiplyScalar(sp * .28).setY(d.y * sp * .3 + 1.5), size: 1.3 * P, grow: (4.5 + Math.random() * 3) * P, life: 2.8 + Math.random() * 2 * sq, shade: .05 + Math.random() * .06, rise: 1.3 + Math.random() * .9, delay: life * .45 });
     }
     // the column: a few slow, fat puffs that keep climbing after the rest has thinned out
     for (let i = 0; i < 5 * P * busy; i++) this.emit('smoke', _p3.set(pos.x + R() * 1.5 * sq, pos.y + .6 + i * .3, pos.z + R() * 1.5 * sq), { vel: _s3.set(R() * .8, 2.2 + Math.random() * 1.6, R() * .8), size: 1.8 * P, grow: (6 + Math.random() * 3) * P, life: 7 + Math.random() * 4, shade: .06 + Math.random() * .05, rise: 1.1, delay: .2 + i * .1 });

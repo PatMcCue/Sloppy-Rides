@@ -148,7 +148,7 @@ const pleat = x => { x -= Math.floor(x); return 1 - 4 * Math.abs(x - .5); };
  * stretch it tears (dentK.z, paint.js draws the hole). Returns whether anything moved.
  */
 const _v = new THREE.Vector3(), _o = new THREE.Vector3(), LIP = 1.3;
-export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55, local = false) {
+export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55, local = false, chip = 0) { // chip: extra paint knocked off (a slug barely bends the panel, but it leaves its mark)
   const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, col = g.attributes.color, bare = g.attributes.dentK; // bare: paint knocked off, scratched, torn (paint.js, trucks)
   const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position), far = radius * LIP;
   if (!g.boundingSphere) g.computeBoundingSphere();
@@ -170,7 +170,7 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
     if (col) { const s = 1 - Math.min(.5, depth * f * (.55 - fold * .75 * (.4 + crumple))); if (s < 1) { const C = col.array; for (let c = 0; c < 3; c++) C[k3 + c] = Math.max(.3, C[k3 + c] * s); } }
     if (bare) {
       const B = bare.array, ridge = Math.max(0, fold), L1 = Math.min(1, L / D);
-      B[k3] = Math.min(1, B[k3] + depth * f * (.35 + crumple * .5 + ridge * 1.6)); B[k3 + 1] = Math.min(1, B[k3 + 1] + f * (.12 + depth * 1.4));
+      B[k3] = Math.min(1, B[k3] + depth * f * (.35 + crumple * .5 + ridge * 1.6) + chip * f); if (chip && B[k3] > .75) B[k3 + 2] = Math.min(1, B[k3 + 2] + chip * f * .4); B[k3 + 1] = Math.min(1, B[k3 + 1] + f * (.12 + depth * 1.4));
       if (L1 > .62) B[k3 + 2] = Math.min(1, B[k3 + 2] + f * depth * (.5 + crumple) * (L1 - .5) * 3 * (1 - fold * .5)); // stretched too far: it splits
     }
   }
