@@ -15,7 +15,7 @@ export const AIR = {
 
 // Pat: everything the stamp can say is here. Each list is dealt like a deck: no repeats until it runs out.
 export const AIR_LINES = {
-  hop: ['Light and fluffy', 'Tossed salad', 'Hop to go', 'Slightly airborne', 'Speed bump special', 'Small lift, no tip'],
+  hop: ['Light and fluffy', 'Hop to go', 'Slightly airborne', 'Speed bump special', 'Small lift, no tip'],
   good: ['In-flight meal', 'Meals off wheels', 'Order up!', 'Free-range truck', 'Airmail delivery', 'Shaken, not spilled'],
   big: ['Air fryer', 'Cleared for takeout', 'Frequent fryer', 'Tray tables up', 'Now serving clouds', 'Flying saucer'],
   huge: ['Low Earth order', 'Houston, we have lunch', 'Sky-high prices', 'Dinner with a view', 'The soup is in orbit'],
