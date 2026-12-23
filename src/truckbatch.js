@@ -154,7 +154,7 @@ export class TruckBatch {
   adoptLevel(skip, far = []) {
     const S = this.scene, walk = o => { if (skip.has(o) || o.userData.backdrop || o.userData.truckBatch) return; if (o !== S) this.join(o); for (const c of [...o.children]) walk(c); };
     walk(S); this.tick(0);
-    for (const e of far) { const h = this.hosts.get(e.o); if (h && h.ents.length === 1 && !h.dent && kind(e.far, h.ents[0].list) === h.kind) this.geoFor(h.ents[0].B, e.far, h.ents[0].list); }
+    for (const e of far) { const h = this.hosts.get(e.o); if (h && !h.dent) this.swap(h, e.far, true); }
     // cut to size, with some room for pieces that come back under another look. From here on nothing grows and no batch is
     // born: that meant sending megabytes in the middle of a fight, a hitch on phones. What doesn't fit draws itself.
     for (const B of this.batches.values()) B.mesh.setGeometrySize(Math.ceil(B.verts * 1.1) + 256, Math.ceil(B.idx * 1.1) + 768);
@@ -177,16 +177,33 @@ export class TruckBatch {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const dent = !!g.userData.orig, ents = [];
     for (const { m, grp, list, key, own } of parts) {
-      if (own) { const d = strip(g, list, grp); if (!d) { for (const e of ents) this.drop(e); return false; } ents.push({ lone: this.standIn(o, g, d, m), w: this.watched(m) }); continue; }
+      if (own) { const d = strip(g, list, grp); if (!d) { for (const e of ents) this.drop(e); return false; } ents.push({ lone: this.standIn(o, g, d, m), shapes: new Map([[g, d]]), w: this.watched(m), list, kind: kind(g, list) }); continue; }
       const shared = !!m.defines?.OUTLINE, B = this.batchFor(m, list, o.receiveShadow, shared, key);
       this.lastGeo = null; const gid = dent ? this.dentGeo(B, g, list, grp) : this.geoFor(B, g, list, grp);
       if (gid < 0) { for (const e of ents) this.drop(e); return !!this.settled; } // (settled and full: it stays itself)
       const M = B.mesh; if (M.instanceCount + 1 > M.maxInstanceCount) M.setInstanceCount(M.maxInstanceCount * 2);
       const iid = M.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
-      ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
+      ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, kind: kind(g, list), d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
     }
-    const h = { o, ents, g, mat: o.material, ver: vers(g), kind: kind(g, ents[0].list || []), dent, goo: this.gooOf(o), wv: -1, moves: 0, top: null, moves0: -1, vis: null, mask: o.layers.mask };
+    const h = { o, ents, g, mat: o.material, ver: vers(g), dent, goo: this.gooOf(o), wv: -1, moves: 0, top: null, moves0: -1, vis: null, mask: o.layers.mask };
     o.layers.mask = 1 << BATCH_LAYER; this.hosts.set(o, h); o.updateWorldMatrix(true, false); this.place(h); return true;
+  }
+  // Point a piece at another shape of itself (its lighter far copy, or back): every part, each at its own stretch of the new
+  // shape's index list. False = it can't be done and nothing was changed. ready: only load the shapes, don't show them yet
+  swap(h, g, ready = false) {
+    const mats = Array.isArray(h.mat) ? h.mat : null, grps = mats ? g.groups.filter(x => mats[x.materialIndex]) : null, E = h.ents;
+    if (grps ? grps.length !== E.length || !g.index || grps.some((x, i) => mats[x.materialIndex] !== E[i].w.m) : E.length !== 1) return false;
+    for (const e of E) if (kind(g, e.list) !== e.kind) return false;
+    const to = E.map((e, i) => {
+      if (!e.lone) return this.geoFor(e.B, g, e.list, grps && grps[i]);
+      let d = e.shapes.get(g); if (!d && (d = strip(g, e.list, grps && grps[i]))) { if (!g.boundingSphere) g.computeBoundingSphere(); d.boundingSphere = g.boundingSphere; e.shapes.set(g, d); } return d || -1;
+    });
+    if (to.includes(-1)) return false; if (ready) return true;
+    E.forEach((e, i) => {
+      if (e.lone) { e.lone.geometry = to[i]; return; }
+      const gid = to[i], U = e.B.uses; e.B.mesh.setGeometryIdAt(e.iid, gid); U.set(gid, (U.get(gid) || 0) + 1); U.set(e.gid, U.get(e.gid) - 1); e.gid = gid; ball(e, h.o);
+    });
+    return true;
   }
   // a material in use here: its look and colour are read once a frame, however many pieces wear it
   watched(m) {
@@ -246,7 +263,7 @@ export class TruckBatch {
   }
   drop(e) {
     if (e.w && --e.w.n <= 0) this.watch.delete(e.w.m);
-    if (e.lone) { this.scene.remove(e.lone); e.lone.geometry.dispose(); return; }
+    if (e.lone) { this.scene.remove(e.lone); for (const d of e.shapes.values()) d.dispose(); return; }
     const B = e.B; B.mesh.deleteInstance(e.iid); B.mesh.visible = --B.n > 0;
     const n = B.uses.get(e.gid) - 1;
     if (n > 0 || this.props) B.uses.set(e.gid, n); // a level's shapes stay put: most pieces that leave come back
@@ -278,9 +295,8 @@ export class TruckBatch {
       if (sick) { let bad = false; for (const e of h.ents) if (e.w.bad) bad = true; if (bad) { this.leave(h, 'look'); continue; } }
       const v = h.dent || g !== h.g || (i & 3) === turn ? vers(g) : h.ver;
       if (g !== h.g) { // the far/near copy swap (lod.js): point the instance at the other shape
-        const e = h.ents[0], gid = h.ents.length === 1 && !h.dent && kind(g, e.list) === h.kind ? this.geoFor(e.B, g, e.list) : -1;
-        if (gid < 0) { this.leave(h, 'geo'); continue; }
-        e.B.mesh.setGeometryIdAt(e.iid, gid); e.B.uses.set(gid, (e.B.uses.get(gid) || 0) + 1); e.B.uses.set(e.gid, e.B.uses.get(e.gid) - 1); e.gid = gid; h.g = g; h.ver = v; ball(e, o);
+        if (h.dent || !this.swap(h, g)) { this.leave(h, 'geo'); continue; }
+        h.g = g; h.ver = v;
       } else if (v !== h.ver) {
         if (!h.dent) { this.strikes.set(o, STRIKES); this.geoCache.delete(g); this.leave(h, 'geo'); continue; } // something animates its shape (a flag): not for a batch
         h.ver = v; for (const e of h.ents) if (!e.lone) { e.B.mesh.setGeometryAt(e.gid, e.d); ball(e, o); } // dented or scorched: copy the new shape in
