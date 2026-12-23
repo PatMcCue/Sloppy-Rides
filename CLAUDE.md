@@ -239,6 +239,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Respawns (2026-12-23): building a truck in one frame froze the picture for 100-180 ms on a slow machine. `truckKit()` (truck.js) is a generator (build, underbody and half the parts, the other
   parts, weld, stand-ins, surface pass `game.kitPass`); from 1.2 s after a wreck `Game.update` runs one step every .3 s (`f.kit`), and `spawnFighter` finishes whatever is left. New work on trucks goes in as
   its own step, not in the constructor. `shape.js` `memo`: boxes asked for before are copied, while a truck is being built.
+- Graphics memory after a match (2026-12-23): `Game.dispose` only reaches what's in the scene and only what it names. An InstancedMesh needs its own `dispose()` (its matrices are a buffer of their own), so do a BatchedMesh
+  and a render target (disposing its texture frees nothing). The title screen should be back near 70 MB after every match. `TruckBatch.swap` puts a multi-paint piece's far copy into the batch, part by part.
 - Ladder with extras (2026-12-23): on retina screens High's extras stay on from 2 down to 1.5 dots per pixel and go only then; a match opens at 1.75 with extras. A chip whose clock reads a whole frame while
   every frame is on time (Apple's overlap frames: 19.8 ms at a steady 60) sets `res.loose`: after 12 calm seconds the next rung gets a try, at most two failures a visit.
 - Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
