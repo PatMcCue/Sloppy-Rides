@@ -6,7 +6,8 @@ import { buildCourt, COURT_SPOTS } from './court.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
-import { sortByProgram, singlePass, ownDepth } from './fastloop.js';
+import { sortByProgram, updateScene, walk, singlePass, ownDepth } from './fastloop.js';
+import { bareStats, leafOff, leafOn } from './bare.js';
 import { addCull, tickCull, cullStats } from './cull.js';
 import { rich } from './rich.js';
 import { setupWetLights } from './wetlights.js';
@@ -21,9 +22,8 @@ import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
 import { STORIES, PRIZES, storyOf, storyAt, storyOpen, storiesDone, heatOf, clearStop } from './story.js';
 import * as CANNON from 'cannon-es';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Chain, ScenePass, FinishPass, CLEAN } from './finish.js';
+import { Chain, ScenePass, FinishPass, GlowPass } from './finish.js';
+import { slimShadow } from './slimshadow.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
@@ -58,6 +58,7 @@ import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
+import { TENT4, skipDarkLights } from './shaderdiet.js';
 import { Goo } from './goo.js';
 import { grain, groundDetail } from './detail.js';
 import { markTexture } from './tyremarks.js';
@@ -92,13 +93,12 @@ const LEVELS = [
 // ---------- renderer and post ----------
 // Shadow edges: three's PCF rotates its 5 taps by per-pixel noise, which only looks right with temporal AA behind it.
 // Without TAA that noise is a speckled, dotted rim on every shadow. A fixed 3x3 grid of hardware-filtered taps
-// (a 4x4-texel tent) gives a clean soft edge instead.
+// (a 4x4-texel tent) gives a clean soft edge instead: TENT4 is that grid in four lookups (shaderdiet.js).
+skipDarkLights();
 {
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
   const a = src.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;'), b = src.indexOf(') * 0.2;', a); // three's build strips comments, so anchor on code
-  if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + `shadow = 0.0;
-				for ( int i = - 1; i <= 1; i ++ ) for ( int j = - 1; j <= 1; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vec2( float( i ), float( j ) ) * radius, shadowCoord.z ) );
-				shadow *= ( 1.0 / 9.0 );` + src.slice(b + ') * 0.2;'.length);
+  if (a > 0 && b > a) THREE.ShaderChunk[k] = src.slice(0, a) + TENT4 + src.slice(b + ') * 0.2;'.length);
   else console.warn('shadow filter patch did not apply: three changed its PCF code');
 }
 // no MSAA on the canvas: everything goes through the post chain, so it would only cost memory and a resolve per frame
@@ -111,18 +111,6 @@ $('stage').appendChild(R.domElement); R.info.autoReset = false; pops.mount($('st
 const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
 const menuCam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 500);
 const gameCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200); // far: the land past the fence runs on to the horizon (levels/backdrop.js)
-// render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
-const palOn = !/[?&]nopalette/.test(location.search); // the painting palette (palette.js); ?nopalette turns it off for comparison
-const mkChain = cam => { const c = new Chain(R, innerWidth, innerHeight), r = new ScenePass(new THREE.Scene(), cam), b = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05);
-  for (const p of [r, c.clean = new ShaderPass(CLEAN), c.glow = b, c.finish = new FinishPass(palOn)]) c.addPass(p); return { cam, comp: c, rp: r, bloom: b }; };
-const { comp, rp, bloom } = mkChain(menuCam);
-// split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
-// (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
-const mkView = () => mkChain(new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200));
-const extraViews = [mkView(), mkView(), mkView()];
-const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
-const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
-cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // ---------- water on the lens ----------
 // Spray, splashes and sinking throw water onto the camera. The water lives in a small height map per player (a 2D
 // canvas): every splash paints a fat irregular blob with spatter flung out round it and a mist of specks, and the big
@@ -133,23 +121,22 @@ cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // Trigger it with game.wetScreen(worldPos, strength 0..1).  DROPS = how much clean water sticks.
 // In the cab view (cab.js) the water is cut to the windshield's outline on screen (q0..q3, counter-clockwise), so it
 // reads as rain, mud and snow on the glass in front of you, and the wipers clear it.
-const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4]; varying vec2 vUv;
+const LENS = { uniforms: { wet: { value: null }, texel: { value: new THREE.Vector2(1 / 256, 1 / 144) }, fog: { value: 0 }, useQ: { value: 0 }, q: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) } },
+  glsl: `uniform sampler2D wet; uniform vec2 texel; uniform float fog; uniform float useQ; uniform vec2 q[4];
     float H(vec2 p){ return texture2D(wet, p).r; }
     float side(vec2 a, vec2 b){ vec2 d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), 1e-4); }
-    void main(){
+    vec4 lens(){
       vec3 hm = texture2D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .02), 0., 1.), snow = clamp(hm.b / max(h, .02), 0., 1.); // G/R: how much of it is mud, B/R: snow
-      vec4 base = texture2D(tDiffuse, vUv);
+      vec4 base = pic(vUv);
       float glassM = 1.;
-      if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { gl_FragColor = base; return; } }
+      if (useQ > .5) { glassM = smoothstep(0., .005, min(min(side(q[0], q[1]), side(q[1], q[2])), min(side(q[2], q[3]), side(q[3], q[0])))); if (glassM <= 0.) { return base; } }
       if (fog * glassM > .005) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out
         vec2 cc = vUv - .5; float edge = smoothstep(.15, .75, length(cc * vec2(1.6, 1.)));
         float f = clamp(fog * (.55 + .6 * edge), 0., .92) * glassM; vec2 o = vec2(.004, .007) * (1. + 2. * f);
-        vec3 bl = (texture2D(tDiffuse, vUv + o).rgb + texture2D(tDiffuse, vUv - o).rgb + texture2D(tDiffuse, vUv + vec2(o.y, -o.x)).rgb + texture2D(tDiffuse, vUv - vec2(o.y, -o.x)).rgb) * .25;
+        vec3 bl = (pic(vUv + o).rgb + pic(vUv - o).rgb + pic(vUv + vec2(o.y, -o.x)).rgb + pic(vUv - vec2(o.y, -o.x)).rgb) * .25;
         base.rgb = mix(base.rgb, mix(bl, vec3(.78, .84, .9), .55), f);
       }
-      if (h < .03) { gl_FragColor = base; return; }
+      if (h < .03) { return base; }
       vec2 e = texel * 1.5;
       vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
       vec2 E = texel * 6.; // the wide slope: still curved in the middle of a fat drop, where the map tops out
@@ -158,7 +145,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       float film = smoothstep(.03, .27, h) * (1. - water); // the thin wet smear round them and along drying streaks
       float body = clamp((h - .3) * 1.6, 0., 1.);        // how thick: flat on top of a big blob, steep at the edge
       vec2 bend = -g * 2.2 - G * (2. + 4. * body);                 // a drop is a lens: the picture slides against its slope (flips it)
-      vec3 refr = texture2D(tDiffuse, vUv + bend * .07).rgb * .6 + texture2D(tDiffuse, vUv + bend * .11).rgb * .4;
+      vec3 refr = pic(vUv + bend * .07).rgb * .6 + pic(vUv + bend * .11).rgb * .4;
       float slope = length(g) * 12.;
       vec3 n = normalize(vec3(-g * 7., 1.));
       float spec = pow(max(0., dot(n, normalize(vec3(-.3, .5, .81)))), 160.) * 1.1;
@@ -166,7 +153,7 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
       float catchL = smoothstep(.2, .7, slope) * smoothstep(0., .02, g.y) * .1; // light gathers in the lower edge
       vec3 wc = refr * (1.05 - .38 * lip) + .02 + spec + catchL;
       vec3 col = mix(base.rgb, wc, water * .92);
-      col = mix(col, texture2D(tDiffuse, vUv - g * .05).rgb * 1.03 + .01, film * .55);
+      col = mix(col, pic(vUv - g * .05).rgb * 1.03 + .01, film * .55);
       if (mud > .02) { // mud: opaque and lumpy, dark and glossy where it's thick, drying to a pale crust where it's thin (it doesn't bead away)
         float thick = smoothstep(.16, .6, h), mv = smoothstep(.07, .14, h);
         float grit = fract(sin(dot(floor(vUv / texel * .5), vec2(12.9898, 78.233))) * 43758.5453);
@@ -183,10 +170,21 @@ const LENS = { uniforms: { tDiffuse: { value: null }, wet: { value: null }, texe
         sc += step(.985, grit) * thick * .7; // glints off the crystals
         col = mix(col, sc, snow * sv * mix(.5, .94, thick));
       }
-      gl_FragColor = vec4(mix(base.rgb, col, glassM), base.a);
+      return vec4(mix(base.rgb, col, glassM), base.a);
     }` };
-const lensPass = comps.map(() => new ShaderPass(LENS)); lensPass.forEach(p => p.enabled = false);
-comps.forEach((c, k) => c.insertPass(c.lens = lensPass[k], c.passes.length - 1));
+// render targets with 4x MSAA: the composer otherwise renders without any anti-aliasing and every edge stair-steps
+const palOn = !/[?&]nopalette/.test(location.search); // the painting palette (palette.js); ?nopalette turns it off for comparison
+const mkChain = cam => { const c = new Chain(R, innerWidth, innerHeight), r = new ScenePass(new THREE.Scene(), cam), l = { enabled: false, uniforms: THREE.UniformsUtils.clone(LENS.uniforms), glsl: LENS.glsl }, b = new GlowPass(new THREE.Vector2(innerWidth, innerHeight), .6, .45, 1.05);
+  c.lens = l; for (const p of [r, c.glow = b, c.finish = new FinishPass(palOn, b, l)]) c.addPass(p); return { cam, comp: c, rp: r, bloom: b }; };
+const { comp, rp, bloom } = mkChain(menuCam);
+// split screen: players 2 to 4 each get their own camera and post chain, drawn into their part of the canvas
+// (the targets are only sized up when a split-screen match needs them; until then they sit at 2x2 and cost nothing)
+const mkView = () => mkChain(new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 2200));
+const extraViews = [mkView(), mkView(), mkView()];
+const gameCam2 = extraViews[0].cam, comp2 = extraViews[0].comp;
+const cams = [gameCam, ...extraViews.map(v => v.cam)], comps = [comp, ...extraViews.map(v => v.comp)], rps = [rp, ...extraViews.map(v => v.rp)], blooms = [bloom, ...extraViews.map(v => v.bloom)];
+const lensPass = comps.map(c => c.lens); // water on each player's lens: finish.js draws it
+cabLayers(cams); // each camera also draws its own cab layer (cab.js)
 // the painting palette (palette.js): the last colour grade (in FinishPass), plus warmer sun, violet shadow fill and thinner haze in
 // paletteScene(). Lighter at sunset and night, which are already warm / blue. ?nopalette turns it off for comparison.
 function paletteScene() { const S = game?.S; if (!S || !palOn) return;
@@ -334,7 +332,7 @@ function layout(n) {
 // no glow, then fewer pixels again) and climbs back once it has had a few calm seconds. A rung that was too slow is
 // not retried straight away: the wait doubles each time it fails, so the picture doesn't pump up and down.
 // If the frame is slow because of the CPU (game logic + draw submission), fewer pixels wouldn't help: it stays put.
-const res = { of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
+const res = { overlap: 0, loose: false, tryUntil: 0, tryFails: 0, of: undefined, age: 0, at30: 0, held: false, max: Math.min(devicePixelRatio, 2), pr: Math.min(devicePixelRatio, 2), msaa: 4, rungs: [], rung: 0, low: 0, acc: 0, n: 0, calm: 0, slow: 0, capRung: -1, capUntil: 0, wait: 20000, cpuGate: 14 };
 function applyRes(pr) { res.pr = pr; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight); comp._pixelRatio = pr; layout(splitN); }
 fitUI(); layout(false); // size both post chains properly from the start (player 2's stays tiny until split screen)
 // one screen pixel, in metres per metre of distance, for the ink outlines' minimum width
@@ -359,7 +357,10 @@ function buildRungs(q) {
   L.push({ pr: Math.min(one, .5), shadow: Math.min(q.shadow, 512), shadowEvery: 4, bloom: false, msaa: 0, extras: false, cull: 3 });
   // the High-only extras (rich.js) sit on a rung of their own above everything: same pixels and same buffers as the plain
   // top rung below it, so a computer that can't spare the time drops the extras first and nothing else
-  if (q.rich && !LOWMEM) L.unshift({ ...L[0], rich: true });
+  L.forEach((r, i) => r.step = i); // how far down it is, for the play stats: the same numbers whether or not there are extras above
+  // On a retina screen the light is worth more than the last pixels: it costs about a tenth of a frame, the step from 1.5 to 2 dots per
+  // pixel three quarters. So there the extras stay on down to 1.5 and only then make way; coarser screens have the one rung on top.
+  if (q.rich && !LOWMEM) { const fine = L.filter(r => r.pr >= 1.5); if (top > 1.5) L.splice(0, fine.length, ...fine.map(r => ({ ...r, rich: true })), fine[fine.length - 1]); else L.unshift({ ...L[0], rich: true }); }
   // phones: never under 3/4 of a CSS pixel. A 3x iPhone screen at .5 drew the fight at a sixth of its real width and
   // Pat called Low "pretty bad"; the bottom rungs still save their time by culling and lighter shadows
   if (LOWMEM) for (const r of L) r.pr = Math.max(r.pr, Math.min(.75, top));
@@ -375,7 +376,8 @@ function setShadow(size) {
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function setRich(on) { rich.value = on ? 1 : 0; softenSun(game?.sun, on); }
-const baseRung = () => res.rungs[0]?.rich ? 1 : 0; // where the plain picture starts: the extras rung above it isn't a step down from anything
+const baseRung = () => Math.max(0, res.rungs.findIndex(r => !r.rich)); // where the plain picture starts, under the rungs with the extras
+const startRung = () => Math.min(1, baseRung()); // one below the very top: retina 1.75 with the extras (fewer pixels to fill than the plain 2 it used to open on), else plain
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
   blooms.forEach(b => { b.enabled = r.bloom; }); setShadow(r.shadow); res.shadowEvery = r.shadowEvery || 1; cullStats.scale = r.cull || 1; setExtras(r.extras !== false); setRich(!!r.rich);
@@ -399,7 +401,11 @@ function adaptRes(rawDt) {
   const gpu = GPUQ?.ms || 0, cpu = perf.upd + perf.ren;
   if (!even) res.held = false; else if (!res.held && gpu > 0 && gpu < 13 && cpu < 13) { res.held = true; res.capRung = -1; res.capUntil = 0; }
   if (res.held && gpu < 20 && cpu < 20) ms = 16.7;
-  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11);
+  // Some chips (Apple's) work on two frames at once, and then the time they report is longer than the frame it's from: Pat's Mac ran the desert
+  // at a steady 60 with "19.8 ms" on the clock, a blurry rung and no extras. A reading as long as the frame, while every frame is on time, proves it. From then
+  // on the reading alone doesn't bar the way up: after twelve calm seconds the next rung gets a try, and is dropped again quickly if it's too much.
+  if (gpu > 0 && ms < 17.4 && !res.held && gpu > ms * .95) { if (++res.overlap >= 6) res.loose = true; } else if (!res.loose) res.overlap = 0;
+  const now = performance.now(), gpuRoom = !gpu || gpu < (res.held ? 16 : 11), tryUp = !gpuRoom && res.loose && gpu < 24 && res.tryFails < 2;
   // Held only when the game's own logic fills the frame and the graphics chip says it has time to spare. Draw time
   // (perf.ren) doesn't count as CPU: on a slow chip the browser makes the draw calls wait for it, so a GPU-bound laptop
   // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
@@ -407,13 +413,16 @@ function adaptRes(rawDt) {
   // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
   if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
-    if (++res.slow >= 3) {
-      res.slow = 0; if (res.rung < baseRung()) res.richFails = (res.richFails || 0) + 1;
+    const trying = now < res.tryUntil;
+    if (++res.slow >= (trying ? 2 : 3)) {
+      res.slow = 0; if (trying) { res.tryFails++; res.tryUntil = 0; }
+      const n = ms > 60 ? 4 : ms > 30 ? 2 : 1, B = baseRung(), to = res.rung < B && n > 1 ? Math.max(res.rung + n + (B === 1 ? 1 : 0), B) : res.rung + n; // under ~16 fps: four rungs at once (a lone extras rung doesn't count as one)
+      if (res.rung < B && to >= B) res.richFails = (res.richFails || 0) + 1;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
-      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); const n = ms > 60 ? 4 : ms > 30 ? 2 : 1; applyRung(res.rung + (n > 1 && res.rung < baseRung() ? n + 1 : n)); // under ~16 fps: four rungs at once (the extras' own rung doesn't count as one)
+      res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); applyRung(to);
     }
-  } else if (ms < 17.4 && res.rung > 0 && gpuRoom && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || richRoom())) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
-    res.slow = 0; if (++res.calm >= (early ? 4 : 8)) { applyRung(res.rung - 1); res.calm = 0; }
+  } else if (ms < 17.4 && res.rung > 0 && (gpuRoom || tryUp) && (res.rung - 1 > res.capRung || now > res.capUntil) && (res.rung !== baseRung() || (tryUp ? !(res.richFails >= 2) : richRoom()))) { // 17.4 ms: a 60 Hz screen at full speed counts as calm
+    res.slow = 0; if (++res.calm >= (tryUp ? 24 : early ? 4 : 8)) { if (tryUp) res.tryUntil = now + 8000; applyRung(res.rung - 1); res.calm = 0; }
   } else { res.calm = 0; res.slow = Math.max(0, res.slow - 1); }
 }
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix(); layout(splitN); });
@@ -961,11 +970,11 @@ setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
-  const steps = res.rung - baseRung(); // how far below the plain top rung (-1: the extras are on)
+  const steps = res.rung - startRung(); // how far from where the ladder starts
   res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(baseRung() + (game ? steps : 0)); // a new preset starts at its plain top rung (the extras above it are climbed to, never assumed); mid-match the ladder keeps its place
+  applyRung(startRung() + (game ? steps : 0)); // a new preset starts one below its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1257,17 +1266,18 @@ function freeDrawn() {
   freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
   drawn.geo.clear(); drawn.mat.clear(); drawn.scene = null;
 }
-// Phones: the garage and the court (every driver's truck, the menus' own textures) stay on the GPU through a match
-// on a desktop, ~180 MB that a phone can't spare. Their GPU copies are let go once the match is built; three uploads
-// them again the next time the menus draw. Only what the match itself doesn't use.
+// The garage and the court (every driver's truck, the menus' own textures, their shadow maps) used to stay on the graphics card
+// through a match, ~200 MB for something nobody can see. Their copies there are let go once the match is built; three
+// uploads them again the next time the menus draw. Only what the match itself doesn't use. (First done for phones, then
+// everywhere: running out of graphics memory is what throws a computer back to the title.)
 function releaseMenus() {
-  if (!LOWMEM || !game) return;
+  if (!game) return;
   const used = new Set(); game.S.traverse(o => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { used.add(m); texturesOf(m, used); } });
   const geo = new Set(), tex = new Set();
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.geometry && !used.has(o.geometry)) geo.add(o.geometry); for (const m of [].concat(o.material || [])) if (!used.has(m)) texturesOf(m, tex); });
   for (const t of tex) if (t !== envTex && !t.isRenderTargetTexture && !used.has(t)) t.dispose();
   for (const g of geo) g.dispose();
-  for (const S of [show]) S.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+  for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
 function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
@@ -1343,7 +1353,7 @@ function buildMatch() {
   // compiled for the bare screen, half of them had to be built again, one after another, in the first frame of the match)
   R.setRenderTarget(comp.sceneTarget);
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
-  R.setRenderTarget(null);
+  R.setRenderTarget(null); comps.slice(0, c.players.length).forEach(x => x.finish.warm(R));
   game.S.remove(warm);
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
@@ -1839,12 +1849,12 @@ function frame(ts) {
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
-  const live = game && rp.scene === game.S; if (live) game.S.updateMatrixWorld(); // once for the whole frame: the culling, the batches and every view drawn below all read it
+  const live = game && rp.scene === game.S; if (live) updateScene(game.S, game.cams || [gameCam]); // once for the whole frame: the culling, the batches and every view drawn below all read it
   if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
-  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else if (splitN > 1 && game) renderSplit(); else comp.render(); if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
-  if (live) game.S.matrixWorldAutoUpdate = true;
+  gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else { if (live) leafOff(game.S); try { if (splitN > 1 && game) renderSplit(); else comp.render(); } finally { leafOn(); } } if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
+  if (live) { game.S.matrixWorldAutoUpdate = true; slimShadow(R, game.sun); }
   loadCover.tick();
   if (game && screen === 'hud' && rp.scene === game.S && !intro?.wait) pops.draw(Array.from({ length: splitN }, (_, k) => { const [x, y, w, h] = viewRect(k); return { cam: cams[k], rect: [x, y, w, h], k, ...sights(k) }; }), Math.min(2, devicePixelRatio || 1)); else pops.clear();
   perf.calls = R.info.render.calls; perf.tris = R.info.render.triangles; perf.programs = R.info.programs?.length;
@@ -1873,7 +1883,7 @@ const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.playe
   return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
-  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: Math.max(0, res.rung - baseRung()), rung_low: Math.max(0, res.low - baseRung()), rungs: res.rungs.length - baseRung(), rich: baseRung() ? +(res.rung === 0) : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
+  const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rungs[res.rung].step, rung_low: res.rungs[res.low].step, rungs: res.rungs[res.rungs.length - 1].step + 1, rich: baseRung() ? +!!res.rungs[res.rung].rich : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
   A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
 });
@@ -1925,4 +1935,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

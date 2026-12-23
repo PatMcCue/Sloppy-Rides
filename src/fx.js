@@ -2,6 +2,7 @@
 // Cartoon world, gritty explosions: fire glows (bloom picks it up), smoke is dark and heavy.
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { trims, SQUARE } from './fxtrim.js';
 
 function softTex(stops) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -69,25 +70,35 @@ const TEX = {
   scorch: softTex([[0, 'rgba(10,8,6,.95)'], [.45, 'rgba(20,14,10,.75)'], [.8, 'rgba(30,20,12,.25)'], [1, 'rgba(0,0,0,0)']]),
 };
 
+// the outline of every picture in a sheet, so that nobody pays for its empty corners (fxtrim.js)
+const canvasAlpha = t => { const c = t.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return (x, y) => d[((c.height - 1 - y) * c.width + x) * 4 + 3] / 255; };
+TEX.billow.trim = trims((x, y) => TEX.billow.image.data[(y * 256 + x) * 4 + 3] / 255, 256, 2);
+TEX.flame.trim = trims(canvasAlpha(TEX.flame), 256, 2, .09); TEX.glow.trim = trims(canvasAlpha(TEX.glow), 64, 1);
+
 // All particles of one layer draw in ONE call: an instanced quad that faces the camera in the vertex shader.
 // No per-particle objects, no per-particle materials, nothing allocated per puff.
 // Layer modes: 0 plain sprite, 1 lit smoke (billow atlas, lit by the level's sun and sky, frays as it thins out),
 // 2 flame tongue (atlas, heat shimmer licks the edges), 3 fireball (billow atlas read as heat: white core, orange rim).
 const VS = `
 attribute vec3 iPos; attribute vec4 iSR; attribute vec4 iCol; attribute vec3 iVel;
-uniform float mode, atlas;
-varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode;
+uniform float mode, atlas; uniform vec3 sunW; uniform vec4 trim[16]; uniform vec2 pxK;
+varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode; varying vec4 vSun;
 void main(){
+  // the corner: on the picture's own outline, or on the plain square once it's so small that the blurrier mip levels spill over the outline
+  vec4 mid = modelViewMatrix * vec4(iPos, 1.0);
+  float big = iSR.x * pxK.x / max(.05, pxK.y > .5 ? 1.0 : -mid.z);
+  vec4 pair = trim[int(iSR.z) * 4 + gl_VertexID / 2]; vec2 corner = mix(position.xy, (gl_VertexID & 1) == 0 ? pair.xy : pair.zw, smoothstep(48.0, 96.0, big)), uv = corner + .5;
+  vSun.xyz = normalize((viewMatrix * vec4(sunW, 0.0)).xyz); vSun.w = pow(max(0.0, -vSun.z), 3.0) * .9;
   vLoc = uv; vCol = iCol; vErode = iSR.w; vCS = vec2(1.0, 0.0);
   vUv = atlas > .5 ? (uv + vec2(mod(iSR.z, 2.0), floor(iSR.z * .5))) * .5 : uv;
-  vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
+  vec4 mv = mid;
   vec2 sv = (modelViewMatrix * vec4(iVel, 0.0)).xy; float L = length(sv);
   if (L > 0.0005) { // a streak: the quad stretched along the way it's flying (sparks)
     vec2 d = sv / L, n = vec2(d.y, -d.x); // (n, d) keeps the quad's winding, so it isn't culled as a back face
-    mv.xy += n * position.x * iSR.x + d * position.y * (iSR.x + L) - d * L * 0.5;
+    mv.xy += n * corner.x * iSR.x + d * corner.y * (iSR.x + L) - d * L * 0.5;
   } else {
     float c = cos(iSR.y), s = sin(iSR.y); vCS = vec2(c, s);
-    vec2 p = position.xy * iSR.x;
+    vec2 p = corner * iSR.x;
     mv.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y);
   }
   // big puffs lean toward the camera, so the ground (or a truck) doesn't slice a straight edge through them
@@ -96,8 +107,8 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
-uniform sampler2D map; uniform vec3 fogColor, sunW, sunC, ambC; uniform float fogNear, fogFar, additive, mode, occ, time;
-varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode;
+uniform sampler2D map; uniform vec3 fogColor, sunC, ambC; uniform float fogNear, fogFar, additive, mode, occ, time;
+varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode; varying vec4 vSun;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -105,11 +116,12 @@ void main(){
   vec2 uv = vUv;
   if (mode == 2.0) uv.x += (vnoise(vec2(vLoc.x * 4.0 + vErode * 37.0, vLoc.y * 3.0 - time * 5.0)) - .5) * .09 * vLoc.y;
   vec4 t = texture2D(map, uv), c;
+  if (t.a <= vErode) discard; // nothing here (any more)
   if (mode == 1.0) {
     float a = clamp((t.a - vErode) / (1.0 - vErode), 0.0, 1.0);
     vec2 n2 = t.rg * 2.0 - 1.0; n2 = vec2(vCS.x * n2.x - vCS.y * n2.y, vCS.y * n2.x + vCS.x * n2.y);
-    vec3 N = vec3(n2, sqrt(max(0.0, 1.0 - dot(n2, n2)))), sv = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
-    float w = clamp((dot(N, sv) + .4) / 1.4, 0.0, 1.0), back = pow(max(0.0, -sv.z), 3.0) * (1.0 - a) * .9; // thin edges glow when you look toward the sun
+    vec3 N = vec3(n2, sqrt(max(0.0, 1.0 - dot(n2, n2))));
+    float w = clamp((dot(N, vSun.xyz) + .4) / 1.4, 0.0, 1.0), back = vSun.w * (1.0 - a); // thin edges glow when you look toward the sun
     c = vec4(vCol.rgb * (ambC * (.6 + .4 * t.b) + sunC * (w * t.b + back)), vCol.a * a);
     c.a *= smoothstep(.5, 2.8, vDepth); // a puff right on the lens fades rather than fogging the whole screen
   } else if (mode == 3.0) {
@@ -129,21 +141,21 @@ void main(){
   if (additive > .5) gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a * occ);
 }`;
 const SHARED = { time: { value: 0 }, sunW: { value: new THREE.Vector3(.4, .8, .3) }, sunC: { value: new THREE.Color(.75, .72, .66) }, ambC: { value: new THREE.Color(.55, .58, .62) } };
+const _vp = new THREE.Vector4();
 class Layer {
   constructor(scene, tex, additive, cap, mode = 0, occ = 0) {
     this.cap = cap; this.n = 0;
-    const g = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1);
-    g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(SQUARE, 3)); g.setIndex([0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 4, 6, 0]);
     this.pos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.sr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); // size, spin, atlas cell, erosion
     this.col = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.vel = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iVel', this.vel);
     g.setAttribute('iPos', this.pos); g.setAttribute('iSR', this.sr); g.setAttribute('iCol', this.col); g.instanceCount = 0;
     this.u = { ...SHARED, map: { value: tex }, fogColor: { value: new THREE.Color() }, fogNear: { value: 1e5 }, fogFar: { value: 2e5 }, additive: { value: additive ? 1 : 0 },
-      mode: { value: mode }, occ: { value: occ }, atlas: { value: mode ? 1 : 0 } };
+      mode: { value: mode }, occ: { value: occ }, atlas: { value: mode ? 1 : 0 }, trim: { value: tex.trim }, pxK: { value: new THREE.Vector2(1e4, 0) } };
     const m = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
       ...(additive ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : { blending: THREE.NormalBlending }) });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 3 : 2; this.g = g; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; const px = this.u.pxK.value; this.mesh.onBeforeRender = (R, S, cam) => { const v = R.getCurrentViewport(_vp), P = cam.projectionMatrix.elements, k = P[5] * v.w / 2; if (px.x !== k) { px.set(k, P[15]); m.uniformsNeedUpdate = true; } }; this.mesh.renderOrder = additive ? 3 : 2; this.g = g; scene.add(this.mesh);
   }
 }
 const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fades like smoke

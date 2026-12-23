@@ -82,9 +82,8 @@ function patchGrain(mat, strength) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0; float iSnow = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;' + SITE_PARS + GLOW_PARS + (glow ? 'float gHard = 0.0; float gSoft = 0.0; vec2 gBump = vec2(0.0);' + wetLights.pars : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
-        float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
+        float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gDist = length(vViewPosition), gC = gDist < 60.0 ? mix(texture2D(grainMap, vGrainW * 1.7).r, 0.5, smoothstep(40.0, 60.0, gDist)) : 0.5;
         diffuseColor.rgb *= 1.0 + gUp * grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);
-        float gDist = length(vViewPosition);
         if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0) { // far ground is a few pixels a metre: nothing to add there
           // what kind of ground this pixel is, from the colour the level painted (linear rgb)
           vec3 gc = diffuseColor.rgb; float gMx = max(max(gc.r, gc.g), gc.b), gMn = min(min(gc.r, gc.g), gc.b), gSat = (gMx - gMn) / (gMx + 1e-4);
@@ -93,7 +92,7 @@ function patchGrain(mat, strength) {
           float wHard = (1.0 - smoothstep(0.12, 0.26, gSat)) * (1.0 - wSnow);
           float wDirt = clamp(1.0 - wGrass - wSnow - wHard, 0.0, 1.0);
           float fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
-          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
+          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = fNear > 0.0 ? texture2D(detailMap, vGrainW * 2.1 + 0.71) : vec4(0.5); // the finest layer is gone by 60 m
           float crack = wHard > 0.02 ? (1.0 - smoothstep(0.0, 0.09, texture2D(detailMap, vGrainW * 0.085).r)) * fMid : 0.0, // only blacktop pays for the crack lookup
                 agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
           float gM = 1.0;
