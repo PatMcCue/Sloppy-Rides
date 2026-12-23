@@ -49,7 +49,7 @@ export function fieldGoals(g, posts, mat, sideMat, onGood) {
 // ends and the roof for ten seconds, flying low and going off where they please. Restocked after a while.
 const STOCK = [['#ff5a3a', '#ffd84a'], ['#4ac8ff', '#ffffff'], ['#7aff5a', '#fff0a0'], ['#ff6ad0', '#ffd0f0'], ['#ffd21a', '#ff8a2a']];
 export function shopFireworks(g, shop) {
-  const N = 14, m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .1, .8, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe8b0', fog: false }), N);
+  const N = 22, m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .16, 1.1, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe8b0', fog: false }), N);
   m.frustumCulled = false; m.castShadow = false; m.userData.noOutline = true; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(1, 1, 1), Z = V(0, 0, 1), gone = new THREE.Matrix4().makeScale(0, 0, 0);
   for (let i = 0; i < N; i++) m.setMatrixAt(i, gone); g.add(m); keep(g, m);
   const pool = Array.from({ length: N }, () => ({ on: false, p: V(0, 0, 0), v: V(0, 0, 0) })), F = g.shopFire = { state: 'idle', t: 0, gap: 0, by: null, look: 0 };
@@ -61,7 +61,7 @@ export function shopFireworks(g, shop) {
   F.blast = (p, power, by) => { if (power >= .5 && near(p, 1.5 + power * 2)) F.light(by || humanNear(g, p)?.truck); };
   const pop = (r, hit) => {
     r.on = false; const c = r.cols, small = g.fx.budget < 2000 ? 12 : 26;
-    for (let i = 0; i < small; i++) { const s = g.fx.emit('spark', r.p, { vel: V(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(7, 11)), size: 1.1, grow: .4, life: rnd(.7, 1.2), tint: c[i % 2] }); if (s) { s.grav = 3; s.drag = 1.6; } }
+    for (let i = 0; i < small; i++) { const s = g.fx.emit('spark', r.p, { vel: V(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(9, 14)), size: 1.7, grow: .4, life: rnd(.8, 1.4), tint: c[i % 2] }); if (s) { s.grav = 3; s.drag = 1.6; } }
     g.fx.emit('flash', r.p, { size: 4, grow: 10, life: .2, tint: c[0] }); g.fx.light(r.p, new THREE.Color(c[0]).getHex(), 300, .35, 40); sfx.firework(r.p);
     if (hit) g.blastAt(r.p.clone(), .4, null, F.by?.dead ? null : F.by, F.by);
   };
@@ -70,7 +70,7 @@ export function shopFireworks(g, shop) {
     for (let i = 0; i < N; i++) {
       const r = pool[i]; if (!r.on) continue; moved = true; r.t += dt;
       r.v.x += rnd(-22, 22) * dt; r.v.z += rnd(-22, 22) * dt; r.v.y += (r.climb - r.v.y) * dt * 2; r.p.addScaledVector(r.v, dt); const gy = g.heightAt(r.p.x, r.p.z) + .5; if (r.p.y < gy) { r.p.y = gy; r.v.y = 2; }
-      const tail = g.fx.emit('spark', r.p, { vel: r.v.clone().multiplyScalar(-.12), size: .5, life: .5, tint: '#ffd890' }); if (tail) tail.bounce = false;
+      r.tail += dt * (g.fx.budget < 2000 ? 30 : 75); while (r.tail > 1) { r.tail--; const s = g.fx.emit('spark', V(r.p.x - r.v.x * dt * Math.random(), r.p.y, r.p.z - r.v.z * dt * Math.random()), { vel: V(r.v.x * -.1 + rnd(-1, 1), rnd(-.5, 1), r.v.z * -.1 + rnd(-1, 1)), size: 1, life: rnd(.5, .9), tint: Math.random() < .4 ? '#fff0c0' : r.cols[0] }); if (s) s.bounce = false; }
       let hit = false; for (const t of g.trucks) if (!t.dead && t !== F.by && t.center().distanceToSquared(r.p) < 5) hit = true;
       if (hit || r.t > r.life) pop(r, hit);
       m.setMatrixAt(i, r.on ? M.compose(r.p, q.setFromUnitVectors(Z, r.v.clone().normalize()), one) : gone);
@@ -84,12 +84,12 @@ export function shopFireworks(g, shop) {
     if (F.state === 'fuse') { if (Math.random() < dt * 40) g.fx.emit('spark', V(shop.x + rnd(-1, 1) * shop.w / 2, rnd(1, 3), shop.z + shop.d / 2 + .3), { vel: V(rnd(-2, 2), rnd(1, 5), rnd(1, 4)), size: .4, life: .6, tint: '#ffe0a0' }); if (F.t <= 0) { F.state = 'show'; F.t = 10; F.gap = 0; sfx.mortar(V(shop.x, 2, shop.z)); } return; }
     if (F.state === 'spent') { if (F.t <= 0) F.state = 'idle'; return; }
     if (F.t <= 0) { F.state = 'spent'; F.t = 60; return; }
-    if ((F.gap -= dt) > 0) return; F.gap = rnd(.16, .42);
+    if ((F.gap -= dt) > 0) return; F.gap = rnd(.07, .2);
     const r = pool.find(r => !r.on); if (!r) return; const side = Math.random();
     if (side < .6) { r.p.set(shop.x + rnd(-.45, .45) * shop.w, rnd(1.2, 2.6), shop.z + shop.d / 2 + .4); r.v.set(rnd(-14, 14), 0, rnd(16, 24)); } // out of the front windows
     else if (side < .8) { const s = Math.random() < .5 ? -1 : 1; r.p.set(shop.x + s * (shop.w / 2 + .4), rnd(1.5, 3), shop.z + rnd(-.3, .4) * shop.d); r.v.set(s * rnd(16, 22), 0, rnd(-4, 14)); }
     else { r.p.set(shop.x + rnd(-.4, .4) * shop.w, shop.h + .5, shop.z + rnd(-.3, .3) * shop.d); r.v.set(rnd(-9, 9), 14, rnd(-2, 12)); }
-    Object.assign(r, { on: true, t: 0, life: rnd(1, 2.1), climb: side < .8 ? rnd(.3, 3) : rnd(8, 14), cols: pick(STOCK) }); if (Math.random() < .5) sfx.whistle(r.p); else sfx.whoosh(r.p);
+    Object.assign(r, { on: true, t: 0, tail: 0, life: rnd(1, 2.1), climb: side < .8 ? rnd(.3, 3) : rnd(8, 14), cols: pick(STOCK) }); if (Math.random() < .5) sfx.whistle(r.p); else sfx.whoosh(r.p);
   });
 }
 
