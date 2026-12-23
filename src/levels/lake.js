@@ -363,8 +363,9 @@ export const lake = {
         const f = Math.min(1, h.t / 2.5); if (f < 1) { h.mask.visible = h.water.visible = h.deep.visible = false; h.skin.material.transparent = true; h.skin.material.opacity = f; h.rim.material.opacity = f; } // the scar blends back into the lake
         for (const s of h.slabs) s.position.y = .06 - (1 - Math.min(1, h.t / SCAR)) * .55; // the tipped slabs settle back in
       }
-      if (h.t <= 0) { if (g.trucks.some(t => t.sunk?.hole === h && t.sunk.d < 12)) { h.t = .5; continue; } h.grp.removeFromParent(); h.deep.removeFromParent(); h.shaft.removeFromParent(); g.holes.splice(i, 1); }
+      if (h.t <= 0) { if ([...g.trucks, ...g.wrecks.map(w => w.truck)].some(t => t.sunk?.hole === h && t.sunk.d < 11)) { h.t = .5; continue; } h.grp.removeFromParent(); h.deep.removeFromParent(); h.shaft.removeFromParent(); g.holes.splice(i, 1); }
     }
+    for (const w of g.wrecks) if (w.truck.sunk) sink(g, w.truck, dt); // its driver is back in a new truck; the old one keeps going down
     for (const t of g.trucks) {
       if (t.sunk) { sink(g, t, dt); continue; }
       if (t.ghost > 0) continue;
@@ -374,7 +375,7 @@ export const lake = {
       const at = V(c.x, .2, c.z); sfx.splash(at); sfx.thud(.8, at); g.wetScreen?.(at, 1); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .6 : .15);
       g.splash(at, 2.2, { sound: false });
       t.burnT = 0; if (!t.dead) t.damage(999, 'Went through the ice');
-      if (t.dead) { t.sunk = { d: 0, t: 0, hole: h }; t.body.type = CANNON.Body.KINEMATIC; t.body.collisionFilterMask = 0; t.body.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6)); h.t = Math.max(h.t, SCAR + FREEZE + 2); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
+      if (t.dead) { goUnder(t, h); h.t = Math.max(h.t, SCAR + FREEZE + 2); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
     }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
     updateBubbles(g, dt); updateFish(g, dt);
@@ -401,14 +402,24 @@ function thaw(g, h) {
   const M = h.skin.material; h.shut = false; h.skin.visible = false; M.alphaTest = .99; M.transparent = false; M.opacity = 1; h.rim.material.opacity = 1; h.water.material.color.copy(OPEN); h.water.material.roughness = .06;
   h.mask.visible = h.water.visible = true; h.deep.visible = !g.underwater?.(); for (const c of h.chunks) c.visible = true; for (const s of h.slabs) s.position.y = .06;
 }
+// The moment a truck goes through: from here on it only touches other trucks (not the ice, the lake floor or loose junk), and
+// its wheels stop feeling for ground, so two trucks in one hole jostle and stack instead of sinking through each other.
+function goUnder(t, h) {
+  const b = t.body, v = b.velocity; t.sunk = { d: 0, t: 0, y0: b.position.y, hole: h }; t.righting = null;
+  b.collisionFilterMask = 4; t.vehicle.world = { rayTest() {} }; b.wakeUp();
+  v.set(v.x * .2, -2, v.z * .2); // the water takes most of its speed
+  b.angularVelocity.set(rnd(-.4, .4), 0, rnd(-.6, .6));
+}
 // Going down: the truck noses over and sinks, fast at first then slowing as it fills, drifting to the middle of the hole
 // so it doesn't clip the ice. The surface boils with air and the hot engine throws up steam; bubbles stream off it all
 // the way down.
 function sink(g, t, dt) {
-  const s = t.sunk, h = s.hole, b = t.body; s.t += dt; b.velocity.set(0, 0, 0);
-  if (s.d < 11) {
-    const v = Math.max(.7, 3 - s.t * .55), d = v * dt; s.d += d; b.position.y -= d;
-    b.position.x += (h.x - b.position.x) * Math.min(1, dt * 1.2); b.position.z += (h.z - b.position.z) * Math.min(1, dt * 1.2);
+  const s = t.sunk, h = s.hole, b = t.body, V0 = b.velocity, k = 1 - Math.exp(-dt * 6), lift = -g.W.gravity.y * dt; s.t += dt; s.d = Math.max(s.d, s.y0 - b.position.y);
+  // steered by speed, not moved by hand, so another truck in the way can hold it up or push it aside
+  const down = s.d < 11 ? Math.max(.7, 3 - s.t * .55) : 0;
+  V0.x += ((h.x - b.position.x) * (down ? 1.2 : 0) - V0.x) * k; V0.z += ((h.z - b.position.z) * (down ? 1.2 : 0) - V0.z) * k; V0.y += (-down - V0.y) * k + lift;
+  if (s.d < 2.5) h.t = Math.max(h.t, SCAR + FREEZE + .2); // held up near the top by the one below: the ice waits for it
+  if (down) {
     if (s.t < .2) { const f = b.quaternion.vmult(new CANNON.Vec3(1, 0, 0)); b.angularVelocity.set(f.x * rnd(.5, .8), rnd(-.3, .3), f.z * rnd(.5, .8)); } // nose down
     else b.angularVelocity.scale(1 - Math.min(1, dt * .6), b.angularVelocity);
   } else b.angularVelocity.set(0, 0, 0);
