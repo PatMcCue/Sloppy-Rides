@@ -1350,7 +1350,7 @@ function buildMatch() {
   crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
   game.wind = new Wind(game.S, game, cams);
-  const warm = warmupGroup(); warm.add(cabWarm()); { const b = BURNT(); if (surfaceK.value > 0) wear(b); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), b); m.castShadow = m.receiveShadow = true; warm.add(m); } warm.position.set(0, -40, 0); game.S.add(warm);
+  const warm = warmupGroup(); warm.add(cabWarm()); { const b = BURNT(); if (surfaceK.value > 0) wear(b); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), b); m.castShadow = m.receiveShadow = true; warm.add(m); } if (game.warmups) warm.add(...game.warmups); warm.position.set(0, -40, 0); game.S.add(warm);
   singlePass(game.S); ownDepth(game.S);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
@@ -1360,7 +1360,7 @@ function buildMatch() {
   R.setRenderTarget(comp.sceneTarget);
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
   R.setRenderTarget(null); comps.slice(0, c.players.length).forEach(x => x.finish.warm(R));
-  game.S.remove(warm);
+  game.S.remove(warm); if (game.warmups) { warm.remove(...game.warmups); game.warmups = null; }
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});

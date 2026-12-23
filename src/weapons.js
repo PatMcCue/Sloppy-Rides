@@ -167,6 +167,7 @@ export function warmupGroup() {
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), new THREE.LineBasicMaterial({ color: '#c98a3a' })));
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true;
   const cracked = new THREE.Mesh(new Box(1, 1, .1), new THREE.MeshStandardMaterial({ color: '#1b3a4b', roughness: .05, metalness: .6, emissiveMap: t, emissive: '#fff' })); cracked.castShadow = true; g.add(cracked);
+  g.add(new THREE.Mesh(cracked.geometry, new THREE.MeshStandardMaterial({ color: '#fff7d6', map: t, emissiveMap: t, emissive: '#fff', roughness: .08, metalness: .2 }))); // a cracked headlight
   g.traverse(o => { if (o.isMesh) o.castShadow = o.material !== _soupMat; });
   return g;
 }
