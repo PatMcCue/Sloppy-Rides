@@ -774,7 +774,7 @@ function plazaAndQuad(g) {
   g.solid(null, [[2.6, .35, 2.6]], { pos: V(QUAD.x, Y0 + .35, QUAD.z), quat: new THREE.Quaternion() });
   g.fountain = V(QUAD.x, Y0 + 2, QUAD.z);
   // the Star Trees: a ring of giant sequoias (planted as seedlings over a century ago), trunks too thick to knock down
-  const bark = M('redwood', () => toon('#7a3e26')), fol = M('sequoia', () => toon('#4c7448', { vc: true, leafy: true }));
+  const bark = M('redwood', () => toon('#7a3e26')), fol = M('sequoia', () => toon('#4c7448', { vc: true, leafy: 'pine' }));
   for (let k = 0; k < 5; k++) {
     const a = k / 5 * PI * 2 + .2, x = STARS.x + Math.cos(a) * 6.5, z = STARS.z + Math.sin(a) * 6.5, s = rnd(.9, 1.1), tg = new THREE.Group(); tg.position.set(x, Y0, z); tg.rotation.y = rnd(0, 6); g.add(tg);
     put(tg, cy(.55 * s, 1 * s, 22 * s, 12), bark, 0, 11 * s, 0, { ol: .03 }); put(tg, cy(1.2 * s, 1.5 * s, 1, 12), bark, 0, .5, 0);

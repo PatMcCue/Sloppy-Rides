@@ -358,7 +358,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   sides by itself). `groundpaint.js` = stall lines and lettering as thin quads (never paint a lot-sized transparent picture: 16 MB). `bank(..., { soil: floorMesh })` draws a hump in the floor's own dirt.
   Grass and tyre marks ask `surfaceSampler` what the ground is: a big see-through painted sheet counts as the ground under it (`veils`). `puddle(..., yaw, silt)`: silt = muddy water colour.
   Ground and wall shaders run on most of the screen, so a new lookup there goes behind a distance or weight test. Time old against new in one browser, frame about; one after the other drifts.
-  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })`; `truckbatch.js` has to carry the flag to its copies.
+  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
 ## Conventions

@@ -36,10 +36,26 @@ export function leafy(root) {
 const side = (ax, w) => `if (w.${w} > 0.01) s += (${/Windows/.test(navigator.userAgent) ? `textureGrad(wearMap, p.${ax}, wearX.${ax} * k.${ax}, wearD.${ax} * k.${ax})` : `texture2D(wearMap, p.${ax})`}.r - 0.5) * w.${w};`;
 const WEAR_TRI = `float wearTri(vec3 p, vec3 w, vec3 k) { float s = 0.5; ${side('yz', 'x')} ${side('xz', 'y')} ${side('xy', 'z')} return s; }`;
 
+// What a leafy surface looks up in place of the grain: leaves lying over one another, each with a lit side, a midrib and a shadow under it, or
+// (leafy: 'pine') sprays of needles. One channel, tiles without a seam, made on first use and shared by every tree in the game.
+const LEAVES = {};
+function leaves(kind) {
+  if (LEAVES[kind]) return LEAVES[kind]; const S = 512, R = (a, b) => a + Math.random() * (b - a), cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d', { willReadFrequently: true });
+  c.fillStyle = '#2e2e2e'; c.fillRect(0, 0, S, S); const pine = kind === 'pine', n = pine ? 520 : 760;
+  for (let i = 0; i < n; i++) { const x = R(0, S), y = R(0, S), a = pine ? 1.57 + R(-.7, .7) : R(0, 6.28), L = pine ? R(34, 60) : R(19, 31), v = 70 + 130 * i / n + R(-34, 44); // later ones lie on top and catch more light
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { if (x + dx < -64 || x + dx > S + 64 || y + dy < -64 || y + dy > S + 64) continue; c.save(); c.translate(x + dx, y + dy); c.rotate(a);
+      if (pine) { c.lineCap = 'round'; for (let k = 0; k < 9; k++) { const at = -L / 2 + k * L / 9, s = k % 2 ? 1 : -1, l = L * .3 * (1 - k / 13); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(at, 2); c.lineTo(at + l, 2 + s * l * .8); c.stroke(); const g = v + (k % 3) * 14; c.strokeStyle = `rgb(${g},${g},${g})`; c.lineWidth = 2.2; c.beginPath(); c.moveTo(at, 0); c.lineTo(at + l, s * l * .8); c.stroke(); } }
+      else { const leaf = o => { c.beginPath(); c.moveTo(-L, o); c.quadraticCurveTo(-L * .1, o - L * .72, L, o); c.quadraticCurveTo(-L * .1, o + L * .72, -L, o); c.fill(); };
+        c.fillStyle = 'rgba(0,0,0,.42)'; leaf(3); c.fillStyle = `rgb(${v},${v},${v})`; leaf(0); c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(-L * .1, -L * .72, L, 0); c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-L, 0); c.lineTo(L * .9, 0); c.stroke(); }
+      c.restore(); } }
+  const px = c.getImageData(0, 0, S, S).data, d = new Uint8Array(S * S); let m = 0; for (let i = 0; i < d.length; i++) m += px[i * 4]; m = 132 - m / d.length; for (let i = 0; i < d.length; i++) d[i] = Math.max(0, Math.min(255, px[i * 4] + m)); // middling on the whole, so the paint keeps its own brightness
+  const t = new THREE.DataTexture(d, S, S, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return (LEAVES[kind] = t);
+}
+
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint, leafy = !!mat.userData.leafy; // P: a truck's sheet metal on High (paint.js)
+  mat.userData.wear = true; const t = mat.userData.leafy ? leaves(mat.userData.leafy) : grain(), P = !!mat.userData.paint, leafy = mat.userData.leafy; // P: a truck's sheet metal on High (paint.js)
   const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
   const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
@@ -54,11 +70,10 @@ export function wear(mat) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
         // scenery's big size is stretched down the walls: rain streaks and faded bands instead of blotches (a truck keeps the blotches)
-        wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition); const vec3 kB = ${goo ? 'vec3(0.19)' : 'vec3(0.42, 0.035, 0.42)'};
-        float wA = wearTri(vWearP * 0.85, wW, vec3(0.85)), wB = wearTri(vWearP * kB + 0.37, wW, kB), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
+        wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition); const vec3 kB = ${goo || leafy ? 'vec3(0.19)' : 'vec3(0.42, 0.035, 0.42)'};
+        const float kA = ${leafy ? '0.6' : '0.85'}; float wA = wearTri(vWearP * kA, wW, vec3(kA)), wB = wearTri(vWearP * kB + 0.37, wW, kB), wC = ${leafy ? '0.5' : 'wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5'}; // the finest grain is less than a pixel out there
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);${leafy ? `
-        { float lf = smoothstep(0.42, 0.6, wC * 0.6 + wA * 0.4 + (wB - 0.5) * 0.2); // sprays of leaves: lit tips, dark gaps between (the same lookups, so it's free)
-          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf), 0.45 + 0.55 * smoothstep(5.0, 16.0, wFar)); } // softer right up against the camera, where the leaves would blur into blotches` : ''}
+        diffuseColor.rgb *= mix(vec3(0.4, 0.5, 0.56), vec3(1.5, 1.42, 1.08), clamp(wA * 1.15 - 0.1 + (wB - 0.5) * 0.3, 0.0, 1.0)); // the leaves themselves: dark gaps, lit tips (leaves(); one lookup fewer than a wall)` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
