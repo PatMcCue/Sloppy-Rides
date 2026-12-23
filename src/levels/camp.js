@@ -101,7 +101,7 @@ function groundTex() {
     speckle(c, W, H, 70000, ['rgba(130,160,70,.5)', 'rgba(70,96,40,.5)', 'rgba(150,140,90,.45)', 'rgba(60,70,40,.45)'], 2);
     // big soft drifts of colour across the meadow: clover, buttercups going over, damp hollows, grass gone to seed
     for (let i = 0; i < 150; i++) { let x = rnd(0, W), y = rnd(H * .45, H); const col = pick(['168,166,78', '66,104,42', '150,128,72', '92,132,48', '56,86,40', '186,180,96']); for (let k = 0; k < 6; k++) { const q = rnd(16, 60), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.2)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); x += rnd(-40, 40); y += rnd(-30, 30); } }
-    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#f0ece0', '#c9a0d8']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .7; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#d8cc6a', '#b8c04a']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .4; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
     // dirt paths worn between the buildings, the way kids actually walk
     const path = (pts, w = 3.2) => {
       c.strokeStyle = 'rgba(146,114,74,.85)'; c.lineWidth = w * .62 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
