@@ -49,6 +49,8 @@ export const pops = {
   stamp(text, sub, truck, k, color = '#ffd23a') { this.list = this.list.filter(q => !(q.kind === 'dmg' && q.truck === truck && q.k === k)); this.list.push({ kind: 'stamp', text, sub, truck, at: truck.center().clone(), k, color, age: 0, life: 2 }); },
   // a landed jump: what you did, how long, what it paid (0 = no score kept). tier 0..3 sizes and colours it
   air(line, did, pts, tier, k) { this.list = this.list.filter(q => !(q.kind === 'air' && q.k === k)); this.list.push({ kind: 'air', line, did, pts, tier, k, age: 0, life: 1.7 + tier * .15, rot: (Math.random() < .5 ? -1 : 1) * (.04 + Math.random() * .03) }); },
+  // a stamp for the Loyalty Card: inked on in the upper half, clear of the truck and the road
+  earned(name, img, k) { const p = { kind: 'card', name, img, k, age: 0, life: 3.4, rot: -.09 }; const up = this.list.filter(q => q.kind === 'card' && q.k === k); if (up.length) p.age = -Math.max(...up.map(q => q.life - q.age)); this.list.push(p); }, // two at once take turns
   bubble(truck, who, line, color) {
     if (!this.bubbles) return;
     const old = this.list.findIndex(q => q.kind === 'say' && q.truck === truck); if (old >= 0) this.list.splice(old, 1);
@@ -106,6 +108,7 @@ export const pops = {
           this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
           this.text(c, (p.n > 1 ? `${p.n}× ` : '') + p.what.toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
         } else if (p.kind === 'air') this.airStamp(c, p, rx + rw * .5, ry + rh * .72, u * (fight ? .68 : .8));
+        else if (p.kind === 'card') { if (p.age >= 0) this.cardStamp(c, p, rx + rw * .5, ry + rh * .3, u * (v.rect[3] < innerHeight * .6 ? .8 : 1)); }
         else if (p.kind === 'stamp') {
           if (p.truck && !p.truck.disposed) p.at.lerp(p.truck.center(), .2);
           const s = proj(W.copy(p.at).setY(p.at.y + 1.5)); if (!s) continue;
@@ -153,6 +156,16 @@ export const pops = {
     c.globalAlpha = a * .6; c.lineWidth = Math.max(1, 1.1 * u); const i = 4.5 * u; c.beginPath(); c.roundRect(-w / 2 + i, -h / 2 + i, w - i * 2, h - i * 2, r * .7); c.stroke(); c.globalAlpha = a;
     const y1 = -h / 2 + fs * .98; c.font = f1; c.fillStyle = col; c.fillText(line, -tw / 2, y1); if (pts) { c.fillStyle = '#fff8e8'; c.fillText(pts, tw / 2 - wp + fs * .7, y1); }
     c.font = f2; c.textAlign = 'center'; c.fillStyle = '#fff8e8'; c.fillText(p.did, 0, y1 + fs * .62 + ss * .62); c.restore();
+  },
+  cardStamp(c, p, x, y, u) {
+    const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 12), slam = t < .13 ? 2 - t / .13 : 1 + Math.max(0, .06 - (t - .13) * .5), r = 52 * u, ink = '#ffd23a', name = p.name.toUpperCase();
+    c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.textBaseline = 'middle'; c.textAlign = 'center';
+    c.font = `700 ${11.5 * u}px Rubik, sans-serif`; const sub = 'New stamp on your Loyalty Card', ws = c.measureText(sub).width; c.font = `400 ${20 * u}px Bungee, sans-serif`; const w = Math.max(c.measureText(name).width, ws) + 28 * u;
+    c.fillStyle = '#140d18d8'; c.beginPath(); c.arc(0, -14 * u, r, 0, 7); c.fill(); c.beginPath(); c.roundRect(-w / 2, 22 * u, w, 46 * u, 7 * u); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 3.2 * u; c.beginPath(); c.arc(0, -14 * u, r - 4 * u, 0, 7); c.stroke(); c.lineWidth = 1.2 * u; c.beginPath(); c.arc(0, -14 * u, r - 9 * u, 0, 7); c.stroke();
+    if (p.img.complete && p.img.naturalWidth) c.drawImage(p.img, -27 * u, -43 * u, 54 * u, 54 * u);
+    c.fillStyle = '#140d18f0'; c.beginPath(); c.roundRect(-w / 2, 22 * u, w, 46 * u, 7 * u); c.fill(); c.lineWidth = 2.4 * u; c.stroke();
+    c.fillStyle = ink; c.fillText(name, 0, 39 * u); c.font = `700 ${11.5 * u}px Rubik, sans-serif`; c.fillStyle = '#fff8e8'; c.fillText(sub, 0, 57 * u); c.restore();
   },
   text(c, s, x, y, size, fill, edge, a, rot, face = 'Bungee') {
     if (a <= 0) return;

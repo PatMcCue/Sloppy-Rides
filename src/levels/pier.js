@@ -14,6 +14,7 @@ import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
+import { coasterTrain } from '../gags.js';
 import { backdrop, gridPlane, fbm } from './backdrop.js';
 import { townKit } from './townkit.js';
 
@@ -229,6 +230,7 @@ function placeBoats(B, sloops, cruisers) {
 }
 
 export const pier = {
+  onBlast(g, p, power, by) { g.coaster?.blast(p, power, by); },
   id: 'pier', puddles: { n: 10, rects: [[-100, -29, 100, -13], [55, -85, 95, -58], [-100, -60, 100, -32]] }, name: 'Vinegar Pier', place: 'Boardwalk & pier', surface: 'asphalt',
   blurb: 'Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming. So will you, if the fireboat’s water cannon catches you broadside.',
   build(g) {
@@ -337,7 +339,7 @@ export const pier = {
     {
       const cx = -50, cz = -60, a = 27, bz = 15, N = 72, wood = toon('#d8ccb0'), rail = toon('#8a3a2a'), tie = toon('#6a4a2a');
       const pt = k => { const t = k / N * Math.PI * 2; return V(cx + a * Math.cos(t), 6.2 + 2.4 * Math.sin(2 * t) + 3.5 * Math.exp(-(((t - 1.2) / .45) ** 2)), cz + bz * Math.sin(t)); };
-      const trk = new THREE.Group(); g.add(trk);
+      const trk = new THREE.Group(), bents = []; g.add(trk);
       for (let k = 0; k < N; k++) {
         const p0 = pt(k), p1 = pt(k + 1), mid = p0.clone().lerp(p1, .5), len = p0.distanceTo(p1);
         const seg = new THREE.Group(); seg.position.copy(mid); seg.lookAt(p1); trk.add(seg);
@@ -350,10 +352,11 @@ export const pier = {
           for (const s of [-1.1, 1.1]) bent.add(PO(new THREE.Mesh(new Box(.25, h, .25), wood), { position: V(0, h / 2, s) }));
           const br = new THREE.Mesh(new Box(.12, Math.hypot(h, 2.2), .12), wood); br.position.set(0, h / 2, 0); br.rotation.x = Math.atan2(2.2, h); bent.add(br);
           bent.traverse(m => m.isMesh && (m.castShadow = true));
-          g.solid(null, [[.2, h / 2, .2, V(0, h / 2, -1.1)], [.2, h / 2, .2, V(0, h / 2, 1.1)]], { pos: bent.position, quat: bent.quaternion });
+          bents.push(g.solid(null, [[.2, h / 2, .2, V(0, h / 2, -1.1)], [.2, h / 2, .2, V(0, h / 2, 1.1)]], { pos: bent.position, quat: bent.quaternion }));
         }
       }
       trk.traverse(m => m.isMesh && (m.castShadow = true));
+      coasterTrain(g, pt, N, bents);
       // the station, and the "you must be this tall" gull
       const stT = paint(512, 128, (c, w, h) => { c.fillStyle = '#8a3a2a'; c.fillRect(0, 0, w, h); words(c, 'THE GULLOTINE', w / 2, h * .45, 50, '#ffd84a', '#1c2f55'); c.font = '700 18px Rubik'; c.fillStyle = '#f4ecd2'; c.textAlign = 'center'; c.fillText('KEEP HANDS, FEET & FRIES INSIDE', w / 2, h * .85); });
       block(g, 10, 3, 4, [toon('#d8ccb0'), toon('#d8ccb0'), toon('#6a4a3a'), toon('#333'), toon('#fff', { map: stT }), toon('#d8ccb0')], cx + 6, 0, cz - bz - 4.5, 0, { outline: .03 });

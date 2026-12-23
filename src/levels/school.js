@@ -14,6 +14,7 @@ import { sprinklers } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
+import { fieldGoals } from '../gags.js';
 
 const MAROON = '#7a1d2e', GOLD = '#f2b632', CREAM = '#f4ecd8';
 
@@ -295,20 +296,25 @@ export const school = {
     const pb = block(g, 16, 3, 4, [toon(MAROON), toon(MAROON), toon('#555'), toon('#333'), toon('#fff', { map: pbT }), toon('#fff', { map: pbT })], -50, 6.2, 28.5);
     for (const px of [-57, -43]) block(g, .4, 6.2, .4, toon('#4a4f56'), px, 0, 29.5, 0, { outline: 0 });
     for (const [x, z, f] of [[-92, 19, Math.PI * .85], [-8, 19, -Math.PI * .85], [-92, -42, Math.PI * .15], [-8, -42, -Math.PI * .15]]) lightTower(g, x, z, f + Math.PI);
-    goalpost(g, -78, -10); goalpost(g, -22, -10);
+    const posts = [{ br: goalpost(g, -78, -10), x: -78, z: -10, from: 1 }, { br: goalpost(g, -22, -10), x: -22, z: -10, from: -1 }];
     // scoreboard at the west end
-    const sb = paint(1024, 640, (c, w, h) => {
+    let home = 21; const board = (c, w, h) => {
       c.fillStyle = '#121418'; c.fillRect(0, 0, w, h); c.fillStyle = MAROON; c.fillRect(0, 0, w, 110); words(c, 'FRYCOOKS FIELD', w / 2, 58, 64, GOLD, '#fff');
       const dig = (t, x, y, s, col) => { c.font = `700 ${s}px "Courier Prime", monospace`; c.textAlign = 'center'; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 18; c.fillText(t, x, y); c.shadowBlur = 0; };
-      words(c, 'HOME', w * .22, 160, 40, '#fff'); words(c, 'GUEST', w * .78, 160, 40, '#fff'); dig('21', w * .22, 290, 130, '#ff3a2a'); dig('00', w * .78, 290, 130, '#ff3a2a');
+      words(c, 'HOME', w * .22, 160, 40, '#fff'); words(c, 'GUEST', w * .78, 160, 40, '#fff'); dig(String(home), w * .22, 290, 130, '#ff3a2a'); dig('00', w * .78, 290, 130, '#ff3a2a');
       words(c, 'QTR', w * .5, 160, 30, '#fff'); dig('4', w * .5, 250, 90, '#ffd84a'); dig('0:00', w * .5, 360, 70, '#ffd84a');
       c.fillStyle = '#e8e0cc'; c.fillRect(0, h - 170, w, 170); words(c, 'FRY-COLA', w * .3, h - 85, 70, '#c4161c'); words(c, 'Mudlick Feed & Tire', w * .72, h - 85, 40, '#2a4a2a', null, 'Rubik, Arial', 800);
-    });
+    };
+    const sb = paint(1024, 640, board);
     const sbm = block(g, .6, 7, 12, [toon('#fff', { map: sb }), toon('#fff', { map: sb }), toon('#222'), toon('#222'), toon('#222'), toon('#222')], -107, 4, -10);
     for (const pz of [-14, -6]) block(g, .4, 4, .4, toon('#4a4f56'), -107, 0, pz, 0, { outline: 0 });
+    const repaint = () => { const x = sb.image.getContext('2d'), k = sb.image.width / 1024; x.save(); x.setTransform(k, 0, 0, k, 0, 0); board(x, 1024, 640); x.restore(); sb.needsUpdate = true; sb.userData.scored = home !== 21; };
+    if (sb.userData.scored) repaint(); // textures are kept between matches: wipe last game's score
+    // a kicker ramp before each set of posts; a truck through the uprights is worth three, and the board counts it
+    fieldGoals(g, posts, toon('#8a6238'), toon(MAROON), n => { home = (home + n) % 100; repaint(); });
     // the field: dummies, a sled, coolers on the sideline, benches, hurdles on the track, a ball cart
     for (let i = 0; i < 6; i++) dummy(g, -60 + (i % 3) * 3, -14 + Math.floor(i / 3) * 4);
-    const sled = new THREE.Group(); sled.position.set(-38, .5, -6); { const base = new THREE.Mesh(new Box(5, .2, 1.4), toon('#333')); sled.add(base); for (let k = 0; k < 4; k++) { const pad = new THREE.Mesh(new Box(.9, 1.4, .5), toon(k % 2 ? MAROON : GOLD)); pad.position.set(-1.8 + k * 1.2, .8, .6); addOutline(pad, .015); sled.add(pad); } sled.traverse(m => m.isMesh && (m.castShadow = true)); }
+    const sled = new THREE.Group(); sled.position.set(-44, .5, -4); { const base = new THREE.Mesh(new Box(5, .2, 1.4), toon('#333')); sled.add(base); for (let k = 0; k < 4; k++) { const pad = new THREE.Mesh(new Box(.9, 1.4, .5), toon(k % 2 ? MAROON : GOLD)); pad.position.set(-1.8 + k * 1.2, .8, .6); addOutline(pad, .015); sled.add(pad); } sled.traverse(m => m.isMesh && (m.castShadow = true)); }
     { const b = new CANNON.Body({ mass: 380, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(2.5, .8, .7)), new CANNON.Vec3(0, .6, 0)); b.position.copy(sled.position); b.allowSleep = true; g.dynamic(sled, b); new Breakable(g, { obj: sled, body: b, hp: 1e9, name: 'Blocking sled', points: 40, size: 1.5 }); }
     for (const [x, z] of [[-56, 5.6], [-44, 5.6], [-50, -25.6]]) cooler(g, x, z);
     for (let k = 0; k < 4; k++) { P.bench(g, -62 + k * 5, 5.8, Math.PI); P.bench(g, -58 + k * 5, -25.8, 0); }

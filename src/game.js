@@ -364,7 +364,7 @@ export class Game {
     t.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sp.yaw); t.sync();
     t.onPropane = p => this.blastAt(p, .9, null, t.lastHit?.by);
     t.onDebrisGone = this.onDebrisGone; t.camPos = this.cam.position; if (this.terrainBody) t.heightAt = this.heightAt;
-    t.onTotaled = (victim, killer) => this.wrecked(f, killer?.fighter);
+    t.onTotaled = (victim, killer, why) => this.wrecked(f, killer?.fighter, why);
     if (f.human) { const k = f.human - 1; t.feel = (s, w, ms, c, d) => rumble.hit(k, s, w, ms, c, d); t.feelHold = (s, w) => rumble.hold(k, s, w); } // this player's pad (rumble.js)
     t.onBoostRam = (victim, sev) => { // a boosted nose into someone: points for players, a word from the bots
       this.fx.shake = Math.max(this.fx.shake, .5); this.fx.light(victim.center().add(new THREE.Vector3(0, 1, 0)), 0xffa040, 4, .25, 18);
@@ -375,7 +375,7 @@ export class Game {
     f.truck = t; f.loadout = new Loadout(this, t, this.rules.weapons === 'ram' ? [] : f.loadoutIds, c); f.loadout.noSig = this.rules.weapons === 'ram'; f.respawnAt = null; t.m.root.updateMatrixWorld(true); trimShadows(t.m.root, .3);
     if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
-  wrecked(f, killer) {
+  wrecked(f, killer, why) {
     f.deaths++; f.respawnAt = this.time + 4.5;
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
@@ -383,7 +383,7 @@ export class Game {
     if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels react: forest scavengers, desert vultures, the Dome's crowd
     const name = f.char.truck;
     if (killer && killer !== f) {
-      killer.kills++; killer.score += 1000;
+      killer.kills++; killer.score += 1000; if (killer.human) this.stampEvent('wreck', killer, f.truck, { why });
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color, killer.human || f.human ? 3 : 2);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
@@ -417,7 +417,7 @@ export class Game {
     const was = this.act, using = by?.using; if (by) { this.focus(by, p, using); this.goo?.blast(by, was?.w || using, p, power); } // a rival's blast on another rival is turned down; near you it isn't
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
     this.fx.explode(p, power, this.cam.position);
-    this.level.onBlast?.(this, p, power); // levels can react: the lake's ice breaks
+    this.level.onBlast?.(this, p, power, by); // levels can react: the lake's ice breaks
     { const wy = this.waterAt?.(p.x, p.z); if (wy != null && p.y < wy + 2.5) this.splash(p, 1 + power, { sound: false }); } // a blast on the water throws up a column
     for (const t of this.trucks) if (t !== spare) t.blast(p, power, 6, by);
     for (const w of this.wrecks) w.truck.blast(p, power, 6);
@@ -483,12 +483,19 @@ export class Game {
 
   addScore(pts, what, at, who) {
     who = who || (at ? this.nearestFighter(at) : this.player); if (!who?.human) { if (who && this.rules.win === 'points') who.score += pts; return; } // only your own wreckage counts (in split screen, whoever's closest)
+    this.stamps?.smash(what, who);
     this.combo.n = this.combo.t > 0 ? this.combo.n + 1 : 1; this.combo.t = 3;
     const mult = Math.min(5, this.combo.n), total = pts * mult;
     who.score += total;
     if (pts && at) { pops.points(what, pts, at, who.human - 1, mult); return; } // it rises off the thing you smashed (hitfx.js), so the corner list stays for news
     if (!pts) return; // a wreck: the stamp on the truck and the news line already say it
     this.say(`${this.player2 ? `P${who.human} ` : ''}${what} +${total}${mult > 1 ? ` (${mult}× combo)` : ''}`, 2.6, undefined, 3);
+  }
+  // something worth a stamp happened (stamps.js). With no fighter named, it's whichever player hit the victim last.
+  stampEvent(name, f, victim, data = {}) {
+    if (!f && victim) { const h = victim.lastHit; if (h && victim.time - h.t < 8) f = h.by?.fighter; }
+    if (!f?.human || (victim && (victim.fighter === f || this.rules.free))) return; // Free drive's parked rivals are no challenge
+    this.stamps?.event(name, f, data);
   }
   // a player's hit landed: the points rise off the dent now; the sound, the pad and the camera punch go out once a frame
   // for everything that landed in it (a fry-cannon burst is one confirm, not twelve)

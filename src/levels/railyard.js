@@ -262,7 +262,7 @@ function setupExpress(g) {
         if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 3.2 && c.y < 6) {
           E.hitT.set(t, true); const side = Math.sign(c.z - EXPRESS_Z) || 1, dir = V(E.dir, .35, side * .6).normalize();
           t.hit(c.clone().add(V(-E.dir * 1.2, 0, 0)), dir, 140, 1.6, 'ram', null);
-          t.push(c, dir, 5200); t.damage(70, 'Hit by the Fry Express');
+          t.push(c, dir, 5200); g.stampEvent('express', null, t); t.damage(70, 'Hit by the Fry Express');
           g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4);
           if (t !== g.truck || true) g.say(`${t.name} met the Fry Express`);
         }

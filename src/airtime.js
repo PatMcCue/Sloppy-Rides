@@ -41,7 +41,7 @@ export function airTick(g, f, dt) {
   let a = s.fly;
   if (!a) {
     if (t.contacts || g.time - s.wheelsT > .15 || t.ghost > 0 || t.righting || t.time - (t.lastKnockT ?? -9) < .6 || Math.hypot(v.x, v.z) < AIR.speed) return;
-    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued };
+    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued, from: { x: p.x, z: p.z } };
   }
   if (t.rescued !== a.rescued || (t.ghost > 0 && !t.righting)) { s.fly = null; return; } // towed or put back on the road: that wasn't a landing
   const high = !t.contacts && !t.righting && p.y - (g.groundAt(p.x, p.z, p.y) ?? 0) > AIR.clear && v.length() > 3;
@@ -73,6 +73,7 @@ function landed(g, f, a, flat) {
     if (flips) { pts += AIR.flip * flips; kind = 'flip'; did.push(flips > 1 ? `${flips} flips` : 'flip'); }
   }
   if (!f.human) { if (g.rules.win === 'points') f.score += pts; return; } // rivals only earn it where points decide the match, like props
+  g.stampEvent('air', f, null, { t: a.t, flat, from: a.from, to: f.truck.body.position });
   const free = g.rules.free; if (!free) f.score += pts; // flat: no combo multiplier, and it doesn't feed one
   pops.air(deal(kind), did.join(' · '), free ? 0 : pts, tier, f.human - 1);
   sfx.stamp?.(tier);

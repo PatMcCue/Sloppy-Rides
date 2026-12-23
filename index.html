@@ -34,6 +34,22 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #title .tag{margin:8px 0 0;font:400 clamp(10px,calc(1*var(--vw)),13px) Bungee,sans-serif;color:var(--cream);letter-spacing:.08em}
 #title .press{position:absolute;left:50%;bottom:calc(15*var(--vh));transform:translateX(-50%);font:400 clamp(18px,calc(2.6*var(--vw)),28px) Bungee,sans-serif;color:var(--cream);text-shadow:0 2px 0 var(--ketchup);animation:blink 1.1s steps(2) infinite;white-space:nowrap}
 @keyframes blink{50%{opacity:.25}}
+#pause .btns:last-child{gap:8px}#pause .btns:last-child button{min-width:0;font-size:13.5px;padding:8px 6px}
+#rStamps{margin:8px 0 0;font-size:13.5px;color:var(--ketchup)}#rStamps:empty{display:none}
+#title .cardchip{position:absolute;right:calc(3*var(--vw));bottom:132px;display:flex;align-items:center;gap:14px;padding:12px 18px 12px 14px;background:var(--paper);color:var(--ink);text-align:left;transform:rotate(1.5deg);box-shadow:4px 4px 0 #000a;border:3px dashed #0004}
+.cardchip b{font:400 30px Bungee,sans-serif;color:var(--ketchup)}.cardchip span{font:400 15px/1.2 Bungee,sans-serif}.cardchip small{display:block;font:600 12px Rubik,sans-serif;opacity:.75;margin-top:2px}
+#title .cardchip.focus{outline:none;border:3px solid var(--mustard);box-shadow:4px 4px 0 #000a,0 0 0 3px var(--ketchup);transform:rotate(1.5deg) scale(1.04)}
+.loyal{position:absolute;left:28px;right:28px;top:100px;bottom:48px;display:grid;grid-template-columns:200px minmax(0,1fr);background:var(--paper);color:var(--ink);box-shadow:8px 10px 0 #000a}
+#cdSum{padding:18px;border-right:3px dashed #0003;font:14px Rubik,sans-serif}#cdSum .pct{font:400 34px/1 Bungee,sans-serif;color:var(--ketchup)}#cdSum .pct b{font-weight:400;font-size:72px}#cdSum p{margin:2px 0 18px;font:400 14px Bungee,sans-serif}
+.cbar{display:grid;grid-template-columns:1fr auto;margin-bottom:13px;font-weight:700}.cbar em{font-style:normal;opacity:.7}.cbar i{grid-column:1/3;height:10px;margin-top:4px;background:#0002;border-radius:5px;overflow:hidden}.cbar u{display:block;height:100%;background:var(--ketchup)}
+#cdList{overflow-y:auto;overscroll-behavior:contain;padding:8px 18px 18px}#cdList h3{margin:12px 0 7px;font:400 17px Bungee,sans-serif;display:flex;align-items:baseline;gap:10px}#cdList h3 em{margin-left:auto;font:700 13px Rubik,sans-serif;opacity:.65}#cdList h3 small{font:600 13px Rubik,sans-serif;opacity:.75}
+.crow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stampc{--cut:var(--paper);display:flex;gap:11px;align-items:center;padding:9px 10px;min-height:84px;box-sizing:border-box;border:2px dashed #0003;border-radius:8px;outline:none;scroll-margin:44px 0 12px}
+.stampc .ic{flex:none;width:62px;height:62px;color:#2a2430}.stampc svg{width:100%;height:100%;display:block}.stampc svg.todo .d{display:none}
+.stampc b{font:400 14px/1.15 Bungee,sans-serif}.stampc p{margin:3px 0 0;font:500 12.5px/1.3 Rubik,sans-serif;opacity:.85}
+.stampc.got{border:2px solid var(--ketchup);background:#fff6}.stampc.got .ic{color:var(--ketchup);padding:7px;border:3px double var(--ketchup);border-radius:50%;box-sizing:border-box;transform:rotate(-9deg)}.stampc.got b{color:var(--ketchup)}
+.stampc.focus{box-shadow:0 0 0 3px var(--mustard)}.stampc .new{font:700 10px Rubik,sans-serif;background:var(--mustard);color:var(--ink);padding:1px 5px;margin-left:6px;border-radius:3px;vertical-align:2px}
+html.narrow .loyal{left:8px;right:8px;top:86px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}html.narrow .crow{grid-template-columns:1fr}html.narrow #cdSum{border-right:0}
 #title .menu,#mode .menu{display:flex;flex-direction:column;gap:10px;margin-top:22px}
 #title .menu .chip,#mode .menu .chip{font:400 clamp(16px,calc(1.7*var(--vw)),21px) Bungee,sans-serif;padding:12px 20px;min-height:58px;text-align:left;border-radius:10px;background:#140d18d9;border:3px solid #f6ecd655;box-shadow:4px 4px 0 #000a}
 #title .menu .chip small,#mode .menu .chip small{display:block;font:600 12px Rubik,sans-serif;opacity:.75;margin-top:2px;letter-spacing:.02em}
@@ -590,7 +606,8 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="title">
   <div class="corner"><div class="marquee"><h1>SLOPPY<br>RIDES</h1><p class="tag">a food truck demolition derby</p></div>
   <div class="press"><span class="g-ok"></span> to start your engines</div>
-  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tFree">Free drive<small>no fights, rivals parked · N leaves a note for the developer</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div></div>
+  <div class="menu hit"><button class="chip" data-nav id="tPlay">Play now</button><button class="chip" data-nav id="tSingle">Single player</button><button class="chip" data-nav id="tMulti">Multiplayer<small>2 to 4, split screen</small></button><button class="chip" data-nav id="tFree">Free drive<small>no fights, rivals parked · N leaves a note for the developer</small></button><button class="chip" data-nav id="tControls">Controls &amp; controller check</button></div>
+  <button class="cardchip hit" data-nav id="tCard"></button></div>
   <div class="pad" id="padTitle"><span id="padName"></span><div id="sw2Title"><span id="sw2Ask">Switch 2 Pro Controller?</span> <button class="chip sm" id="tSw2Usb">USB-C</button><button class="chip sm" id="tSw2Bt">Bluetooth</button><div id="sw2TStatus"></div></div></div>
 </section>
 
@@ -664,7 +681,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="pause"><div class="board hit">
   <h2>Paused</h2><dl class="ctl" id="ctlList"></dl>
   <div class="btns sets"></div>
-  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pRumble" hidden>Turn on rumble (USB-C)</button><button data-nav id="pNotes">Notes for the developer</button><button data-nav id="pQuit">Quit to menu</button></div>
+  <div class="btns"><button data-nav id="pResume">Keep wrecking</button><button data-nav id="pRestart">Restart</button><button data-nav id="pCard">Loyalty card</button><button data-nav id="pRumble" hidden>Turn on rumble (USB-C)</button><button data-nav id="pNotes">Notes for the developer</button><button data-nav id="pQuit">Quit to menu</button></div>
 </div></section>
 
 <section class="screen" id="controls"><div class="board hit">
@@ -677,10 +694,17 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="btns"><button data-nav id="cSw2">Switch 2: USB-C</button><button data-nav id="cSw2Bt">Switch 2: Bluetooth</button><button data-nav id="cBack">Back</button></div>
 </div></section>
 
+<section class="screen" id="card">
+  <div class="plank">Loyalty card<small>three stamps a lot · collect the whole menu</small></div>
+  <div class="loyal hit"><div id="cdSum"></div><div id="cdList"></div></div>
+  <div class="hints"><span><span class="g-back"></span> back</span></div>
+</section>
+
 <section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="unlocks" id="rUnlocks"></div><div class="board hit">
   <h2 id="rTitle">Results</h2><p id="rLine" style="margin:0 0 10px"></p>
   <table><thead><tr><th>Truck</th><th>Wrecks</th><th>Wrecked</th><th>Score</th></tr></thead><tbody id="rBody"></tbody></table>
   <div class="tour" id="rTour"></div>
+  <p id="rStamps"></p>
   <div class="prog" id="rProg"></div>
   <div class="btns"><button data-nav id="rNext" class="next">Next match</button><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
 </div></section>
