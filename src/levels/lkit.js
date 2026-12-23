@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, paint, addOutline } from '../kit.js';
+import { surf } from './mats.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -21,17 +22,29 @@ export function skyDome(top, mid, bot, stars = 0) {
   });
   const m = new THREE.Mesh(new Ball(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
+// Building-sized walls that are only a flat colour get boards of that colour. The boards are sized in the geometry, not the
+// texture, so every face of one colour still shares one material and the wall costs no extra draw.
+const BOARDS = new Map();
+function clad(geo, mats, w, h, d) {
+  const list = Array.isArray(mats) ? [...mats] : null; if (!list) return mats; const uv = geo.attributes.uv;
+  for (const gr of geo.groups) { const k = gr.materialIndex, m = list[k]; if (k === 2 || k === 3 || !m?.isMeshToonMaterial || m.map || m.vertexColors || m.transparent) continue;
+    const c = m.color.getHexString(); if (!BOARDS.has(c)) { const b = toon('#fff', { map: surf('siding').map }); b.color.copy(m.color).multiplyScalar(1.45); BOARDS.set(c, b); } list[k] = BOARDS.get(c);
+    const L = (k < 2 ? d : w) / 2.6, seen = new Set(); for (let i = gr.start; i < gr.start + gr.count; i++) { const v = geo.index ? geo.index.getX(i) : i; if (seen.has(v)) continue; seen.add(v); uv.setXY(v, uv.getX(v) * L, uv.getY(v) * h / 2.6); } }
+  return list;
+}
 // A solid block: mesh + static collider. mats can be one material or the usual six-face array.
 export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shadow = true, solid = true } = {}) {
-  const m = new THREE.Mesh(new Box(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
+  const geo = new Box(w, h, d); if (h >= 2.6 && Math.max(w, d) >= 6) mats = clad(geo, mats, w, h, d);
+  const m = new THREE.Mesh(geo, mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
   m.castShadow = shadow; m.receiveShadow = true; if (outline) addOutline(m, outline); g.add(m);
   if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
 }
 // A wedge you can drive up, starting at height y0: rises along local +z by h over len
+// mat null: solid but not drawn (swell() draws a hump of the floor's own ground over it)
 export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails = null } = {}) {
   const ang = Math.atan2(h, len), L = Math.hypot(len, h), t = .5;
   const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
-  const m = new THREE.Mesh(new Box(wid, t, L), mat); m.castShadow = m.receiveShadow = true; addOutline(m, .03);
+  const m = mat ? new THREE.Mesh(new Box(wid, t, L), mat) : new THREE.Object3D(); if (mat) { m.castShadow = m.receiveShadow = true; addOutline(m, .03); }
   m.rotation.x = -ang; m.position.set(0, h / 2 - t / 2 * Math.cos(ang), 0); grp.add(m);
   if (sides) { // filled sides so it reads as a structure, not a floating plank
     const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0); sh.lineTo(len / 2, 0); sh.lineTo(len / 2, h); sh.lineTo(-len / 2, 0);
@@ -50,16 +63,33 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails
 // A bank you can drive over from any side: a flat top (w x d, height h) with a launch slope `front` m long on local -z,
 // a slope `back` m long on +z, and sloped ends `ends` m long, so there is no wall anywhere to pin a truck against.
 // One convex solid, mesh and collider built from the same corners.
-export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat }) {
+// soil: the level's flat floor mesh. The hump is then drawn as a rounded swell of that same ground, one skin with the floor
+// (same material, texture running straight on, no outline), a few centimetres proud at the foot so there's no seam.
+export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null }) {
   const X = w / 2 + ends, v = [[-X, 0, -d / 2 - front], [X, 0, -d / 2 - front], [X, 0, d / 2 + back], [-X, 0, d / 2 + back],
     [-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]];
   const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
   g.convex(v, faces, V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  if (soil) return swell(g, x, z, yaw, { w, d, h, front, back, ends, soil });
   const pos = [], geo = new THREE.BufferGeometry();
   faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 4, pos[i + 2] / 4); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); // a textured one gets 4 m tiles, laid from above
   const m = new THREE.Mesh(geo, [mat, sideMat]); m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
   addOutline(m, .03); g.add(m); return m;
+}
+export function swell(g, x, z, yaw, { w, d, h, front, back, ends, soil }) {
+  const X = w / 2 + ends + 1.2, Z0 = -d / 2 - front - 1.2, Z1 = d / 2 + back + 1.2, nx = 22, nz = 18, gp = soil.geometry.parameters, c = Math.cos(yaw), s = Math.sin(yaw);
+  const pos = [], uv = [], idx = [], smin = (a, b, k) => { const t = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - t * t * k * .25; }, kr = Math.min(.35, h * .2);
+  const at = (px, pz) => { const f = smin(smin((px + X - 1.2) / ends, (X - 1.2 - px) / ends, .25), smin((pz - Z0 - 1.2) / front, (Z1 - 1.2 - pz) / back, .25), .25) * h, up = smin(f, h, kr) + .03; // the hull's own planes, corners rounded off
+    const e = up + .35; return e <= 0 ? -.04 : up > .2 ? up : Math.max(-.04, -.04 + .24 * Math.pow(Math.max(0, (up + .2) / .4), 1.6)); }; // and the foot running out into the floor
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const px = -X + 2 * X * i / nx, pz = Z0 + (Z1 - Z0) * j / nz, wx = x + px * c + pz * s, wz = z - px * s + pz * c, edge = i === 0 || j === 0 || i === nx || j === nz;
+    pos.push(wx, edge ? -.05 : at(px, pz), wz); uv.push((wx - soil.position.x) / gp.width + .5, -(wz - soil.position.z) / gp.height + .5);
+    if (i && j) { const a = j * (nx + 1) + i, b = a - 1, e = a - nx - 1, f = e - 1; idx.push(f, b, e, b, a, e); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, soil.material); m.receiveShadow = m.castShadow = true; g.add(m); return m;
 }
 // Something low that stays put and that you roll over: a rock, a fallen log. Only the wheels feel it (they climb the
 // slope and the truck hops over it like a speed bump); the chassis passes above it, so there is nothing for a bumper to
@@ -137,7 +167,7 @@ export function followLight(g) { const p = g.truck.body.position, d = g.sunDir; 
 // ---------- terrain ----------
 // Rolling ground: one visual mesh and one physics heightfield sampled from the same height function h(x, z).
 // Sets g.heightAt(x, z) (fast bilinear lookup) for spawns, pickups, the camera and particles.
-export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
+export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff', steep = null }) {
   const nx = Math.round((x1 - x0) / es), nz = Math.round((z1 - z0) / es), grid = new Float32Array((nx + 1) * (nz + 1));
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) grid[i * (nz + 1) + j] = Math.max(.02, h(x0 + i * es, z0 + j * es));
   const at = (x, z) => {
@@ -148,7 +178,7 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const p = geo.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, at(p.getX(k), p.getZ(k)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; mesh.userData.ground = true; g.add(mesh);
+  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; mesh.userData.ground = true; if (steep) mesh.material.userData.groundExtra = steep; g.add(mesh);
   // physics: Heightfield data[i][j] at local (i*es, j*es); the body is turned so local +z is up and local +y is world -z
   const data = []; for (let i = 0; i <= nx; i++) { const col = []; for (let j = 0; j <= nz; j++) col.push(grid[i * (nz + 1) + (nz - j)]); data.push(col); }
   const hf = new CANNON.Heightfield(data, { elementSize: es });
@@ -158,6 +188,13 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   g.terrain = { grid, nx, nz, es, x0, z0, z1, mesh, hf, body, at }; // mud.js dents it where a bog sits
   return { mesh, body, at };
 }
+// Steep ground on a terrain level: rock in tilted beds with runnels down it, ferns and moss on the ledges, in place of the
+// flat floor picture stretched up the hill. Shader only (detail.js groundExtra), and only the steep pixels pay for it.
+export const slopes = (key, rock, moss) => { const c = h => { const q = new THREE.Color(h); return `vec3(${q.r.toFixed(3)}, ${q.g.toFixed(3)}, ${q.b.toFixed(3)})`; }; return { key: 'slope-' + key, frag: `
+        if (gUp < 0.97) { float sP = vGrainW.x * 0.8 + vGrainW.y * 0.6;
+          float sB = texture2D(grainMap, vec2(sP * 0.004, vGrainY * 0.045 + sP * 0.006)).r - 0.5, sV = texture2D(grainMap, vec2(sP * 0.05, vGrainY * 0.009)).r - 0.5, sM = texture2D(grainMap, vGrainW * 0.017 + 0.6).r - 0.5;
+          vec3 sR = ${c(rock)} * max(0.35, 1.0 + sB * 2.2 + sV * 1.8 + (gA - 0.5) * 0.7), sG = ${c(moss)} * max(0.4, 1.0 + (gA - 0.5) * 1.6 + (gC - 0.5) * 0.9 + sM);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(sR, sG, smoothstep(-0.08, 0.1, sM + sB * 0.9 + (gA - 0.5) * 0.35)), (1.0 - gUp) * 0.92); }` }; };
 // Build things, then sit everything that was just added on the ground
 export function onGround(g, fn) {
   const S = g.S, n0 = S.children.length, b0 = g.W.bodies.length; fn();
@@ -170,7 +207,8 @@ export function onGround(g, fn) {
 // Fine speckle tiles well up close but reads as one flat colour from across the lot. This lays one big
 // transparent sheet over the floor with the large-scale story: patches of darker and lighter ground,
 // donuts and tire tracks, oil stains, cracks (hard surfaces) or drifts (sand, snow). One draw call.
-export function wear(g, w, d, { x = 0, z = 0, y = .01, dark = '#000', light = '#fff', patches = 70, tracks = 26, stains = 22, cracks = 0, drifts = 0, strength = 1, res = 1024 } = {}) {
+export function wear(g, w, d, { x = 0, z = 0, y = .01, dark = '#000', light = '#fff', patches = 70, tracks = 26, stains = 22, cracks = 0, drifts = 0, strength = 1, res = 1024, extra = null } = {}) {
+  if (g.gq > .5) { g.siteWear = { dark, light, patches, tracks, stains, cracks, drifts, strength, extra }; return null; } // Medium and High: part of the ground's own shading (sitemap.js), not another layer to draw
   const R = Math.random, ppm = res / Math.max(w, d); // pixels per metre
   const tex = paint(res, Math.round(res * d / Math.max(w, d)), (c, W, H) => {
     c.clearRect(0, 0, W, H);

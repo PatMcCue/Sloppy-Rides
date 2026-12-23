@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
+import { surf } from './mats.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
@@ -118,28 +119,32 @@ export const desert = {
     g.bounds = { x: 110, z: 88 };
 
     // ---------- sand, the highway, the lot, the wash ----------
-    const sand = paint(256, 256, (c, w, h) => { c.fillStyle = '#d8b07a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#e4c08a', '#c89c66', '#d2a872', '#b88a58'], 2.5); for (let i = 0; i < 12; i++) { c.strokeStyle = 'rgba(160,110,60,.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, rnd(0, h)); c.bezierCurveTo(w * .3, rnd(0, h), w * .6, rnd(0, h), w, rnd(0, h)); c.stroke(); } });
-    sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(40, 40);
+    const sand = paint(512, 512, (c, w, h) => { c.fillStyle = '#d3aa76'; c.fillRect(0, 0, w, h);
+      const wrap = f => { for (const x of [-w, 0, w]) for (const y of [-h, 0, h]) { c.save(); c.translate(x, y); f(); c.restore(); } };
+      for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(50, 130), col = pick(['196,138,88', '232,204,150', '204,150,98', '224,186,130']); wrap(() => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},.4)`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+      // wind ripples: short curved crests, lit on one side, only where the sand lies deep
+      for (let p = 0; p < 7; p++) { const px = rnd(0, w), py = rnd(0, h); for (let k = 0; k < 9; k++) { const y = py + (k - 4) * 11, l = rnd(30, 70) * Math.sin((k + 1) / 10 * 3.14), x = px + rnd(-10, 10), b = rnd(-8, 8); wrap(() => { for (const [o, col] of [[0, 'rgba(120,76,40,.16)'], [3, 'rgba(255,238,200,.2)']]) { c.strokeStyle = col; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - l, y + o); c.quadraticCurveTo(x, y + o + b, x + l, y + o); c.stroke(); } }); } }
+      speckle(c, w, h, 12000, ['#e4c08a', '#c09464', '#d2a872', '#b0804f', '#ecd0a0'], 2); });
+    sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(30, 30);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), toon('#fff', { map: sand })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
-    wear(g, 240, 196, { dark: '#8a6440', light: '#fff2d8', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9 }); // hardpan, wind drifts, ruts from the big rigs
+    wear(g, 240, 196, { dark: '#8a6440', light: '#fff2d8', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9, extra(c, W, H, ppm) { // the wash's gravel bed: a wandering damp stripe, not a painted strip
+      for (let x = 0; x < W; x += ppm * 1.4) { const y = H / 2 + (52 + Math.sin(x / ppm * .09) * 1.1) * ppm, r = ppm * rnd(2.2, 3.6), q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(0,0,0,.34)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    } }); // hardpan, wind drifts, ruts from the big rigs
     const hwy = paint(1024, 128, (c, w, h) => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#46423e', '#2e2a28', '#504a44'], 2); c.fillStyle = '#e8b020'; for (let x = 0; x < w; x += 48) { c.fillRect(x, h / 2 - 5, 30, 3); c.fillRect(x, h / 2 + 2, 30, 3); } c.fillStyle = '#ddd'; c.fillRect(0, 8, w, 3); c.fillRect(0, h - 11, w, 3);
       for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(20,16,14,.5)'; c.fillRect(rnd(0, w), rnd(20, h - 20), rnd(30, 120), rnd(2, 5)); } }); // tar snakes
     hwy.wrapS = THREE.RepeatWrapping; hwy.repeat.set(4, 1); decal(g, 240, 12, hwy, 0, HWY_Z, 0, .02); setupRig(g);
     const lotT = paint(512, 512, (c, w, h) => { c.fillStyle = '#5a524a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268'], 2); for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(20,14,10,.45)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(10, 40), rnd(6, 20), rnd(0, 3), 0, 7); c.fill(); } }); // oil stains
     decal(g, 110, 46, lotT, -10, -24, 0, .015);
     // the dry wash: a sunken sandy channel north of the road, with banks you launch off
-    const washZ = 52, washM = toon('#c89a64');
+    const washZ = 52;
     // The banks come in short lengths with lanes between them, lined up so a lane runs straight through both rows.
     // Each length is one solid hump: a 5 m launch face outside, a 3 m flat top, a 4 m slope down into the wash and
     // sloped ends. A truck that lands in the channel, comes at a bank slowly or from the side, can always drive out.
     // (They used to be 26 m wide wedges 2 m apart, hollow underneath, with a 1.6 m wall facing the wash.)
-    const washSide = toon('#b88a58');
-    for (const x of [-96, -74, -52, -30, -8, 40, 62, 84]) for (const s of [-1, 1]) bank(g, x, washZ + s * 7.5, s < 0 ? 0 : Math.PI, { w: 10, d: 3, h: 1.6, front: 5, back: 4, ends: 3.5, mat: washM, sideMat: washSide });
-    const washT = paint(1024, 128, (c, w, h) => { c.fillStyle = '#b88a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#a87a48', '#c89a68', '#987040'], 3); for (let i = 0; i < 30; i++) { c.fillStyle = '#8a7a6a'; c.beginPath(); c.arc(rnd(0, w), rnd(0, h), rnd(2, 6), 0, 7); c.fill(); } });
-    decal(g, 220, 4, washT, 0, washZ, 0, .016); // just the channel floor between the banks
+    for (const x of [-96, -74, -52, -30, -8, 40, 62, 84]) for (const s of [-1, 1]) bank(g, x, washZ + s * 7.5, s < 0 ? 0 : Math.PI, { w: 10, d: 3, h: 1.6, front: 5, back: 4, ends: 3.5, soil: ground });
     // where the old road crosses the wash: a concrete causeway with sloped edges all round, so a truck that comes at
     // it from the channel climbs on instead of jamming against a slab (it was a slab on stilts with a slot under it)
-    bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: toon('#8a8480'), sideMat: toon('#6a6460') });
+    bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: surf('concrete', 1, 1, '#d2c6b4'), sideMat: surf('concrete', 1, 1, '#a89c8c') });
     for (const s of [-1, 1]) for (const z of [-6, 6]) { const p = PO(new THREE.Mesh(new Cyl(.08, .08, 1.1, 6), toon('#e8e0cc')), 16 + s * 5.2, 2.25, washZ + z); p.castShadow = true; g.add(p); g.add(PO(new THREE.Mesh(new Box(.18, .12, .04), toon('#ff6a2a')), 16 + s * 5.2, 2.7, washZ + z)); } // reflector posts at the corners
 
     // ---------- the gas station: canopy, four pumps (explosive), the store ----------
@@ -162,11 +167,7 @@ export const desert = {
         new Breakable(g, { obj: grp, body: b, hp: 40, name: 'Gas pump', points: 300, size: .6, explosive: 1.6, ramBlast: true, burn: true, centerOff: V(0, 1, 0), release: { mass: 250 } }); // shears off its island (and, this being the movies, goes up)
       }
       // the store: a stucco box, a "COLD BEER" neon, ice chest, propane cage
-      const st = paint(1024, 320, (c, w, h) => { c.fillStyle = '#e8d8b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .2); words(c, 'TRADING POST & MART', w / 2, h * .1, 40, '#fff');
-        c.fillStyle = '#ffe8b0'; c.fillRect(w * .06, h * .32, w * .52, h * .4); c.fillStyle = '#3a2a20'; c.fillRect(w * .66, h * .32, w * .12, h * .68);
-        for (const [t, x, y, col] of [['COLD BEER', .2, .45, '#3aa0ff'], ['JERKY', .44, .45, '#ff5a3a'], ['FIREWORKS', .3, .62, '#ffd84a']]) { c.shadowColor = col; c.shadowBlur = 10; words(c, t, w * x, h * y, 26, col); c.shadowBlur = 0; }
-        c.font = '900 18px "Permanent Marker"'; c.fillStyle = '#3a2a20'; c.textAlign = 'center'; c.fillText('RATTLESNAKE EGGS INSIDE*', w * .88, h * .5); c.font = '700 12px Rubik'; c.fillText('*they are rocks', w * .88, h * .58); grime(c, w, h, 900, .15); });
-      void st; building(g, { x: cx, z: cz - 16, w: 18, d: 10, floors: 0, gh: 5, wall: 'stucco', color: '#e8d8b8', trim: '#c4161c', roof: '#8a7a60', shops: [{ name: 'TRADING POST', sub: 'COLD BEER · JERKY · FIREWORKS', col: '#c4161c', theme: 'trading', band: '#3a2a20' }, { name: '& MART', sub: 'RATTLESNAKE EGGS INSIDE*  (*rocks)', col: '#ff5a3a', theme: 'bait', band: '#3a2a20' }], antenna: true });
+      building(g, { x: cx, z: cz - 16, w: 18, d: 10, floors: 0, gh: 5, wall: 'stucco', color: '#e8d8b8', trim: '#c4161c', roof: '#8a7a60', shops: [{ name: 'TRADING POST', sub: 'COLD BEER · JERKY · FIREWORKS', col: '#c4161c', theme: 'trading', band: '#3a2a20' }, { name: '& MART', sub: 'RATTLESNAKE EGGS INSIDE*  (*rocks)', col: '#ff5a3a', theme: 'bait', band: '#3a2a20' }], antenna: true });
       shopFireworks(g, { x: cx, z: cz - 16, w: 18, d: 10, h: 5 });
       P.vendingMachine(g, cx + 10, cz - 13, 0); for (let k = 0; k < 4; k++) P.propaneTank(g, cx - 10 + k * .8, cz - 11.6);
       for (let k = 0; k < 3; k++) P.oilDrum(g, cx + 12, cz - 18 + k * .9, { kind: 'oil' });
@@ -175,11 +176,7 @@ export const desert = {
     // ---------- Mom's Skillet: a chrome diner with a giant frying pan on the roof ----------
     {
       const dx = 34, dz = -28;
-      const dT = paint(1024, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f4f4f8'); gr.addColorStop(.5, '#a8acb4'); gr.addColorStop(1, '#e8e8ec'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-        c.fillStyle = '#c4161c'; c.fillRect(0, h * .72, w, h * .1); c.fillStyle = '#5ac8c8'; c.fillRect(0, h * .84, w, h * .04);
-        for (let i = 0; i < 9; i++) { c.fillStyle = '#ffe8b0'; c.fillRect(w * (.04 + i * .1), h * .22, w * .08, h * .4); c.fillStyle = 'rgba(60,40,40,.5)'; if (i % 2) c.fillRect(w * (.05 + i * .1), h * .42, w * .03, h * .2); }
-        c.fillStyle = '#3a2a20'; c.fillRect(w * .92, h * .2, w * .06, h * .52); });
-      void dT; building(g, { x: dx, z: dz, w: 22, d: 9, floors: 0, gh: 5, wall: 'siding', color: '#c8ccd4', trim: '#c4161c', roof: '#6a6e74', shops: [{ name: "MOM'S SKILLET", sub: 'BREAKFAST ALL DAY · PIE ALL NIGHT', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'PIE COUNTER', sub: 'ASK ABOUT TODAY\'S PIE', col: '#5ac8c8', theme: 'diner', band: '#1c2f55' }], rooftop: false });
+      building(g, { x: dx, z: dz, w: 22, d: 9, floors: 0, gh: 5, wall: 'siding', color: '#c8ccd4', trim: '#c4161c', roof: '#6a6e74', shops: [{ name: "MOM'S SKILLET", sub: 'BREAKFAST ALL DAY · PIE ALL NIGHT', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'PIE COUNTER', sub: 'ASK ABOUT TODAY\'S PIE', col: '#5ac8c8', theme: 'diner', band: '#1c2f55' }], rooftop: false });
       const pan = new THREE.Group(); pan.position.set(dx, 5, dz);
       const disc = PO(new THREE.Mesh(new Cyl(4, 3.6, .7, 28), toon('#2a2a2e')), 0, .5, 0); addOutline(disc, .04); pan.add(disc);
       pan.add(PO(new THREE.Mesh(new Box(5, .4, .7), toon('#2a2a2e')), 6, .7, 0));
@@ -194,8 +191,7 @@ export const desert = {
     // ---------- the Sleep-Eezy Motor Court: an L of rooms, a dry pool, the arrow sign ----------
     {
       const mx = -70, mz = -40;
-      const room = paint(1024, 192, (c, w, h) => { c.fillStyle = '#f0e0c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { const x = i * w / 8; c.fillStyle = ['#5ac8c8', '#ff7a5a', '#ffd84a', '#7aa0e0'][i % 4]; c.fillRect(x + 20, h * .3, 30, h * .7); c.fillStyle = '#1c2f55'; c.font = '900 20px Rubik'; c.fillText(String(i + 1), x + 26, h * .25); c.fillStyle = i === 3 ? '#ffe8b0' : '#4a5a68'; c.fillRect(x + 62, h * .36, 50, h * .32); } grime(c, w, h, 700, .15); });
-      void room; const rooms = (a, n) => Array.from({ length: n }, (_, i) => ({ name: 'ROOM ' + (a + i), sub: pick(['HBO!', 'COLOR TV', 'MAGIC FINGERS', 'NO PETS', 'ICE MACHINE BROKE', 'AIR COOLED']), col: ['#5ac8c8', '#ff7a5a', '#ffd84a', '#7aa0e0'][i % 4], theme: 'motel', band: '#1c2f55', awning: false }));
+      const rooms = (a, n) => Array.from({ length: n }, (_, i) => ({ name: 'ROOM ' + (a + i), sub: pick(['HBO!', 'COLOR TV', 'MAGIC FINGERS', 'NO PETS', 'ICE MACHINE BROKE', 'AIR COOLED']), col: ['#5ac8c8', '#ff7a5a', '#ffd84a', '#7aa0e0'][i % 4], theme: 'motel', band: '#1c2f55', awning: false }));
       building(g, { x: mx, z: mz, w: 40, d: 8, floors: 0, gh: 4.2, wall: 'stucco', color: '#f0e0c8', trim: '#ff7a5a', roof: '#c8a888', shops: rooms(1, 6), rooftop: true, antenna: false });
       building(g, { x: mx - 24, z: mz + 7, yaw: Math.PI / 2, w: 22, d: 8, floors: 0, gh: 4.2, wall: 'stucco', color: '#f0e0c8', trim: '#ff7a5a', roof: '#c8a888', shops: rooms(7, 3), antenna: false });
       // the pool: dry, cracked, a skate-bowl you can drop into
@@ -235,11 +231,12 @@ export const desert = {
       for (const z of [-5, -3.6, 4, 9]) for (const s of [-1, 1]) rig.add(PO(new THREE.Mesh(new Cyl(.55, .55, .4, 14).rotateZ(Math.PI / 2), toon('#1c1c1c')), s * 1.2, .55, z));
       rig.traverse(o => o.isMesh && (o.castShadow = true)); g.add(rig);
       g.solid(null, [[1.3, 1.7, 6.5, V(0, 2.6, 0)], [1.3, 1.5, 1.8, V(0, 2.2, 8.6)]], { pos: rig.position, quat: rig.quaternion, userData: { mat: 'metal' } });
+      const backM = toon('#fff', { map: paint(256, 128, (c, w, h) => { c.fillStyle = '#8f877c'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 32) { const v = 126 + rnd(-14, 14); c.fillStyle = `rgb(${v + 12},${v + 4},${v - 8})`; c.fillRect(x + 1, 0, 30, h); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, 0, 2, h); } for (const y of [18, 60, 102]) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y + 9, w, 4); c.fillStyle = '#6a5442'; c.fillRect(0, y, w, 10); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, y, w, 2); } grime(c, w, h, 260, .2); }) }); // the back of a hoarding: boards and stringers
       const bills = [['PIE', 'NEXT EXIT · MOM\'S SKILLET', '#ffd84a', '#c4161c'], ['SEE THE CORN DOG', 'YOU WILL NOT BE DISAPPOINTED', '#c4161c', '#fff'], ['REPENT', 'AND TRY THE CHILI', '#1c2f55', '#fff']];
       bills.forEach(([a, b2, bg, fg], i) => { const t = paint(512, 256, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); words(c, a, w / 2, h * .4, a.length > 6 ? 48 : 96, fg); c.font = '700 24px Rubik'; c.fillStyle = fg; c.textAlign = 'center'; c.fillText(b2, w / 2, h * .82); grime(c, w, h, 600, .2); });
-        const x = -80 + i * 70, z = HWY_Z + (i % 2 ? -24 : 22); const bb = PO(new THREE.Mesh(new Box(10, 5, .3), [toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#fff', { map: t }), toon('#8a8480')]), x, 7, z); bb.rotation.y = i % 2 ? 0 : Math.PI; addOutline(bb, .03); g.add(bb);
+        const x = -80 + i * 70, z = HWY_Z + (i % 2 ? -24 : 22); const bb = PO(new THREE.Mesh(new Box(10, 5, .3), [toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#ddd'), toon('#fff', { map: t }), backM]), x, 7, z); bb.rotation.y = i % 2 ? 0 : Math.PI; addOutline(bb, .03); g.add(bb);
         for (const s of [-3.5, 3.5]) block(g, .3, 5, .3, toon('#6a5040'), x + s, 0, z, 0, { outline: .01 }); });
-      for (let x = -104; x <= 104; x += 26) { const grp = new THREE.Group(); grp.position.set(x, 0, HWY_Z - 9); grp.add(PO(new THREE.Mesh(new Cyl(.16, .2, 9, 8), toon('#6a5040')), 0, 4.5, 0), PO(new THREE.Mesh(new Box(2.4, .15, .15), toon('#6a5040')), 0, 8.4, 0)); grp.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, grp, .2, 4.5, .2, { name: 'Phone pole', points: 40, release: { mass: 110 } }); }
+      for (let x = -104; x <= 104; x += 26) { const grp = new THREE.Group(); grp.position.set(x, 0, HWY_Z - 9); grp.add(PO(new THREE.Mesh(new Cyl(.16, .2, 9, 8), toon('#6a5040')), 0, 4.5, 0), PO(new THREE.Mesh(new Cyl(.26, .26, .8, 10), toon('#8a8f90')), .42, 7.3, 0), ...[8.7, 8.1, 7.5].map(y => PO(new THREE.Mesh(new Cyl(.07, .1, .22, 6), toon('#5a8a86')), -.24, y, 0))); grp.traverse(o => o.isMesh && (o.castShadow = true)); topple(g, grp, .2, 4.5, .2, { name: 'Phone pole', points: 40, release: { mass: 110 } }); }
       for (let k = 0; k < 6; k++) P.cone(g, -40 + k * 3, HWY_Z - 3.5);
       P.hydrant(g, -14, -6); P.hydrant(g, 50, -12);
       for (let i = 0; i < 6; i++) P.tireStack(g, 92 + (i % 3) * 1.3, 30 + Math.floor(i / 3) * 1.3, 3);

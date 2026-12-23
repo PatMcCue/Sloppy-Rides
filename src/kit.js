@@ -1,6 +1,6 @@
 // Shared building blocks: cartoon materials, ink outlines, dentable panels, dents and scorch.
 import * as THREE from 'three';
-import { Box, twins, smoothNormals } from './shape.js';
+import { Box, twins, smoothNormals, spotKey } from './shape.js';
 import { shrinkCanvas } from './lowmem.js';
 
 // 4-step cartoon shading ramp
@@ -9,8 +9,10 @@ const ramp = (() => {
   const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
 export function toon(color, o = {}) {
-  return new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: ramp, map: o.map || null, emissiveMap: o.emissiveMap || null,
     emissive: o.emissive || '#000', vertexColors: !!o.vc, side: o.side || THREE.FrontSide, alphaTest: o.alphaTest || 0 });
+  if (o.leafy) m.userData.leafy = o.leafy; // boughs and hedges: sprays of leaves instead of flat paint (surface.js)
+  return m;
 }
 let chromeMat;
 export const chrome = () => chromeMat || (chromeMat = new THREE.MeshStandardMaterial({ color: '#e8ecf0', metalness: 1, roughness: .22 }));
@@ -77,11 +79,11 @@ function outlineMaterial(w) {
 export function addOutline(mesh, w = .025) {
   const g = mesh.geometry.userData.outlineGeo || mesh.geometry; if (!g.attributes.outlineNormal) {
     if (!g.attributes.normal) g.computeVertexNormals();
-    // average the normals of every vertex at the same spot (to the millimetre). Keyed once per vertex with integer
-    // strings: the old toFixed() keys, built twice per vertex, were a third of a respawn's build time
+    // average the normals of every vertex at the same spot (to the millimetre). Keyed once per vertex, by number:
+    // text keys were a third of a respawn's build time
     const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, ids = new Map(), grp = new Int32Array(n), sum = [];
     for (let i = 0; i < n; i++) {
-      const k = Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000);
+      const k = spotKey(Math.round(pos.getX(i) * 1000), Math.round(pos.getY(i) * 1000), Math.round(pos.getZ(i) * 1000));
       let id = ids.get(k); if (id === undefined) { id = sum.length; ids.set(k, id); sum.push(0, 0, 0); }
       grp[i] = id; sum[id] += nor.getX(i); sum[id + 1] += nor.getY(i); sum[id + 2] += nor.getZ(i);
     }
@@ -89,7 +91,7 @@ export function addOutline(mesh, w = .025) {
     for (let i = 0; i < n; i++) { const j = grp[i], x = sum[j], y = sum[j + 1], z = sum[j + 2], l = Math.hypot(x, y, z) || 1; on[i * 3] = x / l; on[i * 3 + 1] = y / l; on[i * 3 + 2] = z / l; }
     g.setAttribute('outlineNormal', new THREE.BufferAttribute(on, 3));
   }
-  const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; mesh.add(o); return o;
+  const o = new THREE.Mesh(g, outlineMaterial(w)); o.raycast = () => {}; o.userData.outline = true; o._leaf = true; mesh.add(o); return o;
 }
 
 // A box subdivided finely enough to dent, with per-vertex colour (for scorch) and a copy of its original shape.
@@ -154,7 +156,7 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
   const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, col = g.attributes.color, bare = g.attributes.dentK; // bare: paint knocked off, scratched, torn (paint.js, trucks)
   const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position), far = radius * LIP;
   if (!g.boundingSphere) g.computeBoundingSphere();
-  if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + far) return false;
+  if (!(lp.distanceTo(g.boundingSphere.center) <= g.boundingSphere.radius + far) || !isFinite(dir.x + dir.y + dir.z + depth + radius)) return false; // written so that a hit without a proper place or strength (NaN) can't take the whole panel with it
   // this hit's creases: two families of straight folds, their lean and spacing dealt from where it landed
   const a = hash(lp.x, lp.y, lp.z) * 3.1, b = a + 1.1 + hash(lp.z, lp.x, lp.y) * .5, w = 1 / Math.max(.42, radius * .62), ca = Math.cos(a) * w, sa = Math.sin(a) * w, cb = Math.cos(b) * w * 1.35, sb = Math.sin(b) * w * 1.35;
   const P = pos.array, D = maxDef; let hit = false;

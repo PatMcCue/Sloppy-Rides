@@ -9,12 +9,13 @@
 // the piece is close enough again, or leaves the level.
 import * as THREE from 'three';
 import { BATCH_LAYER } from './truckbatch.js';
+import { touch } from './bare.js';
 
 const MESH_PX = 3, OUTLINE_PX = 6, REF_LINES = 1080, MAX_R = .8, HYST = 1.15;
 const _w = new THREE.Vector3(), IN_BATCH = 1 << BATCH_LAYER;
 // a piece drawn by a batch (truckbatch.js) keeps its layer; the batch reads `far` instead
 const hide = e => { const o = e.o; if ((e.batch = o.layers.mask === IN_BATCH)) o.userData.far = true; else { e.mask = o.layers.mask; o.layers.mask = 0; } e.off = true; };
-const show = e => { if (e.batch) e.o.userData.far = false; else e.o.layers.mask = e.mask; e.off = false; };
+const show = e => { if (e.batch) e.o.userData.far = false; else { e.o.layers.mask = e.mask; touch(e.o); } e.off = false; };
 export const cullStats = { list: 0, culled: 0, on: true, scale: 1 }; // on: false draws everything (A/B tests); scale: the bottom quality rungs drop pieces from further in
 
 function wants(o) {
@@ -41,14 +42,16 @@ export function addCull(scene, root) {
   cullStats.list = list.length;
 }
 
+let turn = 0;
 /** Once a frame, after the cameras have moved. */
 export function tickCull(scene, cams) {
   const list = scene.userData.cullList; if (!list?.length || !cams.length) return;
   if (!cullStats.on) { for (const e of list) if (e.off) show(e); cullStats.culled = 0; return; }
   // pixels per metre of radius at one metre away, on a 1080-line screen (the widest field of view wins)
   let k = 0; for (const c of cams) k = Math.max(k, REF_LINES / 2 / Math.tan((c.fov || 60) * Math.PI / 360));
-  let w = 0, culled = 0;
+  let w = 0, culled = 0, i = turn = (turn + 1) & 3; if (cullStats.all) i = -1; // a quarter of the list each frame: nobody sees a 3 px piece go three frames later
   for (const e of list) {
+    if (i >= 0 && (i++ & 3) !== 0) { list[w++] = e; if (e.off) culled++; continue; }
     const o = e.o; let top = o; while (top.parent) top = top.parent;
     if (top !== scene) { if (e.off) show(e); delete o.userData._cull; continue; } // gone: give it back as it was
     list[w++] = e;

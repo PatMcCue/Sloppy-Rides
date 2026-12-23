@@ -1,6 +1,8 @@
 // The prop kit: everything in a level that dents, flies, burns, sprays or blows up.
 // Each factory builds the look, the physics body and a Breakable that knows how it reacts.
 import * as THREE from 'three';
+import { rich } from './rich.js';
+import { paintUniforms } from './paint.js';
 import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, deformable, dentWorld, dentTogether, scorchWorld, panelBox } from './kit.js';
@@ -559,23 +561,48 @@ function poolMat() {
   return POOL_MAT;
 }
 
-// Puddles: rain-slick, mirror-flat, and they throw a rooster tail off every tire that hits them.
-const PUD_TEX = [];
+// Puddles: standing water with a ragged edge, a damp dark margin on the ground around it, and the sky in it: the lot's own
+// horizon-to-zenith colours, broken by a slow ripple, with the sun or moon as a glint. On High the reflection is the lot
+// itself (the picture paint.js takes for truck bodywork). They throw a rooster tail off every tire that hits them.
+const PUD_TEX = [], PUD = { pudT: { value: 0 } };
 function puddleTex(seed) {
-  return PUD_TEX[seed % 4] || (PUD_TEX[seed % 4] = paint(256, 256, (c, w, h) => {
-    c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.filter = 'blur(6px)'; c.beginPath();
-    const n = 14; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = w * (.34 + .1 * Math.sin(a * 3 + seed) + .05 * Math.sin(a * 7 + seed * 2)); c[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); }
-    c.fill(); for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(rnd(40, 216), rnd(40, 216), rnd(10, 30), rnd(8, 22), rnd(0, 3), 0, 7); c.fill(); }
+  return PUD_TEX[seed % 4] || (PUD_TEX[seed % 4] = paint(128, 128, (c, w, h) => { // a soft height map: the shader cuts the waterline and the damp margin out of it
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'lighter';
+    const spot = (x, y, r, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.5, `rgba(255,255,255,${a * .6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); };
+    spot(w / 2, h / 2, w * .46, .62); let a = seed * 1.7;
+    for (let i = 0; i < 16; i++) { a += 2.4 + rnd(-.4, .4); const d = w * rnd(.1, .27), r = w * rnd(.07, .2); spot(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d * .85, r, rnd(.2, .42)); }
+    c.globalCompositeOperation = 'source-over'; for (let i = 0; i < 26; i++) { const b = rnd(0, 6.3), d = w * rnd(.2, .42), r = rnd(4, 11), g = c.createRadialGradient(w / 2 + Math.cos(b) * d, h / 2 + Math.sin(b) * d, 0, w / 2 + Math.cos(b) * d, h / 2 + Math.sin(b) * d, r); g.addColorStop(0, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
   }));
 }
-let PUD_MAT = null;
-export function puddle(g, x, z, rx = 3, rz = rx * .7, yaw = rnd(0, 3)) {
-  const seed = Math.floor(rnd(0, 4));
-  const mat = new THREE.MeshStandardMaterial({ color: '#5a6a7a', roughness: .06, metalness: .75, transparent: true, alphaMap: puddleTex(seed), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, envMapIntensity: 1.4 });
-  mat.userData.noBake = true;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2).rotateX(-Math.PI / 2), mat); m.rotation.y = yaw;
-  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.receiveShadow = true; m.renderOrder = 2; g.add(m);
-  (g.puddles || (g.puddles = [])).push({ x, z, rx: rx * .8, rz: rz * .8, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 });
+function puddleMat(g, seed, silt) { // silt: brown water (a colour), which hides more of the sky
+  const look = g.skyLook || {}, col = c => new THREE.Color(c), rip = { value: 0 }, lot = { value: 0 }, U = { pudSilt: { value: new THREE.Vector4(.012, .012, .014, 1) }, pudMap: { value: puddleTex(seed) }, pudRip: rip, pudLot: lot, pudUp: { value: col(look.top2 || '#4a5a70') }, pudLow: { value: col(look.mid || '#8a98a8') }, pudSun: { value: new THREE.Vector3(0, 1, 0) }, pudSunC: { value: col(look.bodyColor || '#ffffff').multiplyScalar(look.body === 'moon' ? .8 : look.body ? 2 : 0) } };
+  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); m.userData.noBake = m.userData.noWear = true; const real = !!rich.build;
+  if (silt) { const q = col(silt); U.pudSilt.value.set(q.r, q.g, q.b, .55); }
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U, PUD); if (real) paintUniforms(sh);
+    sh.vertexShader = 'varying vec2 vPud; varying vec3 vPudW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPud = uv; vPudW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = `varying vec2 vPud; varying vec3 vPudW; uniform sampler2D pudMap; uniform vec4 pudSilt; uniform float pudRip, pudLot, pudT; uniform vec3 pudUp, pudLow, pudSun, pudSunC; ${real ? 'uniform samplerCube paintEnv;' : ''}\n` + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float pH = texture2D(pudMap, vPud).r + (sin(vPudW.x * 5.1 + sin(vPudW.z * 3.7) * 1.6) + sin(vPudW.z * 6.3 + vPudW.x * 2.1)) * 0.018, pW = max(fwidth(pH), 0.012);
+      float pIn = smoothstep(0.42 - pW, 0.42 + pW, pH), pDamp = smoothstep(0.12, 0.42, pH);
+      vec3 pV = normalize(cameraPosition - vPudW);
+      float pA = 0.006 + pudRip * 0.05; vec2 pN = pA * vec2(sin(vPudW.x * 3.1 + vPudW.z * 1.3 + pudT * 1.7) + sin(vPudW.x * 7.3 - vPudW.z * 5.1 + pudT * 2.9), cos(vPudW.z * 3.7 - vPudW.x * 1.9 + pudT * 1.9) + sin(vPudW.z * 8.1 + vPudW.x * 4.3 - pudT * 2.3));
+      vec3 pR = reflect(-pV, normalize(vec3(pN.x, 1.0, pN.y))); pR.y = max(pR.y, 0.02);
+      vec3 pS = mix(pudLow, pudUp, smoothstep(0.02, 0.5, pR.y));
+      ${real ? 'if (pudLot > 0.5) pS = mix(pS, textureLod(paintEnv, pR, 1.0).rgb, 0.8);' : ''}
+      float pF = pudSilt.a * (0.12 + 0.88 * pow(1.0 - max(pV.y, 0.0), 3.0));
+      vec3 pC = mix(pudSilt.rgb, pS, pF) + pudSunC * smoothstep(0.9985, 0.9996, dot(pR, pudSun)) + vec3(0.05) * smoothstep(0.05, 0.0, abs(pH - 0.45)) * pF;
+      outgoingLight = mix(vec3(0.006, 0.006, 0.008), pC, pIn); diffuseColor.a = mix(0.42 * pDamp, 0.86 + 0.1 * pF, pIn);
+      if (diffuseColor.a < 0.01) discard;
+      #include <opaque_fragment>`).replace('#include <fog_fragment>', '#include <fog_fragment>');
+  };
+  m.defines = { USE_UV: '' }; m.customProgramCacheKey = () => 'puddle' + real; m.userData.tick = p => { rip.value = p.rip; PUD.pudT.value = g.time % 1000; lot.value = real && g.paintEnv && !g._paintJob ? 1 : 0; if (g.skyDir) U.pudSun.value.copy(g.skyDir); const L = g.skyLook; if (L && L !== look) { U.pudUp.value.set(L.top2 || L.top); U.pudLow.value.set(L.mid); } };
+  return m;
+}
+export function puddle(g, x, z, rx = 3, rz = rx * .7, yaw = rnd(0, 3), silt = null) {
+  const mat = puddleMat(g, Math.floor(rnd(0, 4)), silt);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2.3, rz * 2.3).rotateX(-Math.PI / 2), mat); m.rotation.y = yaw;
+  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.renderOrder = 2; g.add(m); const p = { x, z, rx: rx * .8, rz: rz * .8, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 };
+  m.onBeforeRender = () => mat.userData.tick(p); (g.puddles || (g.puddles = [])).push(p);
   return m;
 }
 

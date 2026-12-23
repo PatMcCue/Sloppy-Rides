@@ -375,10 +375,18 @@ export const stadium = {
     const pts = lap();
 
     // ---------- the floor: hauled-in dirt, packed, rutted, with a few mud holes ----------
-    const dirt = paint(256, 256, (c, w, h) => { c.fillStyle = '#6a4a30'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#7a5636', '#5a3e28', '#84603e', '#4e3622', '#8a6a4a'], 2.5); for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(40,26,16,.25)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(4, 14), rnd(2, 6), rnd(0, 3), 0, 7); c.fill(); } });
-    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(29, 20);
+    const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b4a30'; c.fillRect(0, 0, w, h); const wrap = f => { for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { c.save(); c.translate(dx, dy); f(); c.restore(); } };
+      for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(40, 130), col = pick(['44,28,16', '142,104,68', '92,58,34']); wrap(() => { const gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.42)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); }); }
+      speckle(c, w, h, 15000, ['#7a5636', '#5a3e28', '#84603e', '#4e3622', '#8a6a4a'], 2);
+      for (let i = 0; i < 460; i++) { const x = rnd(6, w - 6), y = rnd(6, h - 6), q = rnd(1, 3.6), a = rnd(0, 3); c.fillStyle = 'rgba(26,15,8,.42)'; c.beginPath(); c.ellipse(x + 1, y + 1.6, q, q * .7, a, 0, 7); c.fill(); c.fillStyle = pick(['#7f5c3b', '#725034', '#8a6744']); c.beginPath(); c.ellipse(x, y, q * .9, q * .6, a, 0, 7); c.fill(); } }); // hauled-in loam: damp, dry, clods the size of a fist
+    dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(17, 12);
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * A + 6, 2 * B + 6), toon('#fff', { map: dirt })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; g.add(fl);
-    wear(g, 2 * A, 2 * B, { dark: '#2a1a10', light: '#a8845a', patches: 90, tracks: 70, stains: 14, strength: 1.6 }); // donuts, ruts, the morning practice laps
+    wear(g, 2 * A, 2 * B, { dark: '#2a1a10', light: '#a8845a', patches: 110, tracks: 60, stains: 14, strength: 1.7, extra(c, W, H, ppm) { // the racing line round the infield, run in dark and tacky, with ruts off the bus jump and a pale dusty rim
+      const X = x => W / 2 + x * ppm, Z = z => H / 2 + z * ppm; c.lineCap = 'round';
+      for (let k = 0; k < 46; k++) { const o = rnd(-5, 5), a = rnd(0, 6.3); c.strokeStyle = `rgba(0,0,0,${rnd(.05, .13)})`; c.lineWidth = rnd(.3, 1.1) * ppm; c.beginPath(); c.ellipse(X(rnd(-.6, .6)), Z(0), (A - 16 + o) * ppm, (B - 13 + o * .7) * ppm, 0, a, a + rnd(.7, 2.4)); c.stroke(); }
+      for (let k = 0; k < 26; k++) { const z = rnd(-4.6, 4.6), s = pick([-1, 1]); c.strokeStyle = `rgba(0,0,0,${rnd(.08, .2)})`; c.lineWidth = rnd(.3, .8) * ppm; c.beginPath(); c.moveTo(X(s * 17), Z(z)); c.quadraticCurveTo(X(s * 27), Z(z + rnd(-1, 1)), X(s * 36), Z(z * .8)); c.stroke(); }
+      for (let k = 0; k < 90; k++) { const a = rnd(0, 6.3), x = X(Math.cos(a) * (A - 3)), y = Z(Math.sin(a) * (B - 3)), q = rnd(2, 6) * ppm, gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); }
+    } }); // donuts, ruts, the morning practice laps
 
     // ---------- the wall: concrete with sponsor boards, a catch fence above, four crew doors ----------
     const ads = [['TATER HAUL FREIGHT', 'WE DO NOT BRAKE', '#f4efe2', '#8a1a14'], ["MOM'S SKILLET", 'PIE 24 HRS', '#c4161c', '#fff'], ['FRY GULCH FUEL', 'LAST GAS 140 MI', '#ffd84a', '#c4161c'], ['PICKLE PETE\'S BAIL BONDS', 'WE\'LL GET YOU OUT OF A JAM (OR BRINE)', '#2a6a2a', '#fff'],
@@ -480,7 +488,10 @@ export const stadium = {
       g.convex(v, faces.map(f => [...f]), V(0, 0, 0), new THREE.Quaternion());
       const pos = []; faces.forEach((f, i) => { if (i < 2) return; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-      const berm = new THREE.Mesh(geo, toon('#5e4129', { side: THREE.DoubleSide })); berm.castShadow = berm.receiveShadow = true; g.add(berm);
+      { const p = geo.attributes.position.array, uv = []; for (let i = 0; i < p.length; i += 3) uv.push(p[i] / (2 * A + 6) + .5, -p[i + 2] / (2 * B + 6) + .5); // the floor's own dirt, running straight up the slope
+        for (let i = 0; i < p.length; i += 9) if ((p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]) < 0) { for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]]; const u = uv.splice(i / 9 * 6 + 2, 2); uv.splice(i / 9 * 6 + 4, 0, ...u); }
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); }
+      const berm = new THREE.Mesh(geo, fl.material); berm.castShadow = berm.receiveShadow = true; g.add(berm);
       for (let k = 0; k < 7; k++) { const tire = new THREE.Mesh(new THREE.TorusGeometry(.42, .17, 8, 16), toon('#1c1c1e')); tire.rotation.set(Math.PI / 2 + rnd(-.5, .5), 0, rnd(0, 3)); tire.position.set(-6 + k * 2 + rnd(-.4, .4), 2.1 - .12, s * (6.3 + rnd(0, .4))); tire.position.y = 2.44 - (Math.abs(tire.position.z) - 5.5) * .49 + .05; g.add(tire); } // old tyres half-buried along the crest
     }
     // two dirt tabletops at the ends, in line with the bus jump (Pat 2026-12-14: they used to sit side-on, so a bus jump
@@ -488,16 +499,16 @@ export const stadium = {
     // floor to settle, then a long gentle run-up, a short top, a back slope, and 17 m to turn before the end wall.
     // Sloped ends all round, so cross traffic rolls over a shoulder instead of a wall.
     for (const sx of [-1, 1]) {
-      const x = sx * 46; bank(g, x, 0, sx * Math.PI / 2, { w: 10, d: 4, h: 2, front: 10, back: 7, ends: 5, mat: dirtM, sideMat: dirtSide });
+      const x = sx * 46; bank(g, x, 0, sx * Math.PI / 2, { w: 10, d: 4, h: 2, front: 10, back: 7, ends: 5, mat: dirtM, sideMat: dirtSide, soil: fl });
       for (const sz of [-1, 1]) { const fl2 = new THREE.Group(); fl2.position.set(x + sx * 1.8, 2, sz * 4.7); fl2.add(PO(new THREE.Mesh(new Cyl(.04, .04, 2, 6), toon('#ddd')), 0, 1, 0)); const ft = paint(64, 48, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(i * 8, j * 8, 8, 8); } }); fl2.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(.8, .6), toon('#fff', { map: ft, side: THREE.DoubleSide })), .4, 1.7, 0)); g.add(fl2); }
     }
     // whoops: a set of dirt rollers down the south straight
     // (rounded humps with sloped ends: the old sharp 0.9 m peaks beached slow trucks, and the 2 m slots between them trapped anyone crossing)
-    for (let k = 0; k < 6; k++) bank(g, -20 + k * 8, 32, Math.PI / 2, { w: 12, d: 1, h: .7, front: 2.2, back: 2.2, ends: 2, mat: dirtM, sideMat: dirtSide });
+    for (let k = 0; k < 6; k++) bank(g, -20 + k * 8, 32, Math.PI / 2, { w: 12, d: 1, h: .7, front: 2.2, back: 2.2, ends: 2, mat: dirtM, sideMat: dirtSide, soil: fl });
     // the car crush: six junkers nose to tail across the north straight, a little dirt kicker each side
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#6a8a4a', '#c9b05a', '#d06a2a', '#5ac8c8', '#7a4ab0'];
     for (let k = 0; k < 6; k++) P.junkCar(g, -5 + k * 2, -32, rnd(-.04, .04), pick(cols), { junk: true, mix: { sedan: 4, hatch: 3, wagon: 2, compact: 3, coupe: 2 } }); // narrow ones: they sit 2 m apart
-    for (const sx of [-1, 1]) bank(g, sx * 8.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide });
+    for (const sx of [-1, 1]) bank(g, sx * 8.2, -32, -sx * Math.PI / 2, { w: 10, d: .6, h: 1.1, front: 4, back: 1.4, ends: 3, mat: dirtM, sideMat: dirtSide, soil: fl });
 
     // ---------- barrels: pyramids by the bus ramps, a slalom on each straight ----------
     const pyramid = (x, z) => { let k = 0; for (const [n, y] of [[3, 0], [2, 1.2], [1, 2.4]]) for (let i = 0; i < n; i++) { const d = P.oilDrum(g, x + (i - (n - 1) / 2) * .9, z, { kind: ['fuel', 'oil', 'water'][k++ % 3] }); d.body.position.y += y; d.obj.position.y += y; } };

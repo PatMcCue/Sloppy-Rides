@@ -9,8 +9,9 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
+import { bulbs } from './bulbs.js';
 import { reel } from './reels.js';
 import { topple, picnicTable } from './school.js';
 import { movieGoers } from '../gags2.js';
@@ -82,39 +83,48 @@ export const drivein = {
     S.background = new THREE.Color('#0a0e22'); S.fog = new THREE.Fog('#141a36', 70, 260);
     sky(g, { top: '#01020a', top2: '#050a1e', mid: '#0e1430', bot: '#2a2448', ground: '#141a36', dir: V(.5, .62, .6), body: 'moon', bodySize: 40, stars: 2400,
       clouds: { n: 12, lit: '#3a4470', shade: '#10142a', rim: 'rgba(200,215,255,.6)', el: [.05, .3], opacity: .8 }, birds: 'bats' });
-    g.add(new THREE.HemisphereLight('#8a9cff', '#2a2020', .9));
-    keyLight(g, '#cfd8ff', 1.4, V(.4, 1, .3));
+    g.add(new THREE.HemisphereLight('#93a4ff', '#3a2c26', 1.15));
+    keyLight(g, '#cfd8ff', 1.8, V(.4, 1, .3));
     g.bounds = { x: 92, z: 82 };
     // gravel lot
-    const grav = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a5248'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#6a6258', '#4a443c', '#7a7268', '#3e3830'], 2.5); });
-    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(50, 50);
+    const grav = paint(512, 512, (c, w, h) => { c.fillStyle = '#6a6054'; c.fillRect(0, 0, w, h); // crushed stone: thousands of little lit pebbles over dirt that shows through in patches
+      for (let i = 0; i < 22; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(40, 110), col = pick(['70,58,44', '132,122,106', '92,78,60']); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q); gr.addColorStop(0, `rgba(${col},.45)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x + dx - q, y + dy - q, q * 2, q * 2); } }
+      for (let i = 0; i < 5200; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(1, 3.4), v = rnd(78, 168); c.fillStyle = 'rgba(16,12,10,.5)'; c.beginPath(); c.ellipse(x + 1, y + 1.4, q, q * .8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v + 6},${v},${v - 12})`; c.beginPath(); c.ellipse(x, y, q, q * .75, rnd(0, 3), 0, 7); c.fill(); } });
+    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(60, 60);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#fff', { map: grav })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
-    wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9 }); // cars parked here every Friday since 1956
-    const grassT = paint(256, 256, (c, w, h) => { c.fillStyle = '#2a3a22'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#34462a', '#22301c', '#3a4e2e'], 2); }); grassT.wrapS = grassT.wrapT = THREE.RepeatWrapping; grassT.repeat.set(12, 4);
-    decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015);
+    wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9, extra(c, W, H, ppm) { // lanes packed pale by seventy summers of tyres, and an oil spot in every parking space
+      const X = x => W / 2 + x * ppm, Z = z => H / 2 + z * ppm; for (const L of LOTS) for (const rz of ROWS) {
+        for (const o of [-6.6, -5.1]) for (let x = -19; x < 19; x += 1.1) { const q = rnd(.7, 1.3) * ppm, px = X(L.x + x), pz = Z(rz + o + Math.sin(x * .3 + rz) * .25), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); }
+        for (let k = 0; k < 7; k++) { const q = rnd(.5, 1.2) * ppm, px = X(L.x - 13.2 + k * 4.4 + rnd(-.4, .4)), pz = Z(rz + 2.6 + rnd(-.5, .5)), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); } }
+    } }); // cars parked here every Friday since 1956
+    const grassT = paint(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#2f4226'; c.fillRect(0, 0, w, h * .8); // the picnic strip under the screens, worn away in bites along the edge where cars turn
+      for (let i = 0; i < 420; i++) { const x = rnd(0, w), q = rnd(3, 12); c.beginPath(); c.ellipse(x, h * .8 + rnd(-4, 9), q, q * rnd(.4, .9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-atop'; speckle(c, w, h, 9000, ['#3b5030', '#26361f', '#45593a', '#54603a'], 2); for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(110,98,74,.3)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(6, 26), rnd(3, 9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-over'; });
+    decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015).material.alphaTest = .5;
 
     // ---------- the screens, the movies, the light beams ----------
     g.screens = LOTS.map(L => screen(g, L.x, L.screen));
     // ---------- humped rows (whoop-de-doos) with speaker posts and parked cars ----------
-    const hump = toon('#6a6258'), cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
+    const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
     const watching = []; // the cars with somebody in them
     for (const L of LOTS) for (const rz of ROWS) {
-      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, hump);   // up (heading north)
-      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, hump);         // and down
+      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, null);   // up (heading north)
+      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, null);         // and down
+      swell(g, L.x, rz, 0, { w: 33.4, d: 0, h: .6, front: 3.2, back: 3.2, ends: .5, soil: ground });
       for (let k = 0; k < 8; k++) speaker(g, L.x - 15.4 + k * 4.4, rz + 3.6);
       for (let k = 0; k < 7; k++) if (Math.random() < .2) watching.push(P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols)));
     }
     movieGoers(g, watching);
+    for (const sc of g.screens) sc.draw(sc.ctx, sc.cv.width, sc.cv.height, 0); // so the screens already count as light when the lot's glow is worked out
+    // ---------- strings of warm bulbs: swagged along the top of the fence and round both screens (one draw for the lot) ----------
+    {
+      const B = bulbs(g), M = new THREE.Matrix4(), z0 = SCREEN_Z + .45; for (const x of [-93.7, 93.7]) B.swag(x, -83, x, 83, 3.5, 9, .75); B.swag(-93, -83.7, 93, -83.7, 3.5, 9, .75);
+      for (const L of LOTS) { const a = L.x - 20.6, b = L.x + 20.6; for (const y of [4.1, 22.1]) B.line([a, y, z0], [b, y, z0]); for (const x of [a, b]) B.line([x, 5.2, z0], [x, 21, z0]); } B.done();
+      const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .06, 3.6, 5), toon('#4a3828'), 62), ps = []; for (let z = -83; z <= 83; z += 9) ps.push([-93.75, z], [93.75, z]); for (let x = -93; x <= 93 && ps.length < 62; x += 9) ps.push([x, -83.75]);
+      ps.slice(0, 62).forEach(([x, z], i) => posts.setMatrixAt(i, M.makeTranslation(x, 1.8, z))); posts.count = Math.min(62, ps.length); posts.computeBoundingSphere(); posts.userData.noBake = true; g.add(posts); // against the fence, out past the lot's edge
+    }
     // ---------- snack shack + projection booth in the middle ----------
     {
-      const shT = paint(1024, 256, (c, w, h) => {
-        c.fillStyle = '#e8dcc0'; c.fillRect(0, 0, w, h); c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h * .14); c.fillRect(0, h * .9, w, h * .1);
-        words(c, 'SNACK SHACK', w / 2, h * .32, 64, '#c4161c', '#ffd84a');
-        const menu = [['Popcorn', '$3'], ['Hot Dog', '$3.50'], ['Chili Fries', '$5'], ['Pickle (Large)', '$2'], ['Soda (Bucket)', '$4'], ['Something Grey', '$1']];
-        c.font = '700 22px Rubik, Arial'; menu.forEach(([n, p], i) => { const x = w * (.08 + (i % 3) * .3), y = h * (.58 + Math.floor(i / 3) * .15); c.fillStyle = '#1c2f55'; c.textAlign = 'left'; c.fillText(n, x, y); c.textAlign = 'right'; c.fillText(p, x + w * .24, y); });
-        grime(c, w, h, 900, .15);
-      });
-      void shT; building(g, { x: 0, z: -26, w: 22, d: 10, floors: 0, gh: 4.2, wall: 'block', color: '#e8dcc0', trim: '#c4161c', roof: '#5a4a44', rooftop: false, cornice: false, shops: [{ name: 'SNACK SHACK', sub: 'HOT DOG $3.50 · CHILI FRIES $5 · SOMETHING GREY $1', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'POPCORN', sub: 'BUCKETS · BUTTER (ASK HOW MUCH)', col: '#ffd84a', theme: 'arcadeFood', band: '#c4161c' }] });
+      building(g, { x: 0, z: -26, w: 22, d: 10, floors: 0, gh: 4.2, wall: 'block', color: '#e8dcc0', trim: '#c4161c', roof: '#5a4a44', rooftop: false, cornice: false, shops: [{ name: 'SNACK SHACK', sub: 'HOT DOG $3.50 · CHILI FRIES $5 · SOMETHING GREY $1', col: '#c4161c', theme: 'diner', band: '#1c2f55' }, { name: 'POPCORN', sub: 'BUCKETS · BUTTER (ASK HOW MUCH)', col: '#ffd84a', theme: 'arcadeFood', band: '#c4161c' }] });
       // booth on the roof with two little windows, and a beam out of each toward its screen
       block(g, 7, 3, 5, toon('#c9b8a0'), 0, 4.2, -26, 0, { outline: .03, solid: false });
       const beamM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: .08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); beamM.userData.noBake = true;
@@ -169,7 +179,7 @@ export const drivein = {
       const board = paint(256, 128, (c, w, h) => { for (let x = 0; x < w; x += 16) { c.fillStyle = ['#5a4030', '#4e3828', '#634634'][(x / 16) % 3]; c.fillRect(x, 0, 15, h); } grime(c, w, h, 300, .2); });
       board.wrapS = THREE.RepeatWrapping;
       for (const [w, x, z, ry] of [[190, 0, -84, 0], [168, -94, 0, Math.PI / 2], [168, 94, 0, Math.PI / 2]]) { const t = board.clone(); t.repeat.set(w / 6, 1); t.needsUpdate = true; const f = PO(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), toon('#fff', { map: t, side: THREE.DoubleSide })), x, 1.3, z); f.rotation.y = ry; g.add(f); }
-      const trunk = toon('#3a2a1a'), crown = toon('#1a2e1e', { vc: true });
+      const trunk = toon('#3a2a1a'), crown = toon('#1a2e1e', { vc: true, leafy: 'pine' });
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8);
         g.add(PO(new THREE.Mesh(new Cyl(.3 * s, .4 * s, 4 * s, 6), trunk), x, 2 * s, z)); g.add(PO(new THREE.Mesh(pineTier(3 * s, 9 * s), crown), x, 7 * s, z)); }
       for (const [x, z] of [[-88, 40], [88, 40], [-88, -10], [88, -10], [-60, 55], [60, 55]]) P.lampPost(g, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 7);

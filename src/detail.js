@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toon } from './kit.js';
 import { rich } from './rich.js';
 import { wetLights } from './wetlights.js';
+import { siteU, SITE_PARS, SITE_FRAG, glowU, GLOW_PARS } from './sitemap.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -72,18 +73,17 @@ export const detailOn = { value: 1 }; // 0 on Low graphics
 
 function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
-  const t = grain(), glow = !!rich.build; // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
+  const X = mat.userData.groundExtra, t = grain(), glow = !!rich.build; // groundExtra: a level's own few lines for its floor (the lake's ice), { key, frag, frag2 } // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
   mat.onBeforeCompile = sh => {
-    if (glow) Object.assign(sh.uniforms, wetLights.uniforms);
+    Object.assign(sh.uniforms, siteU, glowU); if (glow) Object.assign(sh.uniforms, wetLights.uniforms);
     sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.detailMap = { value: groundDetail() }; sh.uniforms.detailOn = detailOn;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz;' + (glow ? '\nvSrcW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; varying float vGrainY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz; vGrainY = (modelMatrix * vec4(transformed, 1.0)).y;' + (glow ? '\nvSrcW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
     if (glow) sh.vertexShader = 'varying vec3 vSrcW;\n' + sh.vertexShader;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;' + (glow ? 'float gHard = 0.0; float gSoft = 0.0; vec2 gBump = vec2(0.0);' + wetLights.pars : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gSpark = 0.0; float iSnow = 0.0;\nvarying vec2 vGrainW; uniform sampler2D grainMap; uniform float grainK; uniform float wetK; uniform vec3 wetSky; uniform sampler2D detailMap; uniform float detailOn;' + SITE_PARS + GLOW_PARS + (glow ? 'float gHard = 0.0; float gSoft = 0.0; vec2 gBump = vec2(0.0);' + wetLights.pars : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
-        float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gC = texture2D(grainMap, vGrainW * 1.7).r;
+        float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gDist = length(vViewPosition), gC = gDist < 60.0 ? mix(texture2D(grainMap, vGrainW * 1.7).r, 0.5, smoothstep(40.0, 60.0, gDist)) : 0.5;
         diffuseColor.rgb *= 1.0 + gUp * grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);
-        float gDist = length(vViewPosition);
         if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0) { // far ground is a few pixels a metre: nothing to add there
           // what kind of ground this pixel is, from the colour the level painted (linear rgb)
           vec3 gc = diffuseColor.rgb; float gMx = max(max(gc.r, gc.g), gc.b), gMn = min(min(gc.r, gc.g), gc.b), gSat = (gMx - gMn) / (gMx + 1e-4);
@@ -92,7 +92,7 @@ function patchGrain(mat, strength) {
           float wHard = (1.0 - smoothstep(0.12, 0.26, gSat)) * (1.0 - wSnow);
           float wDirt = clamp(1.0 - wGrass - wSnow - wHard, 0.0, 1.0);
           float fNear = 1.0 - smoothstep(18.0, 60.0, gDist), fMid = 1.0 - smoothstep(40.0, 140.0, gDist);
-          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = texture2D(detailMap, vGrainW * 2.1 + 0.71);
+          vec4 dB = texture2D(detailMap, vGrainW * 0.6 + 0.37), dC = fNear > 0.0 ? texture2D(detailMap, vGrainW * 2.1 + 0.71) : vec4(0.5); // the finest layer is gone by 60 m
           float crack = wHard > 0.02 ? (1.0 - smoothstep(0.0, 0.09, texture2D(detailMap, vGrainW * 0.085).r)) * fMid : 0.0, // only blacktop pays for the crack lookup
                 agg = (dC.g - 0.5) * fNear + (dB.g - 0.5) * 0.6 * fMid;
           float gM = 1.0;
@@ -104,7 +104,8 @@ function patchGrain(mat, strength) {
           diffuseColor.rgb *= mix(1.0, gM, gUp);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.8), wGrass * clamp(dC.b - 0.55, 0.0, 1.0) * 1.6 * fNear); // sunlit tips go yellow-green
           gSpark = wSnow * step(0.985, dC.a) * fNear;                                           // snow glints, added after lighting
-        }`)
+        }${SITE_FRAG}${X ? X.frag : ''}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (X?.frag2 || ''))
       .replace('#include <opaque_fragment>', `
       float wetHere = wetK, wPud = smoothstep(0.52, 0.64, gB); // how wet this bit is; the low spots where water stands
       ${glow ? 'if (rich > 0.5) wetHere = max(wetHere, uDamp * smoothstep(0.1, 0.5, gHard) * (0.7 + 0.25 * smoothstep(0.545, 0.59, gB + gBump.x * 0.02)));' : ''}
@@ -113,10 +114,11 @@ function patchGrain(mat, strength) {
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetHere * wU) + wetSky * wetHere * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * wPud); }
       ${glow ? `if (rich > 0.5 && uSrcN > 0 && gDist < 120.0) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (1.0 - 0.95 * gSoft) * mix(0.55, 1.0, wPud), mix(0.15, 0.04, wPud * wetHere), gBump * mix(0.12, 0.02, wPud));` : ''}
+      if (glowK > 0.0) outgoingLight += diffuseColor.rgb * SITE_GLOW(vGrainW) * 0.8 * (1.0 - smoothstep(siteTop + 1.5, siteTop + 3.0, vGrainY)); // not up on a deck over the lamps
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grain2' + strength + glow; mat.needsUpdate = true;
+  mat.customProgramCacheKey = () => 'grain4' + strength + glow + (X?.key || ''); mat.needsUpdate = true;
 }
 export function groundGrain(g, strength = .55) {
   g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
@@ -189,6 +191,10 @@ const PLAN = {
   desert: [['sage', 200, 2], ['rocks', 220, 3], ['pebbles', 380, 3], ['drygrass', 200, 3], ['litter', 70, 1]],
 };
 
+// what each growing thing will grow on, and how readily (weeds do find the cracks)
+const NEEDS = {
+  grass: { grass: 1, dirt: .35 }, flowers: { grass: 1, dirt: .15 }, weeds: { grass: 1, dirt: 1, sand: 1, hard: .22 }, drygrass: { grass: 1, dirt: 1, sand: 1, hard: .12, snow: .5 }, sage: { dirt: 1, sand: 1, grass: 1, hard: .1 },
+};
 export function scatter(g, quality = 1) {
   const plan = PLAN[g.level.id]; if (!plan) return;
   const B = g.bounds, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sv = new THREE.Vector3();
@@ -215,6 +221,7 @@ export function scatter(g, quality = 1) {
         if (g.mudAt?.(x, z, 1.15)) continue; // nor out of the middle of a bog
         const h = g.heightAt(x, z), y = g.groundAt(x, z, h + 1.5);
         if (y == null || Math.abs(y - h) > .3) continue;
+        if (NEEDS[kind] && g.surface) { const on = g.surface.sample(x, z, y).kind; if (!(NEEDS[kind][on] > Math.random())) continue; } // no lawn on the paving, no blossom on the blacktop
         const s = rnd(K.s[0], K.s[1]);
         Q.setFromEuler(E.set(K.side ? rnd(-.1, .1) : 0, rnd(0, 6.28), K.side ? rnd(-.1, .1) : 0));
         M.compose(P.set(x, y - (K.sink || 0) * s, z), Q, Sv.set(s, s * (K.flat || 1), s)); im.setMatrixAt(k, M);

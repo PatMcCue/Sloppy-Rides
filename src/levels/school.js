@@ -12,6 +12,9 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sprinklers } from './setpieces.js';
 import { sky } from './sky.js';
+import { groundPaint } from './groundpaint.js';
+import { serviceWall } from './servicewall.js';
+import { surf } from './mats.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
 import { fieldGoals } from '../gags.js';
@@ -39,6 +42,11 @@ function stadiumTex() {
     c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(X(fx0), Z(fz0), 56 * ppm, 28 * ppm);
     for (let yd = 0; yd <= 100; yd += 5) { const x = X(fx0 + 5 + yd * .46); c.lineWidth = yd % 50 ? 2 : 4; c.beginPath(); c.moveTo(x, Z(fz0)); c.lineTo(x, Z(fz1)); c.stroke(); for (let h = 0; h < 5; h++) { const xx = X(fx0 + 5 + (yd + h) * .46); c.fillStyle = '#fff'; c.fillRect(xx, Z(ST.cz - 3), 1.5, 6); c.fillRect(xx, Z(ST.cz + 3), 1.5, 6); } }
     for (let yd = 10; yd < 100; yd += 10) { const n = String(yd <= 50 ? yd : 100 - yd); for (const [z, r] of [[fz0 + 4, Math.PI], [fz1 - 4, 0]]) { c.save(); c.translate(X(fx0 + 5 + yd * .46), Z(z)); c.rotate(r); words(c, n, 0, 0, 2 * ppm, 'rgba(255,255,255,.9)', null, 'Rubik, Arial', 800); c.restore(); } }
+    // a season's worth of games: chewed-up turf between the hashes and in front of each goal, line paint scuffed off with it
+    const soft = (x, z, r, col, al) => { const q = r * ppm, gr = c.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), q); gr.addColorStop(0, `rgba(${col},${al})`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(X(x) - q, Z(z) - q, q * 2, q * 2); };
+    for (let i = 0; i < 420; i++) { const x = ST.cx + rnd(-23, 23), z = ST.cz + (rnd(-1, 1) + rnd(-1, 1) + rnd(-1, 1)) * 2.6; soft(x, z, rnd(.3, 1.5), pick(['116,92,54', '92,84,44', '134,112,66']), rnd(.1, .34)); }
+    for (const s of [-1, 1]) for (let i = 0; i < 60; i++) soft(ST.cx + s * (23 + rnd(-3, 3)), ST.cz + rnd(-3, 3), rnd(.4, 1.4), '112,88,52', rnd(.1, .3));
+    for (let i = 0; i < 3600; i++) { c.fillStyle = pick(['rgba(70,50,28,.4)', 'rgba(120,150,66,.4)', 'rgba(30,58,20,.4)']); c.fillRect(X(rnd(fx0, fx1)), Z(rnd(fz0, fz1)), 1.6, rnd(2, 5)); }
     // midfield: Spuddy the fighting french fry, spatula raised
     c.save(); c.translate(X(ST.cx), Z(ST.cz)); c.fillStyle = MAROON; c.beginPath(); c.arc(0, 0, 4.4 * ppm, 0, 7); c.fill(); c.strokeStyle = GOLD; c.lineWidth = 6; c.stroke();
     c.fillStyle = GOLD; c.fillRect(-.7 * ppm, -2.8 * ppm, 1.4 * ppm, 5 * ppm); c.fillStyle = '#fff'; c.beginPath(); c.arc(-.25 * ppm, -1.6 * ppm, 6, 0, 7); c.arc(.3 * ppm, -1.6 * ppm, 6, 0, 7); c.fill();
@@ -248,6 +256,7 @@ function portable(g, x, z, yaw, n) {
   const face = facade(12, 3.2, { floors: 1, base: '#c9c2a8', block: true, lit: .5, trim: '#7a6a4a', door: 6, sign: `PORTABLE ${n}`, signCol: '#5a4a2a' });
   const m = block(g, 12, 3.2, 7, [toon('#c9c2a8'), toon('#c9c2a8'), toon('#8a8478'), toon('#555'), toon('#fff', { map: face }), toon('#fff', { map: face })], x, .5, z, yaw);
   dressBlock(m, { w: 12, h: 3.2, d: 7, wall: '#c9c2a8', trim: '#7a6a4a', plinth: false, parapet: false, units: false });
+  for (const q of [-1, 1]) serviceWall(g, { x: x + Math.cos(yaw) * 6 * q, y: .5, z: z - Math.sin(yaw) * 6 * q, ry: yaw + q * Math.PI / 2, len: 7, h: 3.2, every: 2.6, kinds: ['louver', 'meter', 'fan'] });
   const skirt = new THREE.Mesh(new Box(12, .5, 7), toon('#6a6458')); skirt.position.set(x, .25, z); skirt.rotation.y = yaw; g.add(skirt);
   return m;
 }
@@ -265,18 +274,19 @@ export const school = {
     const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff8e0').multiplyScalar(1.6), fog: false })); moon.position.set(140, 150, -250); moon.lookAt(0, 0, 0); g.add(moon);
 
     // ground: mown grass everywhere, asphalt for the lot, the bus loop and the kitchen yard
-    groundPlane(g, 420, paint(256, 256, (c, w, h) => { c.fillStyle = '#3a5e2a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#46703a', '#2f5022', '#507a3c', '#3a5a26'], 2); }), 70);
+    groundPlane(g, 420, paint(512, 512, (c, w, h) => { c.fillStyle = '#41662c'; c.fillRect(0, 0, w, h); // a school lawn: mown one way, clover and bare spots, never one flat green
+      for (let i = 0; i < 40; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(30, 120), col = pick(['104,128,52', '36,66,26', '132,130,70', '64,104,44']); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q); gr.addColorStop(0, `rgba(${col},.4)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x + dx - q, y + dy - q, q * 2, q * 2); } }
+      for (let i = 0; i < 16000; i++) { c.fillStyle = pick(['rgba(94,134,60,.55)', 'rgba(40,68,28,.55)', 'rgba(122,146,72,.45)', 'rgba(56,90,38,.6)']); c.fillRect(rnd(0, w), rnd(0, h), 1.4, rnd(2, 6)); } }), 42);
+    g.siteWear = { dark: '#20240f', light: '#8c8a5c', patches: 130, tracks: 26, stains: 26, cracks: 40, strength: 1.15 }; // Medium and High only (sitemap.js)
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#2f2f35'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#3a3a40', '#26262b', '#44444a'], 2); for (let i = 0; i < 6; i++) { c.strokeStyle = 'rgba(15,15,18,.7)'; c.lineWidth = 1.5; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rnd(-20, 20); y += rnd(-20, 20); c.lineTo(x, y); } c.stroke(); } });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(12, 10);
-    const lotTex = paint(2048, 1536, (c, w, h) => { // stalls painted on the student lot (x 10..106, z 6..82)
-      const ppm = w / 96; c.fillStyle = '#fff'; c.globalAlpha = .9;
-      for (const row of [12, 30, 48, 66]) { for (let k = 0; k <= 30; k++) { const x = (4 + k * 2.9) * ppm; c.fillRect(x, (row - 6) * ppm, 3, 5.5 * ppm); c.fillRect(x, (row + .5) * ppm, 3, 5.5 * ppm); } c.fillRect(4 * ppm, row * ppm, 87 * ppm, 3); }
-      c.globalAlpha = 1; c.fillStyle = '#f2c230'; for (let k = 0; k < 12; k++) c.fillRect((10 + k * 7) * ppm, 76 * ppm, 3.5 * ppm, .25 * ppm);
-      c.save(); c.translate(48 * ppm, 39 * ppm); c.rotate(-Math.PI / 2); words(c, 'STUDENT PARKING · SPEED LIMIT 5', 0, 0, 2.2 * ppm, 'rgba(255,255,255,.75)'); c.restore();
-      words(c, 'SENIORS', 20 * ppm, 3 * ppm, 2 * ppm, 'rgba(242,194,48,.9)'); words(c, 'FACULTY ONLY', 80 * ppm, 3 * ppm, 2 * ppm, 'rgba(242,194,48,.9)');
-    });
     const lot = new THREE.Mesh(new THREE.PlaneGeometry(96, 76), toon('#fff', { map: asph })); lot.rotation.x = -Math.PI / 2; lot.position.set(58, .012, 44); lot.receiveShadow = true; g.add(lot);
-    decal(g, 96, 76, lotTex, 58, 44, 0, .02, { transparent: true });
+    { // stalls and lettering on the student lot (x 10..106, z 6..82)
+      const G = groundPaint(g), X = x => 10 + x, Z = z => 6 + z;
+      for (const row of [12, 30, 48, 66]) { for (let k = 0; k <= 30; k++) { const x = X(4 + k * 2.9); G.line(x, Z(row - 6), x, Z(row - .5)); G.line(x, Z(row + .5), x, Z(row + 6)); } G.line(X(4), Z(row), X(91), Z(row)); }
+      for (let k = 0; k < 12; k++) G.line(X(10 + k * 7), Z(76), X(13.5 + k * 7), Z(76), .25, '#f2c230');
+      G.words('STUDENT PARKING · SPEED LIMIT 5', X(48), Z(39), 2.2, Math.PI / 2, '#fff', .75).words('SENIORS', X(20), Z(3), 2, 0, '#f2c230', .9).words('FACULTY ONLY', X(80), Z(3), 2, 0, '#f2c230', .9).done();
+    }
     for (const [w, d, x, z] of [[100, 16, 58, -76], [30, 40, 26, -60], [10, 60, 4, 20], [54, 10, -32, 36]]) { const t = asph.clone(); t.repeat.set(w / 8, d / 8); t.needsUpdate = true; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), toon('#fff', { map: t })); m.rotation.x = -Math.PI / 2; m.position.set(x, .011, z); m.receiveShadow = true; g.add(m); }
 
     g.bounds = { x: 108, z: 84 };
@@ -331,19 +341,11 @@ export const school = {
     // ===== SCHOOL =====
     const brick = '#8f4a36', trimC = '#e8dcc0';
     // cafeteria (one storey, roof at 4.5)
-    const cafN = facade(27, 4.5, { floors: 1, base: brick, lit: .8, trim: trimC, sign: 'CAFETERIA', signCol: GOLD, door: 13.5 });
-    const cafS = facade(27, 4.5, { floors: 1, base: brick, lit: .2, trim: trimC, sign: 'DELIVERIES · KITCHEN', signCol: '#fff' });
-    const cafE = facade(20, 4.5, { floors: 1, base: brick, lit: .5, trim: trimC });
     const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#5d5a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#6a6764', '#4e4b49', '#777'], 2); for (let i = 0; i < w; i += 32) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(i, 0, 2, h); } });
     roofT.wrapS = roofT.wrapT = THREE.RepeatWrapping; roofT.repeat.set(4, 4);
     const roofM = toon('#fff', { map: roofT });
-    void cafN, cafS, cafE; building(g, { x: 28.5, z: -32, w: 27, d: 20, floors: 0, gh: 4.5, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, cornice: false, backWindows: true, backGround: true, shops: [{ name: 'CAFETERIA', sub: 'TODAY: MYSTERY TACOS · TATER TOTS', col: GOLD, theme: 'diner', band: MAROON }, { name: 'LUNCH LINE', sub: 'NO CUTTING · NO RAMMING', col: '#fff', theme: 'arcadeFood', band: MAROON }] });
+    building(g, { x: 28.5, z: -32, w: 27, d: 20, floors: 0, gh: 4.5, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, cornice: false, backWindows: true, backGround: true, shops: [{ name: 'CAFETERIA', sub: 'TODAY: MYSTERY TACOS · TATER TOTS', col: GOLD, theme: 'diner', band: MAROON }, { name: 'LUNCH LINE', sub: 'NO CUTTING · NO RAMMING', col: '#fff', theme: 'arcadeFood', band: MAROON }] });
     // main classroom block (two storeys, roof at 9)
-    const mainN = facade(53, 9, { floors: 2, base: brick, lit: .4, trim: trimC, banner: ['GO FRYCOOKS', MAROON] });
-    const mainS = facade(53, 9, { floors: 2, base: brick, lit: .35, trim: trimC, sign: "FIGHTIN' FRYCOOKS HIGH SCHOOL", signCol: GOLD, door: 26.5 });
-    const mainE = facade(29, 9, { floors: 2, base: brick, lit: .3, trim: trimC });
-    const roof2 = roofM.clone(); roof2.map = roofT.clone(); roof2.map.repeat.set(8, 5); roof2.map.needsUpdate = true;
-    void mainN, mainS, mainE, roof2;
     const rooms = [['ROOM 101', 'MR. PATEL · CHEMISTRY', 'classroom'], ['ROOM 102', 'MS. OKAFOR · HISTORY', 'classroom'], ['MAIN OFFICE', 'ALL VISITORS SIGN IN', 'office'], ['ROOM 103', 'COACH BURKE · HEALTH', 'classroom'], ['ROOM 104', 'MRS. LINDQVIST · ENGLISH', 'classroom'], ['LIBRARY', 'SHHH · LATE FEES APPLY', 'records']];
     building(g, { x: 68.5, z: -49.5, yaw: Math.PI, w: 53, d: 29, floors: 1, gh: 5.2, fh: 3.8, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, backWindows: true, lit: .4, shops: rooms.map(([name, sub, theme]) => ({ name, sub, theme, col: GOLD, band: MAROON, awning: false })) });
     { const st = paint(1024, 128, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.strokeStyle = GOLD; c.lineWidth = 6; c.strokeRect(6, 6, w - 12, h - 12); words(c, "FIGHTIN' FRYCOOKS HIGH SCHOOL", w / 2, h / 2, 54, GOLD, '#fff'); });
@@ -358,6 +360,7 @@ export const school = {
     const gymE = facade(23, 11, { floors: 1, base: '#c9b48a', block: true, win: false });
     const gymB = block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
     dressBlock(gymB, { w: 34, h: 11, d: 23, wall: '#c9b48a', trim: '#e8dcc0', parapet: false, units: false, faces: ['+x', '-x', '-z'], pil: [.2, .4, .6, .8] });
+    serviceWall(g, { x: 79, z: -33, ry: Math.PI, len: 32, h: 10, every: 4.4 }); for (const q of [-1, 1]) serviceWall(g, { x: 79 + q * 17, z: -21.5, ry: q * Math.PI / 2, len: 21, h: 10, every: 4 });
     { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls
       const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide });
       const vault = new THREE.Mesh(new Cyl(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
@@ -366,7 +369,7 @@ export const school = {
       for (const ex of [62, 96]) { const end = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon('#c9b48a', { side: THREE.DoubleSide })); end.rotation.y = Math.PI / 2; end.position.set(ex, y0, -21.5); g.add(end); }
     }
     // the two ramps: ground -> cafeteria roof -> main roof
-    const rampM = toon('#8a8478'), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
+    const rampM = surf('concrete', .25, .25), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } speckle(c, w, h, 5000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3); for (const x of [.3, .7]) { const gr = c.createLinearGradient((x - .12) * w, 0, (x + .12) * w, 0); gr.addColorStop(0, 'rgba(12,10,10,0)'); gr.addColorStop(.5, 'rgba(12,10,10,.5)'); gr.addColorStop(1, 'rgba(12,10,10,0)'); c.fillStyle = gr; c.fillRect((x - .12) * w, 0, .24 * w, h); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
     rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
     rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
     // roof parapets (open where the ramp arrives and at the kicker)
@@ -415,12 +418,7 @@ export const school = {
     for (let i = 0; i < 6; i++) P.trashCan(g, rnd(14, 100), pick([21, 39, 57]) + 1.2);
 
     // ===== AUTO SHOP & DRIVER'S ED (north-west) =====
-    const shopF = paint(1024, 320, (c, w, h) => {
-      c.fillStyle = '#9aa0a6'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 12) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(x, 0, 2, h); }
-      for (let k = 0; k < 3; k++) { const x = 70 + k * 300; c.fillStyle = '#d8d8d0'; c.fillRect(x, h * .3, 220, h * .7); for (let y = h * .3; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, y, 220, 2); } words(c, `BAY ${k + 1}`, x + 110, h * .24, 26, '#2a2a2a'); }
-      c.fillStyle = MAROON; c.fillRect(0, 0, w, h * .16); words(c, 'AUTO SHOP · MR. DELGADO', w / 2, h * .08, 34, GOLD); grime(c, w, h, 1500, .2);
-    });
-    void shopF; building(g, { x: -60, z: 68, yaw: Math.PI, w: 30, d: 12, floors: 0, gh: 6, wall: 'block', color: '#9aa0a6', trim: MAROON, roof: '#5a5f66', shops: [1, 2, 3].map(k => ({ name: `BAY ${k}`, sub: k === 2 ? 'AUTO SHOP · MR. DELGADO' : pick(['OIL CHANGES $9 (STUDENT LABOR)', 'NO HORSEPLAY', 'DRIVERS ED: CONES AT OWN RISK']), col: GOLD, theme: 'garage', band: MAROON, awning: false })), antenna: false });
+    building(g, { x: -60, z: 68, yaw: Math.PI, w: 30, d: 12, floors: 0, gh: 6, wall: 'block', color: '#9aa0a6', trim: MAROON, roof: '#5a5f66', shops: [1, 2, 3].map(k => ({ name: `BAY ${k}`, sub: k === 2 ? 'AUTO SHOP · MR. DELGADO' : pick(['OIL CHANGES $9 (STUDENT LABOR)', 'NO HORSEPLAY', 'DRIVERS ED: CONES AT OWN RISK']), col: GOLD, theme: 'garage', band: MAROON, awning: false })), antenna: false });
     for (const [x, z, y, c] of [[-70, 56, .2, '#3a3a3a'], [-56, 55, -.1, '#6a8a4a'], [-46, 57, 1.4, '#c9b05a']]) P.junkCar(g, x, z, y, c);
     for (const [x, z, n] of [[-80, 60, 4], [-79, 61.2, 3], [-40, 62, 5], [-38.8, 62, 2]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 6; i++) P.oilDrum(g, -84 + (i % 2) * .95, 66 + Math.floor(i / 2) * .95, { kind: pick(['oil', 'fuel']) });

@@ -215,19 +215,32 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mirrored or see-through pieces. Batched pieces are culled with `userData.far`, not layers. Dynamic buffers: skip the upload
   when nothing is in use (`addUpdateRange(0, 0)` sends the whole buffer).
 - High's extras (Pat 2026-12-22: "only for high setting and make sure we aren't sacrificing performance"). `rich.js`: one uniform,
-  1 only on a rung of its own above the plain High picture (`baseRung()` = where the plain ladder starts). The game starts on the plain rung,
-  climbs to the extras when calm with the GPU under 10 ms, and drops them first; stats number rungs from the plain one (`rich` 1 = ended with
-  them on). Code for extras is only compiled when `rich.build` (High, not LOWMEM). Budget: no lights, no render targets, no draw passes.
+  1 only on the rungs above the plain High picture (`baseRung()` = where the plain ladder starts; see "Ladder with extras"). On ordinary screens that's one rung, reached when calm with the
+  GPU under 10 ms and dropped first; stats number rungs by pixels (`step`; `rich` 1 = ended with them on). Code for extras is only compiled when `rich.build` (High, not LOWMEM). Budget: no lights, no render targets, no draw passes.
   `softsun.js`: contact-hardening sun shadows, steered by `L.shadow.radius` (over 8 = soft). `wetlights.js`: signs, bulbs, head and tail
   lights mirrored by the ground shader as rectangles from a 14-entry uniform list, refilled per camera in `scene.onBeforeRender`; found
   automatically from unlit materials brighter than paint (`g.glows`). On in rain and at night; a clear night gets damp blacktop (`uDamp`).
-  A/B: `__fh.applyRung(0)` = with extras, `(1)` = plain High.
+  A/B: `__fh.applyRung(0)` = with extras, `(1)` = plain High (on a 1x screen; `__fh.res.rungs` lists them).
 - Phones freeze on anything built mid-match. The warm-up `compileAsync` runs with `comp.sceneTarget` set as the render target: compiled
   for the bare screen, ~60 shaders per lot were linked a second time in the first frames (`linkProgram` calls after the intro should be 0-1).
   Prop batches are cut to size after `adoptLevel` (`settled`): none is born or grows later; what doesn't fit draws itself.
-- Post chain (`finish.js`): `Chain` draws the scene into its one anti-aliased target (`sceneTarget`), then `FinishPass` does NaN scrub, tone map
-  and palette in one draw to the screen; the separate scrub pass runs only when bloom or the lens water is on. A new full-screen
-  effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.
+- Post chain (`finish.js`): `Chain` = scene into its one anti-aliased target (`sceneTarget`) → `GlowPass` (bloom, reads the scene directly and scrubs
+  NaN on the way; no full-size blend) → `FinishPass`: glow, lens water, NaN scrub, tone map and palette in one draw to the screen, in four variants (glow / lens on or off;
+  `warm()` builds them behind the loading card). A new full-screen effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.
+  `ScenePass` drops the depth samples before the anti-aliasing resolve on Apple and Android chips.
+- Same picture, cheaper pixels (2026-12-23, Pat: "make graphics better while not sacrificing frame rate"). `shaderdiet.js` patches three's light loop (a lamp that's off or
+  out of reach is skipped) and holds the 4-tap shadow edge `TENT4` (same weights as the old 3x3). `surface.js` `wearTri` only looks up the sides of the triplanar grime that count. `slimshadow.js`
+  deletes the colour texture three gives the shadow map. `fxtrim.js`: smoke and flame sprites are drawn as eight-sided outlines worked out from their own alpha
+  (a puff's covers half its square), so a new sprite sheet needs a `trim`. `releaseMenus()` frees the menus' textures on every device during a match.
+- Objects nobody draws (`bare.js`): while the picture is drawn, branches with nothing drawable in them are off the scene tree. Whoever changes an object's `layers` must call
+  `touch(o)` (adding a child does it by itself; everything is re-checked twice a second). `fastloop.js` `updateScene()` replaces `scene.updateMatrixWorld()` in `frame()`: a part that hasn't moved on its
+  parent for 40 frames is asked every fourth frame, as are the insides of still props over 60 m away; ink outlines and shadow stand-ins are `_leaf` (never move by themselves). LOD, culling and
+  material checks go round a quarter of the list per frame. `__fh.walk.lazy = false` = look at everything every frame (exact comparisons), `__fh.bareStats.on = false` = plain scene tree.
+- Respawns (2026-12-23): building a truck in one frame froze the picture for 100-180 ms on a slow machine. `truckKit()` (truck.js) is a generator (build, underbody and half the parts, the other
+  parts, weld, stand-ins, surface pass `game.kitPass`); from 1.2 s after a wreck `Game.update` runs one step every .3 s (`f.kit`), and `spawnFighter` finishes whatever is left. New work on trucks goes in as
+  its own step, not in the constructor. `shape.js` `memo`: boxes asked for before are copied, while a truck is being built.
+- Ladder with extras (2026-12-23): on retina screens High's extras stay on from 2 down to 1.5 dots per pixel and go only then; a match opens at 1.75 with extras. A chip whose clock reads a whole frame while
+  every frame is on time (Apple's overlap frames: 19.8 ms at a steady 60) sets `res.loose`: after 12 calm seconds the next rung gets a try, at most two failures a visit.
 - Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
   the dent and stack per target (`pops.damage`, from `Game.dealt` via `onDamaged`), a starburst on chunks, prop points rise
   off the prop instead of the corner list (`addScore` with `at`), WRECKED stamps, rivals' taunts as speech bubbles
@@ -354,6 +367,20 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   rival in every 28 s; `f.away` = a rival who isn't here yet), placed on open ground of any lot by `openSpot`.
   `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.
   Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks.
+
+- Ground and light baked per lot (2026-12-23, Pat asleep: "make graphics better while not sacrificing frame rate"; rule: draws and graphics memory at or below before).
+  `sitemap.js`: `buildSiteMap(g)` = one small map per match over the lot (R how open to the sky, G tyre ruts, stains, dry patches), read by the ground shader; a level asks
+  for it with `wear(g, w, d, {...})` or `g.siteWear = {...}`, its own marks in `extra(c, W, H, ppm)` ((0, 0) = north-west corner). `bakeGlow(g)` = what lamps, signs and lit
+  windows throw on ground, walls and trucks at night / sunset / indoors (`findGlows` in wetlights.js finds them; knocked-over lamps are taken out). So a light source is just a bright
+  MeshBasicMaterial: no lights to add. `bulbs.js` = strings of bulbs in one draw.
+  `groundExtra` on a floor material = a level's own shader lines (lake `ICE`, `slopes()` in lkit.js = rock and moss on steep terrain).
+  `mats.js` `surf(kind, u, v, tint)` = shared boards, siding, shakes, plate, concrete, iron, stone, bark; `roofUV(geo, ridge)` lays shakes level on any pitched roof. `block()` puts
+  siding on building-sized walls that are a plain colour (sized in the geometry, so one material per colour and no extra draw). `servicewall.js` = doors, meters, vents, shutters for blank walls from one sheet (`building()` does backs and
+  sides by itself). `groundpaint.js` = stall lines and lettering as thin quads (never paint a lot-sized transparent picture: 16 MB). `bank(..., { soil: floorMesh })` draws a hump in the floor's own dirt.
+  Grass and tyre marks ask `surfaceSampler` what the ground is: a big see-through painted sheet counts as the ground under it (`veils`). `puddle(..., yaw, silt)`: silt = muddy water colour.
+  Ground and wall shaders run on most of the screen, so a new lookup there goes behind a distance or weight test. Time old against new in one browser, frame about; one after the other drifts.
+  `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
+  `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.

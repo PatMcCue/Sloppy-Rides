@@ -9,6 +9,8 @@ import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { wear, fenceMat } from './lkit.js';
 import { crushable } from '../dressing.js';
+import { serviceWall } from './servicewall.js';
+import { surf } from './mats.js';
 import { magnetCrane } from '../gags2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -307,9 +309,10 @@ function depot(g, x, z) {
     });
     grime(c, w, h, 1500, .12);
   });
-  const glow = paint(2048, 512, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { if (k === 4) continue; const cx = w * (.08 + k * .105); c.fillStyle = '#a07a3a'; c.fillRect(cx - 42, h * .24, 84, h * .44); c.beginPath(); c.arc(cx, h * .24, 42, Math.PI, 0); c.fill(); } });
+  const glow = paint(1024, 256, (c, w, h) => { c.scale(.5, .5); w *= 2; h *= 2; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { if (k === 4) continue; const cx = w * (.08 + k * .105); c.fillStyle = '#a07a3a'; c.fillRect(cx - 42, h * .24, 84, h * .44); c.beginPath(); c.arc(cx, h * .24, 42, Math.PI, 0); c.fill(); } });
   const fm = toon('#fff', { map: front, emissiveMap: glow, emissive: '#ffffff' }), bm = toon('#fff', { map: brick });
   const hall = new THREE.Mesh(new Box(34, 9, 11), [bm, bm, toon('#3a3238'), bm, bm, fm]); hall.position.set(0, 4.5, 0); grp.add(hall); addOutline(hall, .05);
+  serviceWall(grp, { z: 5.5, len: 34, h: 9, every: 4.4 }); for (const s of [-1, 1]) serviceWall(grp, { x: s * 17, ry: s * Math.PI / 2, len: 11, h: 9, every: 3.6, kinds: ['window', 'door', 'meter'] });
   // gabled slate roof
   const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#3a3a48'; c.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(${20 + Math.random() * 30},${20 + Math.random() * 30},${35 + Math.random() * 30},.9)`; c.fillRect(k * 32 - (r % 2) * 16, r * 16, 30, 14); } });
   roofT.wrapS = roofT.wrapT = THREE.RepeatWrapping; roofT.repeat.set(6, 2);
@@ -415,17 +418,17 @@ export const railyard = {
     sky(g, { top: '#1a1236', top2: '#3a2456', mid: '#c8664e', bot: '#f8b45c', ground: '#6e5272', dir: V(-.97, .1, .19), body: 'sun', bodySize: 60, bodyColor: '#ffc890', glowInner: 'rgba(255,200,140,.95)', glowOuter: 'rgba(255,120,90,.35)', stars: 300,
       clouds: { n: 26, lit: '#ffb45a', shade: '#5e3a52', rim: 'rgba(255,220,170,.9)', el: [.04, .3] }, birds: 'crows' });
     // low sun from the west, sky light from the purple dusk
-    S.add(new THREE.HemisphereLight('#b090ff', '#4a2a18', .7));
-    const sun = (g.sun = new THREE.DirectionalLight('#ffb070', 1.8)); sun.position.set(-60, 40, 20); sun.castShadow = true;
+    S.add(new THREE.HemisphereLight('#b49cff', '#7a4a30', 1.15));
+    const sun = (g.sun = new THREE.DirectionalLight('#ffb46e', 2.3)); sun.position.set(-60, 40, 20); sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 200 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
     S.add(sun, sun.target);
 
     // ground: packed dirt and gravel, an asphalt access road
-    const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(40,30,20,.25)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 30 + Math.random() * 50, 15 + Math.random() * 20, Math.random() * 3, 0, 7); c.fill(); } });
+    const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
     dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(26, 21);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 210), toon('#fff', { map: dirt })); // the yard's dirt; the valley's grass (horizons.js) carries on past it
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
-    wear(S, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 34, stains: 40, strength: 1.7 }); // years of switch engines and spilled diesel
+    wear(g, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 34, stains: 40, strength: 1.7 }); // years of switch engines and spilled diesel
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#34323a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const t = 40 + Math.random() * 30; c.fillStyle = `rgb(${t},${t},${t + 4})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8c070'; for (let y = 0; y < h; y += 64) c.fillRect(w / 2 - 3, y, 6, 36); });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(1, 30);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 180), toon('#fff', { map: asph })); road.rotation.set(-Math.PI / 2, 0, Math.PI / 2); road.position.set(0, .015, 30); road.receiveShadow = true; S.add(road);
@@ -446,7 +449,7 @@ export const railyard = {
     flatcar(g, -56, -20, 'pipes'); flatcar(g, -34, -20, 'lumber');
     flatcar(g, 0, -20); flatcar(g, 13.6, -20);
     g.solid(null, [[.4, .71, 1.4, V(0, .71, 0)]], { pos: V(6.8, 0, -20), quat: new THREE.Quaternion() }); // bridge between the two flatcars
-    g.ramp(-10.5, -20, Math.PI / 2, 8, 3, 1.42, toon('#8a6a3a'));
+    g.ramp(-10.5, -20, Math.PI / 2, 8, 3, 1.42, surf('boards', 1, 3));
     boxcar(g, 48, -20, 5); hopper(g, 66, -20);
     hopper(g, 54, -8);
     boxcar(g, -70, -52, 6); boxcar(g, -20, -52, 7); tanker(g, 30, -52); locomotive(g, 70, -52).rotation.y = -Math.PI / 2;
@@ -466,7 +469,14 @@ export const railyard = {
     for (let k = 0; k < 7; k++) P.lampPost(g, -52 + k * 17, 35.4, Math.PI);
 
     // junkyard (east): scrap mounds, wrecked cars, tires, barrels
-    const scrap = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a4a3a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { c.fillStyle = pick(['#7a3a2a', '#3a4a55', '#8a7a5a', '#2a2a2a', '#6a6a6a']); c.fillRect(Math.random() * w, Math.random() * h, rnd(4, 20), rnd(3, 10)); } });
+    const scrap = paint(512, 512, (c, w, h) => { // trodden-down scrap, seen from above: torn sheet, pipe, bar, springs and washers, each lying in its own shadow; tiles without a seam
+      c.fillStyle = '#4a3a2c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { c.fillStyle = pick(['rgba(20,12,8,.35)', 'rgba(150,104,64,.3)', 'rgba(110,56,26,.35)']); c.fillRect(rnd(0, w), rnd(0, h), rnd(1, 5), rnd(1, 4)); }
+      const RUST = ['#7a3e22', '#8c4a26', '#5e3220', '#6b5a48', '#54504c', '#73706a', '#3c4852', '#87683e'];
+      for (let i = 0; i < 330; i++) { const x = rnd(0, w), y = rnd(0, h), a = rnd(0, 6.28), k = i < 120 ? 0 : Math.random(), q = i < 120 ? rnd(26, 58) : rnd(12, 34), col = pick(RUST), r2 = Math.random();
+        const piece = off => { c.beginPath(); if (k < .4) { c.moveTo(-q / 2, -q * .3); c.lineTo(q * (.2 + r2 * .3), -q * .34); c.lineTo(q / 2, q * .1); c.lineTo(q * r2 * .3, q * .32); c.lineTo(-q * .46, q * .24); c.closePath(); } else if (k < .75) c.rect(-q * .8, -2.4, q * 1.6, 4.8); else if (k < .9) { c.arc(0, 0, q * .32, 0, 6.29); c.arc(0, 0, q * .17, 0, 6.29, true); } else c.rect(-q * .3, -q * .2, q * .6, q * .4); };
+        for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -60 || x + dx > w + 60 || y + dy < -60 || y + dy > h + 60) continue;
+          c.save(); c.translate(x + dx + 2.5, y + dy + 4); c.rotate(a); c.fillStyle = 'rgba(12,7,5,.55)'; piece(); c.fill(); c.restore();
+          c.save(); c.translate(x + dx, y + dy); c.rotate(a); c.fillStyle = col; piece(); c.fill(); c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,214,170,.28)'; c.stroke(); if (k < .4) { c.fillStyle = 'rgba(0,0,0,.2)'; for (let n = -2; n < 3; n++) c.fillRect(n * q * .13, -q * .22, 1.6, q * .42); } c.restore(); } } });
     const scrapM = toon('#fff', { map: scrap });
     mound(g, 70, 20, 0, 9, 2.6, 4, scrapM, true); mound(g, 62, 52, Math.PI / 2, 8, 3.4, 3, scrapM, true);
     const carCols = ['#5a7d9a', '#9a5a4a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#3a3a3a', '#a8a8a0'];
@@ -474,7 +484,12 @@ export const railyard = {
     for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 7; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into
-    const cr = new THREE.Mesh(new Box(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.userData.noBake = true; cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
+    const crT = (w, seams) => toon('#fff', { map: paint(512, 256, (c, W, H) => { // the crusher's hide: plate steel in tired yellow, hazard stripes at the mouth, hydraulic lines, rust wherever cars have scraped it
+      c.fillStyle = '#d0a21e'; c.fillRect(0, 0, W, H); for (let k = 0; k < seams; k++) { const x = k * W / seams; c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, 0, 4, H); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(x + 4, 0, 2, H); for (let y = 14; y < H; y += 24) { c.fillStyle = 'rgba(40,24,8,.55)'; c.fillRect(x + 10, y, 4, 4); } }
+      c.fillStyle = '#1d1c1c'; c.fillRect(0, H * .8, W, H * .2); c.fillStyle = '#e8b820'; for (let k = -1; k < W / 40; k++) { c.beginPath(); c.moveTo(k * 40, H); c.lineTo(k * 40 + 20, H); c.lineTo(k * 40 + 20 + 40, H * .8); c.lineTo(k * 40 + 40, H * .8); c.fill(); }
+      c.fillStyle = '#33353a'; c.fillRect(W * .08, H * .2, W * .22, H * .34); for (let y = H * .23; y < H * .52; y += 9) { c.fillStyle = '#101114'; c.fillRect(W * .095, y, W * .19, 5); } c.fillStyle = '#2a2c30'; for (const x of [.56, .6, .64]) c.fillRect(W * x, 0, 7, H * .8); c.fillStyle = '#c0c4c6'; c.fillRect(W * .74, H * .08, W * .05, H * .72); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(W * .75, H * .08, W * .01, H * .72);
+      rust(c, W, H, 34); streaks(c, W, H, 40); grime(c, W, H, 700, .25); }) }), crS = crT(9, 6), crF = crT(6, 4);
+    const cr = new THREE.Mesh(new Box(6, 4, 9), [crS, crS, surf('plate', 2, 3, '#c9a020'), toon('#222'), crF, crF]); cr.position.set(88, 2, 40); cr.userData.noBake = true; cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
     magnetCrane(g, { x: 93.2, z: 40, crusher: V(88, 0, 40) });
 
     // container stacks (west), some stacked two high, a few loose on the ground to shove
@@ -486,11 +501,11 @@ export const railyard = {
     }
     P.container(g, -56, 0, 56, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -60, 0, 8, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
     // loading dock with a ramp, to launch off
-    const dock = new THREE.Mesh(new Box(12, 1.6, 8), toon('#9a948a')); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
-    g.ramp(-50, 30.5, 0, 6, 5, 1.6, toon('#8a6a3a'));
+    const dock = new THREE.Mesh(new Box(12, 1.6, 8), [surf('concrete', 2, .5), surf('concrete', 2, .5), surf('concrete', 3, 2), surf('concrete', 3, 2), surf('concrete', 3, .5), surf('concrete', 3, .5)]); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
+    g.ramp(-50, 30.5, 0, 6, 5, 1.6, surf('boards', 1, 2));
 
     // gravel piles in the middle of the yard
-    const grav = toon('#8a8070');
+    const grav = surf('stone', 1, 1.6, '#b9ab98');
     mound(g, -12, 52, Math.PI / 2, 10, 3, 2, grav, false);
 
     // scatter: crates (some full of hot sauce or soda), pallets, cones, drums, propane cage

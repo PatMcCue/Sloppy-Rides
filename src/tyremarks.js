@@ -62,12 +62,14 @@ function classify(r, g, b) {
   return 'hard';
 }
 export function surfaceSampler(g) {
-  const cache = new Map(), list = [], box = new THREE.Box3(), size = new THREE.Vector3(), T = g.terrain;
+  const cache = new Map(), list = [], veils = [], box = new THREE.Box3(), size = new THREE.Vector3(), T = g.terrain;
   g.S.updateMatrixWorld(true);
   g.S.traverse(m => {
-    if (!m.isMesh || m.isInstancedMesh || !m.receiveShadow || !m.material || Array.isArray(m.material) || m.material.transparent || m.userData.water || m.userData.backdrop) return;
+    if (!m.isMesh || m.isInstancedMesh || !m.receiveShadow || !m.material || Array.isArray(m.material) || m.userData.water || m.userData.backdrop) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); box.getSize(size);
+    if (m.material.transparent) { // a big see-through sheet over the lawn with the paths, plazas and streets painted on it (campus, park): what it paints wins
+      if (m.material.map && size.x * size.z > 2000) { const img = imageOf(m.material.map, cache), uv = img && fitUV(m); if (uv) veils.push({ img, uv, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y: T && m.geometry === T.mesh.geometry ? null : box.max.y }); } return; }
     const terrain = T && m === T.mesh; if (!terrain && (Math.max(size.x, size.z) < 3 || Math.min(size.x, size.z) < .6 || size.y > .8)) return; // paths and kerbs count too
     const mat = m.material, img = imageOf(mat.map, cache), uv = img ? fitUV(m) : null;
     if (mat.map) mat.map.updateMatrix();
@@ -104,6 +106,11 @@ export function surfaceSampler(g) {
         const px = Math.min(I.w - 1, u * I.w | 0), py = Math.min(I.h - 1, (best.flipY ? 1 - v : v) * I.h | 0), k = (py * I.w + px) * 4;
         r *= I.d[k] / 255; gg *= I.d[k + 1] / 255; b *= I.d[k + 2] / 255;
       } else { r *= I.avg[0]; gg *= I.avg[1]; b *= I.avg[2]; }
+    }
+    for (const s of veils) {
+      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1 || (s.y != null && Math.abs(s.y - out.y) > .3)) continue;
+      const q = s.uv, I = s.img, u = q[0] * x + q[1] * z + q[2], v = 1 - (q[3] * x + q[4] * z + q[5]); if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+      const k = ((v * I.h | 0) * I.w + (u * I.w | 0)) * 4, a = I.d[k + 3] / 255; r += (I.d[k] / 255 - r) * a; gg += (I.d[k + 1] / 255 - gg) * a; b += (I.d[k + 2] / 255 - b) * a;
     }
     out.r = r; out.g = gg; out.b = b; out.kind = classify(r, gg, b);
     if (g.level?.id === 'lake' && out.kind === 'hard' && r + gg + b > 1.5) out.kind = 'snow'; // blue-grey ice still takes a print
