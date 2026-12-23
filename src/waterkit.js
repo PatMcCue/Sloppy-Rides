@@ -246,7 +246,7 @@ export function captureWaterEnv(g, R) {
   const J = cubeShot(g, R, at, size); J.mats = mats; const env = J.target.texture;
   for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
   g.waterEnv = env; g._envJob = J;
-  (g.cleanups || (g.cleanups = [])).push(() => { const J = g._envJob; if (J) { J.rt.dispose(); J.pm.dispose(); } env.dispose(); });
+  (g.cleanups || (g.cleanups = [])).push(() => { if (g._envJob === J) { J.rt.dispose(); J.pm.dispose(); } J.target.dispose(); }); // the target, not its texture: disposing only that kept 3 MB a match
   return env;
 }
 // a photograph of the level from one spot: the cube it is drawn into and the blurred reflection map made from it, both

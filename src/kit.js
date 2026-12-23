@@ -156,7 +156,7 @@ export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .5
   const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, col = g.attributes.color, bare = g.attributes.dentK; // bare: paint knocked off, scratched, torn (paint.js, trucks)
   const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position), far = radius * LIP;
   if (!g.boundingSphere) g.computeBoundingSphere();
-  if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + far) return false;
+  if (!(lp.distanceTo(g.boundingSphere.center) <= g.boundingSphere.radius + far) || !isFinite(dir.x + dir.y + dir.z + depth + radius)) return false; // written so that a hit without a proper place or strength (NaN) can't take the whole panel with it
   // this hit's creases: two families of straight folds, their lean and spacing dealt from where it landed
   const a = hash(lp.x, lp.y, lp.z) * 3.1, b = a + 1.1 + hash(lp.z, lp.x, lp.y) * .5, w = 1 / Math.max(.42, radius * .62), ca = Math.cos(a) * w, sa = Math.sin(a) * w, cb = Math.cos(b) * w * 1.35, sb = Math.sin(b) * w * 1.35;
   const P = pos.array, D = maxDef; let hit = false;
