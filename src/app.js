@@ -51,6 +51,8 @@ import { sfx, unlockAudio } from './fx.js';
 import { ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
+import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
+import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
@@ -664,6 +666,7 @@ const STORY_TEST = !!window.SLOPPY_STORY_TEST; // Pat's test copy: opens on the 
 const st = { level: 0, driver: 0, picks: [], players: 1, chosen: [], mode: 'quick' };
 function show_(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
+  if (id === 'title') $('tCard').innerHTML = cardChip(inspectorUnlocked());
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
@@ -701,7 +704,7 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), pause: () => pause(false) })[screen]?.(); }
+function back() { sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) show_('pause'); else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio();
@@ -717,11 +720,11 @@ addEventListener('keydown', e => {
 addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unlockAudio); addEventListener('click', unlockAudio);
 // phones: a tap skips the fly-over; the sign at the top of a menu is the back button
 addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
-for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
+for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title',
+const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => game ? 'Paused' : 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
-for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
+for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
   const to = BACK_TO[id]?.(); if (!to) return; const label = 'Back to ' + to;
   const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
@@ -865,7 +868,7 @@ const saveChamp = id => { champs.add(id); persist('fryhard.champs', JSON.stringi
 if (champs.size || storiesDone()) ROSTER.push(INSPECTOR);
 const inspectorUnlocked = () => ROSTER.includes(INSPECTOR);
 PG.loadProgress(champs.size ? { played: 10, wins: 3 } : null); // a Tournament champion from before the save existed skips the early drivers
-onCloudChange(() => PG.loadProgress()); // signed in or out of CrazyGames mid-visit: that account's progress
+onCloudChange(() => { PG.loadProgress(); loadStamps(); }); // signed in or out of CrazyGames mid-visit: that account's progress
 // Play now: one press into a fight. A random lot, truck, two weapons and house rules, one player. The rules are
 // borrowed for this match only (rematches keep them); the saved Battle Settings come back on the way out.
 function playNow() {
@@ -912,6 +915,9 @@ function straightIn() {
 function endPlayNow() { if (!st.quick) return false; Object.assign(BATTLE, st.quick); st.quick = null; return true; }
 function startTour() { st.chosen = []; st.tour = { round: 0 }; st.level = TOUR[0]; go('drivers'); }
 $('tControls').onclick = () => go('controls');
+// the Loyalty Card (card.js): what's stamped, what isn't and how to get it. From the title, or a paused match
+const openCard = () => { paintCard($('card'), LEVELS, inspectorUnlocked(), game?.stamps?.got.map(s => s.id)); go('card'); $('cdList').scrollTop = 0; if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+$('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
 const sw2Go = how => { (how === 'bt' ? sw2.connectBle() : sw2.connect()).finally(() => { lastKind = ''; refreshGlyphs(); }); sw2.status ||= 'Connecting…'; };
@@ -1300,7 +1306,8 @@ function buildMatch() {
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset(); coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
+  { const me = game; game.stamps = new StampWatch(game, (s, f) => { pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1633,6 +1640,7 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
+  $('rStamps').innerHTML = g.stamps?.got.length ? `<b>New stamp${g.stamps.got.length > 1 ? 's' : ''}:</b> ${g.stamps.got.map(s => s.name).join(', ')} · Loyalty Card ${completion(inspectorUnlocked()).pct}%` : '';
   $('rNext').hidden = true; $('rAgain').hidden = false; auto = null; $('rStory').hidden = true;
   if (S) storyResults(S, SS, won, sLast);
   else if (!T) {
@@ -1818,7 +1826,7 @@ function frame(ts) {
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
-    if (screen === 'title' || screen === 'mode' || screen === 'battle' || screen === 'levels' || screen === 'controls') {
+    if (screen === 'title' || screen === 'mode' || screen === 'battle' || screen === 'levels' || screen === 'controls' || screen === 'card') {
       placeTrucks('court'); rp.scene = court.scene; court.update(Math.min(dt, .05)); court.camera(menuCam, menuT);
     } else {
       placeTrucks('show'); rp.scene = show;
@@ -1915,4 +1923,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

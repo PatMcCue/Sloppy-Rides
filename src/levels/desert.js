@@ -14,6 +14,7 @@ import { crushable } from '../dressing.js';
 import { maybeScavenger } from '../critters.js';
 import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
+import { shopFireworks } from '../gags.js';
 import { topple, picnicTable, dumpster } from './school.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -93,7 +94,7 @@ function setupRig(g) {
       if (t.dead || R.hit.has(t)) continue; const c = t.center();
       if (c.x > lo && c.x < hi && Math.abs(c.z - lane()) < 2.9 && c.y < 5) {
         R.hit.add(t); const side = Math.sign(c.z - lane()) || 1, dir = V(R.dir, .45, side * .7).normalize();
-        t.hit(c.clone().add(V(-R.dir, 0, 0)), dir, 110, 1.3, 'ram', null); t.push(c, dir, 4200); t.damage(48, 'Flattened by a potato truck');
+        t.hit(c.clone().add(V(-R.dir, 0, 0)), dir, 110, 1.3, 'ram', null); t.push(c, dir, 4200); g.stampEvent('hauler', null, t); t.damage(48, 'Flattened by a potato truck');
         g.fx.sparks(c, 30); sfx.crunch(1.8, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .9 : .3); g.say(`${t.name} got Tater Hauled`);
       }
     }
@@ -102,6 +103,7 @@ function setupRig(g) {
 }
 
 export const desert = {
+  onBlast(g, p, power, by) { g.shopFire?.blast(p, power, by); },
   onWreck(g, truck) { maybeScavenger(g, truck, .2, ['vulture']); }, // one wreck in five, the buzzards come down
   id: 'desert', name: 'Fry Gulch', place: 'Desert truck stop', surface: 'dirt', song: 'desert',
   puddles: null,
@@ -165,6 +167,7 @@ export const desert = {
         for (const [t, x, y, col] of [['COLD BEER', .2, .45, '#3aa0ff'], ['JERKY', .44, .45, '#ff5a3a'], ['FIREWORKS', .3, .62, '#ffd84a']]) { c.shadowColor = col; c.shadowBlur = 10; words(c, t, w * x, h * y, 26, col); c.shadowBlur = 0; }
         c.font = '900 18px "Permanent Marker"'; c.fillStyle = '#3a2a20'; c.textAlign = 'center'; c.fillText('RATTLESNAKE EGGS INSIDE*', w * .88, h * .5); c.font = '700 12px Rubik'; c.fillText('*they are rocks', w * .88, h * .58); grime(c, w, h, 900, .15); });
       void st; building(g, { x: cx, z: cz - 16, w: 18, d: 10, floors: 0, gh: 5, wall: 'stucco', color: '#e8d8b8', trim: '#c4161c', roof: '#8a7a60', shops: [{ name: 'TRADING POST', sub: 'COLD BEER · JERKY · FIREWORKS', col: '#c4161c', theme: 'trading', band: '#3a2a20' }, { name: '& MART', sub: 'RATTLESNAKE EGGS INSIDE*  (*rocks)', col: '#ff5a3a', theme: 'bait', band: '#3a2a20' }], antenna: true });
+      shopFireworks(g, { x: cx, z: cz - 16, w: 18, d: 10, h: 5 });
       P.vendingMachine(g, cx + 10, cz - 13, 0); for (let k = 0; k < 4; k++) P.propaneTank(g, cx - 10 + k * .8, cz - 11.6);
       for (let k = 0; k < 3; k++) P.oilDrum(g, cx + 12, cz - 18 + k * .9, { kind: 'oil' });
       dumpster(g, cx - 12, cz - 20, Math.PI / 2, 'FRY GULCH FUEL');

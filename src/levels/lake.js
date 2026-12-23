@@ -15,6 +15,7 @@ import { topple, picnicTable } from './school.js';
 import { snowBanks } from './snowbank.js';
 import { blob } from '../blobs.js';
 import { crushable } from '../dressing.js';
+import { iceMachine } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
@@ -242,6 +243,7 @@ export const lake = {
         const red = toon('#c4161c'); net.add(PO(new THREE.Mesh(new Box(1.8, .08, .08), red), 0, 1.2, 0)); for (const x of [-.9, .9]) net.add(PO(new THREE.Mesh(new Box(.08, 1.2, .08), red), x, .6, 0));
         net.add(PO(new THREE.Mesh(new Box(1.8, 1.2, 1), new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: .6 })), 0, .6, -.5));
         topple(g, net, .9, .6, .5, { name: 'Hockey net', points: 200, release: { mass: 40 }, onRelease() { g.say('He shoots, he... is a food truck.'); } }); }
+      iceMachine(g, rx, rz, W, D);
     }
     // the pressure ridge: a buckled seam of ice slabs across the lake, with two clean launch ramps
     {

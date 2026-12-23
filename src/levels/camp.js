@@ -18,6 +18,7 @@ import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
+import { waterFight } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const lerp = THREE.MathUtils.lerp, smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -260,7 +261,7 @@ function campBell(g, x, z) {
   const bell = PO(new THREE.Mesh(new Cyl(.18, .42, .6, 16, 1, true), brass), 0, 3.1, 0); bell.material.side = THREE.DoubleSide; grp.add(bell, PO(new THREE.Mesh(new Ball(.2, 12, 8), brass), 0, 3.4, 0));
   shadow(grp);
   const b = topple(g, grp, 1, 1.8, .2, { name: 'Camp bell', points: 150, release: { mass: 80 }, onRelease() { sfx.ding(grp.position); g.say('DINNER BELL! Everybody to the mess hall.'); } });
-  b.body.addEventListener('collide', () => { if (g.time - (b.dingT || -9) > 1) { b.dingT = g.time; sfx.ding(grp.position); } });
+  b.body.addEventListener('collide', e => { if (g.time - (b.dingT || -9) > 1) { b.dingT = g.time; sfx.ding(grp.position); g.waterFight?.start(e.body?.userData?.truck); } });
 }
 
 // ---------- the waterfront ----------
@@ -558,6 +559,7 @@ export const camp = {
     firePit(g, COUNCIL.x, COUNCIL.z, { benches: 7, r: 4.4, name: ['COUNCIL RING', 'SONGS NIGHTLY', 'NO MARSHMALLOW FIGHTS'] });
     firePit(g, SUNDOWN.x, SUNDOWN.z, { faceYaw: Math.PI + .05, r: 4, name: ['SUNDOWN CIRCLE', 'FACE THE BIG ONE', 'BUG SPRAY RECOMMENDED'] });
 
+    waterFight(g, CABINS.map(([, x, z, yaw]) => ({ x, z, yaw }))); // (finds its own heights)
     onGround(g, () => {
       // the lawn between the dock and the mess hall: the flag, tetherball, picnic tables, the bell
       flagpole(g, -10.8, 15); tetherball(g, -26.4, -1.3); tetherball(g, 26.4, 6);

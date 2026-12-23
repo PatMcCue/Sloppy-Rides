@@ -9,6 +9,7 @@ import { sfx } from '../fx.js';
 import { sky } from './sky.js';
 import { wear, fenceMat } from './lkit.js';
 import { crushable } from '../dressing.js';
+import { magnetCrane } from '../gags2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -262,7 +263,7 @@ function setupExpress(g) {
         if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 3.2 && c.y < 6) {
           E.hitT.set(t, true); const side = Math.sign(c.z - EXPRESS_Z) || 1, dir = V(E.dir, .35, side * .6).normalize();
           t.hit(c.clone().add(V(-E.dir * 1.2, 0, 0)), dir, 140, 1.6, 'ram', null);
-          t.push(c, dir, 5200); t.damage(70, 'Hit by the Fry Express');
+          t.push(c, dir, 5200); g.stampEvent('express', null, t); t.damage(70, 'Hit by the Fry Express');
           g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4);
           if (t !== g.truck || true) g.say(`${t.name} met the Fry Express`);
         }
@@ -473,8 +474,8 @@ export const railyard = {
     for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 7; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into
-    const cr = new THREE.Mesh(new Box(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
-    const crT = new THREE.Mesh(new Box(5, .6, 8), toon('#333')); crT.position.set(88, 4.6, 40); S.add(crT);
+    const cr = new THREE.Mesh(new Box(6, 4, 9), toon('#c9a020')); cr.position.set(88, 2, 40); cr.userData.noBake = true; cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
+    magnetCrane(g, { x: 93.2, z: 40, crusher: V(88, 0, 40) });
 
     // container stacks (west), some stacked two high, a few loose on the ground to shove
     const cols = [['#c4161c', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f9d55', 'EL JEFE IMPORTS'], ['#e0a72a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO'], ['#d9d4c8', 'FRY-COLA']];
