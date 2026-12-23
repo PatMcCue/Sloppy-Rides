@@ -235,6 +235,7 @@ export class FX {
     else if (kind === 'smoke') { const d = o.shade ?? .12; p.c = [d * 1.4, d * 1.2, d, d, d, d]; p.grav = -(o.rise ?? 1.6); }
     else p.c = k;
     if (D < 1) { if (p.soft) { p.op *= .4 + D * .5; p.life *= .4 + D * .5; } else if (kind === 'flash') { p.op *= D; p.s0 *= .8; p.s1 *= .8; } }
+    if (p.soft) { const gy = this.heightAt ? this.heightAt(p.x, p.z) : this.floorY; p.gy = p.y - gy < 3 && p.y - gy > -.5 ? gy : -1e4; } // the ground it was born on
     this.parts.push(p); return p;
   }
   chunk(pos, vel, glass, trail, color, size = 1) { // trail: a burning bit that smokes as it flies; color, size: torn metal in a truck's own paint
@@ -349,7 +350,8 @@ export class FX {
       const L = p.L; if (L.n >= L.cap) continue; const j = L.n++;
       const sz = p.s0 + (p.s1 - p.s0) * (1 - (1 - t) ** 2); p.rot += p.spin * dt;
       const c = p.c, m = Math.min(1, t * 1.4), fadeIn = Math.min(1, p.age / .08);
-      L.pos.array[j * 3] = p.x; L.pos.array[j * 3 + 1] = p.y; L.pos.array[j * 3 + 2] = p.z;
+      const lift = p.soft ? p.gy + sz * .32 : -1e4; // a puff growing near the ground sits on it, or the ground slices it off in a straight line
+      L.pos.array[j * 3] = p.x; L.pos.array[j * 3 + 1] = p.y > lift ? p.y : lift; L.pos.array[j * 3 + 2] = p.z;
       L.sr.array[j * 4] = sz; L.sr.array[j * 4 + 1] = p.rot; L.sr.array[j * 4 + 2] = p.cell; L.sr.array[j * 4 + 3] = p.erode * t;
       L.vel.array[j * 3] = p.vx * p.st; L.vel.array[j * 3 + 1] = p.vy * p.st; L.vel.array[j * 3 + 2] = p.vz * p.st;
       L.col.array[j * 4] = c[0] + (c[3] - c[0]) * m; L.col.array[j * 4 + 1] = c[1] + (c[4] - c[1]) * m; L.col.array[j * 4 + 2] = c[2] + (c[5] - c[2]) * m;
