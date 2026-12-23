@@ -154,7 +154,7 @@ export function followLight(g) { const p = g.truck.body.position, d = g.sunDir; 
 // ---------- terrain ----------
 // Rolling ground: one visual mesh and one physics heightfield sampled from the same height function h(x, z).
 // Sets g.heightAt(x, z) (fast bilinear lookup) for spawns, pickups, the camera and particles.
-export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
+export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff', steep = null }) {
   const nx = Math.round((x1 - x0) / es), nz = Math.round((z1 - z0) / es), grid = new Float32Array((nx + 1) * (nz + 1));
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) grid[i * (nz + 1) + j] = Math.max(.02, h(x0 + i * es, z0 + j * es));
   const at = (x, z) => {
@@ -165,7 +165,7 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const p = geo.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, at(p.getX(k), p.getZ(k)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; mesh.userData.ground = true; g.add(mesh);
+  const mesh = new THREE.Mesh(geo, toon(color, { map })); mesh.receiveShadow = true; mesh.userData.ground = true; if (steep) mesh.material.userData.groundExtra = steep; g.add(mesh);
   // physics: Heightfield data[i][j] at local (i*es, j*es); the body is turned so local +z is up and local +y is world -z
   const data = []; for (let i = 0; i <= nx; i++) { const col = []; for (let j = 0; j <= nz; j++) col.push(grid[i * (nz + 1) + (nz - j)]); data.push(col); }
   const hf = new CANNON.Heightfield(data, { elementSize: es });
@@ -175,6 +175,13 @@ export function terrain(g, { x0, x1, z0, z1, es = 4, h, map, color = '#fff' }) {
   g.terrain = { grid, nx, nz, es, x0, z0, z1, mesh, hf, body, at }; // mud.js dents it where a bog sits
   return { mesh, body, at };
 }
+// Steep ground on a terrain level: rock in tilted beds with runnels down it, ferns and moss on the ledges, in place of the
+// flat floor picture stretched up the hill. Shader only (detail.js groundExtra), and only the steep pixels pay for it.
+export const slopes = (key, rock, moss) => { const c = h => { const q = new THREE.Color(h); return `vec3(${q.r.toFixed(3)}, ${q.g.toFixed(3)}, ${q.b.toFixed(3)})`; }; return { key: 'slope-' + key, frag: `
+        if (gUp < 0.97) { float sP = vGrainW.x * 0.8 + vGrainW.y * 0.6;
+          float sB = texture2D(grainMap, vec2(sP * 0.004, vGrainY * 0.045 + sP * 0.006)).r - 0.5, sV = texture2D(grainMap, vec2(sP * 0.05, vGrainY * 0.009)).r - 0.5, sM = texture2D(grainMap, vGrainW * 0.017 + 0.6).r - 0.5;
+          vec3 sR = ${c(rock)} * max(0.35, 1.0 + sB * 2.2 + sV * 1.8 + (gA - 0.5) * 0.7), sG = ${c(moss)} * max(0.4, 1.0 + (gA - 0.5) * 1.6 + (gC - 0.5) * 0.9 + sM);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(sR, sG, smoothstep(-0.08, 0.1, sM + sB * 0.9 + (gA - 0.5) * 0.35)), (1.0 - gUp) * 0.92); }` }; };
 // Build things, then sit everything that was just added on the ground
 export function onGround(g, fn) {
   const S = g.S, n0 = S.children.length, b0 = g.W.bodies.length; fn();

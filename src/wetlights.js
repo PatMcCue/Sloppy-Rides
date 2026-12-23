@@ -88,9 +88,10 @@ function sourcesOf(o, G, out, skip, grp) { // grp: the part of the mesh this mat
   const inv = M4.copy(o.matrixWorld).invert().clone();
   for (const c of cells.values()) {
     const s = c.box.getSize(new THREE.Vector3()), at = c.box.getCenter(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z);
-    if (at.y > 40 || big > 70 || skip(at) || (s.y < .1 && big > 1)) continue; // the moon, road paint, pickup rings
-    const ball = big < .7 || c.big < c.area * .08 || !c.big, n = c.n.setY(0).normalize();
-    const hw = ball ? Math.max(.28, Math.max(s.x, s.z) / 2) : Math.max(.1, (Math.abs(n.z) * s.x + Math.abs(n.x) * s.z) / 2), hh = Math.max(ball ? .22 : .1, s.y / 2);
+    if (at.y > 40 || big > 70 || skip(at) || (s.y < .1 && big > 1 && at.y < 2)) continue; const tube = s.y < .16 && at.y > 2 && big < 4; // a strip light on a ceiling shines down like a lamp
+    // the moon, road paint, pickup rings
+    const ball = tube || big < .7 || c.big < c.area * .08 || !c.big, n = c.n.setY(0).normalize();
+    const hw = ball ? tube ? .7 : Math.max(.28, Math.max(s.x, s.z) / 2) : Math.max(.1, (Math.abs(n.z) * s.x + Math.abs(n.x) * s.z) / 2), hh = Math.max(ball ? .22 : .1, s.y / 2);
     const col = tint(G.map, c.u0, c.v0, c.u1, c.v1, new THREE.Color()), grey = (col.r + col.g + col.b) / 3;
     if (G.map) for (const k of ['r', 'g', 'b']) col[k] = Math.max(0, grey + (col[k] - grey) * 2.1); // averaged over a whole sign, neon goes muddy: put its colour back
     if (peak(col) * peak(G.color) < .12) continue;

@@ -11,6 +11,8 @@ import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { fireboat } from './setpieces.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
+import { serviceWall } from './servicewall.js';
+import { bulbs } from './bulbs.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
@@ -57,6 +59,7 @@ function shop(g, x, z, i) {
   const side = paint(256, 128, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 6) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(0, y, w, 1); } grime(c, w, h, 200, .2); });
   const front = storefront(name, sub, base, trim, accent, i), roof = toon('#4a4040');
   dressBlock(block(g, wdt, ht, dep, [toon('#fff', { map: side }), toon('#fff', { map: side }), roof, roof, toon('#fff', { map: front }), toon('#fff', { map: side })], x, 0, z, 0, { outline: .04 }), { w: wdt, h: ht, d: dep, wall: base, trim, parapet: false, faces: ['+x', '-x'], pil: [.5] });
+  serviceWall(g, { x, z: z - dep / 2, ry: Math.PI, len: wdt, h: ht, every: 3.3 }); for (const s of [-1, 1]) serviceWall(g, { x: x + s * wdt / 2, z, ry: s * Math.PI / 2, len: dep, h: ht, every: 3.1, kinds: ['louver', 'meter', 'window', 'fan'] });
   // false-front parapet with a scalloped top, like every boardwalk building ever
   const pp = new THREE.Shape(); pp.moveTo(-wdt / 2, 0); for (let k = 0; k <= 6; k++) pp.lineTo(-wdt / 2 + k * wdt / 6, k % 2 ? 1.6 : 1.1); pp.lineTo(wdt / 2, 0);
   const par = new THREE.Mesh(new THREE.ShapeGeometry(pp), toon(trim, { side: THREE.DoubleSide })); par.position.set(x, ht, z + dep / 2 + .02); g.add(par);
@@ -256,6 +259,7 @@ export const pier = {
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#4a4448'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#544e52', '#3e383c', '#5e585a'], 2); });
     asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(30, 16);
     const land = new THREE.Mesh(new THREE.PlaneGeometry(240, 130), toon('#fff', { map: asph })); land.rotation.x = -Math.PI / 2; land.position.set(0, 0, SHORE - 65); land.receiveShadow = true; g.add(land);
+    g.siteWear = { dark: '#1a1210', light: '#c8b49c', patches: 90, tracks: 30, stains: 40, cracks: 90, drifts: 26, strength: 1.35 }; // salt, sand blown in off the beach, seventy summers of tyres (sitemap.js; Medium and High)
     const planks = paint(512, 512, (c, w, h) => {
       for (let y = 0; y < h; y += 32) { c.fillStyle = ['#b08a5a', '#a27e50', '#b89464', '#9c7848'][(y / 32) % 4]; c.fillRect(0, y, w, 31); c.fillStyle = '#5a4028'; c.fillRect(0, y + 30, w, 2);
         const off = (y * 7) % w; c.fillRect(off, y, 2, 31); c.fillRect((off + w / 2) % w, y, 2, 31); }
@@ -307,6 +311,11 @@ export const pier = {
     const order = [0, 2, 4, 6, 1, 3, 5, 7];
     xs.forEach((x, k) => shop(g, x, -4, order[k]));
     // ---------- boardwalk furniture ----------
+    { // bulbs swagged from lamp to lamp along the seawall, down both sides of the pier, round the arch's shops and the carousel
+      const B = bulbs(g, { power: 2.2 }); for (const s of [-1, 1]) { B.swag(s * 24, SHORE - 2, s * 94, SHORE - 2, 5.6, 14, 1.1); B.swag(s * 8.9, SHORE + 1, s * 8.9, 69, 3.4, 8, .7); }
+      for (const x of [-88, -68.5, -49, -29.5, 29.5, 49, 68.5, 88]) B.line([x - 6.8, 5.75, .3], [x + 6.8, 5.75, .3]); B.ring(42, 4.35, -58, 7.75); B.done();
+      const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .06, 3.5, 5), toon('#5a4a3a'), 14), M = new THREE.Matrix4(); let n = 0; for (const s of [-1, 1]) for (let z = SHORE + 1; z < 71 && n < 14; z += 8) post.setMatrixAt(n++, M.makeTranslation(s * 8.95, 1.75, z)); post.count = n; post.computeBoundingSphere(); post.userData.noBake = true; g.add(post); // in line with the railings
+    }
     for (let x = -94; x <= 94; x += 14) { if (Math.abs(x) < 14) continue; P.lampPost(g, x, SHORE - 2, Math.PI, 6); }
     for (let x = -90; x <= 90; x += 18) { if (Math.abs(x) < 16) continue; P.bench(g, x + 5, SHORE - 3.2, 0); }
     for (const x of [-80, -45, -20, 20, 45, 80]) viewer(g, x, SHORE - 1.4, 0);

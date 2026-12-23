@@ -11,6 +11,7 @@ import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
+import { bulbs } from './bulbs.js';
 import { reel } from './reels.js';
 import { topple, picnicTable } from './school.js';
 import { movieGoers } from '../gags2.js';
@@ -82,8 +83,8 @@ export const drivein = {
     S.background = new THREE.Color('#0a0e22'); S.fog = new THREE.Fog('#141a36', 70, 260);
     sky(g, { top: '#01020a', top2: '#050a1e', mid: '#0e1430', bot: '#2a2448', ground: '#141a36', dir: V(.5, .62, .6), body: 'moon', bodySize: 40, stars: 2400,
       clouds: { n: 12, lit: '#3a4470', shade: '#10142a', rim: 'rgba(200,215,255,.6)', el: [.05, .3], opacity: .8 }, birds: 'bats' });
-    g.add(new THREE.HemisphereLight('#8a9cff', '#2a2020', .9));
-    keyLight(g, '#cfd8ff', 1.4, V(.4, 1, .3));
+    g.add(new THREE.HemisphereLight('#93a4ff', '#3a2c26', 1.15));
+    keyLight(g, '#cfd8ff', 1.8, V(.4, 1, .3));
     g.bounds = { x: 92, z: 82 };
     // gravel lot
     const grav = paint(512, 512, (c, w, h) => { c.fillStyle = '#6a6054'; c.fillRect(0, 0, w, h); // crushed stone: thousands of little lit pebbles over dirt that shows through in patches
@@ -96,8 +97,9 @@ export const drivein = {
         for (const o of [-6.6, -5.1]) for (let x = -19; x < 19; x += 1.1) { const q = rnd(.7, 1.3) * ppm, px = X(L.x + x), pz = Z(rz + o + Math.sin(x * .3 + rz) * .25), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); }
         for (let k = 0; k < 7; k++) { const q = rnd(.5, 1.2) * ppm, px = X(L.x - 13.2 + k * 4.4 + rnd(-.4, .4)), pz = Z(rz + 2.6 + rnd(-.5, .5)), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); } }
     } }); // cars parked here every Friday since 1956
-    const grassT = paint(256, 256, (c, w, h) => { c.fillStyle = '#2a3a22'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#34462a', '#22301c', '#3a4e2e'], 2); }); grassT.wrapS = grassT.wrapT = THREE.RepeatWrapping; grassT.repeat.set(12, 4);
-    decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015);
+    const grassT = paint(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#2f4226'; c.fillRect(0, 0, w, h * .8); // the picnic strip under the screens, worn away in bites along the edge where cars turn
+      for (let i = 0; i < 420; i++) { const x = rnd(0, w), q = rnd(3, 12); c.beginPath(); c.ellipse(x, h * .8 + rnd(-4, 9), q, q * rnd(.4, .9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-atop'; speckle(c, w, h, 9000, ['#3b5030', '#26361f', '#45593a', '#54603a'], 2); for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(110,98,74,.3)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(6, 26), rnd(3, 9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-over'; });
+    decal(g, 190, 20, grassT, 0, SCREEN_Z - 6, 0, .015).material.alphaTest = .5;
 
     // ---------- the screens, the movies, the light beams ----------
     g.screens = LOTS.map(L => screen(g, L.x, L.screen));
@@ -115,11 +117,8 @@ export const drivein = {
     for (const sc of g.screens) sc.draw(sc.ctx, sc.cv.width, sc.cv.height, 0); // so the screens already count as light when the lot's glow is worked out
     // ---------- strings of warm bulbs: swagged along the top of the fence and round both screens (one draw for the lot) ----------
     {
-      const at = [], run = (ax, az, bx, bz, y, span, sag) => { const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 1.15); for (let k = 0; k <= n; k++) { const u = k / n, q = (u * L / span) % 1; at.push([ax + (bx - ax) * u, y - sag * 4 * q * (1 - q), az + (bz - az) * u]); } };
-      run(-93.7, -83, -93.7, 83, 3.5, 9, .75); run(93.7, -83, 93.7, 83, 3.5, 9, .75); run(-93, -83.7, 93, -83.7, 3.5, 9, .75);
-      for (const L of LOTS) { for (const y of [4.1, 22.1]) run(L.x - 20.6, SCREEN_Z + .45, L.x + 20.6, SCREEN_Z + .45, y, 1e3, 0); for (const s of [-1, 1]) for (let y = 5.2; y < 22; y += 1.13) at.push([L.x + s * 20.6, y, SCREEN_Z + .45]); }
-      const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf78').multiplyScalar(2.4) }), at.length), M = new THREE.Matrix4();
-      at.forEach(([x, y, z], i) => m.setMatrixAt(i, M.makeTranslation(x, y, z))); m.computeBoundingSphere(); m.userData.noBake = m.material.userData.noBake = true; g.add(m);
+      const B = bulbs(g), M = new THREE.Matrix4(), z0 = SCREEN_Z + .45; for (const x of [-93.7, 93.7]) B.swag(x, -83, x, 83, 3.5, 9, .75); B.swag(-93, -83.7, 93, -83.7, 3.5, 9, .75);
+      for (const L of LOTS) { const a = L.x - 20.6, b = L.x + 20.6; for (const y of [4.1, 22.1]) B.line([a, y, z0], [b, y, z0]); for (const x of [a, b]) B.line([x, 5.2, z0], [x, 21, z0]); } B.done();
       const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .06, 3.6, 5), toon('#4a3828'), 62), ps = []; for (let z = -83; z <= 83; z += 9) ps.push([-93.75, z], [93.75, z]); for (let x = -93; x <= 93 && ps.length < 62; x += 9) ps.push([x, -83.75]);
       ps.slice(0, 62).forEach(([x, z], i) => posts.setMatrixAt(i, M.makeTranslation(x, 1.8, z))); posts.count = Math.min(62, ps.length); posts.computeBoundingSphere(); posts.userData.noBake = true; g.add(posts); // against the fence, out past the lot's edge
     }

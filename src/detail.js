@@ -115,7 +115,7 @@ function patchGrain(mat, strength) {
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         outgoingLight = outgoingLight * (1.0 - 0.3 * wetHere * wU) + wetSky * wetHere * wU * (0.05 + 0.8 * wF) * (0.45 + 0.75 * wPud); }
       ${glow ? `if (rich > 0.5 && uSrcN > 0 && gDist < 120.0) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (1.0 - 0.95 * gSoft) * mix(0.55, 1.0, wPud), mix(0.15, 0.04, wPud * wetHere), gBump * mix(0.12, 0.02, wPud));` : ''}
-      if (glowK > 0.0) outgoingLight += diffuseColor.rgb * SITE_GLOW(vGrainW) * 0.8;
+      if (glowK > 0.0) outgoingLight += diffuseColor.rgb * SITE_GLOW(vGrainW) * 0.8 * (1.0 - smoothstep(siteTop + 1.5, siteTop + 3.0, vGrainY)); // not up on a deck over the lamps
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };

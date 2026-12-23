@@ -15,7 +15,7 @@ import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
 import { waterFight } from '../gags2.js';
@@ -538,7 +538,7 @@ export const camp = {
     keyLight(g, '#ffe4b8', 2.6, V(-.75, .5, .35), 50);
     g.bounds = { x: 124, z: 104 };
 
-    terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex() });
+    terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex(), steep: slopes('camp', '#8b8478', '#50702a') });
     g.isWater = (x, z) => isLake(x, z);
     g.danger = (x, z) => isLake(x, z) && g.heightAt(x, z) < WY - 1.1; // rivals stay out of their depth
 

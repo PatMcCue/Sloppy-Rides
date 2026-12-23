@@ -13,7 +13,8 @@ import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { surf } from './mats.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -67,13 +68,16 @@ function groundTex() {
     c.save(); c.translate(X(10), Z(40)); c.rotate(.3); for (let k = 0; k < 40; k++) { c.fillStyle = k % 2 ? '#6a4a2a' : '#7a5834'; c.fillRect(-60 * ppm, (-20 + k) * ppm, 50 * ppm, ppm * .9); } c.restore();
     // the dirt road: a wide band with worn ruts and gravel
     const path = (w, col) => { c.strokeStyle = col; c.lineWidth = w * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.stroke(); };
-    path(TRACK_W + 3, 'rgba(120,100,60,.6)'); path(TRACK_W, '#9a7a52'); path(TRACK_W - 3, '#a8865a');
+    // built up from thousands of soft dabs, denser toward the middle, so the edge crumbles into the grass instead of being drawn with a ruler
+    const dab = (x, y, q, col, a) => { const gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(.6, `rgba(${col},${a * .7})`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); };
+    path(TRACK_W - 4, 'rgba(150,118,78,.9)');
+    for (let i = 0; i < 5200; i++) { const p = SAMPLES[i % SAMPLES.length], o = rnd(-1, 1), w = Math.sign(o) * Math.abs(o) ** .8 * (TRACK_W * .5 + rnd(0, 1.6)), q2 = SAMPLES[(i + 1) % SAMPLES.length], dx = q2.x - p.x, dz = q2.z - p.z, l = Math.hypot(dx, dz) || 1; dab(X(p.x - dz / l * w + rnd(-.8, .8)), Z(p.z + dx / l * w + rnd(-.8, .8)), rnd(.7, 2.3) * ppm, pick(['154,122,82', '168,136,92', '138,106,70', '178,146,102']), rnd(.25, .6)); }
     for (const off of [-3, -1.6, 1.6, 3]) { c.strokeStyle = 'rgba(80,60,35,.45)'; c.lineWidth = .7 * ppm; c.beginPath(); SAMPLES.forEach((p, i) => { const t = SAMPLES[(i + 1) % SAMPLES.length], dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * off, nz = dx / l * off; i ? c.lineTo(X(p.x + nx), Z(p.z + nz)) : c.moveTo(X(p.x + nx), Z(p.z + nz)); }); c.closePath(); c.stroke(); }
     c.save(); c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.lineWidth = TRACK_W * ppm; c.strokeStyle = '#000'; c.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['#c8a878', '#7a5a38', '#b09068', '#6a4a2a']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), 2, 2); }
+    for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['rgba(206,176,130,.4)', 'rgba(110,80,50,.35)', 'rgba(186,154,112,.4)', 'rgba(96,68,42,.35)']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), rnd(.8, 1.6), rnd(.8, 1.6)); }
     c.restore();
     // puddles on the road
-    for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = 'rgba(70,60,45,.75)'; c.beginPath(); c.ellipse(X(p.x + rnd(-3, 3)), Z(p.z + rnd(-3, 3)), rnd(6, 16), rnd(4, 10), rnd(0, 3), 0, 7); c.fill(); }
+    for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; const x = X(p.x + rnd(-3, 3)), y = Z(p.z + rnd(-3, 3)); for (let k = 0; k < 5; k++) dab(x + rnd(-8, 8), y + rnd(-6, 6), rnd(5, 13), '64,50,36', .5); }
     // creek bed: wet mud and stones
     c.strokeStyle = '#5a4a30'; c.lineWidth = 10 * ppm; c.beginPath(); for (let z = z0; z <= z1; z += 4) { z === z0 ? c.moveTo(X(creekX(z)), Z(z)) : c.lineTo(X(creekX(z)), Z(z)); } c.stroke();
     c.strokeStyle = '#4a5a50'; c.lineWidth = 5 * ppm; c.stroke();
@@ -307,7 +311,7 @@ export const rally = {
     keyLight(g, '#ffc890', 2.4, V(-.8, .55, -.35), 50);
 
     const gt = groundTex();
-    terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt });
+    terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt, steep: slopes('rally', '#8a7058', '#4d6428') });
     g.bounds = { x: 118, z: 86 };
 
     // water in the creek, plus a wooden bridge to cut across
@@ -344,7 +348,7 @@ export const rally = {
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const p = s0.clone().add(V(d0.z * s * (8 + k * 1.2), 0, -d0.x * s * (8 + k * 1.2))); P.tireStack(g, p.x, p.z, 3); }
       // kicker ramp just after the start; a story stop that's about jumping sets four more out round the loop (story.js `air`)
       const jumpy = g.rules.story?.goals.some(o => o.kind === 'air'); g.jumps = [];
-      for (const t of jumpy ? [.06, .225, .445, .6, .87] : [.06]) { const p = at(t), d = tangent(t); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); g.jumps.push({ x: p.x, z: p.z, dir: d }); }
+      for (const t of jumpy ? [.06, .225, .445, .6, .87] : [.06]) { const p = at(t), d = tangent(t); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, surf('boards', 1, 2), { sides: toon('#6a4a2a') }); g.jumps.push({ x: p.x, z: p.z, dir: d }); }
       // ===== hay chicanes and tyre walls on the corners =====
       for (const t of [.17, .5, .72]) { const p = at(t), d = tangent(t), n = V(d.z, 0, -d.x); for (let k = -1; k <= 1; k++) { const side = k * 4.2; hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2); hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2 + .08, .72); } }
       for (let i = 0; i < LOOP.length; i++) {

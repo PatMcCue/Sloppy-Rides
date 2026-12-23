@@ -62,7 +62,7 @@ export function wearStrokes(c, W, H, ppm, { patches = 70, tracks = 26, stains = 
   }
   c.globalAlpha = 1;
   for (let i = 0; i < stains; i++) { // oil: a few drips run together, dark in the middle
-    const x = R() * W, y = R() * H, r = (.4 + R() * 1.1) * ppm; for (let k = 0; k < 6; k++) puff(x + (R() - .5) * r * 2.2, y + (R() - .5) * r * 1.8, r * (.5 + R() * .8), '0,0,0', (.2 + R() * .2) * strength);
+    const x = R() * W, y = R() * H, r = (.3 + R() * .8) * ppm; for (let k = 0; k < 7; k++) puff(x + (R() - .5) * r * 3.4, y + (R() - .5) * r * 2.4, r * (.5 + R() * .8), '0,0,0', (.12 + R() * .15) * strength);
   }
   if (extra) extra(c, W, H, ppm); // a level's own marks: (0, 0) is the lot's north-west corner, W x H the whole lot
   c.strokeStyle = '#000'; c.lineWidth = Math.max(1, .06 * ppm); c.lineJoin = 'round';
@@ -124,7 +124,7 @@ export function bakeGlow(g) {
     }
   };
   for (const s of list) { if (s.at.y > 26) continue; const o = loose(s.o); if (o) { const keep = []; throwLight(s, keep); if (keep.length) moving.push({ s, keep, at: s.at.clone() }); } else throwLight(s); }
-  const out = new Uint8Array(w * h * 4), enc = v => Math.min(255, Math.sqrt(Math.max(0, v) / GLOW_MAX) * 255);
+  const out = new Uint8Array(w * h * 4), enc = v => { v = Math.max(0, v); v = v / (1 + v / 2); return Math.min(255, Math.sqrt(v / GLOW_MAX) * 255); } /* soft knee: right under a big sign is bright, not burnt out */;
   const pack = () => { for (let i = 0; i < w * h; i++) { out[i * 4] = enc(sum[i * 3]); out[i * 4 + 1] = enc(sum[i * 3 + 1]); out[i * 4 + 2] = enc(sum[i * 3 + 2]); out[i * 4 + 3] = 255; }
     // the light at a wall's face must reach the wall, whose own cell is dark: spread it a cell or two into the solid ones
     for (let pass = 0; pass < 2; pass++) { const src = out.slice(); for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const o = (j * w + i) * 4; if (src[o] + src[o + 1] + src[o + 2] > 12) continue; for (let c = 0; c < 3; c++) out[o + c] = Math.max(src[o + c - 4], src[o + c + 4], src[o + c - w * 4], src[o + c + w * 4]) * .85; } } };
