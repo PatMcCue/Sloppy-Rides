@@ -317,13 +317,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
 
 - Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; test copy only, not approved for main): `STORIES` = five stops per
-  driver, each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, points); all lines are placeholders for
+  driver (El Jefe, Glaze Daze, Habana 406), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
   Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
   (`offerStory`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
-  `sloppy.story`. One retry, then the road moves on; Grimsby has to be beaten. First story done opens Curry Up! (`PRIZES`, `award(list, gift)`).
+  `sloppy.story`. Stories open in order (`storyOpen`; a silhouette card until then, `silhouetteURL`) and get harder (`HEAT`: rivals' skill, Grimsby's armour, how much
+  they pick on you; Pat found the first "alittle too easy", fine for a first). An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; Grimsby has to be beaten. First story done opens Curry Up!, the second Last Brunch (`PRIZES`, `award(list, gift)`), all of them the Inspector (`storyPrize`).
   `StoryRun` polls the goals, `pops.marks` + the radar point at what's left. `dish.js` = Grimsby's Complaint Hotline (10ish hits, bot `guard`s, calls a
   rival in every 28 s; `f.away` = a rival who isn't here yet), placed on open ground of any lot by `openSpot`.
-  `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop open, no auto-start.
+  `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.
   Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks.
 
 ## Conventions

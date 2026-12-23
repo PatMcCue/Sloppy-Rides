@@ -67,6 +67,11 @@ export class Dish {
     this.br = new Breakable(g, { obj: grp, body, hp: HP, name: 'Complaint Hotline', mat: 'metal', points: 1000, toughness: 1.5, size: 2.5, explosive: 1.5, ramBlast: true, linger: 14, fireSize: 1.6, centerOff: V(0, 1.8, 0), keep: [head] });
     this.br.onHit = (sev, at) => { if (sev > .3) { g.fx.sparks(at, 14); this.shake = Math.min(.5, sev * .3); } };
     this.br.onBreak = () => this.fall();
+    // its own guards are poor shots and worse drivers: what they do to it counts a fifth, or it was gone before you got there
+    const hit = this.br.hit; this.br.hit = (at, dir, dmg, sev, cause) => {
+      const by = cause === 'crash' ? g.trucks.reduce((a, t) => !a || t.center().distanceToSquared(at) < a.center().distanceToSquared(at) ? t : a, null) : g.act?.by;
+      return hit.call(this.br, at, dir, by?.fighter && !by.fighter.human ? dmg * .2 : dmg, sev, cause);
+    };
   }
   // the rivals who stay close to it, and the ones who wait for the call
   crew(guards, callers) {
