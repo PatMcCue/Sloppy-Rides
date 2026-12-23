@@ -11,6 +11,7 @@ https://github.com/Robj1925/free-sfx-library (which keeps each source's licence)
 - Kenney, Sci-fi Sounds (kenney.nl, CC0): blast/ and blast-deep/ explosionCrunch_*, sub/lowFrequency_explosion_*
 - Warfork, Team Forbidden (`warfork-cc0`, CC0, via lavenderdotpet/CC0-Public-Domain-Sounds): blast/warfork-*
 - "100 CC0 SFX 2" (same collection): thunder-roll
+- Red Eclipse ambience (CC0, via Robj1925/free-sfx-library): fire-roar/fire_loop
 - wyzowl/sfx-kit (CC0): blast-deep/cinematic-*, sub/impact-deep-*, sub/boom-hit-medium
 - soundza/soundkit (CC0 audio, non-AI): blast-deep/distant-bass-boom, metal-crash/metallic-grate-hit
 - wyzowl/sfx-kit (CC0): sub/, metal-crash/cinematic-metal-big

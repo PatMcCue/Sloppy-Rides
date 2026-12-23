@@ -220,12 +220,15 @@ const HORNS = { inspector: [0, .7], jefe: [0, .94], sprinkles: [1, 1.18], bill: 
 // a random file of a group, but never one of the last few heard: plain dice repeat themselves far more than an ear forgives.
 // even = play every file at about this loudness (rms) instead of as it comes; loose = how far the pitch wanders
 const recent = {};
-function sample(dst, t, group, v, rate = 1, { even = 0, loose = .1 } = {}) {
+function sample(dst, t, group, v, rate = 1, { even = 0, loose = .1, fade = 0, att = 0 } = {}) {
   const list = samples[group]; if (!list?.length) return false;
   const old = recent[group] ||= [], fresh = list.filter(b => !old.includes(b.name)), from = fresh.length ? fresh : list, buf = from[Math.random() * from.length | 0];
   old.push(buf.name); while (old.length > Math.floor(list.length * .6)) old.shift();
   const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf;
-  s.playbackRate.value = rate * (1 - loose + Math.random() * loose * 2); g.gain.value = v * (even ? Math.min(2.2, even / buf.loud) : 1); s.connect(g).connect(dst); track(s); s.start(t); return true;
+  s.playbackRate.value = rate * (1 - loose + Math.random() * loose * 2); g.gain.value = v * (even ? Math.min(2.2, even / buf.loud) : 1); s.connect(g).connect(dst); track(s);
+  // fade = cut from anywhere in a long recording: in over att seconds, gone after fade
+  if (fade) { const v1 = g.gain.value; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v1, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + fade); s.start(t, Math.random() * buf.duration); s.stop(t + fade + .05); return true; }
+  s.start(t); return true;
 }
 
 // ---------- building blocks ----------
@@ -294,19 +297,20 @@ function panel(dst, t, base, dur, v) {
 // drops, so they all sounded like the same explosion (Pat 2026-12-22). Now each one is a different kind of blast,
 // and the kinds, the recordings, the pitch and the tail are all dealt so none comes round again soon.
 //   crack / body / deep / sub: levels of the bang, the recorded blast, the big low one, the sub hit
-//   thump: [from Hz, to Hz, seconds, level] and roar: [from Hz, to Hz, seconds, level] = the synthesised part; slow = the roar swells in
-//   tail: what comes down afterwards, [group, level, delay, pitch]; again: a second blast this many seconds behind
+//   thump: [from Hz, to Hz, seconds, level] = the synthesised push of air
+//   fire: [seconds, level, pitch, swell-in seconds] = burning fuel, cut from a recording of a real fire
+//   tail: what comes down afterwards, [group, level, delay, pitch]: truck panels, pans, glass; again: a second blast this many seconds behind
+// No long filtered noise in here: that's what read as radio static (Pat 2026-12-22). Noise is only the few-millisecond crack.
 const BLASTS = {
-  pop: { crack: .8, body: .35, thump: [170, 60, .22, .35], roar: [3200, 500, .4, .25] },                                     // small and dry
-  snap: { crack: .7, body: .5, thump: [210, 80, .16, .3], roar: [1500, 220, .7, .25], tail: [['debris', .22, .2, 1.15]] },   // small, with bits coming off
-  crack: { crack: .95, body: .6, sub: .22, thump: [150, 42, .5, .5], roar: [5200, 260, 1.1, .4], tail: [['debris', .3, .3, 1]] },               // hard and sharp
-  whump: { crack: .15, body: .55, deep: .45, thump: [82, 34, 1.1, .7], roar: [900, 110, 2.1, .7], slow: .09, tail: [['firework', .1, .5, .8]] }, // a fuel fireball: soft front, long breath
-  crunch: { crack: .45, body: .95, thump: [110, 45, .4, .35], roar: [2400, 300, .8, .3], tail: [['metal-crash', .16, .1, .85], ['debris', .35, .45, .9]] }, // tears metal
-  slam: { crack: .35, deep: .9, sub: .3, thump: [100, 28, .8, .5], roar: [1300, 80, 1.3, .35], tail: [['stone', .3, .4, .75], ['debris', .22, .65, .85]] }, // deep, and it hits the ground
-  double: { crack: .6, body: .6, thump: [130, 40, .5, .45], roar: [2600, 160, 1.4, .4], again: .13, tail: [['debris', .3, .5, 1]] },            // something inside goes up too
-  roll: { crack: .55, deep: .55, body: .4, thump: [95, 30, 1, .5], roar: [1700, 90, 1.6, .4], tail: [['thunder-roll', .4, .18, .85], ['debris', .2, .8, .8]] }, // echoes off the hills
+  pop: { crack: .8, body: .4, thump: [170, 60, .22, .45], tail: [['metal-light', .14, .16, .9]] },                                          // small and dry
+  snap: { crack: .7, body: .5, thump: [210, 80, .16, .4], tail: [['metal-light', .22, .14, .8], ['metal-light', .14, .36, 1]] },              // small, knocks a panel loose
+  crack: { crack: 1, body: .65, sub: .22, thump: [150, 42, .5, .6], fire: [.8, .3, 1.15, .02], tail: [['metal-heavy', .2, .3, .8]] },          // hard and sharp
+  whump: { crack: .15, body: .4, deep: .5, thump: [82, 34, 1.1, .8], fire: [2.2, .75, .8, .1], tail: [['glass', .12, .4, .9]] },               // a fuel fireball: soft front, long breath
+  crunch: { crack: .5, body: .9, thump: [110, 45, .4, .45], fire: [.7, .2, 1, .03], tail: [['metal-crash', .26, .06, .85], ['metal-light', .22, .5, .75], ['metal-light', .14, .75, .9]] }, // tears a truck open
+  slam: { crack: .35, deep: .9, sub: .3, thump: [100, 28, .8, .6], fire: [1.1, .3, .75, .04], tail: [['metal-heavy', .28, .4, .7], ['stone', .16, .5, .7]] }, // deep, and something heavy lands
+  double: { crack: .6, body: .6, thump: [130, 40, .5, .55], fire: [1.4, .4, .95, .05], again: .13, tail: [['metal-light', .22, .5, .85], ['glass', .1, .6, 1]] }, // a gas bottle goes up behind it
+  roll: { crack: .55, deep: .55, body: .4, thump: [95, 30, 1, .6], fire: [1.5, .35, .85, .05], tail: [['thunder-roll', .4, .18, .85], ['metal-heavy', .16, .8, .75]] }, // echoes off the hills
 };
-const CRACKLE = [[.9, 16, 1400, 8000], [1.3, 24, 900, 6000], [1.7, 30, 700, 4200], [1.5, 12, 1600, 7000]]; // seconds, ticks, from Hz, to Hz: a fixed few, because every recipe's buffers are kept
 const BLAST_FOR = p => p < .4 ? ['pop', 'snap'] : p < .75 ? ['snap', 'crack', 'crunch', 'whump', 'double'] : p < 1.5 ? ['crack', 'whump', 'crunch', 'slam', 'double', 'roll'] : ['whump', 'slam', 'double', 'roll', 'crunch'];
 const lastBlasts = [];
 function dealBlast(p) {
@@ -330,14 +334,13 @@ export const sfx = {
     if (B.deep) layer(node, t, 'blast-deep', B.deep * lv, low, { even: .36, loose: .2 });
     else if (big > 1.05) layer(node, t, 'blast-deep', .5 * Math.min(1, big - .5), low, { even: .36, loose: .2 }); // the big ones always have weight under them
     if (B.sub) layer(node, t, 'sub', B.sub * Math.min(1, big), rnd(.8, 1.25), { even: .36 });
-    for (const [g, v, d, r] of B.tail || []) layer(node, t + d * rnd(.7, 1.5), g, v * Math.min(1, big), r);
+    for (const [g, v, d, r] of B.tail || []) layer(node, t + d * rnd(.7, 1.5), g, 1.5 * v * Math.min(1, big), r);
     // the synthesised part sits under the recordings, bent a little differently each time (and stands in for them if they failed to load)
     const sy = AC.createGain(); sy.gain.value = rec ? .4 : 1; sy.connect(node); const pre = AC.createGain(), sh = shaper(2 + big); pre.connect(sh).connect(sy);
-    const bend = rnd(.8, 1.25), [f0, f1, td, tv] = B.thump, [r0, r1, rd, rv] = B.roar, len = .75 + big * .4;
+    const bend = rnd(.8, 1.25), [f0, f1, td, tv] = B.thump, len = .75 + big * .4;
     osc(pre, t, 'sine', f0 * bend, f1 * bend, td * len, tv, { att: .004 });                                        // the thump in your chest
-    if (!B.slow) nz(pre, t, .1, .7, rnd(5000, 10000), 1500, 'lowpass', .7, { att: .001 });                         // the crack
-    nz(pre, t + .01, rd * len, rv, r0 * rnd(.75, 1.3), r1, 'lowpass', .9, { att: B.slow || .01 });                 // the roar
-    if (big > .4) { const [cd, cn, c0, c1] = CRACKLE[Math.random() * CRACKLE.length | 0]; sprinkle(sy, t + .05, cd, cn, c0, c1, .2, 5); }
+    if (B.crack > .3) nz(pre, t, .035, .5, rnd(4000, 7000), 1500, 'lowpass', .7, { att: .001 });                   // the crack: too short to hiss
+    if (B.fire) { const [fd, fv, fr, fa] = B.fire; if (has('fire-roar')) layer(node, t + .01, 'fire-roar', fv * lv, fr * bend, { even: .3, fade: fd * len, att: fa }); else nz(pre, t + .01, fd * len, fv * .6, 600, 80, 'lowpass', .9, { att: fa }); }
   },
   crunch(s = 1, at) {
     if (!ok() || busy('crunch', .045)) return; const v = Math.min(1.2, s), o = out(at, { wet: .15, range: 1.2, dur: 1.2, room: .25 }); if (!o) return; const { node, t } = o;

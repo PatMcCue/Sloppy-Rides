@@ -14,8 +14,8 @@ Groups the game uses now:
 - `metal-light/`: lighter knocks on metal (signs, bins, railings)
 - `metal-scrape/`: sideswipes, steel dragging on steel (empty for now)
 - `metal-crash/`, `debris/`, `sub/`: big truck hits, stuff landing after, low-end boom
-- `explosion/` (the sharp bang), `blast/` (the body), `blast-deep/` (big low ones), `thunder-roll/` (echo): dealt into eight kinds of
-  blast by `BLASTS` in `audio.js`. A blast must hit in its first 0.3 s: no risers or whooshes
+- `explosion/` (the sharp bang), `blast/` (the body), `blast-deep/` (big low ones), `thunder-roll/` (echo), `fire-roar/` (burning fuel, a loop): dealt into eight kinds of
+  blast by `BLASTS` in `audio.js`. A blast must hit in its first 0.3 s: no risers or whooshes, and no long hiss (treble is rolled off in `blast/`)
 - `crowd/`: the Tater Dome crowd: cheers on big crashes, claps in the ambience
 - `foliage/`, `swish/`, `wood-heavy/`: bushes run over, trees rammed and felled (leaves, branches, the trunk thunk)
 - `glass/`, `wood/`, `stone/`, `hit/`, `splash/`, `launch/`, `firework/`: what their names say
