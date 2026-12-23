@@ -32,6 +32,7 @@ import { LOWMEM } from './lowmem.js';
 import { sw2 } from './switch2.js';
 import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
+import { BURNT } from './truck.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { notes } from './notes.js';
@@ -1202,6 +1203,7 @@ const sights = k => { const f = game.players[k], aim = game.aimOf(f); return { a
 const MAXANI = R.capabilities.getMaxAnisotropy();
 // a truck's own materials can carry stuck-on food (goo.js): marked before surface.js builds their shader. Not the wheels: they turn, the stains wouldn't
 function gooReady(t) { if (game.goo) t.m.root.traverse(o => { if (o.isMesh && !o.userData.outline) for (const m of [].concat(o.material)) if (!m.userData.wear) m.userData.goo = true; }); }
+const tearable = roots => { if (closeUps()) dressTruck(roots, game.paintEnv); else if (SET.gfx !== 'low' && !LOWMEM) dressTruck(roots, null, true); }; // sheet metal that shows its folds and tears: everything on High, the plain part on Medium
 const closeUps = () => GFX[SET.gfx]?.rich && !LOWMEM; // reflections in truck paint, bare metal (paint.js): High only
 const truckRoots = t => [t.m.root, ...t.m.wheels.map(w => w.group)];
 function sharpen(scene) {
@@ -1312,13 +1314,13 @@ function buildMatch() {
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); if (closeUps()) dressTruck(truckRoots(t), game.paintEnv); gooReady(t); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  game.onTruckBuilt = t => { collapseGroups(t.m.root, game.S); for (const w of t.m.wheels) collapseGroups(w.group, game.S); tearable(truckRoots(t)); gooReady(t); sharpen(t.m.root); for (const w of t.m.wheels) sharpen(w.group); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js)
   if (game.envK != null) game.S.environmentIntensity = game.envK;
-  if (closeUps()) try { capturePaintEnv(game, R); for (const t of game.trucks) dressTruck(truckRoots(t), game.paintEnv); } catch (e) { console.warn('paint', e); }
+  try { if (closeUps()) capturePaintEnv(game, R); for (const t of game.trucks) tearable(truckRoots(t)); } catch (e) { console.warn('paint', e); }
   if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
@@ -1332,7 +1334,7 @@ function buildMatch() {
   crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
   game.wind = new Wind(game.S, game, cams);
-  const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
+  const warm = warmupGroup(); warm.add(cabWarm()); { const b = BURNT(); if (surfaceK.value > 0) wear(b); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), b); m.castShadow = m.receiveShadow = true; warm.add(m); } warm.position.set(0, -40, 0); game.S.add(warm);
   singlePass(game.S); ownDepth(game.S);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them

@@ -87,7 +87,7 @@ void main(){
     mv.xy += n * position.x * iSR.x + d * position.y * (iSR.x + L) - d * L * 0.5;
   } else {
     float c = cos(iSR.y), s = sin(iSR.y); vCS = vec2(c, s);
-    vec2 p = position.xy * iSR.x;
+    vec2 p = position.xy * iSR.x; if (mode == 2.0) p.y = p.y * 1.5 + iSR.x * .2; // flames stand taller than they're wide
     mv.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y);
   }
   // big puffs lean toward the camera, so the ground (or a truck) doesn't slice a straight edge through them
@@ -103,7 +103,7 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
   vec2 uv = vUv;
-  if (mode == 2.0) uv.x += (vnoise(vec2(vLoc.x * 4.0 + vErode * 37.0, vLoc.y * 3.0 - time * 5.0)) - .5) * .09 * vLoc.y;
+  float lick = 0.0; if (mode == 2.0) { lick = vnoise(vec2(vLoc.x * 5.0 + vErode * 37.0, vLoc.y * 3.5 - time * 6.0)); uv.x += (lick - .5) * .14 * vLoc.y; }
   vec4 t = texture2D(map, uv), c;
   if (mode == 1.0) {
     float a = clamp((t.a - vErode) / (1.0 - vErode), 0.0, 1.0);
@@ -113,11 +113,11 @@ void main(){
     c = vec4(vCol.rgb * (ambC * (.6 + .4 * t.b) + sunC * (w * t.b + back)), vCol.a * a);
     c.a *= smoothstep(.5, 2.8, vDepth); // a puff right on the lens fades rather than fogging the whole screen
   } else if (mode == 3.0) {
-    float a = smoothstep(vErode, min(1.0, vErode + .5), t.a); // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
-    c = vec4(vCol.rgb * mix(vec3(.7, .3, .12), vec3(1.15, .95, .7), smoothstep(.3, 1.0, a)), vCol.a * a);
-    c.a *= smoothstep(.5, 2.5, vDepth);
+    float a = smoothstep(vErode, min(1.0, vErode + .5 - vErode * .4), t.a), h = a * (.45 + .75 * t.b) - vErode * .85; // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
+    c = vec4(vCol.rgb * mix(mix(vec3(.3, .07, .02), vec3(.85, .42, .16), smoothstep(.1, .45, h)), vec3(1.15, .95, .6), smoothstep(.55, 1.0, h)), vCol.a * a); // folds between lobes stay dark red, so the ball has a shape
+    c.a *= smoothstep(1.0, 5.5, vDepth); // and one that reaches the lens thins out instead of blanking the screen
   } else if (mode == 2.0) {
-    c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a);
+    c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a * smoothstep(.02, .3, vLoc.y) * (1.0 - smoothstep(.35, .8, lick + vLoc.y * .55 - .35) * .85)); // open at the root, torn at the tip
   } else c = vec4(vCol.rgb * t.rgb, vCol.a * t.a);
   float f = smoothstep(fogNear, fogFar, vDepth);
   if (additive > .5) c.a *= 1.0 - f; else c.rgb = mix(c.rgb, fogColor, f);
@@ -155,23 +155,32 @@ const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fade
   // tongue: a licking flame (white-yellow at the root, deep red as it climbs); ember: a glowing fleck that drifts up on the heat
   tongue: [1.8, 1, .32, 1.1, .26, .05, -4, 2, 1, 0, 1],
   // fireball: the rolling heart of an explosion. Thrown out hard, brakes fast, billows and climbs, cools from white to deep red
-  fireball: [3.4, 2.5, 1.3, 1.1, .2, .04, -3, 3.4, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
+  fireball: [2.3, 1.45, .62, .7, .12, .03, -3, 3.4, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
 };
 const TINTS = {};
 const _c3 = new THREE.Color(), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
+
+// a torn scrap of sheet metal: a jagged strip, bent twice, edges at odd angles
+function shardGeo() {
+  const g = new THREE.BufferGeometry(), a = [[-.17, .02, -.07], [-.14, .05, .09], [-.03, -.02, -.1], [-.05, 0, .07], [.08, .01, -.05], [.06, .03, .11], [.19, .09, .01]], f = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6], p = [];
+  for (const i of f) p.push(...a[i]); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+}
+// safety glass breaks into small chunky crumbs, not triangles
+function crumbGeo() { const g = new THREE.BoxGeometry(.12, .035, .09), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + p.getZ(i) * .45); g.computeVertexNormals(); return g; }
 
 export class FX {
   constructor(scene, floorY = 0) {
     this.scene = scene; this.floorY = floorY; this.parts = []; this.shake = 0; this.dim = 1; // dim < 1 while two rivals' own fight is drawn (Game.focus): thinner, shorter smoke and fewer sparks, so yours stands out
     this.glow = new Layer(scene, TEX.glow, true, 3000); this.puff = new Layer(scene, TEX.billow, false, 2500, 1);
-    this.flame = new Layer(scene, TEX.flame, true, 2500, 2, .45); this.blaze = new Layer(scene, TEX.billow, true, 1500, 3, .6);
+    this.flame = new Layer(scene, TEX.flame, true, 2500, 2, .45); this.blaze = new Layer(scene, TEX.billow, true, 1500, 3, .97);
     this.layers = [this.glow, this.puff, this.blaze, this.flame];
     // the breeze smoke leans on (m/s). The storm sets its own; otherwise a light one from a random side each match
     const wa = Math.random() * 6.283, ws = .7 + Math.random() * .9; this.wind = { x: Math.cos(wa) * ws, z: Math.sin(wa) * ws }; this.lightT = 0;
     // shrapnel and glass: two instanced meshes, a few hundred pieces each
-    this.chunks = []; const cg = new THREE.TetrahedronGeometry(.12);
-    this.rock = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: .9 }), 400);
-    this.ice = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: .1, metalness: .3, transparent: true, opacity: .8 }), 300);
+    this.chunks = [];
+    this.rock = new THREE.InstancedMesh(shardGeo(), new THREE.MeshStandardMaterial({ roughness: .6, metalness: .25, side: THREE.DoubleSide }), 400); // torn sheet metal, each piece its own colour (soot unless told)
+    this.rock.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.ice = new THREE.InstancedMesh(crumbGeo(), new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: .1, metalness: .3, transparent: true, opacity: .8 }), 300);
     for (const m of [this.rock, this.ice]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     // chips: whatever the saw (or anything else) carves off, each piece its own colour. Flakes are flat (wood chips,
     // leaves, paint, plastic, feathers); needles are thin slivers (pine needles, twigs, straw, metal shavings).
@@ -187,7 +196,7 @@ export class FX {
     this.decals = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TEX.scorch, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.decalMax);
     this.decals.count = 0; this.decals.frustumCulled = false; this.decals.renderOrder = 1; scene.add(this.decals);
     // shockwave rings: a small fixed pool
-    const rg = new THREE.RingGeometry(.8, 1, 48).rotateX(-Math.PI / 2);
+    const rg = new THREE.RingGeometry(.92, 1, 48).rotateX(-Math.PI / 2);
     this.rings = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); return { m, age: 1, life: 1, size: 1 }; });
     // flash lights: a FIXED pool that never leaves the scene. Adding or removing a light makes
     // three.js recompile every material, which was the big stutter on every explosion.
@@ -221,10 +230,11 @@ export class FX {
     if (D < 1) { if (p.soft) { p.op *= .4 + D * .5; p.life *= .4 + D * .5; } else if (kind === 'flash') { p.op *= D; p.s0 *= .8; p.s1 *= .8; } }
     this.parts.push(p); return p;
   }
-  chunk(pos, vel, glass, trail) { // trail: a burning bit that smokes as it flies
+  chunk(pos, vel, glass, trail, color, size = 1) { // trail: a burning bit that smokes as it flies; color, size: torn metal in a truck's own paint
     const M = glass ? this.ice : this.rock, list = this.chunks;
     if (list.length > 650) return;
-    list.push({ M, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, age: 0, life: 3 + Math.random() * 2, s: glass ? .5 + Math.random() * .7 : .6 + Math.random() * 1.4,
+    const c = TINTS[color || '#2a2522'] || (TINTS[color || '#2a2522'] = new THREE.Color(color || '#2a2522'));
+    list.push({ M, r: c.r, g: c.g, b: c.b, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, age: 0, life: 3 + Math.random() * 2, s: size * (glass ? .35 + Math.random() * .75 : .6 + Math.random() * 1.4),
       rx: Math.random() * 6, ry: Math.random() * 6, sx: Math.random() * 12, sy: Math.random() * 12, trail: trail ? 1.1 + Math.random() * .6 : 0 });
   }
   light(pos, color, intensity, life, dist = 30) {
@@ -248,8 +258,8 @@ export class FX {
   explode(pos, power = 1, camPos) {
     const P = power, sq = Math.sqrt(P), R = () => (Math.random() - .5), d = new THREE.Vector3(), busy = (this.budget || 5200) < 2000 ? .55 : 1;
     const gy = this.heightAt ? this.heightAt(pos.x, pos.z) : this.floorY, low = pos.y - gy < 2.5;
-    this.emit('flash', pos, { size: 3.5 * P, grow: 7 * P, life: .14, opacity: .8 });
-    this.light(pos, 0xff9a40, 400 * P, .6, 30 * P);
+    this.emit('flash', pos, { size: 3 * P, grow: 5 * P, life: .1, opacity: .55 }); // a blink, not a white screen: you have to see who you hit
+    this.light(pos, 0xff9a40, 130 * P, .6, 26 * P);
     for (let i = 0; i < 18 * P * busy; i++) {
       d.set(R(), Math.random() * .75 + (low ? .25 : -.2), R()).normalize(); _p3.copy(pos).addScaledVector(d, .35 * sq);
       const sp = (5 + Math.random() * 9) * sq, life = .55 + Math.random() * .55;
@@ -336,7 +346,7 @@ export class FX {
       L.sr.array[j * 4] = sz; L.sr.array[j * 4 + 1] = p.rot; L.sr.array[j * 4 + 2] = p.cell; L.sr.array[j * 4 + 3] = p.erode * t;
       L.vel.array[j * 3] = p.vx * p.st; L.vel.array[j * 3 + 1] = p.vy * p.st; L.vel.array[j * 3 + 2] = p.vz * p.st;
       L.col.array[j * 4] = c[0] + (c[3] - c[0]) * m; L.col.array[j * 4 + 1] = c[1] + (c[4] - c[1]) * m; L.col.array[j * 4 + 2] = c[2] + (c[5] - c[2]) * m;
-      L.col.array[j * 4 + 3] = p.op * fadeIn * (p.soft ? (1 - t) ** 1.3 : 1 - t);
+      L.col.array[j * 4 + 3] = p.op * fadeIn * (p.soft ? (1 - t) ** 1.3 : p.kind === 'fireball' ? Math.min(1, (1 - t) * 2.4) : 1 - t); // a fireball goes out by breaking up, not by turning to pink glass
     }
     parts.length = w;
     for (const L of this.layers) { L.g.instanceCount = L.n; if (L.n) for (const a of [L.pos, L.sr, L.col, L.vel]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * a.itemSize); } }
@@ -356,6 +366,7 @@ export class FX {
       const idx = p.M === this.rock ? nr++ : ni++; if (idx >= p.M.instanceMatrix.count) continue;
       const fade = Math.min(1, (p.life - p.age) * 2);
       _q4.setFromEuler(_e.set(p.rx, p.ry, 0)); _m4.compose(_p3.set(p.x, p.y, p.z), _q4, _s3.setScalar(p.s * fade)); p.M.setMatrixAt(idx, _m4);
+      if (p.M === this.rock) { const C = p.M.instanceColor.array; C[idx * 3] = p.r; C[idx * 3 + 1] = p.g; C[idx * 3 + 2] = p.b; }
     }
     ch.length = cw; this.rock.count = Math.min(nr, 400); this.ice.count = Math.min(ni, 300);
     // chips: chips arc and bounce; leaves and needles hit terminal velocity fast and sway on the way down
@@ -376,8 +387,8 @@ export class FX {
     }
     bt.length = bw; this.flakes.count = Math.min(nf, this.flakes.instanceMatrix.count); this.needles.count = Math.min(nn, this.needles.instanceMatrix.count);
     for (const M of [this.flakes, this.needles]) if (M.count || M._was) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; M._was = M.count; }
-    for (const M of [this.rock, this.ice]) if (M.count) { M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16); M.instanceMatrix.needsUpdate = true; } // only what's in use goes up (a range of 0 would send the lot)
-    for (const r of this.rings) { if (!r.m.visible) continue; r.age += dt; const t = r.age / r.life; if (t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(1 + t * r.size); r.m.material.opacity = .7 * (1 - t); }
+    for (const M of [this.rock, this.ice]) if (M.count) { M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16); M.instanceMatrix.needsUpdate = true; const C = M.instanceColor; if (C) { C.clearUpdateRanges(); C.addUpdateRange(0, M.count * 3); C.needsUpdate = true; } } // only what's in use goes up (a range of 0 would send the lot)
+    for (const r of this.rings) { if (!r.m.visible) continue; r.age += dt; const t = r.age / r.life; if (t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(1 + t * r.size); r.m.material.opacity = .45 * (1 - t) ** 2; }
     for (const L of this.lights) { if (L.age >= L.life) continue; L.age += dt; L.l.intensity = L.age >= L.life ? 0 : L.i0 * Math.max(0, 1 - L.age / L.life) ** 2; }
     this.shake *= Math.pow(.015, dt);
   }

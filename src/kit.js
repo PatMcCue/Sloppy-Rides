@@ -131,6 +131,8 @@ export function scorchWorld(mesh, pW, radius, amount) {
 
 // Deterministic noise from a position, so vertices that share a corner move together (no cracks at seams)
 function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }
+// a wave of straight creases: 1 on a ridge, -1 in a valley, flat metal between them
+const pleat = x => { x -= Math.floor(x); return 1 - 4 * Math.abs(x - .5); };
 
 /*
  * Push a dent into a panel.
@@ -138,32 +140,58 @@ function hash(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 
  *   dir    direction the metal is pushed (into the truck), local space, unit length
  *   radius how wide the dent is; depth how far the centre moves
  *   crumple 0 = smooth dish (a ram), 1 = jagged crumpled metal (a rocket)
- * Returns the displacement at any point, so bolted-on parts can ride along with the dent.
+ * Sheet metal doesn't turn to gravel, it folds: the dish is broken into flat facets by a few straight creases that cross at the
+ * hit, and the metal that was pushed out of the way stands up as a lip round the edge. Valleys darken (vertex colour), so a
+ * dent still reads from across the lot and on every graphics setting. Where the skin has been pushed further than it can
+ * stretch it tears (dentK.z, paint.js draws the hole). Returns whether anything moved.
  */
-const _v = new THREE.Vector3(), _o = new THREE.Vector3();
+const _v = new THREE.Vector3(), _o = new THREE.Vector3(), LIP = 1.3;
 export function dentPanel(mesh, p, dir, radius, depth, crumple = .5, maxDef = .55, local = false) {
-  const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, bare = g.attributes.dentK; // bare: paint knocked off, scratches (paint.js, trucks on High)
-  const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position);
+  const g = mesh.geometry, pos = g.attributes.position, orig = g.userData.orig, col = g.attributes.color, bare = g.attributes.dentK; // bare: paint knocked off, scratched, torn (paint.js, trucks)
+  const lp = local ? _o.copy(p) : _o.copy(p).sub(mesh.position), far = radius * LIP;
   if (!g.boundingSphere) g.computeBoundingSphere();
-  if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + radius) return false;
-  let hit = false;
-  for (let i = 0; i < pos.count; i++) {
-    _v.fromBufferAttribute(pos, i); const d = _v.distanceTo(lp); if (d >= radius) continue;
-    const k = 1 - d / radius, f = k * k * (3 - 2 * k);
-    const ox = orig[i * 3], oy = orig[i * 3 + 1], oz = orig[i * 3 + 2], n = hash(ox, oy, oz);
-    const amt = depth * f * (1 + crumple * n * .8);
-    _v.addScaledVector(dir, amt);
-    _v.x += hash(oy, oz, ox) * crumple * depth * f * .35; _v.y += hash(oz, ox, oy) * crumple * depth * f * .35; _v.z += n * crumple * depth * f * .35;
-    const dx = _v.x - ox, dy = _v.y - oy, dz = _v.z - oz, L = Math.hypot(dx, dy, dz);
-    if (L > maxDef) { const s = maxDef / L; _v.set(ox + dx * s, oy + dy * s, oz + dz * s); }
-    pos.setXYZ(i, _v.x, _v.y, _v.z); hit = true;
-    if (bare) bare.setXY(i, Math.min(1, bare.getX(i) + depth * f * (1.5 + crumple)), Math.min(1, bare.getY(i) + f * (.12 + depth * 1.4)));
+  if (lp.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + far) return false;
+  // this hit's creases: two families of straight folds, their lean and spacing dealt from where it landed
+  const a = hash(lp.x, lp.y, lp.z) * 3.1, b = a + 1.1 + hash(lp.z, lp.x, lp.y) * .5, w = 1 / Math.max(.42, radius * .62), ca = Math.cos(a) * w, sa = Math.sin(a) * w, cb = Math.cos(b) * w * 1.35, sb = Math.sin(b) * w * 1.35;
+  const P = pos.array, D = maxDef; let hit = false;
+  for (let i = 0, k3 = 0; i < pos.count; i++, k3 += 3) {
+    const vx = P[k3], vy = P[k3 + 1], vz = P[k3 + 2], rx = vx - lp.x, ry = vy - lp.y, rz = vz - lp.z, d = Math.sqrt(rx * rx + ry * ry + rz * rz); if (d >= far) continue;
+    const ox = orig[k3], oy = orig[k3 + 1], oz = orig[k3 + 2], n = hash(ox, oy, oz), k = Math.max(0, 1 - d / radius), f = k * k * (3 - 2 * k);
+    // creases run through original positions, along the truck (x + z) and up it, so they carry on round a corner
+    const u = ox - lp.x + oz - lp.z, h = oy - lp.y, fold = pleat(u * ca + h * sa + .5) * .6 + pleat(u * sb - h * cb + .3) * .4, lip = d > radius * .55 ? Math.sin(Math.PI * (d / radius - .55) / (LIP - .55)) : 0;
+    const amt = depth * (f * (1 + crumple * (fold * .75 + n * .18)) - Math.max(0, lip) * .16 * (.4 + crumple) * (1 + fold)), side = crumple * depth * f * .3;
+    let x = vx + dir.x * amt + fold * side * .5, y = vy + dir.y * amt - fold * side * .6 + n * side * .25, z = vz + dir.z * amt + fold * side * .5;
+    const dx = x - ox, dy = y - oy, dz = z - oz, L = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (L > D) { const s = D / L; x = ox + dx * s; y = oy + dy * s; z = oz + dz * s; }
+    P[k3] = x; P[k3 + 1] = y; P[k3 + 2] = z; hit = true;
+    if (f <= 0) continue;
+    if (col) { const s = 1 - Math.min(.5, depth * f * (.55 - fold * .75 * (.4 + crumple))); if (s < 1) { const C = col.array; for (let c = 0; c < 3; c++) C[k3 + c] = Math.max(.3, C[k3 + c] * s); } }
+    if (bare) {
+      const B = bare.array, ridge = Math.max(0, fold), L1 = Math.min(1, L / D);
+      B[k3] = Math.min(1, B[k3] + depth * f * (.35 + crumple * .5 + ridge * 1.6)); B[k3 + 1] = Math.min(1, B[k3 + 1] + f * (.12 + depth * 1.4));
+      if (L1 > .62) B[k3 + 2] = Math.min(1, B[k3 + 2] + f * depth * (.5 + crumple) * (L1 - .5) * 3 * (1 - fold * .5)); // stretched too far: it splits
+    }
   }
-  if (hit) { pos.needsUpdate = true; if (bare) bare.needsUpdate = true; g.computeVertexNormals(); smoothNormals(g); g.computeBoundingSphere(); }
+  if (hit) { pos.needsUpdate = true; if (col) col.needsUpdate = true; if (bare) bare.needsUpdate = true; if (several) several.add(g); else reshape(g); }
   return hit;
 }
+const reshape = g => { g.computeVertexNormals(); smoothNormals(g); g.computeBoundingSphere(); };
+// many dents at once (a truck being wrecked): the normals are worked out once at the end instead of after every one
+let several = null;
+export function dentTogether(fn) { if (several) return fn(); several = new Set(); try { fn(); } finally { const s = several; several = null; for (const g of s) reshape(g); } }
 export function dentFalloff(p, q, radius) { const d = p.distanceTo(q); if (d >= radius) return 0; const k = 1 - d / radius; return k * k * (3 - 2 * k); }
 
+// Burn a whole panel: black where the fire sat (low and in the middle), ash grey further out, a few licks of paint left. a: 1 = nothing spared
+export function charPanel(mesh, a = 1) {
+  const g = mesh.geometry, o = g.userData.orig, col = g.attributes.color; if (!col) return; const C = col.array;
+  for (let i = 0; i < C.length; i += 3) {
+    const x = o[i] + mesh.position.x, y = o[i + 1] + mesh.position.y, z = o[i + 2] + mesh.position.z;
+    const n = Math.sin(x * 2.3 + z * 1.7) * .5 + Math.sin(z * 3.1 - y * 2.9 + 1.3) * .3 + Math.sin(y * 5.3 + x * 4.1 + z * .9) * .2; // broad patches, not speckle
+    const keep = 1 - a * (n > .62 ? .78 - (n - .62) * .9 : .86 + n * .07), s = Math.min(C[i], 1) * Math.max(.05, keep);
+    C[i] = s; C[i + 1] = s * .96; C[i + 2] = s * .92;
+  }
+  col.needsUpdate = true;
+}
 // Darken vertex colours around a point: soot and burnt paint. amount 1 = black.
 export function scorchPanel(mesh, p, radius, amount, local = false) {
   const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color; if (!col) return;

@@ -3,7 +3,11 @@
 //
 // Where it all hangs:
 //  - dressTruck() marks a truck's sheet metal (the dentable, vertex-coloured toon panels) before surface.js wears it, and gives its
-//    shapes one more attribute, `dentK`: x = paint knocked off by a dent, y = scratched. kit.js dentPanel() fills it in as hits land.
+//    shapes one more attribute, `dentK`: x = paint knocked off by a dent, y = scratched, z = torn. kit.js dentPanel() fills it in as hits land.
+//  - Medium gets a small version of the same (`userData.paint = 'lite'`): bare steel on the folds, tears and char, from the grime texture it already
+//    reads. No reflections, no scratch map, no second texture.
+//  - A tear is only drawn, never cut: past it the shader looks into the truck (a frame of studs just behind the skin, shelves further back, both
+//    shifted by where you stand), so there's no inside to model, no extra draw and nothing see-through to slow the graphics chip.
 //  - surface.js splices PAINT_* below into the wear shader of marked materials. No extra passes, lights or draw calls; everything sits
 //    behind `richK > 0.5` and a distance check, so the rung below pays for a branch and trucks across the lot pay for nothing.
 //  - the reflection is the lot, photographed once from the player's spawn as the match starts (a face at a time, waterkit.js) and never
@@ -55,8 +59,43 @@ function scratchTex() {
 }
 
 export function paintUniforms(sh) { sh.uniforms.richK = rich; sh.uniforms.paintEnv = paintEnv; sh.uniforms.scratchMap = { value: scratchTex() }; }
-export const PAINT_VERT = 'attribute vec2 dentK; varying vec2 vDentK;';
-export const PAINT_PARS = `varying vec2 vDentK; uniform float richK; uniform samplerCube paintEnv; uniform sampler2D scratchMap;`;
+export const PAINT_VERT = 'attribute vec3 dentK; varying vec3 vDentK; varying vec3 vWearV;';
+export const PAINT_VIEW = 'vWearV = transpose(mat3(wearM)) * ((wearM * vec4(transformed, 1.0)).xyz - cameraPosition);'; // which way you're looking, in the truck's own space
+export const LITE_PARS = 'varying vec3 vDentK; varying vec3 vWearV;';
+// the split in the skin and what's behind it. Expects wA/wB/wC (grain) and wW (which way the face points) from surface.js
+const TEAR = `
+        float pHole = 0.0;
+        if (vDentK.z > 0.05) {
+          float tE = vDentK.z + (wA - 0.5) * 0.7 + (wC - 0.5) * 0.45 - 0.52, tW = 0.015 + length(vViewPosition) * 0.0025;
+          pHole = smoothstep(-tW, tW, tE);
+          float tLip = smoothstep(-0.13 - tW, -0.03, tE) * (1.0 - pHole);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.5, 0.49) * (0.55 + 0.7 * wC), tLip * 0.85);
+          if (pHole > 0.0) {
+            vec3 tV = normalize(vWearV); bool tS = wW.x > 0.5, tT = !tS && wW.y > 0.5;
+            float tI = 1.0 / max(0.22, abs(tS ? tV.x : tT ? tV.y : tV.z)); vec3 q1 = vWearP + tV * 0.09 * tI, q2 = vWearP + tV * 0.75 * tI;
+            float a1 = tS ? q1.z : q1.x, b1 = tT ? q1.z : q1.y, a2 = tS ? q2.z : q2.x, b2 = tT ? q2.z : q2.y;
+            float stud = step(abs(fract(a1 * 2.1) - 0.5), 0.085), rail = step(abs(fract(b1 * 1.15 + 0.2) - 0.5), 0.05);
+            float shelf = step(0.88, fract(b2 * 2.3)), box = fract(sin(floor(a2 * 3.7) * 12.9 + floor(b2 * 2.3) * 78.2) * 43758.5), tin = step(fract(b2 * 2.3), 0.25 + 0.5 * box) * step(0.12, fract(a2 * 3.7));
+            vec3 tC = mix(vec3(0.012, 0.01, 0.009), vec3(0.05, 0.035, 0.022) + vec3(0.05, 0.03, 0.01) * box, max(shelf, tin * step(0.35, box)));
+            tC = mix(tC, vec3(0.13, 0.12, 0.11) * (0.5 + wA), max(stud, rail));
+            tC *= smoothstep(0.0, 0.22, tE) * 0.75 + 0.25;                                    // the skin's own shadow just inside the edge
+            diffuseColor.rgb = mix(diffuseColor.rgb, tC, pHole);
+            totalEmissiveRadiance *= 1.0 - pHole;                                              // a lit window painted on the skin went with it
+            float tHot = max(0.0, vDentK.z - 1.0); if (tHot > 0.0) totalEmissiveRadiance += vec3(1.5, 0.36, 0.05) * tHot * pHole * (0.25 + 0.75 * wB) * (stud > 0.5 ? 0.25 : 1.0); // still burning in there
+          }
+        }`;
+export const LITE_COLOR = `
+        if (vDentK.x > 0.12) {
+          float lB = smoothstep(-0.05, 0.05, vDentK.x + (wA - 0.5) * 0.6 + (wC - 0.5) * 0.5 - 0.52);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.335, 0.33) * (0.55 + 0.7 * wC), lB);
+        }` + TEAR;
+// fire takes the colour out of paint: past a certain blackness it's ash, char and rust, whatever it was painted
+export const CHAR = `
+        #ifdef USE_COLOR
+        { float cK = 1.0 - smoothstep(0.1, 0.3, vColor.g);
+          if (cK > 0.0) { float cL = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)); vec3 cC = mix(vec3(cL) * vec3(0.95, 0.88, 0.8), vec3(0.085, 0.034, 0.014), smoothstep(0.5, 0.62, wB) * 0.8) + vec3(0.05) * smoothstep(0.55, 0.75, wA); diffuseColor.rgb = mix(diffuseColor.rgb, cC, cK * 0.92); } }
+        #endif`;
+export const PAINT_PARS = `varying vec3 vDentK; varying vec3 vWearV; uniform float richK; uniform samplerCube paintEnv; uniform sampler2D scratchMap;`;
 // after the grime, before the mud: what's left of the paint. pNear fades it all out with distance; pBare = bare steel, pH = height of the surface
 export const PAINT_COLOR = `
         float pNear = richK > 0.5 ? 1.0 - smoothstep(32.0, 46.0, length(vViewPosition)) : 0.0, pBare = 0.0, pGloss = 1.0 - wDirt * 0.7;
@@ -65,16 +104,17 @@ export const PAINT_COLOR = `
           bool pSide = wW.x > 0.5, pTop = !pSide && wW.y > 0.5; vec2 pU = pSide ? pq.zy : pTop ? pq.zx : pq.xy, pUx = pSide ? px.zy : pTop ? px.zx : px.xy, pUy = pSide ? py.zy : pTop ? py.zx : py.xy;
           vec4 pT = textureGrad(scratchMap, pU, pUx, pUy), pT2 = textureGrad(scratchMap, pU + vec2(0.0, 0.004), pUx, pUy); // and one 5 mm up, for the lit and shaded lips
           float pShow = smoothstep(pT.b - 0.08, pT.b + 0.08, vDentK.y * 1.25), pHair = pT.r * pShow, pCut = pT.g * pShow;
-          float pFl = vDentK.x + (pT.a - 0.5) * 0.75 - 0.42, pW = max(0.02, fwidth(vDentK.x) + length(vec2(dFdx(pT.a), dFdy(pT.a))) * 0.4); // how far past flaking this spot is, and a pixel's worth of that
+          float pFl = vDentK.x + (pT.a - 0.5) * 0.55 - 0.5, pW = max(0.02, fwidth(vDentK.x) + length(vec2(dFdx(pT.a), dFdy(pT.a))) * 0.4); // how far past flaking this spot is, and a pixel's worth of that
           float pPrimer = max(smoothstep(-pW, pW, pFl), smoothstep(0.08, 0.35, pCut)) * pNear;
           pBare = max(smoothstep(-pW, pW, pFl - 0.08), smoothstep(0.3, 0.7, pCut)) * pNear;
-          float pLip = ((pT.g - pT2.g) * pShow + clamp(pT.a - pT2.a, -0.3, 0.3) * 1.6 * smoothstep(-0.05, 0.0, pFl) * (1.0 - smoothstep(0.1, 0.2, pFl))) * pNear;
+          float pLip = ((pT.g - pT2.g) * pShow + clamp(pT.a - pT2.a, -0.3, 0.3) * 0.7 * smoothstep(-0.05, 0.0, pFl) * (1.0 - smoothstep(0.1, 0.2, pFl))) * pNear;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7 + 0.16, pHair * 0.6 * pNear);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.33, 0.3), pPrimer);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.345, 0.35) * (0.6 + 0.5 * wC + 0.45 * pT.r), pBare);
           diffuseColor.rgb *= clamp(1.0 + pLip * 1.3, 0.25, 1.8);
           pGloss *= 1.0 - max(pPrimer, pHair * 0.5);
-        }`;
+        }` + TEAR + `
+        pGloss *= 1.0 - pHole; pBare *= 1.0 - pHole;`;
 export const PAINT_LIGHT = `
       if (pNear > 0.0) {
         vec3 pV = normalize(vViewPosition), pR = inverseTransformDirection(reflect(-pV, normal), viewMatrix);
@@ -91,16 +131,16 @@ export const PAINT_LIGHT = `
       }`;
 
 // Mark a truck's sheet metal and point its metal and glass at the lot. Before sharpen() wears it and before it's batched.
-export function dressTruck(roots, env = null) {
+export function dressTruck(roots, env = null, lite = false) {
   for (const r of roots) r.traverse(o => {
     if (!o.isMesh || o.userData.outline || o.userData.lodProxy) return;
     let painted = false;
     for (const m of [].concat(o.material)) {
-      if (m.isMeshToonMaterial && m.vertexColors && !m.transparent && !m.userData.wear) m.userData.paint = true;
+      if (m.isMeshToonMaterial && m.vertexColors && !m.transparent && !m.userData.wear) m.userData.paint = lite ? 'lite' : true;
       if (m.userData.paint) painted = true;
-      if (env) mirror(m, env);
+      if (env && !lite) mirror(m, env);
     }
-    const g = o.geometry; if (painted && !g.attributes.dentK) g.setAttribute('dentK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const g = o.geometry; if (painted && !g.attributes.dentK) g.setAttribute('dentK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
   });
 }
 function mirror(m, env) { if (m.isMeshStandardMaterial && !m.transparent && m.metalness >= .5) { m.envMap = env; m.envMapIntensity = .9; } }
