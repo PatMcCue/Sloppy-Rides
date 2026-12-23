@@ -388,7 +388,7 @@ export class Loadout {
       if (hit && (!wall || hit.distance <= wall.p.distanceTo(p))) {
         const at = hit.point.clone(), tr = hit.object.userData.truck, br = tr || hit.object.userData.breakable;
         if (br) { br.hit(at, dir, 34, .5, 'gun', by); br.push(at, dir, tr ? 1400 : 260); }
-        crumble(at); sfx.thud(.5, at); if (tr) { sfx.hitMat('metal', at); g.goo?.hit(by, 'waffle', tr, at, dir); } g.fx.sparks(at, 5, dir.clone().negate());
+        crumble(at); sfx.thud(.5, at); if (tr) { sfx.hitMat('metal', at); g.shotLanded(by, 'waffle', at, dir, true, tr); } g.fx.sparks(at, 5, dir.clone().negate());
         if (!br || tr || !br.broken) return false;
         v.multiplyScalar(.85); p.addScaledVector(dir, len); return true; // sliced clean through a light prop
       }
@@ -450,7 +450,7 @@ export class Loadout {
     } });
   }
   wrap(tr, at, dir, sec) { // the rope goes round them, the bread slaps on, and they wade through it for a while
-    const g = this.game, by = this.truck; tr.hit(at, dir, 46, .4, 'gun', by); tr.push(at, dir, 900); tr.cheese(sec); g.goo?.hit(by, 'melt', tr, at, dir);
+    const g = this.game, by = this.truck; tr.hit(at, dir, 46, .4, 'gun', by); tr.push(at, dir, 900); tr.cheese(sec); g.shotLanded(by, 'melt', at, dir, true, tr);
     sfx.thud(.7, at); sfx.splash(at); sfx.hitMat('metal', at);
     if (by.isPlayer) g.say(`${tr.name} is stuck in cheese`); else if (tr.isPlayer) g.say('Stuck in cheese. Keep your foot down!', 2.2, '#ffb52e', 3);
     if (tr.dead) return; const root = tr.m.root, stuck = new THREE.Group(), l = root.worldToLocal(at.clone()); // half a sandwich stays on the roof until it lets go
