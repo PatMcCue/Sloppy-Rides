@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, paint, addOutline } from '../kit.js';
+import { surf } from './mats.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -21,9 +22,20 @@ export function skyDome(top, mid, bot, stars = 0) {
   });
   const m = new THREE.Mesh(new Ball(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
+// Building-sized walls that are only a flat colour get boards of that colour. The boards are sized in the geometry, not the
+// texture, so every face of one colour still shares one material and the wall costs no extra draw.
+const BOARDS = new Map();
+function clad(geo, mats, w, h, d) {
+  const list = Array.isArray(mats) ? [...mats] : null; if (!list) return mats; const uv = geo.attributes.uv;
+  for (const gr of geo.groups) { const k = gr.materialIndex, m = list[k]; if (k === 2 || k === 3 || !m?.isMeshToonMaterial || m.map || m.vertexColors || m.transparent) continue;
+    const c = m.color.getHexString(); if (!BOARDS.has(c)) { const b = toon('#fff', { map: surf('siding').map }); b.color.copy(m.color).multiplyScalar(1.45); BOARDS.set(c, b); } list[k] = BOARDS.get(c);
+    const L = (k < 2 ? d : w) / 2.6, seen = new Set(); for (let i = gr.start; i < gr.start + gr.count; i++) { const v = geo.index ? geo.index.getX(i) : i; if (seen.has(v)) continue; seen.add(v); uv.setXY(v, uv.getX(v) * L, uv.getY(v) * h / 2.6); } }
+  return list;
+}
 // A solid block: mesh + static collider. mats can be one material or the usual six-face array.
 export function block(g, w, h, d, mats, x, y, z, yaw = 0, { outline = .04, shadow = true, solid = true } = {}) {
-  const m = new THREE.Mesh(new Box(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
+  const geo = new Box(w, h, d); if (h >= 2.6 && Math.max(w, d) >= 6) mats = clad(geo, mats, w, h, d);
+  const m = new THREE.Mesh(geo, mats); m.position.set(x, y + h / 2, z); m.rotation.y = yaw;
   m.castShadow = shadow; m.receiveShadow = true; if (outline) addOutline(m, outline); g.add(m);
   if (solid) g.solid(m, [[w / 2, h / 2, d / 2]]); return m;
 }

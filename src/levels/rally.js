@@ -13,7 +13,7 @@ import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { surf } from './mats.js';
+import { surf, roofUV } from './mats.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
@@ -357,7 +357,7 @@ export const rally = {
         const sp = p.clone().addScaledVector(n, TRACK_W * .62 + 2).addScaledVector(d, -9); chevronSign(g, sp.x, sp.z, Math.atan2(-n.x, -n.z), turn < 0);
       }
       // ===== PICNIC GROUND =====
-      const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = toon('#3a5a6a');
+      const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = surf('shakes', 4, 1.5, '#5f8496');
       for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new Box(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
       for (const s of [-1, 1]) { const r = new THREE.Mesh(new Box(15, .2, 5.2), roofM); r.position.set(0, 3.8, s * 2.3); r.rotation.x = s * .38; r.castShadow = true; addOutline(r, .03); pv.add(r); }
       const ps = paint(512, 96, (c, w, h) => { c.fillStyle = '#5a3a22'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK HOLLOW PICNIC GROUND', w / 2, h * .42, 30, '#f4e4b8'); words(c, 'EST. 1961 · NO ENGINES PAST THIS POINT', w / 2, h * .78, 16, '#f4e4b8', null, 'Rubik, Arial', 700); });
@@ -378,8 +378,12 @@ export const rally = {
       const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
       const bm = toon('#fff', { map: barnS });
       dressBlock(block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4), { w: 14, h: 7, d: 20, wall: '#f0e8d8', trim: '#f0e8d8', base: '#6a6a6a', cornice: false, parapet: false, units: false, faces: ['+x', '-x'], pil: [.25, .5, .75] });
-      { const r = new THREE.Mesh(new Cyl(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
-      const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
+      { // a gambrel roof: boarded ends under a shell of shakes with a deep overhang
+        const line = (k, e) => [[-7 - e, -.35 * e], [-5.1 * k, 3.1 * k], [0, 5 * k], [5.1 * k, 3.1 * k], [7 + e, -.35 * e]], at0 = m => { m.position.set(FARM.x + 8, 7, FARM.z - 4); g.add(m); };
+        const ends = new THREE.Shape(); line(1, 0).forEach(([x, y], n) => ends[n ? 'lineTo' : 'moveTo'](x, y)); at0(new THREE.Mesh(new THREE.ExtrudeGeometry(ends, { depth: 19.9, bevelEnabled: false }).translate(0, 0, -9.95), surf('siding', .3, .3, '#b23a2c')));
+        const sh = new THREE.Shape(); line(1.06, .7).forEach(([x, y], n) => sh[n ? 'lineTo' : 'moveTo'](x, y)); line(1.005, .62).reverse().forEach(([x, y]) => sh.lineTo(x, y - .06));
+        const r = new THREE.Mesh(roofUV(new THREE.ExtrudeGeometry(sh, { depth: 21.4, bevelEnabled: false }).translate(0, 0, -10.7), 'z'), surf('shakes', 1, 1, '#7d7f86')); r.castShadow = true; addOutline(r, .04); at0(r); }
+      const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), surf('iron', 5, 4, '#dfe3e6')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
       const dome = new THREE.Mesh(new Ball(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
       // windmill (its blades turn in update)
       { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); const st = toon('#8a8f96');

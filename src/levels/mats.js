@@ -34,6 +34,16 @@ const DRAW = {
     c.fillStyle = '#4a2c16'; c.fillRect(0, 0, w, h); const COL = ['#8a5a30', '#6a4220', '#a87444', '#5c3a1c', '#bd8a54', '#7a4c28', '#94683c'];
     for (let i = 0; i < 1500; i++) { const x = R(0, w), y = R(0, h), l = R(7, 19), t = R(3, 6.5), a = R(0, 3.14); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -20 || x + dx > w + 20 || y + dy < -20 || y + dy > h + 20) continue; c.save(); c.translate(x + dx, y + dy); c.rotate(a); c.fillStyle = 'rgba(20,10,4,.5)'; c.fillRect(-l / 2 + 1.5, -t / 2 + 2, l, t); c.fillStyle = COL[i % COL.length]; c.fillRect(-l / 2, -t / 2, l, t); c.fillStyle = 'rgba(255,226,180,.22)'; c.fillRect(-l / 2, -t / 2, l, 1.2); c.restore(); } }
   },
+  shakes(c, w, h) { // split cedar shakes in eight courses: uneven butts, a shadow under each course, a few weathered pale or gone green
+    c.fillStyle = '#3c3630'; c.fillRect(0, 0, w, h); const H = h / 8;
+    for (let k = 0; k < 8; k++) for (let x = -R(4, 20); x < w;) { const q = R(13, 27), v = R(150, 228), t = Math.random() < .16 ? 24 : 0, dy = R(-3, 2), y = k * H, end = Math.min(w, x + q - 1.5);
+      c.fillStyle = `rgb(${v},${v * .95 + t * .3},${v * .88 - t})`; c.fillRect(x, y, end - x, H - 2 + dy); for (let i = 0; i < 3; i++) { c.fillStyle = `rgba(30,22,16,${R(.06, .2)})`; c.fillRect(R(x, end - 1), y, 1.2, H - 3 + dy); }
+      c.fillStyle = 'rgba(16,12,10,.42)'; c.fillRect(x, y, end - x, 4); c.fillStyle = 'rgba(255,250,236,.3)'; c.fillRect(x, y + H - 5 + dy, end - x, 2); x += q; }
+  },
+  siding(c, w, h) { // upright boards and battens, weathered in streaks
+    for (let k = 0; k < 8; k++) { const x = k * w / 8, v = R(168, 214); c.fillStyle = `rgb(${v},${v * .97},${v * .93})`; c.fillRect(x, 0, w / 8, h); for (let i = 0; i < 16; i++) { c.fillStyle = `rgba(30,18,12,${R(.05, .18)})`; c.fillRect(x + R(2, w / 8 - 3), R(-60, h), R(.6, 1.8), R(40, 200)); }
+      c.fillStyle = 'rgba(14,8,6,.55)'; c.fillRect(x, 0, 3, h); c.fillStyle = 'rgba(255,246,232,.24)'; c.fillRect(x + 3, 0, 2, h); }
+  },
   stone(c, w, h) {
     c.fillStyle = '#6f675c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const x = R(0, w), y = R(0, h), q = R(2, 7.5), v = R(118, 226), a = R(0, 3); c.fillStyle = 'rgba(20,15,10,.55)'; c.beginPath(); c.ellipse(x + 1.2, y + 1.8, q, q * .72, a, 0, 7); c.fill(); c.fillStyle = `rgb(${v},${v * .95},${v * .87})`; c.beginPath(); c.ellipse(x, y, q, q * .7, a, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(x - q * .2, y - q * .22, q * .5, q * .3, a, 0, 7); c.fill(); }
   },
@@ -42,4 +52,12 @@ export function surf(kind, u = 1, v = 1, tint = '#fff') {
   const key = `${kind}|${u}|${v}|${tint}`; if (MATS.has(key)) return MATS.get(key);
   const base = TEX[kind] || (TEX[kind] = paint(256, 256, DRAW[kind])), t = base.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(u, v); t.anisotropy = 4; t.needsUpdate = true;
   const m = toon(tint, { map: t }); MATS.set(key, m); return m;
+}
+
+// a pitched roof's courses run level along the ridge, whatever shape it was cut from: u along it, v up the slope (metres / size)
+export function roofUV(geo, ridge = 'x', size = 3.2) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2), z = ridge === 'z';
+  for (let i = 0; i < p.count; i++) { const along = z ? p.getZ(i) : p.getX(i), out = z ? p.getX(i) : p.getZ(i), y = p.getY(i), nx = z ? n.getX(i) : n.getZ(i), ny = n.getY(i), l = Math.hypot(nx, ny) || 1; // distance down the slope
+    uv[i * 2] = along / size; uv[i * 2 + 1] = (y * Math.abs(nx) / l - out * Math.sign(nx || 1) * Math.abs(ny) / l) / size; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo;
 }
