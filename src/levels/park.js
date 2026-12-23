@@ -22,6 +22,7 @@ import { building } from './buildings.js';
 import { vendorCart } from '../vendor.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { dressTower, dressBlock } from '../architecture.js';
+import { pinata } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const shadows = o => { o.traverse(m => m.isMesh && (m.castShadow = true)); return o; };
@@ -1048,6 +1049,8 @@ export const park = {
     post(4.5, 15, 0, ['← SCULPTURE GARDEN', 'CAROUSEL ↑', 'BASKETBALL →']); post(-4, 62, 0, ['↑ PRETZEL PLAZA', '→ COMFORT STATION', '← THE RAMBLE']); post(-40, -40, .5, ['↑ PLAYGROUND', '→ GREAT LAWN']);
     for (const [x, z] of [[-100, 34], [100, -10], [-14, 86], [10, -86]]) P.hydrant(g, x, z);
 
+    pinata(g, 24, -76, 0); taken.push([24, -76, 9]); // the birthday party's (the bounce house is just west of here)
+
     // ---------- trees: everywhere there is lawn ----------
     let n = 0;
     for (let tries = 0; n < 66 && tries < 2000; tries++) {
@@ -1063,6 +1066,7 @@ export const park = {
       { kind: 'ammo', pos: V(BB.x, 0, BB.z) }, { kind: 'ammo', pos: V(-66, 0, 24) }, { kind: 'ammo', pos: V(36, 0, 48) }, { kind: 'ammo', pos: V(-4, 0, -60) }, { kind: 'ammo', pos: V(88, 0, -24) }];
     for (const s of [...g.spawns, ...g.pickupSpots]) taken.push([s.pos.x, s.pos.z, 4]);
   },
+  onBlast(g, p, power, by) { g.pinata?.blast(p, power, by); },
   update(g, dt) {
     followLight(g);
     updateCarousel(g, dt); updateChips(g, dt); crushBushes(g, dt); updateNuts(g, dt);

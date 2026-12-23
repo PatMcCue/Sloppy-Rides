@@ -13,6 +13,7 @@ import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, decal, bou
 import { building } from './buildings.js';
 import { reel } from './reels.js';
 import { topple, picnicTable } from './school.js';
+import { movieGoers } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 // the two lots: each faces its own screen to the north
@@ -96,12 +97,14 @@ export const drivein = {
     g.screens = LOTS.map(L => screen(g, L.x, L.screen));
     // ---------- humped rows (whoop-de-doos) with speaker posts and parked cars ----------
     const hump = toon('#6a6258'), cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
+    const watching = []; // the cars with somebody in them
     for (const L of LOTS) for (const rz of ROWS) {
       rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, hump);   // up (heading north)
       rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, hump);         // and down
       for (let k = 0; k < 8; k++) speaker(g, L.x - 15.4 + k * 4.4, rz + 3.6);
-      for (let k = 0; k < 7; k++) if (Math.random() < .2) P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols));
+      for (let k = 0; k < 7; k++) if (Math.random() < .2) watching.push(P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols)));
     }
+    movieGoers(g, watching);
     // ---------- snack shack + projection booth in the middle ----------
     {
       const shT = paint(1024, 256, (c, w, h) => {

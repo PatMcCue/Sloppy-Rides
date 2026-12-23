@@ -9,9 +9,12 @@ import { sfx } from './fx.js';
 import { Breakable } from './props.js';
 import { V, rnd, pick, bank } from './levels/lkit.js';
 
-const tick = (g, fn) => { (g.tickers || (g.tickers = [])).push(fn); };
-const keep = (g, o) => { (g.noBake || (g.noBake = [])).push(o); };
+export const tick = (g, fn) => { (g.tickers || (g.tickers = [])).push(fn); };
+export const keep = (g, o) => { (g.noBake || (g.noBake = [])).push(o); };
 const humanNear = (g, p) => { const f = g.nearestFighter(p); return f?.human ? f : null; };
+
+// one coloured piece of a vertex-coloured mesh: merge a list of them with mergeGeometries, draw with toon('#fff', { vc: true })
+export const part = (geo, col, x, y, z) => { const q = (geo.index ? geo.toNonIndexed() : geo).translate(x, y, z), c = new THREE.Color(col), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
 
 // ---------- school: field goals ----------
 // A tall kicker in front of each set of posts throws a truck over the bar from about 14 m/s (a run-up with some boost);
@@ -98,7 +101,6 @@ export function shopFireworks(g, shop) {
 // A blast by the train, or a truck slamming a support while the train is overhead, shakes one off: it keeps going the
 // way it was headed, comes down on the boardwalk and stays there as something to shove around.
 function carGeo() {
-  const part = (geo, col, x, y, z) => { const q = geo.toNonIndexed().translate(x, y, z), c = new THREE.Color(col), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
   const box = (w, h, d, ...r) => part(new THREE.BoxGeometry(w, h, d), ...r), list = [
     box(1.5, .5, 2.3, '#c4161c', 0, .45, 0), box(.14, .5, 2.1, '#a01216', -.68, .85, -.05), box(.14, .5, 2.1, '#a01216', .68, .85, -.05), box(1.5, .55, .16, '#ffd21a', 0, .88, 1.12), box(1.3, .1, .3, '#e8e8ec', 0, 1.02, 1.05),
     box(1.2, .22, .55, '#3a2a30', 0, .75, .3), box(1.2, .75, .16, '#3a2a30', 0, 1.05, 0), box(1.2, .22, .55, '#3a2a30', 0, .75, -.7), box(1.2, .75, .16, '#3a2a30', 0, 1.05, -1.02), box(1.3, .08, .08, '#d8dce0', 0, 1.18, .62), box(1.3, .08, .08, '#d8dce0', 0, 1.18, -.4)];

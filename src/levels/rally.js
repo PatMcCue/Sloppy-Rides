@@ -17,6 +17,7 @@ import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, faca
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { beehives } from '../gags2.js';
 
 // ---------- the course ----------
 const LOOP = [[-92, -48], [-40, -70], [20, -66], [70, -56], [100, -22], [96, 26], [66, 58], [16, 66], [-22, 44], [-56, 62], [-96, 46], [-108, 0]];
@@ -332,6 +333,7 @@ export const rally = {
     g.pickupSpots = [pk('oil', PICNIC.x + 6, PICNIC.z), pk('oil', FARM.x - 12, FARM.z - 4), pk('oil', at(.47).x, at(.47).z), pk('oil', at(.95).x, at(.95).z),
       pk('ammo', at(.2).x, at(.2).z), pk('ammo', at(.62).x, at(.62).z), pk('ammo', -20, -20), pk('ammo', 50, -20), pk('ammo', -90, 70)];
 
+    beehives(g, FARM.x + 12, FARM.z + 18, 0); // (finds its own height)
     onGround(g, () => {
       // ===== START / FINISH =====
       const s0 = at(.02), d0 = tangent(.02), yaw0 = Math.atan2(d0.x, d0.z);
