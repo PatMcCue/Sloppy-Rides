@@ -58,9 +58,10 @@ function kitchen(g, x, y, w, h, lit) {
 }
 // the name, one cut-out letter at a time: none of them the same size, none of them straight
 const CUTS = [['C', RED, -.08, 1.25], ['h', '#e2571c', .06, 1.05], ['e', '#f08a1c', -.1, .92], ['d', RED, .05, 1.12], ['d', GREEN, -.05, 1.02], ['a', '#e2571c', .1, .9], ['r', '#f08a1c', -.07, .96], ["'", RED, .1, 1], ['s', GREEN, .08, 1.05]];
-function name(g, x, y, size) {
+function name(g, x, y, size, room = 1e9) { // room: the widest it may be, so it never runs round a corner of the truck
   g.save(); g.lineJoin = 'round'; g.textBaseline = 'alphabetic'; g.textAlign = 'center'; const F = k => `800 ${size * k}px Rubik, Arial, sans-serif`;
-  let W = 0; for (const [c, , , k] of CUTS) { g.font = F(k); W += g.measureText(c).width + size * .05; }
+  const wide = () => CUTS.reduce((W, [c, , , k]) => { g.font = F(k); return W + g.measureText(c).width + size * .05; }, size * .2);
+  let W = wide(); if (W > room) { size *= room / W; W = wide(); } W -= size * .2;
   let cx = x - W / 2;
   CUTS.forEach(([c, col, rot, k], i) => {
     g.font = F(k); const cw = g.measureText(c).width + size * .05; g.save(); g.translate(cx + cw / 2, y + (i % 2 ? -1 : 1) * size * .035); g.rotate(rot);
@@ -84,7 +85,7 @@ export function buildCheddar({ spots = true } = {}) {
     paintJob(g, w, h, s > 0 ? 5 : 9);
     if (s > 0) { // street side: the name up front, the wedge taking up everything behind it
       wedge(g, w * .6, h * .12, w * .4, h * .88, 1); melt(g, w, h * .2, 52, 31);
-      name(g, w * .33, h * .42, 122); script(g, 'Gourmet Grilled Cheese', w * .32, h * .53, 38);
+      name(g, w * .335, h * .42, 122, w * .5); script(g, 'Gourmet Grilled Cheese', w * .32, h * .53, 38);
       script(g, 'cut on the diagonal. always.', w * .3, h * .61, 23, '#7a4a20');
       louvre(g, w * .4, h * .65, w * .14, h * .19);
     } else { // serving side: the window, the menu, a smaller wedge that got in the way
@@ -92,16 +93,16 @@ export function buildCheddar({ spots = true } = {}) {
       menuBoard(g, w * .735, h * .09, w * .245, h * .62, { bg: '#2a2622', frame: WOOD, frameW: 12, title: 'MENU', titleSize: 32, titleColor: GOLD, titleStroke: null, ink: '#fff4dc', dots: '#8a7a60', itemSize: 17,
         items: [['The Classic', '$8'], ['Gold Rush', '$11'], ['Ham Melt', '$10'], ['Jalapeño Poppin\'', '$11'], ['Tomato Soup', '$4'], ['Crusts Off', 'NO']] });
       script(g, 'soup is for dunking', w * .49, h * .69, 26, RED, -.02); g.font = '700 15px Rubik, Arial'; g.fillStyle = NAVY; g.textAlign = 'center'; g.fillText('PLEASE FORM ONE (1) LINE. NO CUTTING.', w * .49, h * .755);
-      name(g, w * .13, h * .24, 44);
+      name(g, w * .145, h * .25, 40, w * .165);
     }
     arch(g, ux(WR, KC.z, KL / 2, s) * w, h, 122, RED);
   });
   const glowT = paint(512, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); kitchen(g, w * WIN[0], h * WIN[1], w * WIN[2], h * WIN[3], true); }); // only the window is lit
   const back = paint(512, 512, (g, w, h) => {
-    paintJob(g, w, h, 12); melt(g, w, h * .12, 40, 77); wedge(g, w * .02, h * .36, w * .6, h * .64, -1);
+    paintJob(g, w, h, 12); melt(g, w, h * .12, 40, 77); wedge(g, w * .02, h * .4, w * .6, h * .6, -1);
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(w / 2 - 2, h * .05, 4, h * .8);
-    name(g, w * .3, h * .24, 58); script(g, 'grilled cheese,', w * .27, h * .305, 25); script(g, 'gourmet about it', w * .29, h * .355, 25);
-    g.fillStyle = GOLD; g.save(); g.translate(w * .77, h * .66); g.rotate(.06); g.beginPath(); g.roundRect(-96, -52, 192, 104, 14); g.fill(); g.strokeStyle = NAVY; g.lineWidth = 5; g.stroke();
+    /* the shop sign hangs in front of the top half and carries the name */
+    g.fillStyle = GOLD; g.save(); g.translate(w * .7, h * .68); g.rotate(.06); g.beginPath(); g.roundRect(-96, -52, 192, 104, 14); g.fill(); g.strokeStyle = NAVY; g.lineWidth = 5; g.stroke();
     g.fillStyle = NAVY; g.font = '800 22px Rubik, Arial'; g.textAlign = 'center'; g.fillText('CAUTION', 0, -20); g.font = '700 15px Rubik, Arial'; g.fillText('FILLING IS HOT.', 0, 4); g.fillText('SO IS THE DRIVER\'S', 0, 23); g.fillText('TEMPER.', 0, 41); g.restore();
   });
   const front = paint(256, 256, (g, w, h) => { paintJob(g, w, h, 15, 1); melt(g, w, h * .14, 26, 13); });
@@ -162,23 +163,23 @@ export function buildCheddar({ spots = true } = {}) {
   const fan = new THREE.Group(); fan.position.set(.62, 2.02, -2.15); const galv = new THREE.MeshStandardMaterial({ color: '#c4cad0', metalness: .75, roughness: .38 });
   fan.add(om(new Cyl(.3, .3, .4, 24), galv, 0, 0, 0, .012), om(new Cyl(.35, .35, .05, 24), galv, 0, .19, 0, 0), om(new Cyl(.35, .37, .05, 24), galv, 0, -.17, 0, 0), om(new Cyl(.25, .25, .02, 20), toon('#23262a'), 0, .215, 0, 0));
   part('fan', 'Roof fan', fan, { hp: 20, mass: 12 });
-  // ---------- the shop sign: a yellow board on two chains under a wooden bracket, off the back corner ----------
-  const hang = new THREE.Group(); hang.position.set(-.55, 1.9, -2.6); const wood = toon('#b8763a');
+  // ---------- the shop sign: a yellow board on two chains under a wooden bracket, centred on the back: it's the name you read when you drive behind her ----------
+  const hang = new THREE.Group(); hang.position.set(0, 1.9, -2.6); const wood = toon('#b8763a');
   for (const s of [-1, 1]) { hang.add(om(new Box(.08, .08, .82), wood, s * .45, 0, -.33, .01), om(new Box(.08, .42, .08), wood, s * .45, -.2, .02, .01)); // two brackets with bent braces, a rail between their ends
     const c = new THREE.CatmullRomCurve3([V(0, -.36, 0), V(0, -.22, -.1), V(0, -.09, -.26), V(0, -.04, -.46)]); hang.add(om(new THREE.TubeGeometry(c, 8, .033, 6), wood, s * .45, 0, 0, .008)); }
   hang.add(om(new Box(.98, .08, .08), wood, 0, 0, -.76, .01));
   const board = new THREE.Group(); board.position.set(0, -.04, -.76); signs.push(board); hang.add(board);
   const boardT = paint(384, 224, (g, w, h) => { g.fillStyle = GOLD; g.fillRect(0, 0, w, h); g.fillStyle = '#fff6de'; g.beginPath(); g.ellipse(w / 2, h * .44, w * .4, h * .36, 0, 0, 7); g.fill(); g.strokeStyle = NAVY; g.lineWidth = 6; g.stroke();
-    name(g, w / 2, h * .54, 62); script(g, 'stay melty', w / 2, h * .89, 32); g.lineWidth = 7; g.strokeRect(4, 4, w - 8, h - 8); });
+    name(g, w / 2, h * .55, 80, w * .76); script(g, 'stay melty', w / 2, h * .89, 32); g.lineWidth = 7; g.strokeRect(4, 4, w - 8, h - 8); });
   for (const x of [-.36, .36]) board.add(om(new Cyl(.012, .012, .2, 6), chrome(), x, -.1, 0, 0));
   { const y = toon(GOLD), f = toon('#fff', { map: boardT }); board.add(om(new Box(.96, .56, .05), [y, y, y, y, f, f], 0, -.47, 0, .012)); }
-  part('shopSign', 'Hanging sign', hang, { hp: 14, mass: 8, pivot: V(-.55, 1.9, -2.6), swing: { axis: 'x', angle: .8 } });
+  part('shopSign', 'Hanging sign', hang, { hp: 14, mass: 8, pivot: V(0, 1.9, -2.6), swing: { axis: 'x', angle: .8 } });
   // ---------- the soup: a can as big as a keg, kept at a rolling boil. Do not shoot the soup ----------
-  const can = new THREE.Group(); can.position.set(1.3, .2, -.72);
+  const can = new THREE.Group(); can.position.set(1.3, .2, -.84);
   const canT = paint(512, 256, (g, w, h) => { g.fillStyle = RED; g.fillRect(0, 0, w, h); g.fillStyle = '#fff6e4'; g.fillRect(0, h * .5, w, h * .5); g.fillStyle = GOLD; g.fillRect(0, h * .47, w, h * .05);
     for (const x of [.25, .75]) { letter(g, 'TOMATO', w * x, h * .26, 40, '#fff6e4', null); letter(g, 'SOUP', w * x, h * .7, 50, RED, null); g.font = '700 14px Rubik, Arial'; g.fillStyle = NAVY; g.textAlign = 'center'; g.fillText('FOR DUNKING ONLY', w * x, h * .9); } });
   can.add(om(new Cyl(.2, .2, .56, 20, 1, true), toon('#fff', { map: canT })), om(new Cyl(.215, .215, .04, 20), chrome(), 0, .28, 0, 0), om(new Cyl(.215, .215, .04, 20), chrome(), 0, -.28, 0, 0), om(new Cyl(.18, .18, .02, 18), toon('#e0521c'), 0, .3, 0, 0));
-  { const l = om(new Cyl(.018, .018, .5, 6), chrome(), .05, .46, .06, 0); l.rotation.set(.35, 0, -.25); can.add(l); }
+  { const l = om(new Cyl(.018, .018, .3, 6), chrome(), .04, .4, .04, 0); l.rotation.set(.35, 0, -.25); can.add(l); }
   can.add(om(new Box(.1, .05, .34), toon('#4a4a4e'), -.14, -.32, 0, 0));
   part('propaneL', 'Soup can', can, { hp: 25, mass: 20, explosive: true });
   // ---------- the counter: a steel shelf with an order up, soup for dunking, sauces, a bell and a tip jar ----------
@@ -205,7 +206,7 @@ export function buildCheddar({ spots = true } = {}) {
   windshield(v, .9, .82, V(.47, wsY, wsZ), tilt, 'windshieldL', 'Left windshield'); windshield(v, .9, .82, V(-.47, wsY, wsZ), tilt, 'windshieldR', 'Right windshield');
   const wip = new THREE.Group(); wip.position.set(0, wsY, wsZ + .035); wip.rotation.x = tilt;
   for (const x of [.3, -.62]) { const w = om(new Box(.025, .6, .02), toon('#151515'), x, .02, 0, 0); w.rotation.z = -.45; wip.add(w); } part('wipers', 'Wipers', wip, { hp: 5, mass: 1 });
-  doors(v, { x: 1.075, y: .5, z: 1.64, len: .8, h: 1.3, tex: doorTex((g, w, h, s) => paintJob(g, w, h, s), { decal: (g, w, h) => { wedge(g, w * .28, h * .58, w * .44, h * .2, 1); script(g, 'M. Cheddar, prop.', w / 2, h * .86, 21); } }) });
+  doors(v, { x: 1.075, y: .5, z: 1.64, len: .8, h: 1.3, tex: doorTex((g, w, h, s) => paintJob(g, w, h, s)) });
   bumpers(v, 3.16, -2.74, -.4, 2.16);
   headlights(v, .79, .08, 3.07, { spots, r: .15 });
   taillights(v, .96, .5, -2.68, .16, .32);
