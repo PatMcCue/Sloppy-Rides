@@ -935,7 +935,7 @@ export class Game {
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
     // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory
-    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
+    this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
       const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.bumpMap?.dispose?.(); x.aoMap?.dispose?.(); x.dispose(); }); }); // (the relief maps were never let go: ~25 MB of graphics memory left behind by every match)
       // one bad entry used to throw here and leave the old match half torn down
     // cannon keeps its last step/collide event objects in module scope with event.target = the world, so the world,
