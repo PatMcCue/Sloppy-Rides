@@ -263,7 +263,7 @@ export class FX {
     const P = power, sq = Math.sqrt(P), R = () => (Math.random() - .5), d = new THREE.Vector3(), busy = (this.budget || 5200) < 2000 ? .55 : 1;
     const gy = this.heightAt ? this.heightAt(pos.x, pos.z) : this.floorY, low = pos.y - gy < 2.5;
     this.emit('flash', pos, { size: 3 * P, grow: 5 * P, life: .1, opacity: .55 }); // a blink, not a white screen: you have to see who you hit
-    this.light(pos, 0xff9a40, 130 * P, .6, 26 * P);
+    this.light(_p3.set(pos.x, pos.y + 1.6 + .8 * P, pos.z), 0xff9a40, 105 * P, .6, 26 * P); // from up in the fireball: right on a panel it burned that panel white
     for (let i = 0; i < 18 * P * busy; i++) {
       d.set(R(), Math.random() * .75 + (low ? .25 : -.2), R()).normalize(); _p3.copy(pos).addScaledVector(d, .35 * sq);
       const sp = (5 + Math.random() * 9) * sq, life = .55 + Math.random() * .55;
