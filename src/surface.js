@@ -23,8 +23,8 @@ export const dirtK = { value: 1 };
 // Grain from three sides, blended by which way the surface faces. Most surfaces face one way (a wall, a roof, a crate), so the sides that
 // would count for under 1% aren't looked up; mid-grey stands in for them. Windows' shader compiler can only skip a lookup if it's
 // told the texture's rate of change (textureGrad); elsewhere the plain lookup is the quicker one.
-const side = (ax, w) => `if (w.${w} > 0.01) s += (${/Windows/.test(navigator.userAgent) ? `textureGrad(wearMap, p.${ax}, wearX.${ax} * k, wearD.${ax} * k)` : `texture2D(wearMap, p.${ax})`}.r - 0.5) * w.${w};`;
-const WEAR_TRI = `float wearTri(vec3 p, vec3 w, float k) { float s = 0.5; ${side('yz', 'x')} ${side('xz', 'y')} ${side('xy', 'z')} return s; }`;
+const side = (ax, w) => `if (w.${w} > 0.01) s += (${/Windows/.test(navigator.userAgent) ? `textureGrad(wearMap, p.${ax}, wearX.${ax} * k.${ax}, wearD.${ax} * k.${ax})` : `texture2D(wearMap, p.${ax})`}.r - 0.5) * w.${w};`;
+const WEAR_TRI = `float wearTri(vec3 p, vec3 w, vec3 k) { float s = 0.5; ${side('yz', 'x')} ${side('xz', 'y')} ${side('xy', 'z')} return s; }`;
 
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
@@ -43,14 +43,14 @@ export function wear(mat) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
         wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition);
-        float wA = wearTri(vWearP * 0.85, wW, 0.85), wB = wearTri(vWearP * 0.19 + 0.37, wW, 0.19), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, 2.9), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
+        float wA = wearTri(vWearP * 0.85, wW, vec3(0.85)), wB = wearTri(vWearP * 0.19 + 0.37, wW, vec3(0.19)), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
-          float mH = vWearY - mudU.y, mN = wearTri(vWearP * 1.7 + 0.13, wW, 1.7) * 0.6 + wC * 0.4, reach = 0.7 + 1.4 * mudU.x;
+          float mH = vWearY - mudU.y, mN = wearTri(vWearP * 1.7 + 0.13, wW, vec3(1.7)) * 0.6 + wC * 0.4, reach = 0.7 + 1.4 * mudU.x;
           float mBand = 1.0 - smoothstep(reach * 0.6, reach, mH + (mN - 0.5) * 0.9);
-          float mFleck = smoothstep(0.66 - 0.14 * mudU.x, 0.72 - 0.14 * mudU.x, wearTri(vWearP * 3.7 + 0.5, wW, 3.7)) * (1.0 - smoothstep(reach * 0.8, reach * 2.2, mH));
+          float mFleck = smoothstep(0.66 - 0.14 * mudU.x, 0.72 - 0.14 * mudU.x, wearTri(vWearP * 3.7 + 0.5, wW, vec3(3.7))) * (1.0 - smoothstep(reach * 0.8, reach * 2.2, mH));
           float mAmt = clamp(max(mBand * (0.8 + 0.2 * smoothstep(0.1, 0.4, mN)), mFleck), 0.0, 1.0) * smoothstep(0.0, 0.2, mudU.x);
           vec3 mCol = mix(vec3(0.3, 0.2, 0.1), vec3(0.11, 0.06, 0.028), mudU.z) * (0.8 + 0.4 * wA); // linear: pale dry crust to dark wet brown
           diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);${P ? ' pGloss *= 1.0 - mAmt; pBare *= 1.0 - mAmt;' : ''}
