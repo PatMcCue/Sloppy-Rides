@@ -157,7 +157,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   the roof, `char(1)`, `ember()` cools at 5 and 11 s. Several dents at once go inside `dentTogether`. All copies of a truck share painted textures (`paintCached`): never
   draw on one truck's canvas. `Game.onDebris` must not switch `castShadow` on for pieces with a shadow stand-in (`lodDone`): that was ~200 extra draws a fight.
 - Fire and smoke shader (fx.js): fireballs end as soot with fire in the folds; a puff or fireball bigger than its distance to the camera thins out (`vNear`), so a blast beside you never
-  fills the screen; soft puffs sit on the ground they were born over (`p.gy`). The blast light sits above the blast: on a panel it burned that panel white.
+  fills the screen; soft puffs sit on the ground they were born over (`p.gy`). The blast light sits above the blast: on a panel it burned that panel white. Every fire and blast light is also capped by `Game.panelGap` (distance to the nearest truck's bodywork).
+  A shot that flies itself (`step`) must call `g.shotLanded` when it hits a truck, else no burst. `Breakable.gutted` = what a fuel fire leaves of a parked car.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down; wooden signs with `release` + `mat: 'wood'` + a painted board splinter into
   lettered slats above 5.5 m/s via `shatterWood`; `snapOff(g, meshes, {x, z, r})` knocks body-less decoration loose as debris), `quirks.js` (tube men, cows, bouncy castles…),

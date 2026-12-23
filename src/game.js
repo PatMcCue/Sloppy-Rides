@@ -32,7 +32,7 @@ import { Dish } from './dish.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
-const _s = new THREE.Vector3();
+const _s = new THREE.Vector3(); const _gap = new THREE.Vector3();
 export function trimShadows(root, minR = .42) {
   let n = 0;
   root.traverse(o => {
@@ -105,7 +105,7 @@ export class Game {
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
-    this.fx = new FX(S, 0); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
+    this.fx = new FX(S, 0); this.fx.panelGap = p => this.panelGap(p); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = []; this.fires = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
@@ -531,6 +531,15 @@ export class Game {
     this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
   }
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
+  // how far a point is from the nearest truck's bodywork (a plain box around each)
+  panelGap(p) {
+    let best = 99;
+    for (const list of [this.trucks, this.wrecks]) for (const o of list) {
+      const t = o.truck || o, b = t.body?.position; if (!b || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > 36) continue;
+      const l = t.m.root.worldToLocal(_gap.copy(p)); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(l.x) - 1.2), Math.max(0, Math.abs(l.y - .5) - 1.4), Math.max(0, Math.abs(l.z) - 2.9)));
+    }
+    return best;
+  }
   shotLanded(by, id, at, dir, hit, truck) {
     if (hit) this.goo?.hit(by, id, truck, at, dir); // some of it stays on (goo.js)
     if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', big = id === 'waffle' || id === 'harpoon' || id === 'melt' ? 1.5 : 1, q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
