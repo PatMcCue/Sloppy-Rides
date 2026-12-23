@@ -111,7 +111,7 @@ export class Truck {
     m.wheels.forEach((w, i) => this.parts.push({ name: 'hub' + i, label: `Hubcap ${['FL', 'FR', 'RL', 'RR'][i]}`, root: w.hubcap, hp: 10, max: 10, mass: 2,
       anchor: w.pos.clone().add(new THREE.Vector3(0, -.35, 0)), noShift: true, state: 'ok', loose: 0 }));
     // soft: a part's own bendable sheet metal (doors, bumpers), dented along with the body
-    this.parts.forEach(p => { p.phase = Math.random() * 6; p.rot = p.root.rotation.clone(); p.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.geometry.userData.orig) (p.soft ||= []).push(o); }); });
+    this.parts.forEach(p => { p.phase = Math.random() * 6; p.rot = p.root.rotation.clone(); p.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.geometry.userData.orig) (p.soft ||= []).push(o); }); if (p.soft) { p.reach = Math.max(1.4, new THREE.Box3().setFromObject(p.root).getSize(new THREE.Vector3()).length() * .55); } });
 
     body.addEventListener('collide', e => this.onCollide(e));
     this.sync();
@@ -363,7 +363,7 @@ export class Truck {
     let pW = null, dW;
     for (const pt of this.parts) { // bolted-on parts move with the metal under them
       if (pt.state === 'gone' || pt.noShift) continue;
-      if (pt.soft && pt.anchor.distanceTo(p) < radius + 1.4) { // and bend themselves
+      if (pt.soft && pt.anchor.distanceTo(p) < radius + pt.reach) { // and bend themselves
         if (!pW) { this.m.root.updateWorldMatrix(true, false); pW = this.m.root.localToWorld(p.clone()); dW = dir.clone().applyQuaternion(this.m.root.quaternion); }
         for (const m of pt.soft) dentWorld(m, pW, dW, radius * .8, depth * .9, crumple, .34);
       }
