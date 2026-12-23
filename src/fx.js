@@ -113,7 +113,7 @@ void main(){
     c = vec4(vCol.rgb * (ambC * (.6 + .4 * t.b) + sunC * (w * t.b + back)), vCol.a * a);
     c.a *= smoothstep(.5, 2.8, vDepth); // a puff right on the lens fades rather than fogging the whole screen
   } else if (mode == 3.0) {
-    float a = smoothstep(vErode, min(1.0, vErode + .5 - vErode * .4), t.a), h = a * (.45 + .75 * t.b) - vErode * .85; // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
+    float fz = vnoise(vLoc * 7.0 + vErode * 2.0 + vCol.a), a = smoothstep(vErode, min(1.0, vErode + .5), t.a - (1.0 - t.a) * fz * .35), h = a * (t.b * 1.35 - .15) * (.72 + .5 * fz) - vErode * .8; // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
     c = vec4(vCol.rgb * mix(mix(vec3(.3, .07, .02), vec3(.85, .42, .16), smoothstep(.1, .45, h)), vec3(1.15, .95, .6), smoothstep(.55, 1.0, h)), vCol.a * a); // folds between lobes stay dark red, so the ball has a shape
     c.a *= smoothstep(1.0, 5.5, vDepth); // and one that reaches the lens thins out instead of blanking the screen
   } else if (mode == 2.0) {
@@ -147,7 +147,7 @@ class Layer {
   }
 }
 const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fades like smoke
-  fire: [1.6, 1.1, .45, .8, .15, .02, -3, 2.5, 1, 0, 1], flash: [3, 2.6, 1.8, 1.4, .5, .1, 0, 0, 1, 0, 1], spark: [3, 2.2, 1, 1.5, .4, .05, 14, .4, 1, 0, 1],
+  fire: [3, 2.1, .85, .85, .17, .03, -3, 2.5, 1, 0, 1], flash: [3, 2.6, 1.8, 1.4, .5, .1, 0, 0, 1, 0, 1], spark: [3, 2.2, 1, 1.5, .4, .05, 14, .4, 1, 0, 1],
   dust: [.42, .38, .33, .3, .28, .25, -.3, 2, .55, 1, 0], water: [.8, .95, 1.25, .55, .75, .95, 16, .25, .75, 0, 0], mist: [.75, .85, .95, .6, .7, .8, 1, 1.5, .3, 1, 0],
   steam: [.9, .9, .92, .6, .6, .65, -2.5, 1, .35, 1, 0],
   mud: [.3, .21, .13, .24, .17, .1, 15, .3, .95, 0, 0], // thrown off tyres in a mud pit: falls like water, but brown and solid
@@ -284,7 +284,7 @@ export class FX {
   fireAt(pos, big = 1, dt = 1 / 60, smoke = .1, spread = .5) {
     const r = (a) => (Math.random() - .5) * a, W = this.wind;
     if (this.fires.length < 40) this.fires.push(pos.x, pos.y, pos.z, big);
-    const n = dt * 30 * big; for (let i = 0; i < n || Math.random() < n - i; i++) _p3.set(pos.x + r(spread * 2 * big), pos.y + Math.random() * .2, pos.z + r(spread * 2 * big)), this.emit('tongue', _p3, { vel: _s3.set(r(.6) + W.x * .4, 1.8 + big * 1.2 + Math.random() * 1.5, r(.6) + W.z * .4), size: (.6 + Math.random() * .5) * big, grow: .3 * big, life: .45 + Math.random() * .35 });
+    const n = dt * 30 * big; for (let i = 0; i < n || Math.random() < n - i; i++) _p3.set(pos.x + r(spread * 2 * big), pos.y + Math.random() * .2, pos.z + r(spread * 2 * big)), this.emit('tongue', _p3, { vel: _s3.set(r(.6) + W.x * .4, 1.8 + big * 1.2 + Math.random() * 1.5, r(.6) + W.z * .4), size: (.75 + Math.random() * .6) * big, grow: .35 * big, life: .45 + Math.random() * .35 });
     if (Math.random() < dt * 8 * big) this.emit('fire', _p3.set(pos.x + r(spread * big), pos.y + .2 * big, pos.z + r(spread * big)), { vel: _s3.set(W.x * .3, 1.2, W.z * .3), size: .9 * big, grow: .6 * big, life: .4, opacity: .3 });
     if (Math.random() < dt * 5 * big) this.emit('ember', _p3.set(pos.x + r(spread * big), pos.y + .5 * big, pos.z + r(spread * big)), { vel: _s3.set(r(1.6) + W.x, 2 + Math.random() * 3, r(1.6) + W.z), size: .12, grow: .04, life: 1.2 + Math.random() * 1.4 });
     if (Math.random() < dt * 8 * big) this.emit('smoke', _p3.set(pos.x + r(spread * big), pos.y + 1.1 * big + .5, pos.z + r(spread * big)), { vel: _s3.set(r(.7) + W.x * .5, 2 + big * .7, r(.7) + W.z * .5), size: .9 * big, grow: 4.5 * big, life: 4.5 + big * 1.5, shade: smoke, rise: 1.2, delay: .05 });

@@ -549,7 +549,7 @@ export class Truck {
   blacken(root) { const b = BURNT(); root.traverse(o => { if (o.isMesh && !o.userData.outline && !o.geometry.userData.orig) o.material = Array.isArray(o.material) ? o.material.map(() => b) : b; }); }
   // a small part that doesn't survive: gone, in a couple of scraps
   scrap(pt, out) { pt.state = 'gone'; pt.hp = 0; pt.root.getWorldPosition(_p); const at = _p.clone(); pt.root.parent?.remove(pt.root); for (let i = 0; i < 2; i++) this.fx.chunk(at, _p.copy(out).multiplyScalar(4 + Math.random() * 5).add(new THREE.Vector3(rv(4), 3 + Math.random() * 4, rv(4))), false, i === 0 && Math.random() < .3, '#3a3430'); }
-  note(s) { this.log.unshift({ s, t: this.time }); this.log.length = Math.min(this.log.length, 6); }
+  note(s) { if (this.dead && s !== 'TOTALED') return; this.log.unshift({ s, t: this.time }); this.log.length = Math.min(this.log.length, 6); }
 
   // ---------- per frame ----------
   sync() {

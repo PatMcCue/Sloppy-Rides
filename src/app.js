@@ -1581,7 +1581,7 @@ function hudFor(me, x, hs) {
   $$('hBuff').innerHTML = (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + (t.cheesed > .1 ? `<span class="cheesed">STUCK IN CHEESE</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
   const top = t.log[0]; if (top && top !== hs.seen) { hs.seen = top; hs.ping = g.time + 2.6; }
-  const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match
+  const ping = !!top && g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match
  
   const k = x ? +x - 1 : 0; $$('hHint').innerHTML = ping ? `${Gk('report', k)} ${top.s}` : `Hold ${Gk('report', k)} damage report`;
   $$('hBar').style.width = I + '%'; $$('hPct').textContent = I + '%';
