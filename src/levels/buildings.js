@@ -314,17 +314,10 @@ export function building(g, o) {
   return grp;
 }
 
-const shardGeo = new THREE.BufferGeometry(); shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, .3, 0, 0, .1, .4, 0], 3)); shardGeo.computeVertexNormals();
 function shatter(g, br, pane, body, gw, gh) {
   const at = pane.getWorldPosition(V(0, 0, 0)); g.W.removeBody(body); pane.visible = false; sfx.glass(at); sfx.glass(at.clone().add(V(1, 0, 0)));
   const q = pane.getWorldQuaternion(new THREE.Quaternion()), n = V(0, 0, -1).applyQuaternion(q), side = V(1, 0, 0).applyQuaternion(q);
-  const m = mat('shard', () => new THREE.MeshStandardMaterial({ color: '#cfe4f0', roughness: .05, metalness: .6, side: THREE.DoubleSide, transparent: true, opacity: .7 }));
-  for (let i = 0; i < 22; i++) {
-    const s = new THREE.Mesh(shardGeo, m); s.scale.setScalar(rnd(.5, 1.4));
-    const b = new CANNON.Body({ mass: .5, linearDamping: .2 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.12, .02, .12)));
-    const p = at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-gh / 2, gh / 2), 0)); b.position.set(p.x, p.y, p.z);
-    const v = n.clone().multiplyScalar(rnd(1, 4)).add(V(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))); b.velocity.set(v.x, v.y, v.z); b.angularVelocity.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9));
-    b.collisionFilterGroup = 8; b.collisionFilterMask = 1 | 2 | 16; g.W.addBody(b); g.S.add(s); g.dynamic(s, b, { life: rnd(3, 6) });
-  }
+  // the fx kit's glass: every shard in the lot is one draw and no physics (each window used to be 22 of both)
+  for (let i = 0; i < 44; i++) g.fx.chunk(at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-gh / 2, gh / 2), 0)), n.clone().multiplyScalar(rnd(1, 4)).add(V(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))), true, false, null, i % 3 ? rnd(1.4, 2.6) : rnd(3, 4.5));
   for (let i = 0; i < 12; i++) g.fx.emit('spark', at.clone().addScaledVector(side, rnd(-gw / 2, gw / 2)).add(V(0, rnd(-1, 1), 0)), { vel: n.clone().multiplyScalar(4).add(V(rnd(-2, 2), rnd(0, 3), rnd(-2, 2))), size: .12, grow: .02, life: .4 });
 }

@@ -32,7 +32,7 @@ import { Dish } from './dish.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
-const _s = new THREE.Vector3(); const _gap = new THREE.Vector3();
+const _s = new THREE.Vector3(); const _gap = new THREE.Vector3(), _gapQ = new THREE.Quaternion();
 export function trimShadows(root, minR = .42) {
   let n = 0;
   root.traverse(o => {
@@ -536,7 +536,7 @@ export class Game {
     let best = 99;
     for (const list of [this.trucks, this.wrecks]) for (const o of list) {
       const t = o.truck || o, b = t.body?.position; if (!b || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > 36) continue;
-      const l = t.m.root.worldToLocal(_gap.copy(p)); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(l.x) - 1.2), Math.max(0, Math.abs(l.y - .5) - 1.4), Math.max(0, Math.abs(l.z) - 2.9)));
+      const l = _gap.set(p.x - b.x, p.y - b.y, p.z - b.z).applyQuaternion(_gapQ.copy(t.body.quaternion).invert()); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(l.x) - 1.2), Math.max(0, Math.abs(l.y - .5) - 1.4), Math.max(0, Math.abs(l.z) - 2.9)));
     }
     return best;
   }
