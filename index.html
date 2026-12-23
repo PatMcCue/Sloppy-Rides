@@ -98,6 +98,23 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .postcard.locked canvas{filter:grayscale(.85) brightness(.7)}
 #levels .extra{position:absolute;right:28px;top:30px;display:flex;gap:10px}
 
+/* ---------- story: a card per driver, the stops down it; a silhouette until the story before is finished ---------- */
+.scard.sealed{background:#2a1c14;color:var(--paper);border-top-color:#555;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
+.scard.sealed img{width:170px;height:200px;background:#6b5a4a}.scard.sealed h3{color:var(--mustard)}.scard.sealed p{max-width:24ch;font-size:16px}
+#sTest{top:auto;bottom:18px;right:28px}
+.scards{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;gap:calc(1.6*var(--vw));align-items:stretch}
+.scard{width:min(430px,calc(30.5*var(--vw)));box-sizing:border-box;background:var(--paper);color:var(--ink);padding:14px 16px 16px;border-top:10px solid var(--c);box-shadow:8px 10px 0 #0009;display:grid;grid-template-columns:78px 1fr;gap:4px 14px;transform:rotate(-.7deg)}.scard:nth-child(2){transform:rotate(.6deg)}
+.scard img{width:78px;height:92px;object-fit:cover;background:#8fa6b8;border:3px solid var(--ink);box-sizing:border-box}
+.scard small{font:700 13px Rubik,sans-serif}.scard h3{margin:0;font:400 24px/1.05 Bungee,sans-serif;color:var(--ketchup)}.scard p{margin:4px 0 0;font:14px/1.3 Rubik,sans-serif}
+.scard ol{grid-column:1/3;list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.scard li button{width:100%;box-sizing:border-box;display:grid;grid-template-columns:26px 1fr;gap:0 10px;align-items:center;text-align:left;padding:5px 8px;background:#0000000d;color:var(--ink);border:2px solid #0000;min-height:44px}
+.scard li i{grid-row:1/3;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#0002;font:400 13px Bungee,sans-serif}.scard li b{font:400 14px/1.1 Bungee,sans-serif}.scard li span{font:500 13px/1.25 Rubik,sans-serif}
+.scard li .won i{background:var(--green);color:#fff}.scard li .missed i{background:var(--ketchup);color:#fff}.scard li .now{border-color:var(--ink)}.scard li [disabled]{opacity:.45}
+.scard .play{grid-column:1/3;background:var(--mustard);color:var(--ink);font:400 18px Bungee,sans-serif;min-height:48px}
+#rStory small{display:block;font:600 12px Rubik,sans-serif;opacity:.85}#rStory[hidden],#mStory[hidden]{display:none}.board .btns #rStory{background:var(--green)}
+#iBlurb q,#mlBlurb q{display:block;font:400 clamp(17px,calc(2*var(--vw)),24px)/1.25 "Permanent Marker",cursive;quotes:'“' '”'}#iBlurb em,#mlBlurb em{display:inline-block;font-style:normal;margin-top:10px;background:var(--mustard);color:var(--ink);padding:4px 10px;text-shadow:none}
+#hud .timer.goal{font-size:20px;color:var(--mustard);white-space:nowrap}
+
 /* ---------- driver select: vendor permit ---------- */
 .permit{position:absolute;left:28px;top:92px;width:min(440px,calc(42*var(--vw)));max-height:calc(calc(100*var(--vh)) - 104px);overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);padding:14px 20px 16px;font:13.5px/1.32 "Courier Prime",monospace;box-shadow:8px 10px 0 #0009;transform:rotate(-.8deg)}
 .permit .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px;font-size:12px;letter-spacing:.06em}
@@ -613,8 +630,14 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 
 <section class="screen" id="mode">
   <div class="plank" id="mHead">Single player<small id="mSub"></small></div>
-  <div class="menu hit"><button class="chip" data-nav id="mQuick">Quick match</button><button class="chip" data-nav id="mTour">Tournament</button><button class="chip" data-nav id="mBack">Back</button></div>
+  <div class="menu hit"><button class="chip" data-nav id="mQuick">Quick match</button><button class="chip" data-nav id="mTour">Tournament</button><button class="chip" data-nav id="mStory">Story</button><button class="chip" data-nav id="mBack">Back</button></div>
   <div class="hints"><span><span class="g-ok"></span> pick</span><span><span class="g-back"></span> back</span></div>
+</section>
+
+<section class="screen" id="story">
+  <div class="plank">Story<small>one driver, five short stops</small></div>
+  <div class="scards hit" id="sCards"></div>
+  <div class="hints"><span><span class="g-ok"></span> drive</span><span><span class="g-back"></span> back</span></div>
 </section>
 
 <section class="screen" id="battle">
@@ -706,7 +729,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="tour" id="rTour"></div>
   <p id="rStamps"></p>
   <div class="prog" id="rProg"></div>
-  <div class="btns"><button data-nav id="rNext" class="next">Next match</button><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
+  <div class="btns"><button data-nav id="rNext" class="next">Next match</button><button data-nav id="rStory" hidden></button><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
 </div></section>
 
 </div>

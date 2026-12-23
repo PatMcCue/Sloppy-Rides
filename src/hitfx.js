@@ -17,7 +17,7 @@ const heat = n => { let c = HOT[0]; for (const h of HOT) if (n >= h[0]) c = h; r
 
 export const pops = {
   bubbles: typeof location === 'undefined' || !/[?&]nobubbles\b/.test(location.search), // ?nobubbles turns them off
-  list: [],
+  list: [], marks: [], // marks: a story match's targets (story.js), pointed at until they're dealt with
   cv: null, cx: null, shots: null, // shots: the match's Trails (game.js)
   mount(parent) {
     if (this.cv) return;
@@ -25,7 +25,7 @@ export const pops = {
     cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block';
     parent.appendChild(cv); this.cx = cv.getContext('2d');
   },
-  reset() { this.list.length = 0; this.clear(); },
+  reset() { this.list.length = 0; this.marks = []; this.clear(); },
   clear() { if (this.cv && this.dirty) { this.cx.setTransform(1, 0, 0, 1, 0, 0); this.cx.clearRect(0, 0, this.cv.width, this.cv.height); this.dirty = false; } },
 
   // the attacker (player index k) took `pts` points off `truck` at world point `at`
@@ -67,7 +67,7 @@ export const pops = {
     const cv = this.cv; if (!cv) return;
     const Wpx = Math.round(innerWidth * dpr), Hpx = Math.round(innerHeight * dpr);
     if (cv.width !== Wpx || cv.height !== Hpx) { cv.width = Wpx; cv.height = Hpx; } else this.clear();
-    if (!this.list.length && !this.shots?.list.length && !views.some(v => v.aim || v.land)) return;
+    if (!this.list.length && !this.marks.length && !this.shots?.list.length && !views.some(v => v.aim || v.land)) return;
     const c = this.cx; this.dirty = true;
     for (const v of views) {
       const [rx, ry, rw, rh] = v.rect, u = Math.min(rw / 1000, rh / 560, 1.6) * Math.max(.62, Math.min(1, rh / 560)); // text size follows the view
@@ -77,6 +77,7 @@ export const pops = {
       const fight = this.list.some(p => p.kind === 'dmg' && p.k === v.k && p.age < .7); // you're landing hits: prop points and taunts step back
       if (v.aim) { const s = proj(W.copy(v.aim.truck.center()).setY(v.aim.truck.center().y + .4)); if (s) this.bracket(c, s[0], s[1], u * Math.max(.55, Math.min(1.5, 16 / s[2])), v.aim); }
       if (v.land) this.target(c, proj, v.land, u);
+      for (const m of this.marks) this.mark(c, m, proj, cam, rx, ry, rw, rh, u);
       // bubbles first so numbers sit on top of them
       for (const p of this.list) {
         if (p.kind !== 'say' || (v.k !== undefined && p.truck.fighter?.human === v.k + 1)) continue;
@@ -129,6 +130,15 @@ export const pops = {
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * r, sy * (r - L)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - L), sy * r); c.stroke(); }
     }
     c.restore(); this.dirty = true;
+  },
+  // a story target: a bobbing pointer over it with its name, distance and (if it has one) health; at the rim with an arrow when it's out of view
+  mark(c, m, proj, cam, rx, ry, rw, rh, u) {
+    const at = m.at(), s = proj(W.copy(at)), seen = s && s[0] > rx + 40 * u && s[0] < rx + rw - 40 * u && s[1] > ry + 50 * u && s[1] < ry + rh - 60 * u, d = Math.round(cam.position.distanceTo(at)), col = '#ff7a2a';
+    let x, y; if (seen) { x = s[0]; y = s[1] - (8 + 5 * Math.sin(performance.now() / 180)) * u; } else { const e = this.edge(W.copy(at), cam, rx, ry, rw, rh); x = e[0]; y = e[1]; this.arrow(c, x, y, 26 * u, e[2], col, .95); }
+    c.save(); c.translate(x, y); c.globalAlpha = seen && d < 9 ? .45 : .95;
+    if (seen) { c.beginPath(); c.moveTo(0, 0); c.lineTo(-13 * u, -17 * u); c.lineTo(13 * u, -17 * u); c.closePath(); c.lineWidth = 5 * u; c.lineJoin = 'round'; c.strokeStyle = '#000'; c.stroke(); c.fillStyle = col; c.fill(); }
+    const hp = m.hp?.(); if (hp != null) { const w = 96 * u, h = 8 * u, by = (seen ? -32 : 14) * u; c.fillStyle = '#000c'; c.fillRect(-w / 2 - 2 * u, by - 2 * u, w + 4 * u, h + 4 * u); c.fillStyle = col; c.fillRect(-w / 2, by, w * Math.max(0, Math.min(1, hp)), h); }
+    c.restore(); this.text(c, `${m.label} · ${d} m`, x, y + (seen ? hp != null ? -46 : -31 : 0) * u, 16 * u, '#fff8e8', '#000', seen && d < 9 ? .6 : 1, 0, 'Rubik'); this.dirty = true;
   },
   // where a lobbed shot (meatball, popper) will come down: a small faint crosshair, open in the middle (Pat: keep it subtle).
   // Once a rival is bracketed the shot goes to it, so the brackets do the job alone.

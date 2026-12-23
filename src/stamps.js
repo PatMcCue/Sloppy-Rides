@@ -3,6 +3,7 @@
 // smashes (Game.addScore) and `g.stampEvent(name, fighter, victim, data)` for the rest. The page is card.js.
 import { persist } from './cloudsave.js';
 import * as PG from './progress.js';
+import { STORIES, storyAt } from './story.js';
 
 const KEY = 'sloppy.stamps';
 let S = {};
@@ -70,7 +71,7 @@ export class StampWatch {
 
 // ---------- the whole game, out of 100 ----------
 // Only what has to be earned counts: what's open from the start would hand a new player half the card.
-const WEIGHT = { stamps: 50, weapons: 25, drivers: 15, lots: 10 };
+const WEIGHT = { stamps: 45, weapons: 20, drivers: 15, lots: 10, stories: 10 };
 export function completion(inspector) { // inspector: is the Tournament's prize driver open (app.js knows)
   let w = 0, wn = 0; for (const id in PG.KITS) for (const slot of PG.KITS[id]) for (const k of slot) if (PG.opensAt(id, k) > 1) { wn++; if (PG.weaponOpen(id, k)) w++; }
   const parts = [
@@ -78,6 +79,7 @@ export function completion(inspector) { // inspector: is the Tournament's prize 
     { id: 'weapons', name: 'Weapons', n: w, of: wn },
     { id: 'drivers', name: 'Drivers', n: PG.HIDDEN.filter(h => PG.driverOpen(h.id)).length + (inspector ? 1 : 0), of: PG.HIDDEN.length + 1 },
     { id: 'lots', name: 'Lots', n: PG.LOCKED_LOTS.filter(h => PG.lotOpen(h.id)).length, of: PG.LOCKED_LOTS.length },
+    { id: 'stories', name: 'Stories', n: STORIES.filter(s => storyAt(s.id).done).length, of: STORIES.length },
   ];
   const raw = parts.reduce((a, p) => a + WEIGHT[p.id] * p.n / p.of, 0);
   return { parts, pct: parts.every(p => p.n === p.of) ? 100 : Math.min(99, Math.floor(raw + 1e-6)) }; // 100 means everything

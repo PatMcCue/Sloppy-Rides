@@ -74,6 +74,7 @@ function landed(g, f, a, flat) {
   }
   if (!f.human) { if (g.rules.win === 'points') f.score += pts; return; } // rivals only earn it where points decide the match, like props
   g.stampEvent('air', f, null, { t: a.t, flat, from: a.from, to: f.truck.body.position });
+  if (flat && g.story) g.story.jumps++;
   const free = g.rules.free; if (!free) f.score += pts; // flat: no combo multiplier, and it doesn't feed one
   pops.air(deal(kind), did.join(' · '), free ? 0 : pts, tier, f.human - 1);
   sfx.stamp?.(tier);

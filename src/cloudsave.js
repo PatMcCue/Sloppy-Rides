@@ -4,7 +4,7 @@
 // The game still reads every save synchronously from localStorage: at boot the cloud copy is pulled into
 // localStorage before app.js runs, and every write goes to both (persist).
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
-export const SAVE_KEYS = ['sloppy.progress', 'fryhard.settings', 'fryhard.battle', 'fryhard.champs', 'sloppy.coach', 'sloppy.visited', 'sloppy.stamps'];
+export const SAVE_KEYS = ['sloppy.progress', 'fryhard.settings', 'fryhard.battle', 'fryhard.champs', 'sloppy.coach', 'sloppy.visited', 'sloppy.story', 'sloppy.stamps'];
 const MIGRATED = 'sloppy.cgMigrated'; // set in the cloud once this player's older browser saves were copied up
 export const cloud = { on: false, sdk: false, env: 'none', error: '', playing: false };
 let data = null, game = null;

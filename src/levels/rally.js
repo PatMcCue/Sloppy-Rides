@@ -342,8 +342,9 @@ export const rally = {
       const bn = new THREE.Mesh(new Box(17, 2.4, .2), [toon('#333'), toon('#333'), toon('#333'), toon('#333'), toon('#fff', { map: banner }), toon('#fff', { map: banner })]); bn.position.y = 6.4; addOutline(bn, .03); gantry.add(bn);
       for (const s of [-1, 1]) { const tw = new THREE.Mesh(new Box(.6, 7.6, .6), toon('#c8ccd2')); tw.position.set(s * 8.2, 3.8, 0); addOutline(tw, .02); gantry.add(tw); g.solid(null, [[.3, 3.8, .3]], { pos: gantry.localToWorld(V(s * 8.2, 3.8, 0)).setY(3.8), quat: new THREE.Quaternion() }); }
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const p = s0.clone().add(V(d0.z * s * (8 + k * 1.2), 0, -d0.x * s * (8 + k * 1.2))); P.tireStack(g, p.x, p.z, 3); }
-      // kicker ramp just after the start
-      { const p = at(.06), d = tangent(.06); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); }
+      // kicker ramp just after the start; a story stop that's about jumping sets four more out round the loop (story.js `air`)
+      const jumpy = g.rules.story?.goals.some(o => o.kind === 'air'); g.jumps = [];
+      for (const t of jumpy ? [.06, .225, .445, .6, .87] : [.06]) { const p = at(t), d = tangent(t); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); g.jumps.push({ x: p.x, z: p.z, dir: d }); }
       // ===== hay chicanes and tyre walls on the corners =====
       for (const t of [.17, .5, .72]) { const p = at(t), d = tangent(t), n = V(d.z, 0, -d.x); for (let k = -1; k <= 1; k++) { const side = k * 4.2; hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2); hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2 + .08, .72); } }
       for (let i = 0; i < LOOP.length; i++) {
