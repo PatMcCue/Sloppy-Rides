@@ -1128,7 +1128,7 @@ function startMatch(seats) {
     seats = [...st.chosen, { driver: st.driver, picks: [...st.picks] }].slice(0, st.players); st.chosen = [];
   }
   st.seats = seats; // a tournament's next round and rematches reuse them
-  unlockAudio(); sfx.horn();
+  unlockAudio(); sfx.orderIn();
   const humans = seats.map(x => ROSTER[x.driver]), bossRound = st.tour && st.tour.round === TOUR.length - 1;
   const starter = !st.tour && starterOn(); // checked before st.players can change: rematches rebuild from st.config
   const nRivals = Math.min(starter ? 3 : 99, Math.max(1, BATTLE.rivals - (bossRound ? 1 : 0)));
@@ -1377,7 +1377,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); game.hold = false; sfx.horn(); game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
+    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); game.hold = false; game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
