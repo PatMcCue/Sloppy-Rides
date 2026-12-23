@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
+import { surf } from './mats.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
@@ -143,7 +144,7 @@ export const desert = {
     for (const x of [-96, -74, -52, -30, -8, 40, 62, 84]) for (const s of [-1, 1]) bank(g, x, washZ + s * 7.5, s < 0 ? 0 : Math.PI, { w: 10, d: 3, h: 1.6, front: 5, back: 4, ends: 3.5, soil: ground });
     // where the old road crosses the wash: a concrete causeway with sloped edges all round, so a truck that comes at
     // it from the channel climbs on instead of jamming against a slab (it was a slab on stilts with a slot under it)
-    bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: toon('#8a8480'), sideMat: toon('#6a6460') });
+    bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: surf('concrete', 1, 1, '#d2c6b4'), sideMat: surf('concrete', 1, 1, '#a89c8c') });
     for (const s of [-1, 1]) for (const z of [-6, 6]) { const p = PO(new THREE.Mesh(new Cyl(.08, .08, 1.1, 6), toon('#e8e0cc')), 16 + s * 5.2, 2.25, washZ + z); p.castShadow = true; g.add(p); g.add(PO(new THREE.Mesh(new Box(.18, .12, .04), toon('#ff6a2a')), 16 + s * 5.2, 2.7, washZ + z)); } // reflector posts at the corners
 
     // ---------- the gas station: canopy, four pumps (explosive), the store ----------

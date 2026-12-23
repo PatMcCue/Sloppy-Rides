@@ -58,7 +58,7 @@ export function wear(mat) {
         float wA = wearTri(vWearP * 0.85, wW, vec3(0.85)), wB = wearTri(vWearP * kB + 0.37, wW, kB), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
         diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);${leafy ? `
         { float lf = smoothstep(0.42, 0.6, wC * 0.6 + wA * 0.4 + (wB - 0.5) * 0.2); // sprays of leaves: lit tips, dark gaps between (the same lookups, so it's free)
-          diffuseColor.rgb *= mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf); }` : ''}
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf), 0.45 + 0.55 * smoothstep(5.0, 16.0, wFar)); } // softer right up against the camera, where the leaves would blur into blotches` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty

@@ -469,7 +469,14 @@ export const railyard = {
     for (let k = 0; k < 7; k++) P.lampPost(g, -52 + k * 17, 35.4, Math.PI);
 
     // junkyard (east): scrap mounds, wrecked cars, tires, barrels
-    const scrap = paint(256, 256, (c, w, h) => { c.fillStyle = '#5a4a3a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { c.fillStyle = pick(['#7a3a2a', '#3a4a55', '#8a7a5a', '#2a2a2a', '#6a6a6a']); c.fillRect(Math.random() * w, Math.random() * h, rnd(4, 20), rnd(3, 10)); } });
+    const scrap = paint(512, 512, (c, w, h) => { // trodden-down scrap, seen from above: torn sheet, pipe, bar, springs and washers, each lying in its own shadow; tiles without a seam
+      c.fillStyle = '#4a3a2c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { c.fillStyle = pick(['rgba(20,12,8,.35)', 'rgba(150,104,64,.3)', 'rgba(110,56,26,.35)']); c.fillRect(rnd(0, w), rnd(0, h), rnd(1, 5), rnd(1, 4)); }
+      const RUST = ['#7a3e22', '#8c4a26', '#5e3220', '#6b5a48', '#54504c', '#73706a', '#3c4852', '#87683e'];
+      for (let i = 0; i < 330; i++) { const x = rnd(0, w), y = rnd(0, h), a = rnd(0, 6.28), k = i < 120 ? 0 : Math.random(), q = i < 120 ? rnd(26, 58) : rnd(12, 34), col = pick(RUST), r2 = Math.random();
+        const piece = off => { c.beginPath(); if (k < .4) { c.moveTo(-q / 2, -q * .3); c.lineTo(q * (.2 + r2 * .3), -q * .34); c.lineTo(q / 2, q * .1); c.lineTo(q * r2 * .3, q * .32); c.lineTo(-q * .46, q * .24); c.closePath(); } else if (k < .75) c.rect(-q * .8, -2.4, q * 1.6, 4.8); else if (k < .9) { c.arc(0, 0, q * .32, 0, 6.29); c.arc(0, 0, q * .17, 0, 6.29, true); } else c.rect(-q * .3, -q * .2, q * .6, q * .4); };
+        for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -60 || x + dx > w + 60 || y + dy < -60 || y + dy > h + 60) continue;
+          c.save(); c.translate(x + dx + 2.5, y + dy + 4); c.rotate(a); c.fillStyle = 'rgba(12,7,5,.55)'; piece(); c.fill(); c.restore();
+          c.save(); c.translate(x + dx, y + dy); c.rotate(a); c.fillStyle = col; piece(); c.fill(); c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,214,170,.28)'; c.stroke(); if (k < .4) { c.fillStyle = 'rgba(0,0,0,.2)'; for (let n = -2; n < 3; n++) c.fillRect(n * q * .13, -q * .22, 1.6, q * .42); } c.restore(); } } });
     const scrapM = toon('#fff', { map: scrap });
     mound(g, 70, 20, 0, 9, 2.6, 4, scrapM, true); mound(g, 62, 52, Math.PI / 2, 8, 3.4, 3, scrapM, true);
     const carCols = ['#5a7d9a', '#9a5a4a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#3a3a3a', '#a8a8a0'];

@@ -145,7 +145,7 @@ function parkSheet() {
 function cityGround(g) {
   const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#58565a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 7000, ['#646266', '#4a484c', '#706d70'], 2); for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(15,15,18,.55)'; c.lineWidth = 2; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x += rnd(-30, 30), y += rnd(-30, 30)); c.stroke(); } });
   asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(90, 90);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), toon('#fff', { map: asph })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; ground.receiveShadow = true; g.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), toon('#fff', { map: asph })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; /* 1 cm under the lawn it showed through at a low angle: an 800 m sheet's depth isn't that exact */ ground.receiveShadow = true; g.add(ground);
   const walk = paint(128, 128, (c, w, h) => { c.fillStyle = '#b8b2a6'; c.fillRect(0, 0, w, h); speckle(c, w, h, 2500, ['#c4beb2', '#a8a296', '#bcb6aa'], 2); c.fillStyle = 'rgba(60,55,50,.35)'; c.fillRect(0, 0, w, 2); c.fillRect(0, 0, 2, h); grime(c, w, h, 120, .1); });
   walk.wrapS = walk.wrapT = THREE.RepeatWrapping;
   const road = paint(128, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f2c230'; c.fillRect(w / 2 - 5, 0, 3, h); c.fillRect(w / 2 + 2, 0, 3, h); c.fillStyle = 'rgba(240,240,235,.8)'; for (let y = 0; y < h; y += 64) { c.fillRect(w * .25, y, 3, 34); c.fillRect(w * .75, y, 3, 34); } });
