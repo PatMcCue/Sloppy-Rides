@@ -32,7 +32,7 @@ import { Dish } from './dish.js';
 
 // Small things (bolts, cans, trim, lettering) cost a shadow-map draw each but their shadows are a few pixels:
 // only meshes bigger than about a basketball cast. Baked meshes are left alone (they're one call either way).
-const _s = new THREE.Vector3();
+const _s = new THREE.Vector3(); const _gap = new THREE.Vector3();
 export function trimShadows(root, minR = .42) {
   let n = 0;
   root.traverse(o => {
@@ -105,7 +105,7 @@ export class Game {
     const floor = (this.floor = new CANNON.Body({ mass: 0, material: mats.ground })); floor.addShape(new CANNON.Plane());
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); floor.collisionFilterGroup = 2; floor.userData = { isFloor: true }; W.addBody(floor);
 
-    this.fx = new FX(S, 0); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
+    this.fx = new FX(S, 0); this.fx.panelGap = p => this.panelGap(p); this.trails = pops.shots = new Trails(S); // ribbons behind shots (trails.js)
     this.dyn = []; this.debris = []; this.breakables = []; this.mines = []; this.shots = []; this.geysers = []; this.wrecks = []; this.slicks = []; this.timers = []; this.fires = [];
     this.time = 0; this.feed = []; this.combo = { n: 0, t: 0 }; this.over = false;
     this.heightAt = () => 0; // flat unless a level brings terrain
@@ -230,7 +230,8 @@ export class Game {
     if (!obj.parent) this.S.add(obj); body.collisionFilterGroup = DEBRIS; this.W.addBody(body);
     body.allowSleep = true; body.sleepSpeedLimit = .7; body.sleepTimeLimit = .35; // settle fast: resting junk costs nothing
     if (this.terrainBody) body.collisionFilterMask = ~16; // on hills, junk uses the cheap ground check in settleDebris
-    obj.traverse(o => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+    // pieces with a shadow stand-in (lod.js) already cast through the one shadow batch: switched on again here, each loose part drew its shadow twice more
+    obj.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.lodDone && !o.userData.lodProxy) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
     if (this.debris.length > (this.terrainBody ? 70 : 110)) this.removeDebris(this.debris[0]);
   };
@@ -530,12 +531,21 @@ export class Game {
     this.fx.dim = heard.k = k; heard.own = !!f?.human; heard.at = f && !f.human ? (at || by.body.position) : null;
   }
   // a shot met something: a flash and spray in that weapon's colour where it landed, so a hit and a miss look different
+  // how far a point is from the nearest truck's bodywork (a plain box around each)
+  panelGap(p) {
+    let best = 99;
+    for (const list of [this.trucks, this.wrecks]) for (const o of list) {
+      const t = o.truck || o, b = t.body?.position; if (!b || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > 36) continue;
+      const l = t.m.root.worldToLocal(_gap.copy(p)); best = Math.min(best, Math.hypot(Math.max(0, Math.abs(l.x) - 1.2), Math.max(0, Math.abs(l.y - .5) - 1.4), Math.max(0, Math.abs(l.z) - 2.9)));
+    }
+    return best;
+  }
   shotLanded(by, id, at, dir, hit, truck) {
     if (hit) this.goo?.hit(by, id, truck, at, dir); // some of it stays on (goo.js)
-    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
+    if (!by?.fighter?.human) return; const fx = this.fx, c = shotColor(id), light = id === 'fry', big = id === 'waffle' || id === 'harpoon' || id === 'melt' ? 1.5 : 1, q = (fx.budget || 5200) < 2000 ? .5 : 1, v = () => (Math.random() - .5), back = dir.clone().negate();
     if (hit) {
-      fx.emit('flash', at, { size: light ? .9 : 1.9, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
-      if (!light) for (let i = 0; i < 12 * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16, Math.random() * 9 + 1, v() * 16).addScaledVector(back, 5), size: .2, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
+      fx.emit('flash', at, { size: light ? .9 : 1.9 * big, grow: light ? .5 : 3, life: light ? .07 : .13, opacity: .95, tint: c });
+      if (!light) for (let i = 0; i < 12 * big * q; i++) fx.emit('spark', at, { vel: new THREE.Vector3(v() * 16 * big, Math.random() * 9 * big + 1, v() * 16 * big).addScaledVector(back, 5 * big), size: .2 * big, grow: .06, life: .3 + Math.random() * .4, streak: .05 });
     }
     if (!light || Math.random() < .4) for (let i = 0; i < (light ? 2 : hit ? 9 : 5) * q; i++) fx.emit('sauce', at, { vel: new THREE.Vector3(v() * 8, 2 + Math.random() * 4, v() * 8).addScaledVector(back, 2.5), size: .14 + Math.random() * .16, grow: .12, life: .5 + Math.random() * .4, tint: c }); // bits of lunch
     if (!hit && !light) for (let i = 0; i < 3 * q; i++) fx.emit('dust', at, { vel: new THREE.Vector3(v() * 3, 1.2, v() * 3), size: .5, grow: 1.8, life: .7, opacity: .5 });

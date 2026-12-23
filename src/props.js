@@ -5,7 +5,7 @@ import { rich } from './rich.js';
 import { paintUniforms } from './paint.js';
 import { Box, Cyl, Ball, Cone } from './shape.js';
 import * as CANNON from 'cannon-es';
-import { toon, chrome, paint, addOutline, deformable, dentWorld, scorchWorld, panelBox } from './kit.js';
+import { toon, chrome, paint, addOutline, deformable, dentWorld, dentTogether, scorchWorld, panelBox } from './kit.js';
 import { sfx } from './fx.js';
 import { bake } from './bake.js';
 import { crushable } from './dressing.js'; // (a cycle, but only used at run time)
@@ -207,11 +207,20 @@ export class Breakable {
     // Rammed to bits it just dies: onDud (a car breaks its glass and steams).
     if (this.explosive && !(this.lit || this.ramBlast || FIERY[this.lastCause])) { this.explosive = 0; this.onDud?.(this); }
     if (this.explosive) {
-      this.scorch(c, 4, .9);
+      this.scorch(c, 4, .9); if (this.deform.length && this.linger) this.gutted(c);
       this.game.blastAt(c, this.explosive, this);
       if (this.linger) { this.burning = true; this.explosive = 0; this.burnT = this.linger; } else this.burning = false;
     }
     this.onBreak?.(this);
+  }
+  // what a fuel fire leaves of a car: roof down, sides blown out of true, everything the colour of soot
+  gutted(c) {
+    const up = V(0, 1, 0).applyQuaternion(this.obj.getWorldQuaternion(new THREE.Quaternion())), R = this.radius;
+    dentTogether(() => { for (const m of this.deform) {
+      dentWorld(m, c.clone().addScaledVector(up, .65), up.clone().negate(), 1.3, .34, 1);
+      for (let i = 0; i < 4; i++) { const d = V(rnd(-1, 1), rnd(-.1, .3), rnd(-1, 1)).normalize(); dentWorld(m, c.clone().addScaledVector(d, R * .55), d.clone().negate(), rnd(.7, 1), rnd(.14, .26), 1); }
+    } });
+    this.charMats(); this.setChar(.86, 0);
   }
   update(dt) {
     if (this.smolderT > 0) return this.smolder(dt);
@@ -223,6 +232,7 @@ export class Breakable {
     if (run) top = this.crawl(run, big, dt); // a long thing (a fence section, a bench) burns from one end to the other
     else fx.fireAt(top, big, dt, SMOKE[this.mat] ?? .06, this.flammable ? .35 + this.radius * .12 : .3);
     if (Math.random() < dt * 1.2) sfx.crackle(top, big);
+    if (this.explosive && this.deform.length) this.setChar(Math.max(this.char, .5 * (1 - this.burnT / this.burnT0)), 0); // the paint cooks while it burns
     if (this.flammable) {
       const k = 1 - this.burnT / this.burnT0; this.setChar(Math.min(1, k * 1.4), (.25 + .25 * Math.sin(g.time * 9 + this.radius * 7)) * Math.min(1, k * 3));
       this.hp -= dt * this.max / this.burnT0 * .6;

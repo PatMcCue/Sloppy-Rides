@@ -151,6 +151,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   batched like any attribute). Reflection = the lot shot once from the player's spawn (`capturePaintEnv`, faces drawn after the intro's
   shaders by waterkit's `shootFace`): paint reads the 256 cube, chrome/steel/glass get its blurred copy as `envMap` (same size as the stock
   one, so no new shaders). `paintEnv` only points at the cube once it's finished (else a feedback loop). Medium/Low build none of it.
+- Truck damage (2026-12-23). `dentPanel` (kit.js) folds sheet metal in straight pleats with a raised lip; `dentK` is x paint gone, y scratched, z torn
+  (over 1 = embers glow in the hole). Tears, bare steel and char are drawn in the wear shader (`TEAR`, `CHAR`, `LITE_COLOR` in paint.js): High full, Medium 'lite',
+  Low none; no extra draws. `chip` = paint off without bending (gunfire). Doors and bumpers bend with the body (`pt.soft`, `bendable()` in vkit.js). `Truck.totaled` caves in
+  the roof, `char(1)`, `ember()` cools at 5 and 11 s. Several dents at once go inside `dentTogether`. All copies of a truck share painted textures (`paintCached`): never
+  draw on one truck's canvas. `Game.onDebris` must not switch `castShadow` on for pieces with a shadow stand-in (`lodDone`): that was ~200 extra draws a fight.
+- Fire and smoke shader (fx.js): fireballs end as soot with fire in the folds; a puff or fireball bigger than its distance to the camera thins out (`vNear`), so a blast beside you never
+  fills the screen; soft puffs sit on the ground they were born over (`p.gy`). The blast light sits above the blast: on a panel it burned that panel white. Every fire and blast light is also capped by `Game.panelGap` (distance to the nearest truck's bodywork).
+  A shot that flies itself (`step`) must call `g.shotLanded` when it hits a truck, else no burst. `Breakable.gutted` = what a fuel fire leaves of a parked car.
 - `weapons.js`, `pickups.js` (oil, ammo, java, foil, spare tire), `bot.js` (rival AI), `props.js`
   (Breakable: materials, fire, char, burn-down; wooden signs with `release` + `mat: 'wood'` + a painted board splinter into
   lettered slats above 5.5 m/s via `shatterWood`; `snapOff(g, meshes, {x, z, r})` knocks body-less decoration loose as debris), `quirks.js` (tube men, cows, bouncy castles…),

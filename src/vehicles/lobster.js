@@ -2,7 +2,9 @@
 // now the kitchen. Traps stacked on the stern, buoys hung off the rails, and a fiberglass lobster the
 // size of a sofa bolted to the cab roof, claws up.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
+import { deformable } from '../kit.js';
 import { V, vehicle, livery, letter, menuBoard, arch, ux, toon, chrome, paint, om, panelBox,
   windshield, doors, doorTex, bumpers, headlights, taillights, mirrors, plate, flaps, exhaust, wheelSet, posts } from './vkit.js';
 
@@ -41,19 +43,22 @@ export function buildLobster({ spots = true } = {}) {
   // ---------- the boat: SECOND CHANCE, white hull, red bottom, a little wheelhouse ----------
   const boat = new THREE.Group(); boat.position.set(0, .34, -1.25);
   const hullShape = new THREE.Shape(); hullShape.moveTo(-.85, -1.75); hullShape.lineTo(.85, -1.75); hullShape.lineTo(.92, .6); hullShape.quadraticCurveTo(.8, 1.5, 0, 2); hullShape.quadraticCurveTo(-.8, 1.5, -.92, .6); hullShape.closePath();
-  const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: .95, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, .95, 0);
+  // the hull is sheet metal like the rest: its long sides are cut into short lengths, so it can fold and tear
+  const rim = hullShape.getPoints(6), cut = []; rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length], n = Math.max(1, Math.round(a.distanceTo(b) / .32)); for (let k = 0; k < n; k++) cut.push(a.clone().lerp(b, k / n)); });
+  const hullGeo = mergeVertices(new THREE.ExtrudeGeometry(new THREE.Shape(cut), { depth: .95, steps: 4, bevelEnabled: false })).rotateX(Math.PI / 2).translate(0, .95, 0);
+  const tin = (geo, mat, x, y, z, line = true) => { const m = deformable(new THREE.Mesh(geo, mat), line); m.position.set(x, y, z); return m; };
   const hullT = paint(512, 128, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h); g.fillStyle = RED; g.fillRect(0, h * .7, w, h * .3); g.fillStyle = '#1c2f55'; g.fillRect(0, h * .62, w, h * .05); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,90,60,.18)'; g.fillRect(Math.random() * w, Math.random() * h * .6, 2, 10 + Math.random() * 20); } });
   hullT.wrapS = THREE.RepeatWrapping; hullT.repeat.set(.25, 1);
-  boat.add(om(hullGeo, toon('#fff', { map: hullT }), 0, 0, 0, .025));
+  boat.add(tin(hullGeo, toon('#fff', { map: hullT }), 0, 0, 0));
   const transom = paint(512, 192, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h); letter(g, 'SECOND CHANCE', w / 2, h * .38, 50, NAVY, null, { font: 'Georgia, serif' }); g.font = 'italic 700 26px Georgia'; g.fillStyle = RED; g.textAlign = 'center'; g.fillText('Stonington, ME', w / 2, h * .72); });
-  boat.add(om(new THREE.PlaneGeometry(1.66, .62), toon('#fff', { map: transom }), 0, .55, -1.76, 0)).children.at(-1).rotation.y = Math.PI;
+  boat.add(tin(new THREE.PlaneGeometry(1.66, .62, 6, 3), toon('#fff', { map: transom }), 0, .55, -1.765, false)).children.at(-1).rotation.y = Math.PI;
   const menuSide = s => paint(512, 256, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h);
     menuBoard(g, w * .08, h * .06, w * .84, h * .8, { bg: '#1c2f55', frame: CREAM, frameW: 6, title: 'FROM THE BOAT', titleSize: 26, titleColor: YEL, titleStroke: null, ink: CREAM, dots: '#6a7aa0', itemSize: 18,
       items: [['Lobster Roll', '$28'], ['Chowda (Cup)', '$9'], ['Butter (Cup)', '$2'], ['Steamers', 'MKT'], ['Captain\'s Mood', 'POOR']] }); });
-  for (const s of [-1, 1]) { const m = om(new THREE.PlaneGeometry(1.5, .75), toon('#fff', { map: menuSide(s), side: THREE.DoubleSide }), s * .95, .55, -.2, 0); m.rotation.y = s * Math.PI / 2 + s * .02; boat.add(m); }
+  for (const s of [-1, 1]) { const m = tin(new THREE.PlaneGeometry(1.5, .75, 6, 4), toon('#fff', { map: menuSide(s), side: THREE.DoubleSide }), s * .95, .55, -.2, false); m.rotation.y = s * Math.PI / 2 + s * .02; boat.add(m); }
   const wh = new THREE.Group(); wh.position.set(0, .95, .45);
   const whT = paint(256, 128, (g, w, h) => { g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3; i++) { g.fillStyle = '#1a2a38'; g.fillRect(16 + i * 80, 20, 64, 54); } g.fillStyle = RED; g.fillRect(0, h - 18, w, 18); });
-  wh.add(om(new Box(1.2, .95, 1), [toon('#fff', { map: whT }), toon('#fff', { map: whT }), toon(CREAM), toon(CREAM), toon('#fff', { map: whT }), toon('#fff', { map: whT })], 0, .47, 0, .02));
+  wh.add(tin(new Box(1.2, .95, 1, 5, 4, 5), [toon('#fff', { map: whT }), toon('#fff', { map: whT }), toon(CREAM), toon(CREAM), toon('#fff', { map: whT }), toon('#fff', { map: whT })], 0, .47, 0));
   wh.add(om(new Box(1.35, .08, 1.2), toon(NAVY), 0, 1, 0, .015));
   wh.add(om(new Cyl(.02, .012, 1.3, 6), toon('#ddd'), .4, 1.65, -.2, 0), om(new Ball(.07, 8, 6), toon('#c8323a'), .4, 2.3, -.2, 0)); // whip antenna (a crossbar here read as a cross)
   boat.add(wh);

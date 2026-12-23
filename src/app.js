@@ -32,6 +32,7 @@ import { LOWMEM } from './lowmem.js';
 import { sw2 } from './switch2.js';
 import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
+import { BURNT } from './truck.js';
 import { WEAPONS, weaponById, mountWeapons, warmupGroup } from './weapons.js';
 import { Game } from './game.js';
 import { notes } from './notes.js';
@@ -56,7 +57,7 @@ import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
-import { toon, paint, forgetPaint, addOutline, chrome, outlinePx } from './kit.js';
+import { toon, paint, paintCached, paintRest, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { TENT4, skipDarkLights } from './shaderdiet.js';
 import { Goo } from './goo.js';
@@ -504,7 +505,7 @@ function buildShowroom() {
   const bench = new THREE.Mesh(new Box(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
   for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new Box(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
   // every truck, parked for the title lineup
-  showTrucks = ROSTER.map(c => { const m = c.build({ spots: false }); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
+  showTrucks = ROSTER.map(c => { const m = paintCached(c.build, () => c.build({ spots: false })); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
 }
 // wheels live in world space in the game; in the showroom we hang them on the body
 function parkModel(m) {
@@ -1070,7 +1071,7 @@ ROSTER.forEach((c, i) => $('rosterBar').append(rosterButton(c, i)));
 if (!inspectorUnlocked()) { const b = document.createElement('button'); b.className = 'locked'; b.id = 'rosterLocked'; b.dataset.nav = ''; b.innerHTML = '???<small>win a Tournament or finish every story</small>'; b.onclick = () => { sfx.horn(); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: '' }], { duration: 220 }); }; $('rosterBar').append(b); }
 function unlockInspector() {
   if (inspectorUnlocked()) return false;
-  ROSTER.push(INSPECTOR); const m = INSPECTOR.build({ spots: false }); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
+  ROSTER.push(INSPECTOR); const m = paintCached(INSPECTOR.build, () => INSPECTOR.build({ spots: false })); parkModel(m); show.add(m.root); showTrucks.push({ c: INSPECTOR, m, mounts: [] });
   $('rosterLocked')?.remove(); $('rosterBar').append(rosterButton(INSPECTOR, ROSTER.length - 1)); return true;
 }
 $('dPrev').onclick = () => stepDriver(-1); $('dNext').onclick = () => stepDriver(1);
@@ -1212,6 +1213,7 @@ const sights = k => { const f = game.players[k], aim = game.aimOf(f); return { a
 const MAXANI = R.capabilities.getMaxAnisotropy();
 // a truck's own materials can carry stuck-on food (goo.js): marked before surface.js builds their shader. Not the wheels: they turn, the stains wouldn't
 function gooReady(t) { if (game.goo) t.m.root.traverse(o => { if (o.isMesh && !o.userData.outline) for (const m of [].concat(o.material)) if (!m.userData.wear) m.userData.goo = true; }); }
+const tearable = roots => { if (closeUps()) dressTruck(roots, game.paintEnv); else if (SET.gfx !== 'low' && !LOWMEM) dressTruck(roots, null, true); }; // sheet metal that shows its folds and tears: everything on High, the plain part on Medium
 const closeUps = () => GFX[SET.gfx]?.rich && !LOWMEM; // reflections in truck paint, bare metal (paint.js): High only
 const truckRoots = t => [t.m.root, ...t.m.wheels.map(w => w.group)];
 function sharpen(scene) {
@@ -1280,7 +1282,7 @@ function releaseMenus() {
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); forgetPaint(); memo.clear(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
@@ -1323,14 +1325,14 @@ function buildMatch() {
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
   // no shadows on it) and had to compile those shader variants on the spot, a 100+ ms freeze on Macs
-  { const g = game; g.kitPass = m => { if (game !== g) return; collapseGroups(m.root); if (closeUps()) dressTruck([m.root], g.paintEnv); gooReady({ m }); sharpen(m.root); }; } // done while the truck is still in the workshop (truck.js truckKit)
-  game.onTruckBuilt = t => { const all = truckRoots(t); collapseGroups(all, game.S); if (closeUps()) dressTruck(all, game.paintEnv); gooReady(t); for (const r of all) sharpen(r); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
+  { const g = game; g.kitPass = m => { if (game !== g) return; collapseGroups(m.root); tearable([m.root]); gooReady({ m }); sharpen(m.root); }; } // done while the truck is still in the workshop (truck.js truckKit)
+  game.onTruckBuilt = t => { const all = truckRoots(t); collapseGroups(all, game.S); tearable(all); gooReady(t); for (const r of all) sharpen(r); noCull(t); if (game.truckBatch) { game.truckBatch.adopt(t); game.truckBatch.tick(0); } addCull(game.S, t.m.root); for (const w of t.m.wheels) addCull(game.S, w.group); };
   input.players = c.players.length;
   game.rumble = (s, ms, k = -1) => { rumble.hit(k, s, s * .7, ms); if (touch.shown && s > .5 && k <= 0) try { navigator.vibrate?.(Math.min(ms, 300)); } catch (e) { /* no haptics */ } };
   game.S.environment = envTex; game.S.environmentIntensity = .3; game.cams = cams.slice(0, c.players.length);
   const atmo = applyAtmosphere(game, { tod: rules.tod, storm: rules.storm }); if (SET.gfx === 'low' || res.rung >= res.rungs.length - 2) game.liteLights(atmo.tod); // a slow machine: fewer lights (game.js)
   if (game.envK != null) game.S.environmentIntensity = game.envK;
-  if (closeUps()) try { capturePaintEnv(game, R); for (const t of game.trucks) dressTruck(truckRoots(t), game.paintEnv); } catch (e) { console.warn('paint', e); }
+  try { if (closeUps()) capturePaintEnv(game, R); for (const t of game.trucks) tearable(truckRoots(t)); } catch (e) { console.warn('paint', e); }
   if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); slimGlow(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
@@ -1340,12 +1342,13 @@ function buildMatch() {
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
   try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
+  paintRest(new Set(game.fighters.map(f => f.char.build)));
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
   crumb(crumbOf('compile'), true);
   // compile every shader now, including ones for things that only appear mid-fight
   game.wind = new Wind(game.S, game, cams);
-  const warm = warmupGroup(); warm.add(cabWarm()); warm.position.set(0, -40, 0); game.S.add(warm);
+  const warm = warmupGroup(); warm.add(cabWarm()); { const b = BURNT(); if (surfaceK.value > 0) wear(b); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), b); m.castShadow = m.receiveShadow = true; warm.add(m); } warm.position.set(0, -40, 0); game.S.add(warm);
   singlePass(game.S); ownDepth(game.S);
   game.update(0, { throttle: 0, steer: 0, brake: false, nav: {} }); game.players.forEach((_, k) => chaseCam(0, {}, k));
   // Shaders compile in the background (KHR_parallel_shader_compile) while the intro card shows: compiling them
@@ -1592,7 +1595,7 @@ function hudFor(me, x, hs) {
   $$('hBuff').innerHTML = (t.shieldT > 0 ? `<span class="foil">FOIL ${Math.ceil(t.shieldT)}s</span>` : '') + (t.cheesed > .1 ? `<span class="cheesed">STUCK IN CHEESE</span>` : '') + ((t.jammed || 0) > g.time ? `<span class="cited">CITED ${Math.ceil(t.jammed - g.time)}s</span>` : '');
   // something just broke: the hint lights up for a moment, with what it was, so you know it's worth a look
   const top = t.log[0]; if (top && top !== hs.seen) { hs.seen = top; hs.ping = g.time + 2.6; }
-  const ping = g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match
+  const ping = !!top && g.time < hs.ping && !hs.held; $$('hHint').classList.toggle('ping', ping); $$('hHint').classList.toggle('quiet', !ping && g.time > 15); // the reminder is for the start of a match
  
   const k = x ? +x - 1 : 0; $$('hHint').innerHTML = ping ? `${Gk('report', k)} ${top.s}` : `Hold ${Gk('report', k)} damage report`;
   $$('hBar').style.width = I + '%'; $$('hPct').textContent = I + '%';
