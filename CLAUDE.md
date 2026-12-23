@@ -235,6 +235,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `touch(o)` (adding a child does it by itself; everything is re-checked twice a second). `fastloop.js` `updateScene()` replaces `scene.updateMatrixWorld()` in `frame()`: a part that hasn't moved on its
   parent for 40 frames is asked every fourth frame, as are the insides of still props over 60 m away; ink outlines and shadow stand-ins are `_leaf` (never move by themselves). LOD, culling and
   material checks go round a quarter of the list per frame. `__fh.walk.lazy = false` = look at everything every frame (exact comparisons), `__fh.bareStats.on = false` = plain scene tree.
+- Respawns (2026-12-23): building a truck in one frame froze the picture for 100-180 ms on a slow machine. `truckKit()` (truck.js) is a generator (build, underbody and half the parts, the other
+  parts, weld, stand-ins, surface pass `game.kitPass`); from 1.2 s after a wreck `Game.update` runs one step every .3 s (`f.kit`), and `spawnFighter` finishes whatever is left. New work on trucks goes in as
+  its own step, not in the constructor. `shape.js` `memo`: boxes asked for before are copied, while a truck is being built.
 - Ladder with extras (2026-12-23): on retina screens High's extras stay on from 2 down to 1.5 dots per pixel and go only then; a match opens at 1.75 with extras. A chip whose clock reads a whole frame while
   every frame is on time (Apple's overlap frames: 19.8 ms at a steady 60) sets `res.loose`: after 12 calm seconds the next rung gets a try, at most two failures a visit.
 - Hit feel (`hitfx.js`, one 2D canvas over the game, drawn per split-screen view after render): your hits' points rise off
