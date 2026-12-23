@@ -73,6 +73,7 @@ function landed(g, f, a, flat) {
     if (flips) { pts += AIR.flip * flips; kind = 'flip'; did.push(flips > 1 ? `${flips} flips` : 'flip'); }
   }
   if (!f.human) { if (g.rules.win === 'points') f.score += pts; return; } // rivals only earn it where points decide the match, like props
+  if (flat && g.story) g.story.jumps++;
   const free = g.rules.free; if (!free) f.score += pts; // flat: no combo multiplier, and it doesn't feed one
   pops.air(deal(kind), did.join(' · '), free ? 0 : pts, tier, f.human - 1);
   sfx.stamp?.(tier);

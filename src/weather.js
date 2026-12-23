@@ -128,7 +128,7 @@ function nightLights(g) {
     beamMat.uniforms.uK.value = g.storm ? (g.storm.kind === 'snow' || g.storm.kind === 'dust' ? .55 : .4) : .16; // more in the air to light up in a storm
     const camPos = g.cam?.position || cam;
     for (const f of g.fighters) {
-      const t = f.truck; if (!t) continue; const me = f.human === 1;
+      const t = f.truck; if (!t || f.away) continue; const me = f.human === 1;
       let k = kit.get(t);
       if (!k) {
         const root = t.m.root, heads = ['headL', 'headR'].map(n => t.parts.find(p => p.name === n)).filter(Boolean); root.updateMatrixWorld(true);
