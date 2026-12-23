@@ -1253,17 +1253,18 @@ function freeDrawn() {
   freeMaterials([...drawn.mat.keys()]); for (const g of drawn.geo.keys()) g.dispose();
   drawn.geo.clear(); drawn.mat.clear(); drawn.scene = null;
 }
-// Phones: the garage and the court (every driver's truck, the menus' own textures) stay on the GPU through a match
-// on a desktop, ~180 MB that a phone can't spare. Their GPU copies are let go once the match is built; three uploads
-// them again the next time the menus draw. Only what the match itself doesn't use.
+// The garage and the court (every driver's truck, the menus' own textures, their shadow maps) used to stay on the graphics card
+// through a match, ~200 MB for something nobody can see. Their copies there are let go once the match is built; three
+// uploads them again the next time the menus draw. Only what the match itself doesn't use. (First done for phones, then
+// everywhere: running out of graphics memory is what throws a computer back to the title.)
 function releaseMenus() {
-  if (!LOWMEM || !game) return;
+  if (!game) return;
   const used = new Set(); game.S.traverse(o => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { used.add(m); texturesOf(m, used); } });
   const geo = new Set(), tex = new Set();
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.geometry && !used.has(o.geometry)) geo.add(o.geometry); for (const m of [].concat(o.material || [])) if (!used.has(m)) texturesOf(m, tex); });
   for (const t of tex) if (t !== envTex && !t.isRenderTargetTexture && !used.has(t)) t.dispose();
   for (const g of geo) g.dispose();
-  for (const S of [show]) S.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+  for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
 function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene

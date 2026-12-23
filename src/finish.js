@@ -28,6 +28,8 @@ export class GlowPass extends UnrealBloomPass {
           vec4 t = mix(mix(scrub(texelFetch(tDiffuse, a, 0)), scrub(texelFetch(tDiffuse, ivec2(b.x, a.y), 0)), f.x), mix(scrub(texelFetch(tDiffuse, ivec2(a.x, b.y), 0)), scrub(texelFetch(tDiffuse, b, 0)), f.x), f.y);
           gl_FragColor = t * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(t.rgb));
         }` });
+    this.renderTargetsVertical[0].dispose(); this.renderTargetsVertical[0] = this.renderTargetBright; // the bright parts are done with once the first blur has read them
+    this.compositeMaterial.uniforms.blurTexture1.value = this.renderTargetBright.texture;
     this.blendMaterial.dispose(); this.blendMaterial = null; // (see render)
   }
   get texture() { return this.renderTargetsHorizontal[0].texture; }
@@ -117,6 +119,15 @@ export class ScenePass extends RenderPass {
   }
 }
 
+// With anti-aliasing on, the scene is drawn into its own multi-sample buffers and blended into the plain target, which three gives a depth
+// buffer as well. Nothing ever draws there, so that depth (20 MB on a Retina screen) goes back to the card.
+const spared = new WeakSet();
+function spareDepth(R, t) {
+  if (!t.samples) return; const P = R.properties.get(t), rb = P.__webglDepthbuffer; if (!rb || rb.length !== undefined || !P.__webglMultisampledFramebuffer || spared.has(rb)) return;
+  spared.add(rb); const gl = R.getContext(); R.state.bindFramebuffer(gl.FRAMEBUFFER, P.__webglFramebuffer);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, null); gl.deleteRenderbuffer(rb);
+  R.state.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
 /** The chain: `scene` target (anti-aliased, with depth) -> glow, when it's on -> finish. */
 export class Chain extends EffectComposer {
   constructor(renderer, w, h) {
@@ -124,5 +135,5 @@ export class Chain extends EffectComposer {
     this.sceneTarget = this.renderTarget2; Object.assign(this.sceneTarget, { depthBuffer: true, stencilBuffer: true, samples: 4, resolveDepthBuffer: false, resolveStencilBuffer: false }); // stencil: holes cut out of the lake ice
   }
   set samples(n) { const t = this.sceneTarget; if (t.samples !== n) { t.samples = n; t.dispose(); } }
-  render(dt) { this.readBuffer = this.sceneTarget; this.writeBuffer = this.renderTarget1; super.render(dt); }
+  render(dt) { this.readBuffer = this.sceneTarget; this.writeBuffer = this.renderTarget1; super.render(dt); spareDepth(this.renderer, this.sceneTarget); }
 }
