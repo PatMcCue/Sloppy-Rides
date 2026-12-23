@@ -67,7 +67,8 @@ import { RUSH, Wind, rushFrame, rushOf, tickRush, widen } from './rush.js';
 import { cabCam, cabOn, cabLayers, cabShadowLayers, cabReset, cabRig, cabGlassQuad, cabWipers, cabGoo, cabFrame, cabWarm } from './cab.js';
 import './foliage.js';
 import { camGuard, camInside, buildSolidMap } from './camguard.js';
-import { relief } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
+import { buildSiteMap, bakeGlow } from './sitemap.js';
+import { relief, slimGlow } from './relief.js'; // leaves and needles for every plant (hooks into shape.js pineTier)
 import { track, setBase, setPerfSource, setStatsEnabled, statsDefault, screenView, matchStart, matchEnd, inMatch, frame as statFrame, crumb, crumbLog, _metrics } from './metrics.js';
 
 const $ = id => document.getElementById(id);
@@ -1331,9 +1332,10 @@ function buildMatch() {
   if (game.envK != null) game.S.environmentIntensity = game.envK;
   if (closeUps()) try { capturePaintEnv(game, R); for (const t of game.trucks) dressTruck(truckRoots(t), game.paintEnv); } catch (e) { console.warn('paint', e); }
   if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
-  dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
+  dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); slimGlow(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
   lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)) }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
+  if (SET.gfx !== 'low') try { buildSiteMap(game); bakeGlow(game); } catch (e) { console.warn('site map', e); } // shade at the foot of buildings, ruts and stains (sitemap.js)
   try { setupWetLights(game); } catch (e) { console.warn('wet lights', e); } // signs and headlights on wet ground, High only (wetlights.js; needs the solid map)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)

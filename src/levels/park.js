@@ -19,6 +19,7 @@ import { sky } from './sky.js';
 import { V, rnd, pick, words, grime, speckle, block, decal, keyLight, followLight, wear, fenceMat } from './lkit.js';
 import { topple } from './school.js';
 import { building } from './buildings.js';
+import { surf } from './mats.js';
 import { vendorCart } from '../vendor.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { dressTower, dressBlock } from '../architecture.js';
@@ -112,10 +113,8 @@ function parkSheet() {
     for (const [a, b] of [[[-44, -44], [-30, -20]], [[60, -37], [40, -15]], [[20, 54], [10, 42]], [[-86, -30], [-80, -10]], [[42, -70], [20, -60]]]) { c.lineWidth = 1.4 * ppm; c.beginPath(); c.moveTo(X(a[0]), Z(a[1])); c.lineTo(X(b[0]), Z(b[1])); c.stroke(); }
     for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(150,120,80,${rnd(.12, .28)})`; c.beginPath(); c.ellipse(X(rnd(-100, 100)), Z(rnd(-86, 86)), rnd(1, 4) * ppm, rnd(.8, 3) * ppm, rnd(0, 3), 0, 7); c.fill(); }
     // playground: wood chips inside a timber edge
-    c.fillStyle = '#7a4e2a'; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.fill();
-    c.save(); c.clip(); speckle(c, W, H, 0, []);
-    for (let i = 0; i < 26000; i++) { c.fillStyle = pick(['#9a6a3a', '#6a4220', '#b07a44', '#5a3818', '#c08a50']); const x = X(PG.x) + rnd(-1, 1) * PG.rx * ppm, y = Z(PG.z) + rnd(-1, 1) * PG.rz * ppm; c.save(); c.translate(x, y); c.rotate(rnd(0, 3)); c.fillRect(-2, -.7, rnd(2, 5), rnd(1, 2)); c.restore(); }
-    c.restore(); c.strokeStyle = '#5a3a1e'; c.lineWidth = .45 * ppm; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.stroke();
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.fill(); c.restore(); // a hole: the bark is its own mesh (build)
+    c.strokeStyle = '#5a3a1e'; c.lineWidth = .45 * ppm; c.beginPath(); c.ellipse(X(PG.x), Z(PG.z), PG.rx * ppm, PG.rz * ppm, 0, 0, 7); c.stroke();
     // sculpture garden: crushed-granite floor
     c.fillStyle = 'rgba(200,184,150,.85)'; c.beginPath(); c.roundRect(X(SCU.x0 + 4), Z(SCU.z0 + 2), (SCU.x1 - SCU.x0 - 8) * ppm, (SCU.z1 - SCU.z0 - 6) * ppm, 6 * ppm); c.fill();
     c.save(); c.clip(); speckle(c, W, H, 9000, ['#d8c8a8', '#b8a888', '#e0d4b8', '#a89878'], 2); c.restore();
@@ -144,7 +143,7 @@ function parkSheet() {
 }
 // the city outside: sidewalk, kerb and a four-lane avenue on every side
 function cityGround(g) {
-  const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#3a3a3e'; c.fillRect(0, 0, w, h); speckle(c, w, h, 7000, ['#444448', '#303034', '#4c4c50'], 2); for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(15,15,18,.55)'; c.lineWidth = 2; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x += rnd(-30, 30), y += rnd(-30, 30)); c.stroke(); } });
+  const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#58565a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 7000, ['#646266', '#4a484c', '#706d70'], 2); for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(15,15,18,.55)'; c.lineWidth = 2; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x += rnd(-30, 30), y += rnd(-30, 30)); c.stroke(); } });
   asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(90, 90);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), toon('#fff', { map: asph })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; ground.receiveShadow = true; g.add(ground);
   const walk = paint(128, 128, (c, w, h) => { c.fillStyle = '#b8b2a6'; c.fillRect(0, 0, w, h); speckle(c, w, h, 2500, ['#c4beb2', '#a8a296', '#bcb6aa'], 2); c.fillStyle = 'rgba(60,55,50,.35)'; c.fillRect(0, 0, w, 2); c.fillRect(0, 0, 2, h); grime(c, w, h, 120, .1); });
@@ -1014,6 +1013,7 @@ export const park = {
     const lawn = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), Object.assign(toon('#fff', { map: grass }), { aoMap: lawnMacro(), aoMapIntensity: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.y = .005; lawn.receiveShadow = true; g.add(lawn);
     wear(g, WALL_X * 2, WALL_Z * 2, { dark: '#3a3a1a', light: '#c8d890', patches: 80, tracks: 14, stains: 10, strength: 1.1 });
     decal(g, WALL_X * 2, WALL_Z * 2, parkSheet(), 0, 0, 0, .02, { transparent: true });
+    { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), surf('chips', Math.round(PG.rx * 2 / 2.4), Math.round(PG.rz * 2 / 2.4))); m.scale.set(PG.rx - .2, 1, PG.rz - .2); m.position.set(PG.x, .035, PG.z); m.receiveShadow = true; m.userData.ground = true; g.add(m); } // real bark, sharp up close, over the sheet's flat brown
     parkWall(g); avenueRow(g); skyline(g); curbCars(g);
 
     // ---------- the attractions ----------

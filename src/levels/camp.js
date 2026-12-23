@@ -9,13 +9,14 @@ import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
+import { surf, roofUV } from './mats.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
 import { waterFight } from '../gags2.js';
@@ -98,11 +99,15 @@ function groundTex() {
     // patchy colour so the meadow isn't one flat green
     for (let i = 0; i < 500; i++) { c.fillStyle = pick(['rgba(130,150,60,.18)', 'rgba(70,100,40,.2)', 'rgba(160,150,80,.16)', 'rgba(90,80,50,.16)']); c.beginPath(); c.ellipse(rnd(0, W), rnd(0, H), rnd(10, 60), rnd(8, 40), rnd(0, 3), 0, 7); c.fill(); }
     speckle(c, W, H, 70000, ['rgba(130,160,70,.5)', 'rgba(70,96,40,.5)', 'rgba(150,140,90,.45)', 'rgba(60,70,40,.45)'], 2);
+    // big soft drifts of colour across the meadow: clover, buttercups going over, damp hollows, grass gone to seed
+    for (let i = 0; i < 150; i++) { let x = rnd(0, W), y = rnd(H * .45, H); const col = pick(['168,166,78', '66,104,42', '150,128,72', '92,132,48', '56,86,40', '186,180,96']); for (let k = 0; k < 6; k++) { const q = rnd(16, 60), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.2)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); x += rnd(-40, 40); y += rnd(-30, 30); } }
+    for (let i = 0; i < 90; i++) { const x = rnd(0, W), y = rnd(H * .45, H), col = pick(['#e8d24a', '#f0ece0', '#c9a0d8']); for (let k = 0; k < 26; k++) { c.fillStyle = col; c.globalAlpha = .7; c.fillRect(x + rnd(-1, 1) * rnd(0, 34), y + rnd(-1, 1) * rnd(0, 26), 1.5, 1.5); } } c.globalAlpha = 1;
     // dirt paths worn between the buildings, the way kids actually walk
     const path = (pts, w = 3.2) => {
-      for (const [lw2, col] of [[w + 1.4, 'rgba(120,96,60,.45)'], [w, '#9a7a52'], [w * .55, 'rgba(176,146,104,.55)']]) {
-        c.strokeStyle = col; c.lineWidth = lw2 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
-      }
+      c.strokeStyle = 'rgba(146,114,74,.85)'; c.lineWidth = w * .62 * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], k) => k ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke();
+      // soft dabs thinning out to the sides, so the edge crumbles into the grass; pale and dusty down the middle where everybody walks
+      for (let k = 1; k < pts.length; k++) { const [ax, az] = pts[k - 1], [bx, bz] = pts[k], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (let d = 0; d < L; d += .26) { const o = rnd(-1, 1), side = Math.sign(o) * Math.abs(o) ** .7 * (w * .5 + rnd(0, .9)), mid = Math.abs(side) < w * .28, x = X(ax + (bx - ax) * d / L + nx * side), y = Z(az + (bz - az) * d / L + nz * side), q = rnd(.5, 1.3) * ppm, col = mid ? pick(['186,154,110', '170,138,96']) : pick(['140,108,70', '122,96,60', '156,124,82']), gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},.55)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); } }
     };
     path([[0, 33], [0, 20], [0, -13]], 5); // dock, arch, lawn, mess hall steps
     path([[0, 8], [-21.6, 6], [-40.8, 0], [-48, -12.7], [-62.4, -21.1], [-76.8, -26], [-69.6, -40.6], [-55.2, -47.9], [-72, -57.7], [-96, -55.2]]);
@@ -128,7 +133,7 @@ function groundTex() {
 
 // ---------- trees ----------
 function pine(g, x, z, s = 1, larch = false) { // one you can knock over
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true }), trunkM = toon('#5a3a22');
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(larch ? pick(['#7a9a3a', '#6a8a34']) : pick(['#2a4a2a', '#2f5230', '#244026']), { vc: true, leafy: true }), trunkM = toon('#5a3a22');
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .3 * s, 3.4 * s, 7), trunkM); trunk.position.y = 1.7 * s; grp.add(trunk);
   for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(pineTier((2.1 - k * .45) * s, 2.5 * s), dark); c.position.y = (3 + k * 1.45) * s; c.rotation.y = rnd(0, 3); addOutline(c, .03); grp.add(c); }
   shadow(grp);
@@ -144,7 +149,7 @@ function forest(g, spots, far) {
   }
   for (const t of tiers) for (const k of Object.keys(t.attributes)) if (!['position', 'normal', 'color'].includes(k)) t.deleteAttribute(k);
   const crown = mergeGeometries(tiers);
-  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
+  const cm = new THREE.InstancedMesh(crown, toon('#fff', { vc: true, leafy: !far }), spots.length), tm = new THREE.InstancedMesh(trunk, toon('#5a3a22'), spots.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), cols = ['#2a4a2a', '#2f5230', '#244026', '#335a34', '#7a9a3a', '#2a4a2a'].map(c => new THREE.Color(c));
   spots.forEach(([x, z, s], i) => {
     Q.setFromAxisAngle(V(0, 1, 0), rnd(0, 6.3)); M.compose(Pv.set(x, g.heightAt(x, z) - .2, z), Q, S.set(s, s * rnd(.9, 1.2), s));
@@ -176,7 +181,7 @@ function signpost(g, x, z, yaw, lines, o = {}) {
 function gable(w, d, h, m) { // a pitched roof, ridge along local x, eaves overhanging
   const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(0, h); sh.lineTo(d / 2, 0); sh.lineTo(-d / 2, 0);
   const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: true, bevelThickness: .08, bevelSize: .08, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(Math.PI / 2);
-  const r = new THREE.Mesh(geo, m); addOutline(r, .03); return r;
+  const r = new THREE.Mesh(roofUV(geo), m); addOutline(r, .03); return r;
 }
 const LOG = {}; // shared log-wall materials per colour
 function logMat(col) {
@@ -200,18 +205,18 @@ function cabinFront(name, line, trim, w, h) {
     c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '700 16px "Permanent Marker", cursive'; c.textAlign = 'center'; c.fillText(line, W / 2, H * .94);
   });
 }
-function cabin(g, x, z, yaw, name, line, trim, { w = 9, d = 6.4, h = 3.2, roof = '#3e5a3a', big = false } = {}) {
+function cabin(g, x, z, yaw, name, line, trim, { w = 9, d = 6.4, h = 3.2, roof = '#5f7d57', big = false } = {}) {
   const y0 = g.heightAt(x, z), grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
   const lm = logMat(big ? '#8a5530' : pick(['#7a4a2a', '#83542e', '#6a3e22'])), fr = cabinFront(name, line, trim, w, h);
   const walls = PO(new THREE.Mesh(new Box(w, h, d), lm), 0, h / 2 + .3, 0); addOutline(walls, .04); grp.add(walls);
   const front = PO(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshToonMaterial({ map: fr, transparent: true, alphaTest: .05 })), 0, h / 2 + .3, d / 2 + .02); grp.add(front);
-  const stone = toon('#8a867c'); grp.add(PO(new THREE.Mesh(new Box(w + .3, .5, d + .3), stone), 0, .1, 0)); // the foundation
+  const stone = surf('stone', 1, 2.5, '#c4beb0'); grp.add(PO(new THREE.Mesh(new Box(w + .3, .5, d + .3), surf('stone', 6, .4, '#c4beb0')), 0, .1, 0)); // the foundation
   for (const s of [-1, 1]) for (const e of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.2, .2, h + .2, 8), lm), s * (w / 2 + .05), h / 2 + .35, e * (d / 2 + .05))); // log ends at the corners
-  const rm = toon(roof), r = gable(w + 1.4, d + 2.6, h * .62, rm); r.position.y = h + .3; grp.add(r);
+  const rm = surf('shakes', 1, 1, roof), r = gable(w + 1.4, d + 2.6, h * .62, rm); r.position.y = h + .3; grp.add(r);
   const gableT = paint(256, 128, (c, W, H) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 14) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 2, H); } });
   for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(0, h * .6); tri.lineTo(d / 2, 0); const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), toon('#fff', { map: gableT, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * w / 2, h + .3, 0); grp.add(gm); }
   // porch: a low deck, posts, a rail, and the name on a carved board under the eave
-  const deck = toon('#8a6a48'); grp.add(PO(new THREE.Mesh(new Box(w, .16, 2.2), deck), 0, .38, d / 2 + 1.1));
+  const deck = toon('#8a6a48'); grp.add(PO(new THREE.Mesh(new Box(w, .16, 2.2), surf('boards', 1, 1, '#b08a60')), 0, .38, d / 2 + 1.1));
   const posts = [-w / 2 + .2, -1.2, 1.2, w / 2 - .2].map(px => { const p = PO(new THREE.Mesh(new Cyl(.1, .12, h, 8), lm), px, h / 2 + .4, d / 2 + 2.05); grp.add(p); return p; });
   const rails = [-1, 1].map(s => { const r = PO(new THREE.Mesh(new Box(w / 2 - 1.6, .1, .1), deck), s * (w / 4 + .7), 1.25, d / 2 + 2.05); grp.add(r); return r; });
   const sign = paint(512, 128, (c, W, H) => { c.fillStyle = '#4a2e1a'; c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 30); c.fill(); c.strokeStyle = trim; c.lineWidth = 6; c.stroke(); words(c, name, W / 2, H / 2 + 4, name.length > 9 ? 58 : 70, '#f4e4b8', 'rgba(0,0,0,.5)', '"Permanent Marker", Bungee, cursive', 400); });
@@ -228,7 +233,7 @@ function cabin(g, x, z, yaw, name, line, trim, { w = 9, d = 6.4, h = 3.2, roof =
 // Goat's Nest: the waterfront cabin, two storeys of logs with a sleeping loft up under a steep roof, a goat weathervane,
 // a deck looking over the swim beach, and paddles and life jackets hung all over the porch
 function goatsNest(g) {
-  const { x, z, yaw } = GOATS, grp = cabin(g, x, z, yaw, "GOAT'S NEST", 'WATERFRONT STAFF · KNOCK, THEN WAIT', '#e8e0cc', { w: 10, d: 7, h: 5.4, roof: '#7a2a20', big: true });
+  const { x, z, yaw } = GOATS, grp = cabin(g, x, z, yaw, "GOAT'S NEST", 'WATERFRONT STAFF · KNOCK, THEN WAIT', '#e8e0cc', { w: 10, d: 7, h: 5.4, roof: '#a8463a', big: true });
   const loft = paint(256, 128, (c, W, H) => { c.fillStyle = '#ffe2a0'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(W / 2 - 3, 0, 6, H); c.fillRect(0, H / 2 - 3, W, 6); });
   grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.8, .9), new THREE.MeshBasicMaterial({ map: loft })), 0, 6.6, 3.55));
   const vane = new THREE.Group(); vane.position.set(0, 9.4, 0); const blk = toon('#1c1c1c');
@@ -246,13 +251,13 @@ function messHall(g) {
   // the big log hall: crash in through the chow line or the canteen, the bell outside, the menu on the board
   building(g, { x: MESS.x, z: MESS.z, w: 30, d: 14, floors: 0, gh: 5.2, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#3e5a3a', parapet: false, cornice: false, rooftop: false, lit: .8, sideWindows: true,
     shops: [{ name: 'CHOW LINE', sub: 'SLOPPY JOES · BUG JUICE', col: '#f4e4b8', theme: 'messhall', band: '#3a2412' }, { name: 'CANTEEN', sub: 'CANDY · STAMPS · BUG SPRAY', col: '#ffd84a', theme: 'canteen', band: '#3a2412' }] });
-  const y0 = g.heightAt(MESS.x, MESS.z), rm = toon('#3e5a3a'), r = gable(32, 17, 5.5, rm); r.position.set(MESS.x, y0 + 5.2, MESS.z); g.add(r);
+  const y0 = g.heightAt(MESS.x, MESS.z), rm = surf('shakes', 1, 1, '#5f7d57'), r = gable(32, 17, 5.5, rm); r.position.set(MESS.x, y0 + 5.2, MESS.z); g.add(r);
   const gt = paint(512, 256, (c, W, H) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 16) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 3, H); } words(c, 'EST. 1915', W / 2, H * .62, 46, '#f4e4b8', 'rgba(0,0,0,.4)'); });
   for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-7, 0); tri.lineTo(0, 5.4); tri.lineTo(7, 0); const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), toon('#fff', { map: gt, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(MESS.x + s * 15, y0 + 5.2, MESS.z); g.add(gm); }
   const ms = paint(1024, 200, (c, W, H) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, W, H); c.strokeStyle = '#c8a070'; c.lineWidth = 8; c.strokeRect(8, 8, W - 16, H - 16); words(c, 'MESS HALL', W / 2, H * .42, 84, '#f4e4b8', 'rgba(0,0,0,.4)'); words(c, 'CLEAN PLATE CLUB MEETS DAILY', W / 2, H * .8, 26, '#ffd84a', null, 'Rubik, Arial', 800); });
   g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(10, 2), toon('#fff', { map: ms })), MESS.x, y0 + 7.2, MESS.z + 7.6));
   // chimney at each end
-  for (const s of [-1, 1]) { const ch = PO(new THREE.Mesh(new Box(1.6, 9, 1.6), toon('#8a867c')), MESS.x + s * 14, y0 + 4.5, MESS.z - 3); addOutline(ch, .04); g.add(ch); g.smokers.push(V(MESS.x + s * 14, y0 + 9.2, MESS.z - 3)); }
+  for (const s of [-1, 1]) { const ch = PO(new THREE.Mesh(new Box(1.6, 9, 1.6), surf('stone', 1.5, 7, '#c4beb0')), MESS.x + s * 14, y0 + 4.5, MESS.z - 3); addOutline(ch, .04); g.add(ch); g.smokers.push(V(MESS.x + s * 14, y0 + 9.2, MESS.z - 3)); }
 }
 // the camp bell on its frame by the mess hall door: ring it with your bumper
 function campBell(g, x, z) {
@@ -538,7 +543,8 @@ export const camp = {
     keyLight(g, '#ffe4b8', 2.6, V(-.75, .5, .35), 50);
     g.bounds = { x: 124, z: 104 };
 
-    terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex() });
+    terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: 5, h: heightFn, map: groundTex(), steep: slopes('camp', '#8b8478', '#50702a') });
+    g.siteWear = { dark: '#26301a', light: '#d2c890', patches: 120, tracks: 18, stains: 6, strength: 1.35 }; // tractor ruts, cloud-soft patches (sitemap.js)
     g.isWater = (x, z) => isLake(x, z);
     g.danger = (x, z) => isLake(x, z) && g.heightAt(x, z) < WY - 1.1; // rivals stay out of their depth
 

@@ -13,7 +13,8 @@ import { mudPit, findMudSpot } from '../mud.js';
 import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, onGround } from './lkit.js';
+import { surf, roofUV } from './mats.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -67,13 +68,16 @@ function groundTex() {
     c.save(); c.translate(X(10), Z(40)); c.rotate(.3); for (let k = 0; k < 40; k++) { c.fillStyle = k % 2 ? '#6a4a2a' : '#7a5834'; c.fillRect(-60 * ppm, (-20 + k) * ppm, 50 * ppm, ppm * .9); } c.restore();
     // the dirt road: a wide band with worn ruts and gravel
     const path = (w, col) => { c.strokeStyle = col; c.lineWidth = w * ppm; c.lineCap = c.lineJoin = 'round'; c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.stroke(); };
-    path(TRACK_W + 3, 'rgba(120,100,60,.6)'); path(TRACK_W, '#9a7a52'); path(TRACK_W - 3, '#a8865a');
+    // built up from thousands of soft dabs, denser toward the middle, so the edge crumbles into the grass instead of being drawn with a ruler
+    const dab = (x, y, q, col, a) => { const gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(.6, `rgba(${col},${a * .7})`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); };
+    path(TRACK_W - 4, 'rgba(150,118,78,.9)');
+    for (let i = 0; i < 5200; i++) { const p = SAMPLES[i % SAMPLES.length], o = rnd(-1, 1), w = Math.sign(o) * Math.abs(o) ** .8 * (TRACK_W * .5 + rnd(0, 1.6)), q2 = SAMPLES[(i + 1) % SAMPLES.length], dx = q2.x - p.x, dz = q2.z - p.z, l = Math.hypot(dx, dz) || 1; dab(X(p.x - dz / l * w + rnd(-.8, .8)), Z(p.z + dx / l * w + rnd(-.8, .8)), rnd(.7, 2.3) * ppm, pick(['154,122,82', '168,136,92', '138,106,70', '178,146,102']), rnd(.25, .6)); }
     for (const off of [-3, -1.6, 1.6, 3]) { c.strokeStyle = 'rgba(80,60,35,.45)'; c.lineWidth = .7 * ppm; c.beginPath(); SAMPLES.forEach((p, i) => { const t = SAMPLES[(i + 1) % SAMPLES.length], dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * off, nz = dx / l * off; i ? c.lineTo(X(p.x + nx), Z(p.z + nz)) : c.moveTo(X(p.x + nx), Z(p.z + nz)); }); c.closePath(); c.stroke(); }
     c.save(); c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.lineWidth = TRACK_W * ppm; c.strokeStyle = '#000'; c.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['#c8a878', '#7a5a38', '#b09068', '#6a4a2a']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), 2, 2); }
+    for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['rgba(206,176,130,.4)', 'rgba(110,80,50,.35)', 'rgba(186,154,112,.4)', 'rgba(96,68,42,.35)']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), rnd(.8, 1.6), rnd(.8, 1.6)); }
     c.restore();
     // puddles on the road
-    for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = 'rgba(70,60,45,.75)'; c.beginPath(); c.ellipse(X(p.x + rnd(-3, 3)), Z(p.z + rnd(-3, 3)), rnd(6, 16), rnd(4, 10), rnd(0, 3), 0, 7); c.fill(); }
+    for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; const x = X(p.x + rnd(-3, 3)), y = Z(p.z + rnd(-3, 3)); for (let k = 0; k < 5; k++) dab(x + rnd(-8, 8), y + rnd(-6, 6), rnd(5, 13), '64,50,36', .5); }
     // creek bed: wet mud and stones
     c.strokeStyle = '#5a4a30'; c.lineWidth = 10 * ppm; c.beginPath(); for (let z = z0; z <= z1; z += 4) { z === z0 ? c.moveTo(X(creekX(z)), Z(z)) : c.lineTo(X(creekX(z)), Z(z)); } c.stroke();
     c.strokeStyle = '#4a5a50'; c.lineWidth = 5 * ppm; c.stroke();
@@ -171,7 +175,7 @@ function roundBale(g, x, z, yaw = 0) {
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Round bale', points: 30, size: 1.2, burn: true, burnTime: 25, fireSize: 1.3 });
 }
 function pine(g, x, z, s = 1, breakable = true) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(pick(['#2a4626', '#30502c', '#26401f']), { vc: true }), trunkM = toon('#7a3e26');
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); const dark = toon(pick(['#2a4626', '#30502c', '#26401f']), { vc: true, leafy: true }), trunkM = toon('#7a3e26');
   const trunk = new THREE.Mesh(new Cyl(.18 * s, .28 * s, 3 * s, 7), trunkM); trunk.position.y = 1.5 * s; grp.add(trunk);
   for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(pineTier((2.2 - k * .55) * s, 2.6 * s), dark); c.position.y = (2.8 + k * 1.5) * s; c.rotation.y = rnd(0, 3); c.castShadow = true; addOutline(c, .03); grp.add(c); }
   trunk.castShadow = true;
@@ -196,7 +200,7 @@ function redwood(g, x, z, s = 1) {
   tg.computeVertexNormals(); const trunk = new THREE.Mesh(tg, bark); trunk.position.y = H / 2; trunk.castShadow = true; grp.add(trunk);
   const greens = ['#2c4624', '#35522a', '#283f20', '#3a5a2e'], c0 = H * rnd(.42, .55);
   for (let k = 0, y = c0; y < H + 1.5 * s; k++, y += rnd(2.2, 3.2) * s) { const t = (y - c0) / (H - c0), r = (2.8 - 2.1 * t) * s * rnd(.75, 1.2);
-    const tier = new THREE.Mesh(pineTier(Math.max(.7 * s, r), 1.9 * s), toon(pick(greens), { vc: true })); tier.position.set(rnd(-.4, .4) * s, y, rnd(-.4, .4) * s); tier.rotation.y = rnd(0, 3); tier.castShadow = true; grp.add(tier); }
+    const tier = new THREE.Mesh(pineTier(Math.max(.7 * s, r), 1.9 * s), toon(pick(greens), { vc: true, leafy: true })); tier.position.set(rnd(-.4, .4) * s, y, rnd(-.4, .4) * s); tier.rotation.y = rnd(0, 3); tier.castShadow = true; grp.add(tier); }
   g.add(grp); g.solid(null, [[r0 * .85, 3, r0 * .85, V(0, 3, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } });
   return grp;
 }
@@ -307,7 +311,7 @@ export const rally = {
     keyLight(g, '#ffc890', 2.4, V(-.8, .55, -.35), 50);
 
     const gt = groundTex();
-    terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt });
+    terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt, steep: slopes('rally', '#8a7058', '#4d6428') });
     g.bounds = { x: 118, z: 86 };
 
     // water in the creek, plus a wooden bridge to cut across
@@ -324,7 +328,7 @@ export const rally = {
       const x = p.x + rnd(-2.5, 2.5), z = p.z + rnd(-2.5, 2.5), rx = rnd(2, 3.4), h0 = g.heightAt(x, z);
       if ([[rx, 0], [-rx, 0], [0, rx], [0, -rx]].some(([dx, dz]) => Math.abs(g.heightAt(x + dx, z + dz) - h0) > .2)) continue;
       if (g.puddles && g.inPuddle(x, z)) continue;
-      const m = P.puddle(g, x, z, rx, rx * .6, yaw); m.material.color.set('#4a3a26'); m.material.metalness = .55; made++;
+      P.puddle(g, x, z, rx, rx * .6, yaw, '#5a4128'); made++;
     }
     // spawns and pickups follow the course
     g.spawns = [.035, .14, .27, .4, .52, .64, .77, .9].map(t => { const p = at(t), d = tangent(t); return { pos: p, yaw: Math.atan2(d.x, d.z) }; });
@@ -344,7 +348,7 @@ export const rally = {
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const p = s0.clone().add(V(d0.z * s * (8 + k * 1.2), 0, -d0.x * s * (8 + k * 1.2))); P.tireStack(g, p.x, p.z, 3); }
       // kicker ramp just after the start; a story stop that's about jumping sets four more out round the loop (story.js `air`)
       const jumpy = g.rules.story?.goals.some(o => o.kind === 'air'); g.jumps = [];
-      for (const t of jumpy ? [.06, .225, .445, .6, .87] : [.06]) { const p = at(t), d = tangent(t); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, toon('#8a6a3a'), { sides: toon('#6a4a2a') }); g.jumps.push({ x: p.x, z: p.z, dir: d }); }
+      for (const t of jumpy ? [.06, .225, .445, .6, .87] : [.06]) { const p = at(t), d = tangent(t); rampAt(g, p.x, 0, p.z, Math.atan2(d.x, d.z), 7, 6, 1.6, surf('boards', 1, 2), { sides: toon('#6a4a2a') }); g.jumps.push({ x: p.x, z: p.z, dir: d }); }
       // ===== hay chicanes and tyre walls on the corners =====
       for (const t of [.17, .5, .72]) { const p = at(t), d = tangent(t), n = V(d.z, 0, -d.x); for (let k = -1; k <= 1; k++) { const side = k * 4.2; hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2); hayBale(g, p.x + n.x * side + d.x * k * 3, p.z + n.z * side + d.z * k * 3, Math.atan2(d.x, d.z) + Math.PI / 2 + .08, .72); } }
       for (let i = 0; i < LOOP.length; i++) {
@@ -353,7 +357,7 @@ export const rally = {
         const sp = p.clone().addScaledVector(n, TRACK_W * .62 + 2).addScaledVector(d, -9); chevronSign(g, sp.x, sp.z, Math.atan2(-n.x, -n.z), turn < 0);
       }
       // ===== PICNIC GROUND =====
-      const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = toon('#3a5a6a');
+      const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = surf('shakes', 4, 1.5, '#5f8496');
       for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new Box(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
       for (const s of [-1, 1]) { const r = new THREE.Mesh(new Box(15, .2, 5.2), roofM); r.position.set(0, 3.8, s * 2.3); r.rotation.x = s * .38; r.castShadow = true; addOutline(r, .03); pv.add(r); }
       const ps = paint(512, 96, (c, w, h) => { c.fillStyle = '#5a3a22'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK HOLLOW PICNIC GROUND', w / 2, h * .42, 30, '#f4e4b8'); words(c, 'EST. 1961 · NO ENGINES PAST THIS POINT', w / 2, h * .78, 16, '#f4e4b8', null, 'Rubik, Arial', 700); });
@@ -374,8 +378,12 @@ export const rally = {
       const barnS = paint(512, 256, (c, w, h) => { c.fillStyle = '#9a2a20'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 18) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x, 0, 3, h); } grime(c, w, h, 800, .2); });
       const bm = toon('#fff', { map: barnS });
       dressBlock(block(g, 14, 7, 20, [bm, bm, toon('#333'), toon('#333'), toon('#fff', { map: barnF }), bm], FARM.x + 8, 0, FARM.z - 4), { w: 14, h: 7, d: 20, wall: '#f0e8d8', trim: '#f0e8d8', base: '#6a6a6a', cornice: false, parapet: false, units: false, faces: ['+x', '-x'], pil: [.25, .5, .75] });
-      { const r = new THREE.Mesh(new Cyl(7.5, 7.5, 20.4, 4, 1, false, Math.PI / 4).rotateX(Math.PI / 2), toon('#5a5f66')); r.scale.set(1.35, .55, 1); r.rotation.y = 0; r.position.set(FARM.x + 8, 7, FARM.z - 4); r.castShadow = true; addOutline(r, .04); g.add(r); }
-      const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), toon('#b8bcc0')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
+      { // a gambrel roof: boarded ends under a shell of shakes with a deep overhang
+        const line = (k, e) => [[-7 - e, -.35 * e], [-5.1 * k, 3.1 * k], [0, 5 * k], [5.1 * k, 3.1 * k], [7 + e, -.35 * e]], at0 = m => { m.position.set(FARM.x + 8, 7, FARM.z - 4); g.add(m); };
+        const ends = new THREE.Shape(); line(1, 0).forEach(([x, y], n) => ends[n ? 'lineTo' : 'moveTo'](x, y)); at0(new THREE.Mesh(new THREE.ExtrudeGeometry(ends, { depth: 19.9, bevelEnabled: false }).translate(0, 0, -9.95), surf('siding', .3, .3, '#b23a2c')));
+        const sh = new THREE.Shape(); line(1.06, .7).forEach(([x, y], n) => sh[n ? 'lineTo' : 'moveTo'](x, y)); line(1.005, .62).reverse().forEach(([x, y]) => sh.lineTo(x, y - .06));
+        const r = new THREE.Mesh(roofUV(new THREE.ExtrudeGeometry(sh, { depth: 21.4, bevelEnabled: false }).translate(0, 0, -10.7), 'z'), surf('shakes', 1, 1, '#7d7f86')); r.castShadow = true; addOutline(r, .04); at0(r); }
+      const silo = new THREE.Mesh(new Cyl(3, 3, 16, 20), surf('iron', 5, 4, '#dfe3e6')); silo.position.set(FARM.x + 20, 8, FARM.z - 10); silo.castShadow = true; addOutline(silo, .04); g.add(silo); g.solid(silo, [[2.6, 8, 2.6]]);
       const dome = new THREE.Mesh(new Ball(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#d0d4d8')); dome.position.set(FARM.x + 20, 16, FARM.z - 10); g.add(dome);
       // windmill (its blades turn in update)
       { const wm = new THREE.Group(); wm.position.set(FARM.x - 14, 0, FARM.z - 16); const st = toon('#8a8f96');

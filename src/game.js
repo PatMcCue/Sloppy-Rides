@@ -1,4 +1,5 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
+import { leafy } from './surface.js';
 import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
@@ -111,16 +112,18 @@ export class Game {
     this.bounds = { x: 80, z: 60 }; this.spawn = { pos: new THREE.Vector3(0, 1.4, 0), yaw: 0 }; this.spawns = null; this.pickupSpots = [];
     const pre = new Set(S.children);
     initWater(this); // levels register their water with this.addWater (waterkit.js)
+    const gq = (this.gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })());
     level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (rules.story?.dish) this.dish = new Dish(this, rules.story.dish); // a story stop's thing to smash
     vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
-    const gq = (() => { try { return { high: 1, medium: .7, low: .35 }[JSON.parse(localStorage.getItem('fryhard.settings'))?.gfx] ?? 1; } catch (e) { return 1; } })();
-    if (gq > .5) groundGrain(this, level.grain ?? .55); scatter(this, gq);
+    if (gq > .5) groundGrain(this, level.grain ?? .55);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
+    scatter(this, gq);
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
     this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
     if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it
+    leafy(S); // crowns and bushes get the leafy shading (surface.js)
     globalThis.__fh?.preBake?.(this); // test hook: look at the level before its scenery is welded together
     // weld the level's fixed scenery into a few big meshes (props and anything that moves stay separate)
     const bs = bake(S, { keep: [...pre, ...this.breakables.map(b => b.obj), ...this.dyn.map(d => d.obj), ...(this.noBake || [])] });
@@ -932,7 +935,8 @@ export class Game {
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
     // (64 MB) and any spotlight maps on the GPU, and a long session ran the tab out of graphics memory
     this.S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow) { o.shadow.map?.dispose(); o.shadow.map = null; o.shadow.dispose?.(); }
-      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.dispose(); }); }); // one bad entry used to throw here and leave the old match half torn down
+      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (!x?.isMaterial) return; x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.alphaMap?.dispose?.(); x.bumpMap?.dispose?.(); x.aoMap?.dispose?.(); x.dispose(); }); }); // (the relief maps were never let go: ~25 MB of graphics memory left behind by every match)
+      // one bad entry used to throw here and leave the old match half torn down
     // cannon keeps its last step/collide event objects in module scope with event.target = the world, so the world,
     // every body, their userData (breakables, trucks) and through them this whole match stayed alive until the next
     // match's first step: ~100 MB of JS heap held for nothing while the menus ran

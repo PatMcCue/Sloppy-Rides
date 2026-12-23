@@ -6,6 +6,7 @@
 // ink outlines are untouched.
 import * as THREE from 'three';
 import { grain, wetK, wetSky } from './detail.js';
+import { glowU, GLOW_PARS } from './sitemap.js';
 import { gooU, GOO_VERT, GOO_FRAG } from './goo.js';
 import { paintUniforms, PAINT_VERT, PAINT_PARS, PAINT_COLOR, PAINT_LIGHT } from './paint.js';
 
@@ -20,6 +21,15 @@ export const dirtK = { value: 1 };
 // Mud caked on a truck (mud.js): every worn material gets its own uniform (amount 0..1, ground y, wetness 0..1), made
 // here before the shader compiles (three never re-runs onBeforeCompile for a material it has already built).
 
+// Tree crowns, bushes and pine boughs get their own copy of whatever plain material they were built with, marked leafy.
+// They're known by geometry.userData.outlineGeo (foliage.js withLeaves). Runs before the level is welded.
+export function leafy(root) {
+  const twin = new Map(); root.traverse(m => {
+    if (!m.isMesh || Array.isArray(m.material) || !m.geometry?.userData.outlineGeo || m.material.userData.leafy || !LIT.has(m.material.type)) return;
+    let t = twin.get(m.material); if (!t) { twin.set(m.material, t = m.material.clone()); t.userData.leafy = true; } m.material = t;
+  });
+}
+
 // Grain from three sides, blended by which way the surface faces. Most surfaces face one way (a wall, a roof, a crate), so the sides that
 // would count for under 1% aren't looked up; mid-grey stands in for them. Windows' shader compiler can only skip a lookup if it's
 // told the texture's rate of change (textureGrad); elsewhere the plain lookup is the quicker one.
@@ -29,22 +39,26 @@ const WEAR_TRI = `float wearTri(vec3 p, vec3 w, vec3 k) { float s = 0.5; ${side(
 export function wear(mat) {
   if (!LIT.has(mat.type) || mat.transparent || mat.userData.grain || mat.userData.wear || mat.userData.noWear) return false;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false; // someone else already customised it
-  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint; // P: a truck's sheet metal on High (paint.js)
+  mat.userData.wear = true; const t = grain(), P = !!mat.userData.paint, leafy = !!mat.userData.leafy; // P: a truck's sheet metal on High (paint.js)
   const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
   const mudU = mat.userData.mudU = { value: new THREE.Vector3() };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; if (P) paintUniforms(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp;' + (P ? PAINT_VERT : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (P ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vWearY = (wearM * vec4(transformed, 1.0)).y; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
+    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; Object.assign(sh.uniforms, glowU); if (P) paintUniforms(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ;' + (P ? PAINT_VERT : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (P ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vec3 wearW = (wearM * vec4(transformed, 1.0)).xyz; vWearY = wearW.y; vWearXZ = wearW.xz; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU; ${P ? PAINT_PARS : ''}
+      varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; uniform vec3 mudU; ${P ? PAINT_PARS : ''}
+      ${GLOW_PARS}
       vec3 wearX, wearD; // how fast vWearP changes across the screen (wearD: down it)
       ${WEAR_TRI}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 wW = pow(abs(normalize(vWearN)), vec3(4.0)); wW /= (wW.x + wW.y + wW.z + 1e-5);
-        wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition);
-        float wA = wearTri(vWearP * 0.85, wW, vec3(0.85)), wB = wearTri(vWearP * 0.19 + 0.37, wW, vec3(0.19)), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
-        diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);
+        // scenery's big size is stretched down the walls: rain streaks and faded bands instead of blotches (a truck keeps the blotches)
+        wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition); const vec3 kB = ${goo ? 'vec3(0.19)' : 'vec3(0.42, 0.035, 0.42)'};
+        float wA = wearTri(vWearP * 0.85, wW, vec3(0.85)), wB = wearTri(vWearP * kB + 0.37, wW, kB), wC = wFar < 60.0 ? mix(wearTri(vWearP * 2.9 + 0.71, wW, vec3(2.9)), 0.5, smoothstep(40.0, 60.0, wFar)) : 0.5; // the finest grain is less than a pixel out there
+        diffuseColor.rgb *= 1.0 + wearK * ((wA - 0.5) * 0.6 + (wB - 0.5) * 0.75 + (wC - 0.5) * 0.4);${leafy ? `
+        { float lf = smoothstep(0.42, 0.6, wC * 0.6 + wA * 0.4 + (wB - 0.5) * 0.2); // sprays of leaves: lit tips, dark gaps between (the same lookups, so it's free)
+          diffuseColor.rgb *= mix(vec3(0.52, 0.6, 0.62), vec3(1.5, 1.42, 1.1), lf); }` : ''}
         float wDirt = dirtK * (1.0 - smoothstep(0.02, 0.95 + (wB - 0.5) * 0.6, vWearY)) * (1.0 - smoothstep(0.55, 0.9, vWearUp)) * step(-0.3, vWearY);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.44, 0.36), wDirt * (0.55 + 0.45 * wA));${P ? PAINT_COLOR : ''}
         if (mudU.x > 0.001) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty
@@ -56,6 +70,7 @@ export function wear(mat) {
           diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);${P ? ' pGloss *= 1.0 - mAmt; pBare *= 1.0 - mAmt;' : ''}
         }`)
       .replace('#include <opaque_fragment>', `${P ? PAINT_LIGHT : ''}
+      if (glowK > 0.0) outgoingLight += diffuseColor.rgb * SITE_GLOW(vWearXZ) * (1.0 - 0.8 * smoothstep(2.0, 9.0, vWearY)) * 0.8; // signs and lamps nearby (sitemap.js)
       if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
@@ -69,5 +84,5 @@ export function wear(mat) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', GOO_FRAG.shine + '\n#include <opaque_fragment>');
     }
   };
-  mat.customProgramCacheKey = () => (P ? 'wear-paint' : 'wear') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
+  mat.customProgramCacheKey = () => (P ? 'wear-paint' : 'wear') + (leafy ? ' leaf' : '') + (goo ? ' goo' : ''); mat.needsUpdate = true; return true;
 }

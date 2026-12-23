@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { Box, Ball } from '../shape.js';
 import { paint } from '../kit.js';
+import { cloudPixels } from './cloudpaint.js';
+import { LOWMEM } from '../lowmem.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -50,21 +52,11 @@ function sunTex() {
   });
 }
 
-// cartoon clouds: piled-up puffs, a lit top, a shaded belly and a thin ink line, painted in the hour's colors
-function cloudTex(lit, shade, rim, seed) {
-  return paint(512, 256, (c, w, h) => {
-    const puffs = []; const n = 7 + (seed % 4);
-    for (let i = 0; i < n; i++) { const u = i / (n - 1); puffs.push([w * (.12 + u * .76) + rnd(-12, 12), h * (.62 - Math.sin(u * Math.PI) * rnd(.18, .3)), rnd(34, 62) * (1 - Math.abs(u - .5) * .6)]); }
-    // a scalloped belly instead of a flat base, so a cloud half off the top of the screen still reads as a cloud
-    const base = []; for (let k = 0; k < 9; k++) { const u = k / 8; base.push([w * (.16 + u * .68), h * (.66 + Math.sin(k * 2.3 + seed) * .03), 20 + Math.sin(u * Math.PI) * 14 + ((k * 7 + seed) % 5) * 2]); }
-    const blob = (dx, dy, grow) => { c.beginPath(); for (const [x, y, r] of [...puffs, ...base]) { c.moveTo(x + dx + r + grow, y + dy); c.arc(x + dx, y + dy, r + grow, 0, 7); } };
-    c.fillStyle = 'rgba(20,16,40,.35)'; blob(0, 0, 3); c.fill();          // ink line
-    c.fillStyle = shade; blob(0, 0, 0); c.fill();                           // belly
-    c.save(); blob(0, 0, 0); c.clip();
-    if (rim) { c.fillStyle = rim; blob(-3, -9, -2); c.fill(); }             // a bright edge where the light catches
-    c.fillStyle = lit; blob(-6, -14, -4); c.fill();                         // lit tops
-    c.restore();
-  });
+// clouds: four shapes from cloudpaint.js in the hour's colours
+const rgb = c => { const m = /rgba?\(([^)]*)\)/.exec(c); if (m) return m[1].split(',').slice(0, 3).map(Number); const h = new THREE.Color(c).getHex(); return [h >> 16, (h >> 8) & 255, h & 255]; };
+function cloudTex(lit, shade, rim, i) {
+  const W = LOWMEM ? 256 : 512;
+  return paint(W, W / 2, (c, w, h) => { const d = c.createImageData(w, h); d.data.set(cloudPixels(w, h, i % 4, rgb(lit), rgb(shade), rim && rgb(rim))); c.putImageData(d, 0, 0); });
 }
 
 // birds: a little body and two wings that flap; silhouettes against the sky
@@ -83,7 +75,12 @@ const FLOCKS = {
   pigeons: { color: '#6a6a78', scale: .75, n: [6, 14], speed: [9, 12], flap: 12, form: 'loose', alt: [12, 26] },
 };
 
+// the same picture mirrored, sharing its upload: eight clouds for the price of four
+const flips = new WeakMap();
+function flipped(t) { let f = flips.get(t); if (!f) { f = t.clone(); f.wrapS = THREE.RepeatWrapping; f.repeat.x = -1; f.offset.x = 1; flips.set(t, f); } return f; }
+
 export function sky(g, o) {
+  g.skyLook = o; // puddles mirror it (props.js)
   const grp = new THREE.Group(); grp.name = 'sky'; g.add(grp); (g.noBake || (g.noBake = [])).push(grp);
   grp.add(dome(o));
   const dir = (g.skyDir = (o.dir || g.sunDir || V(0, 1, 0)).clone().normalize());
@@ -115,8 +112,8 @@ export function sky(g, o) {
     const C = o.clouds, texs = [0, 1, 2, 3].map(i => cloudTex(C.lit, C.shade, C.rim, i));
     for (let i = 0; i < C.n; i++) {
       const a = Math.random() * Math.PI * 2, el = rnd(C.el?.[0] ?? .05, C.el?.[1] ?? .42), d = R * rnd(.72, .88);
-      const s = sprite(texs[i % 4], '#fff', false, C.opacity ?? 1); const w = rnd(70, 140) * K * (1 - el * .6);
-      s.scale.set(w, w * .5, 1); s.position.set(Math.cos(a) * Math.cos(el) * d, Math.sin(el) * d, Math.sin(a) * Math.cos(el) * d); s.renderOrder = -6 + (el < .15 ? -1 : 0);
+      const s = sprite(texs[i % 4], '#fff', false, C.opacity ?? 1); const w = rnd(80, 190) * K * (1 - el * .55) * (i % 4 === 1 ? 1.25 : i % 4 === 2 ? .8 : 1), flip = Math.random() < .5;
+      if (flip) s.material.map = flipped(texs[i % 4]); s.scale.set(w, w * rnd(.42, .54), 1); s.position.set(Math.cos(a) * Math.cos(el) * d, Math.sin(el) * d, Math.sin(a) * Math.cos(el) * d); s.renderOrder = -6 + (el < .15 ? -1 : 0);
       clouds.add(s);
     }
   }
