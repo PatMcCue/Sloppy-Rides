@@ -76,7 +76,7 @@ const TEX = {
 const VS = `
 attribute vec3 iPos; attribute vec4 iSR; attribute vec4 iCol; attribute vec3 iVel;
 uniform float mode, atlas;
-varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode;
+varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode, vNear;
 void main(){
   vLoc = uv; vCol = iCol; vErode = iSR.w; vCS = vec2(1.0, 0.0);
   vUv = atlas > .5 ? (uv + vec2(mod(iSR.z, 2.0), floor(iSR.z * .5))) * .5 : uv;
@@ -93,11 +93,15 @@ void main(){
   // big puffs lean toward the camera, so the ground (or a truck) doesn't slice a straight edge through them
   if (mode > .5 && mode != 2.0) mv.z = min(mv.z + iSR.x * .4, -.35);
   vDepth = -mv.z;
+  // a cloud bigger than its distance would fill the screen: it thins out instead, so a truck going up beside you doesn't blind you.
+  // One that has thinned to nothing isn't drawn at all (screen-filling puffs are the dearest thing here)
+  vNear = mode == 3.0 ? smoothstep(.6 + iSR.x * .45, 2.0 + iSR.x * 2.0, vDepth) : mode == 1.0 ? smoothstep(.5, 2.8 + iSR.x * .55, vDepth) : 1.0;
+  if (vNear < .02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
 uniform sampler2D map; uniform vec3 fogColor, sunW, sunC, ambC; uniform float fogNear, fogFar, additive, mode, occ, time;
-varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode;
+varying vec2 vUv, vLoc, vCS; varying vec4 vCol; varying float vDepth, vErode, vNear;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -111,11 +115,11 @@ void main(){
     vec3 N = vec3(n2, sqrt(max(0.0, 1.0 - dot(n2, n2)))), sv = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
     float w = clamp((dot(N, sv) + .4) / 1.4, 0.0, 1.0), back = pow(max(0.0, -sv.z), 3.0) * (1.0 - a) * .9; // thin edges glow when you look toward the sun
     c = vec4(vCol.rgb * (ambC * (.6 + .4 * t.b) + sunC * (w * t.b + back)), vCol.a * a);
-    c.a *= smoothstep(.5, 2.8, vDepth); // a puff right on the lens fades rather than fogging the whole screen
+    c.a *= vNear; // a puff right on the lens fades rather than fogging the whole screen
   } else if (mode == 3.0) {
     float fz = vnoise(vLoc * 7.0 + vErode * 2.0 + vCol.a), a = smoothstep(vErode, min(1.0, vErode + .5), t.a - (1.0 - t.a) * fz * .35), h = a * (t.b * 1.35 - .15) * (.72 + .5 * fz) - vErode * .8; // crisp-edged lobes: a thin fringe of orange over blue sky reads pink
     c = vec4(vCol.rgb * mix(mix(vec3(.3, .07, .02), vec3(.85, .42, .16), smoothstep(.1, .45, h)), vec3(1.15, .95, .6), smoothstep(.55, 1.0, h)), vCol.a * a); // folds between lobes stay dark red, so the ball has a shape
-    c.a *= smoothstep(1.0, 5.5, vDepth); // and one that reaches the lens thins out instead of blanking the screen
+    c.a *= vNear;
   } else if (mode == 2.0) {
     c = vec4(vCol.rgb * mix(vec3(1.0, .42, .14), vec3(1.2, 1.1, .85), smoothstep(.5, 1.0, t.a)), vCol.a * t.a * smoothstep(.02, .3, vLoc.y) * (1.0 - smoothstep(.35, .8, lick + vLoc.y * .55 - .35) * .85)); // open at the root, torn at the tip
   } else c = vec4(vCol.rgb * t.rgb, vCol.a * t.a);
@@ -155,7 +159,7 @@ const KIND = { // colour at birth, colour at death, gravity, drag, opacity, fade
   // tongue: a licking flame (white-yellow at the root, deep red as it climbs); ember: a glowing fleck that drifts up on the heat
   tongue: [1.8, 1, .32, 1.1, .26, .05, -4, 2, 1, 0, 1],
   // fireball: the rolling heart of an explosion. Thrown out hard, brakes fast, billows and climbs, cools from white to deep red
-  fireball: [2.3, 1.45, .62, .7, .12, .03, -3, 3.4, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
+  fireball: [2.3, 1.45, .62, .5, .1, .03, -3, 3.4, 1, 0, 1], ember: [2.4, 1.2, .35, 1.4, .25, .05, -2.2, .7, 1, 0, 1], smoke: [0, 0, 0, 0, 0, 0, -1.6, 1.2, .85, 1, 0],
 };
 const TINTS = {};
 const _c3 = new THREE.Color(), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
