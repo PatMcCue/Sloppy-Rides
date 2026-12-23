@@ -40,9 +40,9 @@ function storefront(name, sub, base, trim, accent, i) {
   return paint(768, 384, (c, w, h) => {
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 12) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(0, y + 2, w, 1); } // clapboard
-    c.fillStyle = trim; c.fillRect(w * .04, h * .05, w * .92, h * .3); c.strokeStyle = accent; c.lineWidth = 8; c.strokeRect(w * .04, h * .05, w * .92, h * .3);
-    words(c, name, w / 2, h * .17, Math.min(64, w * 1.25 / name.length), base, null);
-    c.font = '700 20px Rubik, Arial'; c.fillStyle = base; c.textAlign = 'center'; c.fillText(sub, w / 2, h * .29);
+    c.fillStyle = trim; c.fillRect(w * .04, h * .05, w * .92, h * .32); c.strokeStyle = accent; c.lineWidth = 8; c.strokeRect(w * .04, h * .05, w * .92, h * .32);
+    words(c, name, w / 2, h * .2, /* clear of the cornice */ Math.min(64, w * 1.25 / name.length), base, null);
+    c.font = '700 20px Rubik, Arial'; c.fillStyle = base; c.textAlign = 'center'; c.fillText(sub, w / 2, h * .325);
     // display windows with stuff in them, and a door
     for (const x0 of [w * .06, w * .62]) {
       c.fillStyle = '#18242c'; c.fillRect(x0, h * .44, w * .32, h * .36); c.fillStyle = 'rgba(255,230,170,.35)'; c.fillRect(x0, h * .44, w * .32, h * .36);
@@ -50,7 +50,7 @@ function storefront(name, sub, base, trim, accent, i) {
       c.strokeStyle = trim; c.lineWidth = 6; c.strokeRect(x0, h * .44, w * .32, h * .36);
     }
     c.fillStyle = '#3a2a20'; c.fillRect(w * .43, h * .46, w * .14, h * .54); c.fillStyle = 'rgba(255,230,170,.5)'; c.fillRect(w * .45, h * .5, w * .1, h * .16);
-    c.fillStyle = '#fff'; c.font = '800 16px Rubik, Arial'; c.fillText(pick(['OPEN', 'OPEN', 'BACK IN 5', 'CASH ONLY', 'NO SHIRT NO SHOES NO PROBLEM']), w / 2, h * .74);
+    c.fillStyle = '#fff'; c.font = '800 16px Rubik, Arial'; const note = pick(['OPEN', 'OPEN', 'BACK IN 5', 'CASH ONLY', 'NO SHIRT NO SHOES NO PROBLEM']).split(/ (?=NO )/); note.forEach((t, k) => c.fillText(t, w / 2, h * .74 + k * 19)); // one line each, so it stays on the door
     grime(c, w, h, 900, .14);
   });
 }
@@ -59,6 +59,7 @@ function shop(g, x, z, i) {
   const side = paint(256, 128, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 6) { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(0, y, w, 1); } grime(c, w, h, 200, .2); });
   const front = storefront(name, sub, base, trim, accent, i), roof = toon('#4a4040');
   dressBlock(block(g, wdt, ht, dep, [toon('#fff', { map: side }), toon('#fff', { map: side }), roof, roof, toon('#fff', { map: front }), toon('#fff', { map: side })], x, 0, z, 0, { outline: .04 }), { w: wdt, h: ht, d: dep, wall: base, trim, parapet: false, faces: ['+x', '-x'], pil: [.5] });
+  (g.shopRoofs ||= []).push([x, ht + .24, z + dep / 2 + .55]);
   serviceWall(g, { x, z: z - dep / 2, ry: Math.PI, len: wdt, h: ht, every: 3.3 }); for (const s of [-1, 1]) serviceWall(g, { x: x + s * wdt / 2, z, ry: s * Math.PI / 2, len: dep, h: ht, every: 3.1, kinds: ['louver', 'meter', 'window', 'fan'] });
   // false-front parapet with a scalloped top, like every boardwalk building ever
   const pp = new THREE.Shape(); pp.moveTo(-wdt / 2, 0); for (let k = 0; k <= 6; k++) pp.lineTo(-wdt / 2 + k * wdt / 6, k % 2 ? 1.6 : 1.1); pp.lineTo(wdt / 2, 0);
@@ -313,7 +314,7 @@ export const pier = {
     // ---------- boardwalk furniture ----------
     { // bulbs swagged from lamp to lamp along the seawall, down both sides of the pier, round the arch's shops and the carousel
       const B = bulbs(g, { power: 2.2 }); for (const s of [-1, 1]) { B.swag(s * 24, SHORE - 2, s * 94, SHORE - 2, 5.6, 14, 1.1); B.swag(s * 8.9, SHORE + 1, s * 8.9, 69, 3.4, 8, .7); }
-      for (const x of [-88, -68.5, -49, -29.5, 29.5, 49, 68.5, 88]) B.line([x - 6.8, 5.75, .3], [x + 6.8, 5.75, .3]); B.ring(42, 4.35, -58, 7.75); B.done();
+      for (const [x, y, z] of g.shopRoofs || []) B.line([x - 7.2, y, z], [x + 7.2, y, z]); B.ring(42, 4.35, -58, 7.75); B.done(); // shops: along the edge of the cornice, never across a sign
       const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .06, 3.5, 5), toon('#5a4a3a'), 14), M = new THREE.Matrix4(); let n = 0; for (const s of [-1, 1]) for (let z = SHORE + 1; z < 71 && n < 14; z += 8) post.setMatrixAt(n++, M.makeTranslation(s * 8.95, 1.75, z)); post.count = n; post.computeBoundingSphere(); post.userData.noBake = true; g.add(post); // in line with the railings
     }
     for (let x = -94; x <= 94; x += 14) { if (Math.abs(x) < 14) continue; P.lampPost(g, x, SHORE - 2, Math.PI, 6); }
