@@ -9,7 +9,7 @@ import { persist } from './cloudsave.js';
 import { pops } from './hitfx.js';
 
 // goal kinds: wrecks (n), smash (names, n: whoever knocks them down), wreck (id, n: a rival by name), dish, boost (n boost rams),
-// air (n landed jumps), points (most points when the clock runs out). A stop with `first: n` and no goals is a plain race to n wrecks. `cast` = rivals who must be there, the rest are drawn from the roster.
+// air (n landed jumps), points (reach n). A stop with `first: n` and no goals is a plain race to n wrecks. `cast` = rivals who must be there, the rest are drawn from the roster.
 export const STORIES = [
   { id: 'jefe', name: 'Who said mild?', about: 'Somebody told the whole county his salsa was mild. Ramón wants a name.', stops: [
     { lot: 'railyard', starter: true, secs: 120, rivals: 3, line: 'Somebody in this county said "mild." I start here.', say: 'Wreck the most trucks. First to 3 wins', goals: [] },
@@ -20,29 +20,45 @@ export const STORIES = [
   ] },
   { id: 'glaze', name: 'One more bout', about: 'The county condemned her roller rink. Tamika is lacing up again.', stops: [
     { lot: 'school', first: 3, secs: 120, rivals: 3, line: 'Sign says no donuts in the lot. Watch me.', say: 'Wreck the most trucks. First to 3 wins', goals: [] },
-    { lot: 'lake', secs: 120, rivals: 3, line: 'They said get back on skates. This is close enough.', say: 'Flatten 8 ice shacks', goals: [{ kind: 'smash', names: ['Ice shack'], n: 8, label: 'Ice shacks' }] },
-    { lot: 'railyard', secs: 150, rivals: 4, line: 'A jammer scores by going through people. Remember that.', say: 'Land 5 boost rams', goals: [{ kind: 'boost', n: 5, label: 'Boost rams' }] },
-    { lot: 'stadium', secs: 120, rivals: 4, line: 'Eight thousand fans. I have played smaller rooms and louder ones.', say: 'Score the most points before the horn', goals: [{ kind: 'points', label: 'Most points' }] },
-    { lot: 'pier', secs: 180, rivals: 2, boss: true, line: 'He is the one who condemned my rink. Lace up, Harold.', say: 'Wreck Grimsby twice', goals: [{ kind: 'wreck', id: 'inspector', n: 2, label: 'Grimsby' }] },
+    { lot: 'lake', secs: 120, rivals: 3, line: 'They said get back on skates. This is close enough.', say: 'Flatten 6 ice shacks', goals: [{ kind: 'smash', names: ['Ice shack'], n: 6, label: 'Ice shacks' }] },
+    { lot: 'railyard', secs: 180, rivals: 4, line: 'A jammer scores by going through people. Remember that.', say: 'Land 3 boost rams', goals: [{ kind: 'boost', n: 3, label: 'Boost rams' }] },
+    { lot: 'stadium', secs: 150, rivals: 3, line: 'Eight thousand fans. I have played smaller rooms and louder ones.', say: 'Score 3,000 points before the horn', goals: [{ kind: 'points', n: 3000, label: 'Points' }] },
+    { lot: 'pier', secs: 210, rivals: 2, boss: true, line: 'He is the one who condemned my rink. Lace up, Harold.', say: 'Wreck Grimsby twice', goals: [{ kind: 'wreck', id: 'inspector', n: 2, label: 'Grimsby' }] },
   ] },
   { id: 'habana', name: 'She said left', about: 'Rafa and Yoli are late to cater a party. He drives, she navigates.', stops: [
-    { lot: 'pier', secs: 150, rivals: 4, line: 'Yoli: I said left. Rafa: Left is the ocean.', say: 'Wreck 4 trucks', goals: [{ kind: 'wrecks', n: 4, label: 'Wrecks' }] },
-    { lot: 'rally', secs: 150, rivals: 4, line: 'Yoli: It is a shortcut. Rafa: It is a hill.', say: 'Land 4 jumps', goals: [{ kind: 'air', n: 4, label: 'Jumps' }] },
+    { lot: 'pier', secs: 180, rivals: 4, line: 'Yoli: I said left. Rafa: Left is the ocean.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
+    { lot: 'rally', secs: 180, rivals: 4, line: 'Yoli: It is a shortcut. Rafa: It is a hill.', say: 'Land 3 jumps', goals: [{ kind: 'air', n: 3, label: 'Jumps' }] },
     { lot: 'desert', secs: 150, rivals: 4, line: 'Rafa: I will ask for directions. Yoli: You will not.', say: 'Blow up 3 gas pumps and wreck 2 trucks', goals: [{ kind: 'smash', names: ['Gas pump'], n: 3, label: 'Gas pumps' }, { kind: 'wrecks', n: 2, label: 'Wrecks' }] },
-    { lot: 'campus', secs: 180, rivals: 4, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish 3 times', goals: [{ kind: 'wreck', id: 'greekish', n: 3, label: 'Greekish' }] },
+    { lot: 'campus', secs: 180, rivals: 4, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish twice', goals: [{ kind: 'wreck', id: 'greekish', n: 2, label: 'Greekish' }] },
     { lot: 'drivein', secs: 240, rivals: 1, callers: 2, boss: true, line: 'Yoli: We are here! Rafa: Who invited the inspector?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [0, 10] } },
+  ] },
+  { id: 'sprinkles', name: 'Eight seconds', about: 'Grimsby filed a complaint about her chime song. Dolores is filing one back.', stops: [
+    { lot: 'drivein', secs: 150, rivals: 4, line: 'Eighty speakers, and not one of them plays my song.', say: 'Knock down 24 speaker posts', goals: [{ kind: 'smash', names: ['Speaker post'], n: 24, label: 'Speakers' }] },
+    { lot: 'park', secs: 150, rivals: 4, line: 'He gave my spot to a cart. A cart! With an umbrella.', say: 'Smash the ice cream cart and wreck 2 trucks', goals: [{ kind: 'smash', names: ['Ice cream cart'], n: 1, label: 'Ice cream cart' }, { kind: 'wrecks', n: 2, label: 'Wrecks' }] },
+    { lot: 'desert', secs: 150, rivals: 4, line: 'I ran at bulls for twenty-two years. Trucks are slower.', say: 'Land 4 boost rams', goals: [{ kind: 'boost', n: 4, label: 'Boost rams' }] },
+    { lot: 'lake', secs: 150, rivals: 3, line: 'Ice, and nobody buying ice cream. I will make my own fun.', say: 'Score 5,000 points before the horn', goals: [{ kind: 'points', n: 5000, label: 'Points' }] },
+    { lot: 'stadium', secs: 240, rivals: 2, boss: true, line: 'Last time I was in an arena the bull lost. Hello, Harold.', say: 'Wreck Grimsby twice', goals: [{ kind: 'wreck', id: 'inspector', n: 2, label: 'Grimsby' }] },
+  ] },
+  { id: 'kernel', name: 'Off and on again', about: 'The Complaint Hotline runs on code Desmond wrote in 1998. He would like to turn it off.', stops: [
+    { lot: 'mall', secs: 180, rivals: 4, line: 'These machines have been frozen since 1994. I know a fix.', say: 'Smash 3 arcade cabinets', goals: [{ kind: 'smash', names: ['Arcade cabinet'], n: 3, label: 'Arcade cabinets' }] },
+    { lot: 'rally', secs: 210, rivals: 4, cast: ['bill'], line: 'That brisket has been loading since 1979. Force quit.', say: "Wreck Brisket Bill's twice", goals: [{ kind: 'wreck', id: 'bill', n: 2, label: 'Brisket Bill' }] },
+    { lot: 'campus', secs: 180, rivals: 4, line: 'Three tickets open. I would like to close three tickets.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
+    { lot: 'park', secs: 180, rivals: 2, callers: 2, line: 'That is only the backup. There is always a backup.', say: 'Smash the Complaint Hotline before it calls in more trucks', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }], dish: { near: [0, 10] } },
+    { lot: 'railyard', secs: 300, rivals: 1, callers: 2, boss: true, line: 'And that one is the original. Have you tried turning it off, Harold?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [0, 10] } },
   ] },
 ];
 export const storyOf = id => STORIES.find(s => s.id === id);
 // Each story is tougher than the one before it, and opens when that one is finished (Pat 2026-12-22: the first was "a little too easy", fine
-// for a first). skill = added to the rivals' aim, nerve and how hard they hit you (game.js skillBoost); boss = Grimsby's armour (damage taken,
-// lower is tougher; the Tournament's is his own); chase = how much closer you look to a rival choosing a target; gang = how many go for you at once
-const HEAT = [{ skill: -.14, boss: .62, chase: .9, gang: 2 }, { skill: .02, boss: .56, chase: .75, gang: 2 }, { skill: .14, boss: .5, chase: .6, gang: 3 }];
-export const heatOf = id => HEAT[Math.min(HEAT.length - 1, STORIES.findIndex(s => s.id === id))];
+// for a first; 2026-12-24, after players got stuck: easier all round, a small step up each time, none of them "all that hard"). skill = added to the rivals' aim, nerve and how hard they hit you (game.js skillBoost); boss = Grimsby's armour (damage taken,
+// lower is tougher; the Tournament's is his own); chase = how much closer you look to a rival choosing a target; gang = how many go for you at once; dish = the Hotline's health
+const HEAT = [{ skill: -.26, boss: .95, chase: 1.3, gang: 1, dish: .85 }, { skill: -.17, boss: .85, chase: 1.1, gang: 2, dish: .95 }, { skill: -.08, boss: .75, chase: .95, gang: 2, dish: 1 },
+  { skill: -.03, boss: .7, chase: .9, gang: 2, dish: 1.1 }, { skill: .02, boss: .65, chase: .85, gang: 2, dish: 1.2 }];
+// Every miss in a row takes some of it off again, quietly, so nobody stays stuck on a stop (the last one never lets you past without a win)
+export const heatOf = (id, tries = 0) => { const h = HEAT[Math.min(HEAT.length - 1, STORIES.findIndex(s => s.id === id))], n = Math.min(3, tries); return { ...h, skill: h.skill - .08 * n, boss: h.boss + .15 * n, dish: h.dish * (1 - .15 * n), secs: 20 * n }; };
 export const storyOpen = id => { const i = STORIES.findIndex(s => s.id === id); return i <= 0 || storyAt(id).done || storyAt(STORIES[i - 1].id).done; };
 export const storiesDone = () => STORIES.every(s => storyAt(s.id).done);
-// finishing a first story opens the first of these that's still sealed, a second one the next; finishing them all brings in Grimsby (app.js)
-export const PRIZES = ['curry', 'brunch'];
+// finishing a first story opens the first of these that's still sealed, a second one the next; finishing them all brings in Grimsby (app.js). Every story also pays BONUS points to its driver, which opens another box or two of their kit
+export const PRIZES = ['curry', 'brunch'], BONUS = 1000;
 
 // ---------- the save: { jefe: { stop: next stop to play, best: ['won' | 'missed', ...], done: true } } ----------
 const KEY = 'sloppy.story';
@@ -60,34 +76,35 @@ export function clearStop(id, k, won) {
 const ASSIST = 30; // a rival you took this much health off counts as yours even if somebody else lands the last hit
 export class StoryRun {
   constructor(g, stop) {
-    this.g = g; this.stop = stop; this.t = 0; this.wrecked = {}; this.rams = 0; this.jumps = 0; this.goals = stop.goals.map(o => ({ ...o, have: 0 }));
+    this.g = g; this.stop = stop; this.t = 0; this.wrecked = {}; this.wrecks = 0; this.rams = 0; this.jumps = 0; this.goals = stop.goals.map(o => ({ ...o, have: 0 }));
     for (const o of this.goals) if (o.kind === 'smash') o.props = g.breakables.filter(b => o.names.includes(b.name));
     this.marks = [];
   }
   // game.js reports these two as they happen
   dealt(victim, lost) { victim.mine = (victim.mine || 0) + lost; }
-  onWreck(f, killer) { if (f.human) return; if (killer?.human || (f.truck?.mine || 0) >= ASSIST) this.wrecked[f.char.id] = (this.wrecked[f.char.id] || 0) + 1; }
+  onWreck(f, killer) { if (f.human) return; if (killer?.human || (f.truck?.mine || 0) >= ASSIST) { this.wrecks++; this.wrecked[f.char.id] = (this.wrecked[f.char.id] || 0) + 1; } }
   count(o) {
     const g = this.g;
-    if (o.kind === 'wrecks') return g.player.kills;
+    if (o.kind === 'wrecks') return this.wrecks;
     if (o.kind === 'smash') return o.props.reduce((n, b) => n + (b.scored || b.broken ? 1 : 0), 0);
     if (o.kind === 'wreck') return this.wrecked[o.id] || 0;
     if (o.kind === 'boost') return this.rams;
     if (o.kind === 'air') return this.jumps;
+    if (o.kind === 'points') return Math.floor(g.player.score);
     if (o.kind === 'dish') return g.dish?.down ? 1 : 0;
     return 0;
   }
   tick(dt) {
     const g = this.g; if ((this.t -= dt) > 0 || g.over) { if (g.over) this.marks.length = 0; return; } this.t = .2;
     for (const o of this.goals) {
-      if (o.kind === 'points') continue; const was = o.have; o.have = Math.min(o.n, this.count(o));
-      if (o.have > was && o.n > 1 && o.have < o.n) g.say(`${o.label}: ${o.have} of ${o.n}`, 2.4, '#ffc23a', 3);
+      const was = o.have; o.have = Math.min(o.n, this.count(o));
+      if (o.have > was && o.n > 1 && o.have < o.n && (o.n <= 5 || o.kind !== 'points' && o.have % 6 === 0)) g.say(`${o.label}: ${o.have} of ${o.n}`, 2.4, '#ffc23a', 3);
     }
-    if (this.goals.length && this.goals.every(o => o.kind !== 'points' && o.have >= o.n)) { this.met = true; g.end(g.player); g.over.pos = (g.dish?.down ? g.dish.pos : g.player.truck.center()).clone(); return; }
+    if (this.goals.length && this.goals.every(o => o.have >= o.n)) { this.met = true; g.end(g.player); g.over.pos = (g.dish?.down ? g.dish.pos : g.player.truck.center()).clone(); return; }
     this.point();
   }
-  // out of time (Game.update): the goal wasn't met, so the best of the rivals takes it. Points stops are decided on points
-  timeUp() { return this.goals.some(o => o.kind !== 'points') ? this.g.standings().find(f => !f.human) : this.g.leader(); }
+  // out of time (Game.update): the goal wasn't met, so the best of the rivals takes it.
+  timeUp() { return this.goals.length ? this.g.standings().find(f => !f.human) : this.g.leader(); }
   // what still needs hitting: the nearest two props, the named rival, the dish. hitfx.js and the radar draw them
   point() {
     const g = this.g, me = g.player.truck.center(), out = [];
@@ -103,5 +120,5 @@ export class StoryRun {
     }
     this.marks = out; pops.marks = out;
   }
-  get text() { return this.goals.map(o => o.kind === 'points' ? 'most points wins' : o.n > 1 ? `${o.label} ${o.have} of ${o.n}` : this.goals.length > 1 ? `${o.label}${o.have ? ' ✓' : ''}` : `${o.kind === 'dish' ? 'smash' : 'wreck'} ${o.kind === 'dish' ? 'the ' : ''}${o.label}`).join(' · '); }
+  get text() { return this.goals.map(o => o.n > 1 ? `${o.label} ${o.have.toLocaleString('en-US')} of ${o.n.toLocaleString('en-US')}` : this.goals.length > 1 ? `${o.label}${o.have ? ' ✓' : ''}` : `${o.kind === 'dish' ? 'smash' : 'wreck'} ${o.kind === 'dish' ? 'the ' : ''}${o.label}`).join(' · '); }
 }

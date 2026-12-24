@@ -47,9 +47,9 @@ export class Bot {
         if (ot === t || ot.dead || ot.ghost > 0) continue; // fresh respawns get their grace period
         if (this.crewed && ot.fighter?.bot?.crewed) continue; // the Hotline's people don't fight each other (dish.js)
         if (this.guard && ot.center().distanceTo(this.guard.pos) > this.guard.r) continue; // guards let you go once you leave
-        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss ? .4 : this.bait ? .05 : g.rules.starter ? 2 : g.rules.heat?.chase ?? .9; // the Inspector came for you specifically; in starter matches the bait wants you and the rest mostly fight each other
+        let d = ot.center().distanceTo(me); if (ot.isPlayer) d *= this.f.char.boss || this.wanted ? .4 : this.bait ? .05 : g.rules.starter ? 2 : g.rules.heat?.chase ?? .9; // the Inspector came for you specifically; in starter matches the bait wants you and the rest mostly fight each other
         // no dog-piling: once two rivals are already on a player, the rest would rather fight someone else
-        if (ot.isPlayer && !this.f.char.boss && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= (g.rules.heat?.gang ?? 2)) d *= 2.5;
+        if (ot.isPlayer && !this.f.char.boss && !this.wanted && g.fighters.filter(f => f.bot && f !== this.f && f.bot.target === ot).length >= (g.rules.heat?.gang ?? 2)) d *= 2.5;
         if (t.lastHit?.by === ot && t.time - t.lastHit.t < 6) d *= .5; // grudges
         if (d < bs) { bs = d; best = ot; }
       }

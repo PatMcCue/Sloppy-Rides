@@ -108,7 +108,7 @@ export function nextLot() { const h = LOCKED_LOTS.find(h => !lotOpen(h.id)); ret
 // ---------- the payout ----------
 // f: { charId, kills, score, place (1-based), won, round? } → the tally the results card plays back.
 // gift: a sealed driver this match opens outright (the end of a story)
-export function award(list, gift = null) {
+export function award(list, gift = null, bonus = 0) { // bonus: a story just finished (story.js BONUS)
   const out = [], driversBefore = HIDDEN.filter(h => driverOpen(h.id)).map(h => h.id), lotsBefore = LOCKED_LOTS.filter(h => lotOpen(h.id)).map(h => h.id);
   if (gift && !driverOpen(gift)) P.gifts = [...(P.gifts || []), gift];
   P.played++; if (list.some(f => f.won)) P.wins++; P.wrecks = (P.wrecks || 0) + list.reduce((a, f) => a + (f.kills || 0), 0);
@@ -120,6 +120,7 @@ export function award(list, gift = null) {
     if (f.won) lines.push(['Won the lot', 200]);
     else if (f.place && f.place <= 3) lines.push([f.place === 2 ? 'Runner-up' : 'Third place', f.place === 2 ? 120 : 60]);
     if (f.round) lines.push(['Tournament round', 100]);
+    if (bonus && f.won) lines.push(['Story finished', bonus]);
     const before = driverPts(f.charId), gain = lines.reduce((a, l) => a + l[1], 0), after = before + gain;
     P.pts[f.charId] = after;
     const lvA = levelOf(before), lvB = levelOf(after), weapons = [];

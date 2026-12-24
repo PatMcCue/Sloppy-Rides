@@ -64,7 +64,7 @@ export class Dish {
     g.S.add(grp); (g.noBake ||= []).push(head);
     const body = g.solid(null, [[3.25, 1.5, 1.35, V(0, 1.5, 0)], [.5, 1.6, .5, V(.5, 4.2, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'metal' } });
     this.grp = grp; this.body = body;
-    this.br = new Breakable(g, { obj: grp, body, hp: HP, name: 'Complaint Hotline', mat: 'metal', points: 1000, toughness: 1.5, size: 2.5, explosive: 1.5, ramBlast: true, linger: 14, fireSize: 1.6, centerOff: V(0, 1.8, 0), keep: [head] });
+    this.br = new Breakable(g, { obj: grp, body, hp: HP * (g.rules.heat?.dish ?? 1), name: 'Complaint Hotline', mat: 'metal', points: 1000, toughness: 1.5, size: 2.5, explosive: 1.5, ramBlast: true, linger: 14, fireSize: 1.6, centerOff: V(0, 1.8, 0), keep: [head] });
     this.br.onHit = (sev, at) => { if (sev > .3) { g.fx.sparks(at, 14); this.shake = Math.min(.5, sev * .3); } };
     this.br.onBreak = () => this.fall();
     // its own guards are poor shots and worse drivers: what they do to it counts a fifth, or it was gone before you got there
