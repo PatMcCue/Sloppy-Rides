@@ -608,10 +608,25 @@ function puddleMat(g, seed, silt) { // silt: brown water (a colour), which hides
 export function puddle(g, x, z, rx = 3, rz = rx * .7, yaw = rnd(0, 3), silt = null) {
   const mat = puddleMat(g, Math.floor(rnd(0, 4)), silt);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2.3, rz * 2.3).rotateX(-Math.PI / 2), mat); m.rotation.y = yaw;
-  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.renderOrder = 2; g.add(m); const p = { x, z, rx: rx * .8, rz: rz * .8, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 };
+  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.renderOrder = 2; g.add(m); const p = { x, z, rx: rx * .8, rz: rz * .8, r0: rx, vol: 0, full: 0, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 };
   m.onBeforeRender = () => mat.userData.tick(p); (g.puddles || (g.puddles = [])).push(p);
   return m;
 }
+
+// Water running into a puddle spreads it: `vol` more square metres (of radius squared), so it creeps out ever slower the wider it
+// gets. It stops at `max` metres, or where the ground falls away or climbs. Only the mesh's scale changes: nothing is built.
+export function soakPuddle(g, p, vol, max = 6.5) {
+  if (p.full || p.r0 >= max) return;
+  p.vol += vol; let f = Math.sqrt(1 + p.vol / (p.r0 * p.r0)); if (p.r0 * f >= max) { f = max / p.r0; p.full = 1; }
+  const f0 = p.m.scale.x, x = p.rx / f0 * f, z = p.rz / f0 * f;
+  if (g.heightAt && f > (p.look || 1) * 1.04) { // a flat sheet can't follow a slope: look at the ground just outside the rim now and then
+    p.look = f; const h = p.m.position.y - .03;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, u = Math.cos(a) * x * 1.1, v = Math.sin(a) * z * 1.1; if (Math.abs(g.heightAt(p.x + u * p.c + v * p.s, p.z - u * p.s + v * p.c) - h) > .25) { p.full = 1; return; } }
+  }
+  p.m.scale.set(f, 1, f); p.rx = x; p.rz = z;
+}
+// what a burst main needs drawn, for the loading card's warm-up: lots without puddles used to build this shader mid-match
+export const puddleWarm = g => new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), puddleMat(g, 0, null));
 
 // drop n puddles at random in the given rects [x0, z0, x1, z1], never under or against anything solid
 const _ray = new CANNON.RaycastResult();

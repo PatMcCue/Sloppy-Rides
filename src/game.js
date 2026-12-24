@@ -17,7 +17,7 @@ import { Truck, truckKit } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
-import { scatterPuddles, puddle } from './props.js';
+import { scatterPuddles, puddle, soakPuddle, puddleWarm } from './props.js';
 import { initWater, waterTick } from './waterkit.js';
 import { geyserMesh } from './water.js';
 import { updateMud } from './mud.js';
@@ -119,6 +119,7 @@ export class Game {
     if (rules.story?.dish) this.dish = new Dish(this, rules.story.dish); // a story stop's thing to smash
     vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
     vetProps(this); // and so do props standing in a wall, a step or each other (vetprops.js)
+    if (!this.puddles) { this.pudWarm = puddleWarm(this); (this.warmups || (this.warmups = [])).push(this.pudWarm); }
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     if (gq > .5) groundGrain(this, level.grain ?? .55);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
@@ -895,15 +896,15 @@ export class Game {
   updatePuddles(dt) {
     for (const t of this.trucks) {
       if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2) continue;
-      let wet = 0;
+      let wet = 0, drag = 1;
       for (let i = 0; i < 4; i++) {
         const wi = t.vehicle.wheelInfos[i]; if (!t.grounded?.[i] || t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position, p = this.inPuddle(wp.x, wp.z); if (!p) continue;
-        wet++; p.rip = 1;
+        wet++; p.rip = 1; drag = Math.min(1, 3.6 / p.rx); // a puddle that has spread wide is a thin film: crossing it costs no more speed
         const n = Math.min(4, 1 + sp / 8) * (this.fx.budget < 2000 ? .5 : 1);
         for (let k = 0; k < n; k++) this.fx.emit('water', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-v.x * .35 + (Math.random() - .5) * 5, 2.5 + Math.random() * sp * .22, -v.z * .35 + (Math.random() - .5) * 5), size: .3, grow: 1.4, life: .9 });
       }
       if (wet) {
-        const k = Math.max(0, 1 - dt * .5 * wet); t.body.velocity.x *= k; t.body.velocity.z *= k; // water drags at the tires
+        const k = Math.max(0, 1 - dt * .5 * wet * drag); t.body.velocity.x *= k; t.body.velocity.z *= k; // water drags at the tires
         if (!t.splashT || this.time - t.splashT > .35) { t.splashT = this.time; sfx.splash(t.center()); }
       }
     }
@@ -911,11 +912,14 @@ export class Game {
   }
   // A sheared hydrant: a hard white jet of water ten metres up, a crown where it breaks into rain, mist drifting off
   // downwind, a ring of splash at the foot and a puddle that spreads while it runs. Trucks in the column get lifted.
-  geyser(pos, life = 25) {
+  // Puddles already lying under the spray fill up too; one the pipe stands in simply takes the water.
+  geyser(pos, life = 25, silt = null) {
     const wind = new THREE.Vector3(Math.random() - .5, 0, Math.random() - .5).normalize().multiplyScalar(.6 + Math.random() * .8);
     const g = { pos: pos.clone(), life, t: 0, wind, acc: 0, mesh: geyserMesh(), pud: null };
     g.mesh.position.copy(pos); this.S.add(g.mesh);
-    if (life > 6) { g.pud = puddle(this, pos.x + wind.x, pos.z + wind.z, .6, .5); g.pudE = this.puddles[this.puddles.length - 1]; }
+    const had = this.puddles || [], fx = pos.x + wind.x, fz = pos.z + wind.z, own = !silt && had.length ? this.inPuddle(fx, fz) : null;
+    if (own) g.pud = own; else { puddle(this, fx, fz, .6, .5, undefined, silt); g.pud = this.puddles[this.puddles.length - 1]; }
+    g.fed = silt ? [] : this.puddles.filter(p => p !== g.pud && Math.hypot(p.x - fx, p.z - fz) < p.rx + 3.5); // the crown rains down this far out
     this.geysers.push(g); sfx.splash(pos);
   }
   updateGeysers(dt) {
@@ -943,7 +947,8 @@ export class Game {
       if (R() < dt * 6 * k) this.fx.emit('mist', new V3(p.x + w.x * 2, p.y + .4, p.z + w.z * 2), { vel: new V3(w.x * 1.5, .3, w.z * 1.5), size: 1.2, grow: 3.5, life: 1.8, opacity: .18 });
       if (R() < dt * 2.5) sfx.splash(p);
       this.wetScreen?.(new V3(p.x + w.x * 2, p.y + H * .6, p.z + w.z * 2), Math.min(1, k * 1.1)); // drops on the lens if you're close (rate-limits itself)
-      if (g.pudE) { const r = Math.min(4.5, .6 + g.t * .28); g.pud.scale.set(r / .6, 1, r / .6); g.pudE.rx = r * .8; g.pudE.rz = r * .67; } // the puddle spreads while it runs
+      soakPuddle(this, g.pud, dt * k * 1.7); g.pud.rip = Math.max(g.pud.rip, .5 * k); // the puddle spreads for as long as it runs, and the falling water keeps it rippling
+      for (const q of g.fed) { soakPuddle(this, q, dt * k * .9); q.rip = Math.max(q.rip, .3 * k); }
       // the column of water shoves anything standing in it upward, and puts out burning trucks
       for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
         const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -981,7 +986,7 @@ export class Game {
     music.heat(this.heat);
   }
   dispose() {
-    this.goo?.dispose();
+    this.goo?.dispose(); this.pudWarm?.geometry.dispose(); this.pudWarm?.material.dispose();
     for (const fn of this.cleanups) try { fn(); } catch (e) { /* keep tearing down */ }
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map

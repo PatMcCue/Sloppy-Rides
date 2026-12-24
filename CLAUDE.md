@@ -317,6 +317,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   profiles (`top`, `belt`, `yb`), painted once per type in white and tinted by colour (windows, seams, arches, grille);
   a crazed-glass copy swaps in on the first hard hit. Small parts are one vertex-coloured mesh, chrome one more.
   Test hook `__fh.parkedCar(game, x, z, yaw, color, { type })`.
+- Spray fills puddles (Pat 2026-12-24): `soakPuddle(g, p, vol)` (props.js) spreads a puddle by area, only its scale changes, up to 6.5 m or where the ground stops being level.
+  `Game.geyser` feeds its own puddle for as long as it runs, plus any already under the crown (`fed`); one the pipe stands in takes the water itself. A new thing that sprays should call it too. Wide puddles drag less (`drag`).
 - Fire rules (props.js Breakable): rams ('crash') never light anything. A damaged car/drum catches only from
   `FIERY` causes (fire, blast, gun, train 'ram') or a burning truck touching it; wood/hay/cloth light only from heat.
   An explosive rammed to bits calls `onDud` (cars: glass out, radiator steam) unless `ramBlast` (fuel drum, propane,
