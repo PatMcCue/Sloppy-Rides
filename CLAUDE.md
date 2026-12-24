@@ -372,16 +372,20 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `gift: true` start hidden), `pinata` (park, no collider: trucks swing it). A self-driving prop is a `topple` whose static body is moved by `steer()` until it's
   knocked over. Never call these inside `onGround` (it lifts whatever is added, and instanced meshes with it).
 
-- Story mode (`story.js`, Pat 2026-12-22: "let me test a couple story runs"; live since 2026-12-22 with Pat's OK): `STORIES` = five stops per
-  driver (El Jefe, Glaze Daze, Habana 406), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
+- Story mode (`story.js`, Pat 2026-12-22; five stories since 2026-12-24): `STORIES` = five stops per driver (El Jefe, Glaze Daze, Habana 406, Mister Sprinkles,
+  Kernel Panic), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
   Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
-  (`offerStory`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
-  `sloppy.story`. Stories open in order (`storyOpen`; a silhouette card until then, `silhouetteURL`) and get harder (`HEAT`: rivals' skill, Grimsby's armour, how much
-  they pick on you; Pat found the first "alittle too easy", fine for a first). An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; Grimsby has to be beaten. First story done opens Curry Up!, the second Last Brunch (`PRIZES`, `award(list, gift)`), all of them the Inspector (`storyPrize`).
+  (`offerStory`, stat `story_press`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
+  `sloppy.story`. Stories open in order (`storyOpen`; a silhouette until then). Difficulty = `HEAT`: a small step up per story, "none of them all that hard" (Pat 2026-12-24);
+  each miss in a row quietly eases the next go (`heatOf(id, tries)`). A named rival comes looking for you (`bot.wanted`). `StoryRun.onWreck` is called from `Game.wrecked`:
+  that call once sat behind a comment for a day and no named rival could be beaten, so play a `wreck` stop after touching it.
+  An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; the last stop has to be won. After it the results card counts 15 s to
+  "Open the next story": the menu, where `openStory` brings the next card out of the takeout box with Start focused. The menu lays one card open (`storyCard`), the rest are slim.
+  First story done opens Curry Up!, the second Last Brunch (if still sealed; `PRIZES`), all five the Inspector (`storyPrize`); each pays its driver `BONUS` points.
   `StoryRun` polls the goals, `pops.marks` + the radar point at what's left. `dish.js` = Grimsby's Complaint Hotline (10ish hits, bot `guard`s, calls a
   rival in every 28 s; `f.away` = a rival who isn't here yet), placed on open ground of any lot by `openSpot`.
   `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.
-  Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks.
+  Driving `game.update` in a loop from a test needs an `await null` per step: props break in microtasks. Stub WebGL's draw calls in such a test: lots load in seconds.
 
 - Ground and light baked per lot (2026-12-23, Pat asleep: "make graphics better while not sacrificing frame rate"; rule: draws and graphics memory at or below before).
   `sitemap.js`: `buildSiteMap(g)` = one small map per match over the lot (R how open to the sky, G tyre ruts, stains, dry patches), read by the ground shader; a level asks

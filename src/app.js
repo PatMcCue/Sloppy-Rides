@@ -20,7 +20,7 @@ import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './c
 import { TruckBatch, batchStats } from './truckbatch.js';
 import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
-import { STORIES, PRIZES, storyOf, storyAt, storyOpen, storiesDone, heatOf, clearStop } from './story.js';
+import { STORIES, PRIZES, BONUS, storyOf, storyAt, storyOpen, storiesDone, heatOf, clearStop } from './story.js';
 import * as CANNON from 'cannon-es';
 import { Chain, ScenePass, FinishPass, GlowPass } from './finish.js';
 import { slimShadow } from './slimshadow.js';
@@ -681,7 +681,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => [...$('sCards').querySelectorAll('.play')].find(b => b.dataset.id === storyNext()?.id) || $('sCards').querySelector('.play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -785,23 +785,36 @@ $('mQuick').onclick = () => { st.mode = 'quick'; go('battle'); };
 $('mTour').onclick = () => { st.mode = 'tour'; go('battle'); };
 $('mBack').onclick = () => go('title');
 $('mStory').onclick = () => go('story');
-if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>three drivers, each harder than the last</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
+if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>five drivers, each a bit harder than the last</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
 // ---------- story mode (story.js): one driver, five short matches, a goal each ----------
 const lotIx = id => LEVELS.findIndex(L => L.id === id), driverIx = id => ROSTER.findIndex(c => c.id === id);
 const stopLot = o => LEVELS[lotIx(o.lot)].name.replace(/^The /, '');
 let storyAll = false; // the test copy's shortcut past the silhouettes
 const storyIn = id => storyAll || storyOpen(id), storyNext = () => STORIES.find(S => storyIn(S.id) && !storyAt(S.id).done);
+// A story just finished opens the next one here on the menu: its silhouette waits a beat, the takeout box brings the driver's card, and Start is under your thumb
+let opening = null, storyCard = null; // storyCard: the one laid open; the others are slim, five full cards don't fit
+async function openStory(S, shut) {
+  const c = ROSTER[driverIx(S.id)], art = document.createElement('img'); art.alt = ''; art.src = portraitURL(c.id);
+  await wait(500); if (screen !== 'story' || !shut.isConnected) return;
+  await reveal({ kind: 'driver', color: c.color, kicker: 'New story', name: S.name, line: `${c.truck}. ${S.about}`, art, land: () => { storyCard = S.id; renderStory(); setFocus(focusDefault.story()); return $('sCards').children[STORIES.indexOf(S)]; } }, shut);
+}
 function renderStory() {
+  const fresh = opening; opening = null; const wide = fresh ? STORIES[STORIES.findIndex(S => S.id === fresh) - 1].id : storyCard || (storyNext() || STORIES[0]).id;
   $('sCards').innerHTML = ''; $('sTest')?.remove();
   if (STORY_TEST && STORIES.some(S => !storyOpen(S.id)) && !storyAll) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = 'sTest'; b.type = 'button'; b.textContent = 'Open every story (test copy only)'; b.onclick = () => { storyAll = true; renderStory(); setFocus(focusDefault.story()); }; $('story').append(b); }
   for (const S of STORIES) {
-    if (!storyIn(S.id)) { // not yet: who it is stays a secret
+    if (!storyIn(S.id) || S.id === fresh) { // not yet: who it is stays a secret
       const before = STORIES[STORIES.indexOf(S) - 1], el = document.createElement('article'); el.className = 'scard sealed';
       el.innerHTML = `<img alt="" src="${silhouetteURL(S.id)}"><h3>? ? ?</h3><p>${storyIn(before.id) ? `Finish ${ROSTER[driverIx(before.id)].truck}'s story to open this one.` : 'Finish the story before it to open this one.'}</p>`;
-      $('sCards').append(el); continue;
+      $('sCards').append(el); if (S.id === fresh) openStory(S, el); continue;
     }
     const c = ROSTER[driverIx(S.id)], at = storyAt(S.id), el = document.createElement('article'); el.className = 'scard'; el.style.setProperty('--c', c.color);
     const going = at.stop > 0;
+    if (S.id !== wide) {
+      el.classList.add('slim'); el.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><small>${c.truck}</small><h3>${S.name}</h3><p>${at.done ? 'Finished' : `${at.stop} of ${S.stops.length} stops`}</p><button class="play" data-nav data-id="${S.id}">Open</button>`;
+      el.querySelector('.play').onclick = () => { sfx.click(); storyCard = S.id; renderStory(); setFocus(focusDefault.story()); };
+      $('sCards').append(el); continue;
+    }
     el.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><div class="sh"><small>${c.truck}</small><h3>${S.name}</h3><p>${S.about}</p></div>
       <ol>${S.stops.map((o, k) => `<li><button class="${at.best[k] || ''}${k === at.stop ? ' now' : ''}" data-k="${k}"${STORY_TEST || k <= at.stop || at.done ? ' data-nav' : ' disabled'}><i>${at.best[k] === 'won' ? '✓' : k + 1}</i><b>${stopLot(o)}</b><span>${STORY_TEST || k <= at.stop || at.done ? o.say : '? ? ?'}</span></button></li>`).join('')}</ol>
       <button class="play" data-nav data-id="${S.id}">${going ? `Continue: stop ${at.stop + 1} of ${S.stops.length}` : at.done ? 'Play it again' : 'Start the story'}</button>`;
@@ -813,7 +826,7 @@ function renderStory() {
 function startStory(id, stop = storyAt(id).stop) {
   endPlayNow(); endFree(); if (!st.storySaved) st.storySaved = { ...BATTLE };
   Object.assign(BATTLE, { time: 3, weather: 'calm', win: 'wrecks', tod: 'native', weapons: 'all', diff: st.storySaved.diff });
-  st.tour = null; st.players = 1; st.chosen = []; st.mode = 'story'; st.story = { id, stop, tries: st.story?.id === id && st.story.stop === stop ? st.story.tries : 0 };
+  storyCard = null; st.tour = null; st.players = 1; st.chosen = []; st.mode = 'story'; st.story = { id, stop, tries: st.story?.id === id && st.story.stop === stop ? st.story.tries : 0 };
   st.level = lotIx(storyOf(id).stops[stop].lot); st.driver = driverIx(id); st.picks = PG.starterPicks(id);
   startMatch();
 }
@@ -823,11 +836,11 @@ const storyStop = () => st.story && storyOf(st.story.id).stops[st.story.stop];
 function storyRivals(o, me) {
   const cast = (o.cast || []).map(id => ROSTER.find(c => c.id === id)), n = o.rivals + (o.callers || 0) - cast.length;
   const rest = ROSTER.filter(c => c !== me && c.id !== 'inspector' && !cast.includes(c)).sort(() => Math.random() - .5).slice(0, n);
-  return [...cast, ...(o.boss ? [{ ...BOSS, armor: heatOf(me.id).boss }] : []), ...rest]; // softer than the Tournament's final Grimsby: there are fewer of you to wear him down
+  return [...cast, ...(o.boss ? [{ ...BOSS, armor: heatOf(me.id, st.story.tries).boss }] : []), ...rest]; // softer than the Tournament's final Grimsby: there are fewer of you to wear him down
 }
 function storyRules(rules, o, level) {
   if (o.starter) starterRules(rules, level);
-  return Object.assign(rules, { story: o, heat: heatOf(st.story.id), timeLimit: o.secs, fragLimit: o.first || (o.starter ? 3 : Infinity), lives: 0, storm: false, win: o.goals.some(x => x.kind === 'points') ? 'points' : 'wrecks' });
+  return Object.assign(rules, { story: o, heat: heatOf(st.story.id, st.story.tries), timeLimit: o.secs + heatOf(st.story.id, st.story.tries).secs, fragLimit: o.first || (o.starter ? 3 : Infinity), lives: 0, storm: false, win: 'wrecks' });
 }
 function renderMode() {
   $('mHead').firstChild.textContent = st.players > 1 ? 'Multiplayer' : 'Single player';
@@ -1206,7 +1219,7 @@ function startMatch(seats) {
   const pool = WEAPONS.filter(w => allowedWeapon(w.id));
   const randomLoadout = () => { const roof = pool.filter(w => w.where === 'roof' && (w.kind === 'ammo' || BATTLE.weapons === 'power')), other = pool.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], players: seats.map((x, i) => ({ char: humans[i], loadoutIds: x.picks.filter(allowedWeapon) })), rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })),
-    skillBoost: stop ? (stop.starter ? -.18 : heatOf(st.story.id).skill + st.story.stop * .02) + ({ easy: -.08, normal: 0, hard: .15 }[BATTLE.diff] || 0) : starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
+    skillBoost: stop ? (stop.starter ? -.18 : heatOf(st.story.id, st.story.tries).skill + st.story.stop * .015) + ({ easy: -.08, normal: 0, hard: .15 }[BATTLE.diff] || 0) : starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
 // what player k's guns are lined up on, and where a lobbed weapon (meatball, popper) would come down
@@ -1387,9 +1400,9 @@ let rAction = { again: () => newGame(), menu: () => quit() };
 // next match waits for the last box to land. Moving to another button, or Rematch / Back, stops it.
 const AUTO_SECS = 8;
 let auto = null; // { left, go, label, tallied }
-function startAuto(label, go) {
-  auto = { left: AUTO_SECS, go, label, tallied: false, tick: Math.ceil(AUTO_SECS) };
-  const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${AUTO_SECS}</b><i style="width:100%"></i>`;
+function startAuto(label, go, secs = AUTO_SECS) {
+  auto = { left: secs, secs, go, label, tallied: false, tick: Math.ceil(secs) };
+  const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${secs}</b><i style="width:100%"></i>`;
 }
 function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = auto.label; auto = null; }
 function tickAuto(dt) {
@@ -1398,7 +1411,7 @@ function tickAuto(dt) {
   if (!revealing()) auto.left = Math.max(0, auto.left - dt);
   const b = $('rNext'), s = Math.ceil(auto.left), bar = b.querySelector('i'), num = b.querySelector('b');
   if (num && +num.textContent !== s) { num.textContent = s; if (s <= 3 && s > 0) sfx.click(); }
-  if (bar) bar.style.width = (auto.left / AUTO_SECS * 100).toFixed(1) + '%';
+  if (bar) bar.style.width = (auto.left / auto.secs * 100).toFixed(1) + '%';
   if (auto.left <= 0 && auto.tallied && !revealing()) { const go = auto.go; auto = null; go(); }
 }
 // what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
@@ -1637,7 +1650,7 @@ function results() {
     g.awarded = true;
     const list = g.players.filter(f => f.char.id in PG.KITS).map(f => ({ charId: f.char.id, kills: f.kills, score: f.score, place: rows.indexOf(f) + 1, won: g.over.winner === f, round: !!st.tour && g.over.winner === f }));
     const S = st.story, last = S && S.stop === storyOf(S.id).stops.length - 1 && g.over.winner.isPlayer && !storyAt(S.id).done;
-    tally(storyPrize(PG.award(list, last ? PRIZES.find(id => !PG.driverOpen(id)) : null), last));
+    tally(storyPrize(PG.award(list, last ? PRIZES.find(id => !PG.driverOpen(id)) : null, last ? BONUS : 0), last));
   } else setTimeout(() => { if (auto) auto.tallied = true; }, 0); // nothing to count (already awarded): the countdown just runs
   $('rTitle').textContent = g.player2 && g.over.winner.human ? `Player ${g.over.winner.human} wins!` : g.over.winner.isPlayer ? 'You win!' : `${g.over.winner.char.truck} wins`;
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
@@ -1689,9 +1702,9 @@ function storyResults(S, SS, won, last) {
   S.tries = won ? 0 : (S.tries || 0) + 1; const sealed = STORIES.filter(x => x.id !== S.id && !storyOpen(x.id)), on = won || (S.tries >= 2 && !last), stop = SS.stops[S.stop], next = SS.stops[S.stop + 1];
   const at = on ? clearStop(S.id, S.stop, won) : storyAt(S.id), again = () => startStory(S.id, S.stop), go_ = () => startStory(S.id, S.stop + 1);
   $('rTour').innerHTML = SS.stops.map((o, k) => `<span class="${k === S.stop ? (won ? 'done' : 'lost') : at.best[k] === 'won' ? 'done' : at.best[k] ? 'lost' : ''}">${stopLot(o).split(' ').slice(0, 2).join(' ')}</span>`).join('');
-  const opens = sealed.find(x => storyOpen(x.id));
+  const opens = sealed.find(x => storyOpen(x.id)) || (STORY_TEST && won && last ? STORIES[STORIES.indexOf(SS) + 1] : null); // the test copy shows the opening every time
   $('rMenu').textContent = 'Back to the Story'; $('rAgain').textContent = won ? 'Play this stop again' : 'Try it again'; rAction = { again, menu: () => quit() };
-  if (won && last) { $('rTitle').textContent = 'The end!'; $('rLine').textContent = `${SS.name}: all ${SS.stops.length} stops. Read all about it.${opens ? ` ${ROSTER[driverIx(opens.id)].truck}'s story is open.` : ''}`; $('rAgain').textContent = opens ? 'Next story' : 'Back to the stories'; rAction.again = () => quit(); return; }
+  if (won && last) { $('rTitle').textContent = 'The end!'; $('rLine').textContent = `${SS.name}: all ${SS.stops.length} stops. Read all about it.${opens ? ` ${ROSTER[driverIx(opens.id)].truck}'s story is open.` : ''}`; $('rAgain').textContent = 'Back to the stories'; rAction.again = () => quit(); if (opens) { opening = opens.id; $('rAgain').hidden = true; startAuto('Open the next story', () => quit(), 15); } return; } // long enough to read the paper
   $('rTitle').textContent = won ? `Stop ${S.stop + 1} of ${SS.stops.length}: done` : 'Not this time';
   $('rLine').textContent = won ? `Next: ${next.line}` : on ? `The road goes on without it. Next: ${next.line}` : `${stop.say}. ${last ? 'He is still out there.' : 'One more go, then the road moves on.'}`;
   if (on) startAuto(`Next stop: ${stopLot(next)}`, go_); else { $('rAgain').hidden = true; startAuto('Try it again', again); }
@@ -1702,7 +1715,7 @@ function offerStory(g, won) {
   const mine = storyOf(g.player.char.id), S = mine && storyOpen(mine.id) && !storyAt(mine.id).done ? mine : STORIES.find(x => storyOpen(x.id) && !storyAt(x.id).done); if (!S) return;
   if (S === mine && won && !storyAt(S.id).stop) clearStop(S.id, 0, true);
   const at = storyAt(S.id), c = ROSTER[driverIx(S.id)], b = $('rStory'); b.hidden = false;
-  b.innerHTML = `Play ${c.truck}'s story<small>${at.stop ? `${at.stop} of ${S.stops.length} done` : `${S.stops.length} short stops`}</small>`; b.onclick = () => { stopAuto(); endPlayNow(); startStory(S.id); };
+  b.innerHTML = `Play ${c.truck}'s story<small>${at.stop ? `${at.stop} of ${S.stops.length} done` : `${S.stops.length} short stops`}</small>`; b.onclick = () => { track('story_press', { driver: S.id, stop: at.stop + 1 }); stopAuto(); endPlayNow(); startStory(S.id); };
 }
 
 // ---------- the points tally on the results card ----------

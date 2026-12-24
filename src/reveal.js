@@ -99,6 +99,7 @@ export async function reveal(item, target) {
     await wait(260); await hold(item.kind === 'weapon' ? 1500 : 1900);
     // shrink into its spot in the stack
     o.classList.remove('lit');
+    if (item.land) target = item.land(); // the page redraws itself first: where the card goes now
     const tr = target?.isConnected ? target.getBoundingClientRect() : null, cr = card.getBoundingClientRect(), s = o.getBoundingClientRect().width / (o.offsetWidth || 1) || 1;
     rays.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
     dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' });
