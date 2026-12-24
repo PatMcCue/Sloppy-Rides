@@ -115,7 +115,7 @@ function cooler(g, x, z) {
   const lid = new THREE.Mesh(new Cyl(.37, .37, .1, 18), toon('#fff')); lid.position.y = .45; const table = new THREE.Mesh(new Box(1, .5, .6), toon('#556')); table.position.y = -.65; grp.add(can, lid, table);
   const b = new CANNON.Body({ mass: 30, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.5, .7, .35))); b.position.copy(grp.position); b.allowSleep = true; g.dynamic(grp, b);
   return new Breakable(g, { obj: grp, body: b, hp: 8, name: 'Fry-Ade cooler', points: 60, size: .6,
-    onBreak() { g.geyser(grp.position.clone().setY(.2), 3); for (let i = 0; i < 30; i++) g.fx.emit('water', grp.position.clone(), { vel: V(rnd(-4, 4), rnd(2, 7), rnd(-4, 4)), size: .35, grow: 1, life: 1, tint: '#ff9a3a' }); g.say('Fry-Ade shower!'); } });
+    onBreak() { g.geyser(grp.position.clone().setY(.2), 3, '#c8661a'); for (let i = 0; i < 30; i++) g.fx.emit('water', grp.position.clone(), { vel: V(rnd(-4, 4), rnd(2, 7), rnd(-4, 4)), size: .35, grow: 1, life: 1, tint: '#ff9a3a' }); g.say('Fry-Ade shower!'); } });
 }
 // tall things that topple when rammed: a static collider that lets go (see Breakable.letGo)
 // A pyramid skylight on the main roof. Pat's note (2026-12-20): trucks got hung up on them; they should shatter

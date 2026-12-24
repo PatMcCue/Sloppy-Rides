@@ -193,10 +193,12 @@ export class Truck {
   // stuck (wedged on a post, pinned against a wall, high-centred on a kerb): put the truck back where it was last
   // driving freely a couple of seconds ago, upright, with a moment of passing through things
   unstick() {
-    const tr = this.trail || [], spot = tr.length >= 4 ? tr[tr.length - 4] : tr[0];
+    // somewhere it drove a couple of seconds ago, that nobody else is standing on now
+    const tr = this.trail || [], free = c => !this.world.bodies.some(o => o !== this.body && (o.userData?.truck || o.userData?.car) && Math.abs(o.position.y - c.p.y) < 3 && Math.hypot(o.position.x - c.p.x, o.position.z - c.p.z) < 5.2);
+    let at = Math.max(0, tr.length - 4); while (at > 0 && !free(tr[at])) at--; const spot = tr[at] && free(tr[at]) ? tr[at] : null;
     if (!spot || spot.p.distanceTo(V3(this.body.position)) < 1.5) { this.flip(); const b = this.body, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)); b.velocity.set(-f.x * 5, 5, -f.z * 5); return; }
     const b = this.body; b.position.set(spot.p.x, spot.p.y + .6, spot.p.z); b.quaternion.set(spot.q.x, spot.q.y, spot.q.z, spot.q.w);
-    b.velocity.setZero(); b.angularVelocity.setZero(); this.trail = tr.slice(0, Math.max(0, tr.length - 4));
+    b.velocity.setZero(); b.angularVelocity.setZero(); this.trail = tr.slice(0, at);
     this.ghostFor(1.5); this.upsideT = 0;
   }
   // stuck against something while trying to drive: hop back off it a touch and swing the nose toward the open side,
@@ -227,6 +229,8 @@ export class Truck {
     b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.position.y += 1.5; b.velocity.setZero(); b.angularVelocity.setZero();
     this.ghostFor(1.2); this.upsideT = 0;
   }
+  // is it standing in something it only passes through while it's a ghost?
+  inProp() { const b = this.body; b.updateAABB(); return !!this.clash && this.world.bodies.some(o => o.collisionFilterGroup === 32 && (o.collisionFilterMask & 4) !== 0 && o.aabb.overlaps(b.aabb) && this.clash(o)); }
   // a few seconds where loose debris passes through you (respawns and flips), so junk can't turtle you
   ghostFor(t) { this.ghost = Math.max(this.ghost, t); this.body.collisionFilterMask = 1 | 2 | 4 | 16; }
   // ---------- the same interface props have, so weapons can treat trucks and props alike ----------
@@ -617,7 +621,10 @@ export class Truck {
       if (a > lim && a < 2.4 && w * sl > 0) b.angularVelocity.y = w * (1 - Math.min(.9, dt * (this.drifting ? 14 : 6)));
       if (a > .25 && a < 1.6 && this.throttle > 0) { const turn = Math.sign(sl) * Math.min(a, dt * 1.3), c = Math.cos(turn), s = Math.sin(turn); const vx = vel.x * c + vel.z * s, vz = -vel.x * s + vel.z * c; vel.x = vx; vel.z = vz; }
     } }
-    if (this.ghost > 0 && (this.ghost -= dt) <= 0) { this.ghost = 0; b.collisionFilterMask = -1; }
+    if (this.ghost > 0 && (this.ghost -= dt) <= 0) {
+      // solid again, but not while it's standing in a parked car or a prop: that would wedge the two together
+      if ((this.ghostMore = (this.ghostMore || 0) + dt) < 2.5 && this.inProp()) this.ghost = .01; else { this.ghost = 0; this.ghostMore = 0; b.collisionFilterMask = -1; }
+    }
     // beached: upright, wheels in the air, going nowhere (high-centred on a car or a kerb): wriggle free
     if (!this.dead && (this.contacts <= 1 || (this.contacts <= 2 && Math.abs(this.throttle || 0) > .3)) && this.up().y > .7 && vel.length() < 1.5) {
       if ((this.beachedT = (this.beachedT || 0) + dt) > .8) {

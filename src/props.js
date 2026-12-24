@@ -76,26 +76,22 @@ export class Breakable {
   }
   onCollide(e) {
     const other = e.body, c = e.contact, now = this.game.time;
-    // a truck leaning on a post or a sign (too slowly to knock it over) pushes it over after a moment instead of wedging against it
-    if (this.release && this.body.type === CANNON.Body.STATIC && other.collisionFilterGroup === 4) {
-      this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
-      if (this.pressAcc > .18) { this.letGo(other); return; }
-    }
     const v = Math.abs(c.getImpactVelocityAlongNormal());
+    // a thin post (a drive-in speaker, a mailbox) goes over at a touch: even a crawling truck doesn't notice it. (One that's only
+    // leaned on: pressed, below)
+    if (this.release && this.release.mass <= 60 && this.body.type === CANNON.Body.STATIC && v > .4 && v <= 3 && other.collisionFilterGroup === 4) { this.letGo(other, { v: other.velocity.clone(), w: other.angularVelocity.clone() }); return; }
     // fragile things (barrels, coolers, carts, hydrants) burst the moment a truck hits them instead of stopping it
     if (this.fragile && !this.broken && other.collisionFilterGroup === 4 && Math.max(v, Math.hypot(other.velocity.x, other.velocity.z)) > this.fragile) {
       this.fragileBy = other; this.fragileV = other.velocity.clone(); this.hp = 0; // fragileV: the truck's speed going in, before the solver took any off
       queueMicrotask(() => this.smash()); return;
     }
     // a truck ramming a parked car: the car takes the hit and gets shoved aside, the truck keeps most of its speed
-    // (Game.settleRams fixes the velocities up after the solver has run)
+    // (Game.settleRams fixes the velocities up after the solver has run). Pinned against a wall it gives way: pressed, below
     if (this.ram && !this.broken && other.collisionFilterGroup === 4 && other.userData?.truck && v > 2) {
       const hs = Math.hypot(other.velocity.x, other.velocity.z), k = 'r' + other.id;
       // pinned: the car is jammed against a wall or the next car and the truck is just leaning on it. After half a
       // second it gives way: tips up and rolls off over the side, and the truck drives on
-      this.pressAcc = now - (this.pressLast ?? -9) < .12 ? (this.pressAcc || 0) + (now - this.pressLast) : 0; this.pressLast = now;
-      if (this.pressAcc > .5 && hs < 6) { this.pressAcc = 0; this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs, pinned: true }); }
-      else if (hs > 4 && (this.cool.get(k) || 0) <= now) { this.cool.set(k, now + .1); this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs }); }
+      if (hs > 4 && (this.cool.get(k) || 0) <= now) { this.cool.set(k, now + .1); this.game.rams?.push({ br: this, tb: other, v: other.velocity.clone(), w: other.angularVelocity.clone(), hs }); }
     }
     if (v < 2.5) return;
     // a truck that's on fire hands it on to whatever it hits
@@ -109,6 +105,14 @@ export class Breakable {
     const b = isI ? c.bi : c.bj, r = isI ? c.ri : c.rj, at = V(b.position.x + r.x, b.position.y + r.y, b.position.z + r.z);
     this.hit(at, dir, sev * 30 / this.toughness, sev, 'crash');
     if (this.release && this.body.type === CANNON.Body.STATIC && v > 3 && (om > 150 || om === 0)) this.letGo(other, other.collisionFilterGroup === 4 ? { v: other.velocity.clone(), w: other.angularVelocity.clone() } : null);
+  }
+  // A truck is leaning on it, throttle on, going nowhere (Game.pressProps, every step: cannon's 'collide' only fires on first
+  // touch, so counting those left a truck parked against a post for good). After a moment a post or a sign goes over, and a
+  // car jammed against a wall or the next car tips up and rolls off over the side.
+  pressed(tb, dt) {
+    const now = this.game.time; this.pressAcc = now - (this.pressLast ?? -9) < .15 ? (this.pressAcc || 0) + dt : 0; this.pressLast = now;
+    if (this.release && this.body.type === CANNON.Body.STATIC) { if (this.pressAcc > .18) { this.pressAcc = 0; this.letGo(tb); } }
+    else if (this.ram && !this.broken && this.pressAcc > .5) { this.pressAcc = 0; this.game.rams?.push({ br: this, tb, pinned: true }); }
   }
   hit(at, dir, dmg, sev, cause) {
     const ds = this.dentScale, r = Math.min(1.6, .45 + sev * .5) * ds, d = Math.min(.45, .06 + sev * .22) * ds;
@@ -144,7 +148,7 @@ export class Breakable {
       }
       // the post was a wall for the frame it got hit in, which stopped the truck dead. Hand back most of the speed
       // the truck had going in: it ploughs on through, the post goes over in front of it.
-      const keep = this.release.keep ?? .85;
+      const keep = this.release.keep ?? 1 - Math.min(.15, this.release.mass / 800); // a speaker post hardly costs you anything
       if (pre) { other.velocity.set(pre.v.x * keep, Math.min(pre.v.y, other.velocity.y), pre.v.z * keep); other.angularVelocity.copy(pre.w); }
       if (this.fall) { this.score(); return this.fall(other, pre); } // it has its own way of coming down (chain-link)
       b.type = CANNON.Body.DYNAMIC; b.mass = this.release.mass; b.updateMassProperties(); b.wakeUp();
@@ -160,14 +164,17 @@ export class Breakable {
         const c = Math.cos(S.yaw), s = Math.sin(S.yaw), a = Math.abs((ov.x * c - ov.z * s) / hs) * S.hx + Math.abs((ov.x * s + ov.z * c) / hs) * S.hz;
         k = Math.min(k, 3.6 / Math.max(.5, a)); up = Math.min(4.6, Math.max(1.5, a * k + .6)); b.position.y += .05;
       }
-      const go = .6 * Math.min(1, 1100 / (600 + b.mass));
-      if (ov) b.velocity.set(ov.x * go, up, ov.z * go); else b.velocity.set(0, 1, 0);
+      // light ones fly on ahead of the bumper; heavy ones are left behind, thrown off to whichever side of the nose they were on, so the truck
+      // isn't driving through them all the way down
+      const go = b.mass <= 100 ? 1.2 : .6 * Math.min(1, 1100 / (600 + b.mass)), off = hs > .5 && other ? Math.sign((b.position.x - other.position.x) * ov.z - (b.position.z - other.position.z) * ov.x) || 1 : 0, sv = off * Math.min(6, 1.5 + hs * .3) / (hs || 1);
+      if (ov) b.velocity.set(ov.x * go + ov.z * sv, up, ov.z * go - ov.x * sv); else b.velocity.set(0, 1, 0);
       if (hs > .5) { b.angularVelocity.set(ov.z / hs * k + rnd(-.3, .3), rnd(-.5, .5), -ov.x / hs * k + rnd(-.3, .3)); }
       else b.angularVelocity.set(rnd(-2, 2), 0, rnd(-2, 2));
       // once it's going over it stops catching trucks: no riding along on a bumper, no getting wedged on one lying
       // in the road. The wheels still roll over it (their rays see it) for a little bump.
       if (other?.collisionFilterGroup === 4) b.collisionFilterMask &= ~4;
       else this.game.after ? this.game.after(.4, () => { b.collisionFilterMask &= ~4; }) : (b.collisionFilterMask &= ~4);
+      if (S && b.mass <= 600) this.game.after?.(S.h < 1.1 ? .4 : .9, () => { if (b.world && !this.burntOut && !this.game.punts.includes(b)) this.game.punts.push(b); }); // what's lying in the road stays soft (nothing to wedge on), but gets kicked out of the way (Game.puntProps)
       if (S && S.h < 1.1 && b.mass <= 300) this.solidAgain(1.4); // low things aren't ghosts for good: the next truck knocks them on
       this.onRelease?.(this); this.score();
     });
@@ -601,10 +608,25 @@ function puddleMat(g, seed, silt) { // silt: brown water (a colour), which hides
 export function puddle(g, x, z, rx = 3, rz = rx * .7, yaw = rnd(0, 3), silt = null) {
   const mat = puddleMat(g, Math.floor(rnd(0, 4)), silt);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2.3, rz * 2.3).rotateX(-Math.PI / 2), mat); m.rotation.y = yaw;
-  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.renderOrder = 2; g.add(m); const p = { x, z, rx: rx * .8, rz: rz * .8, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 };
+  m.position.set(x, (g.heightAt?.(x, z) ?? 0) + .03, z); m.renderOrder = 2; g.add(m); const p = { x, z, rx: rx * .8, rz: rz * .8, r0: rx, vol: 0, full: 0, c: Math.cos(yaw), s: Math.sin(yaw), m, rip: 0 };
   m.onBeforeRender = () => mat.userData.tick(p); (g.puddles || (g.puddles = [])).push(p);
   return m;
 }
+
+// Water running into a puddle spreads it: `vol` more square metres (of radius squared), so it creeps out ever slower the wider it
+// gets. It stops at `max` metres, or where the ground falls away or climbs. Only the mesh's scale changes: nothing is built.
+export function soakPuddle(g, p, vol, max = 6.5) {
+  if (p.full || p.r0 >= max) return;
+  p.vol += vol; let f = Math.sqrt(1 + p.vol / (p.r0 * p.r0)); if (p.r0 * f >= max) { f = max / p.r0; p.full = 1; }
+  const f0 = p.m.scale.x, x = p.rx / f0 * f, z = p.rz / f0 * f;
+  if (g.heightAt && f > (p.look || 1) * 1.04) { // a flat sheet can't follow a slope: look at the ground just outside the rim now and then
+    p.look = f; const h = p.m.position.y - .03;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, u = Math.cos(a) * x * 1.1, v = Math.sin(a) * z * 1.1; if (Math.abs(g.heightAt(p.x + u * p.c + v * p.s, p.z - u * p.s + v * p.c) - h) > .25) { p.full = 1; return; } }
+  }
+  p.m.scale.set(f, 1, f); p.rx = x; p.rz = z;
+}
+// what a burst main needs drawn, for the loading card's warm-up: lots without puddles used to build this shader mid-match
+export const puddleWarm = g => new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), puddleMat(g, 0, null));
 
 // drop n puddles at random in the given rects [x0, z0, x1, z1], never under or against anything solid
 const _ray = new CANNON.RaycastResult();

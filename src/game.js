@@ -17,7 +17,7 @@ import { Truck, truckKit } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
 import { Pickups } from './pickups.js';
 import { Bot } from './bot.js';
-import { scatterPuddles, puddle } from './props.js';
+import { scatterPuddles, puddle, soakPuddle, puddleWarm } from './props.js';
 import { initWater, waterTick } from './waterkit.js';
 import { geyserMesh } from './water.js';
 import { updateMud } from './mud.js';
@@ -25,6 +25,8 @@ import { horizon } from './levels/horizons.js';
 import { Sauce } from './sauce.js';
 import { rumble } from './rumble.js';
 import { airTick } from './airtime.js';
+import { glideTrucks } from './glance.js';
+import { vetProps } from './vetprops.js'; // how a truck slides off scenery
 import { pops } from './hitfx.js';
 import { Trails, shotColor } from './trails.js';
 import { StoryRun } from './story.js';
@@ -116,6 +118,8 @@ export class Game {
     level.build(this); horizon(this); dressLevel(this); placeQuirks(this); level.mudPits?.(this); // mud last, so it finds ground nothing else took
     if (rules.story?.dish) this.dish = new Dish(this, rules.story.dish); // a story stop's thing to smash
     vetCars(this); // parked cars that ended up inside a ramp, a rock or each other move over or go
+    vetProps(this); // and so do props standing in a wall, a step or each other (vetprops.js)
+    if (!this.puddles) { this.pudWarm = puddleWarm(this); (this.warmups || (this.warmups = [])).push(this.pudWarm); }
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
     if (gq > .5) groundGrain(this, level.grain ?? .55);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
@@ -151,7 +155,7 @@ export class Game {
     // low light props (an upturned canoe, a kayak, a cooler) sit under a truck's belly line: the chassis would sail
     // over them and the wheels' rays ignore them, so they'd be ghosts. puntProps kicks them away instead.
     this.punts = W.bodies.filter(b => b.collisionFilterGroup === LIGHT && !b.userData?.car);
-    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); this.puntProps(); this.unglue(); });
+    W.addEventListener('postStep', () => { this.squeezeProps(); this.settleRams(); this.puntProps(); this.unglue(); this.pressProps(); glideTrucks(this); });
 
     this.vetSpawns(); // every spawn faces open ground, not a wall a truck length away
     players = players || [player, ...(player2 ? [player2] : [])]; const humans = players.length;
@@ -361,7 +365,7 @@ export class Game {
     const c = f.char;
     const t = new Truck({ scene: this.S, world: this.W, fx: this.fx, build: c.build, mats: this.mats, onDebris: this.onDebris, spawn: sp.pos.clone().setY(this.heightAt(sp.pos.x, sp.pos.z) + (initial ? 1.4 : 3.2)),
       spots: false, name: c.truck, engine: c.engine, grip: c.grip, kit: f.kit?.made || f.kit?.steps }); f.kit = null;
-    t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
+    t.clash = b => !!this.inTruck(b, t); t.armor = c.armor; t.isPlayer = f.isPlayer; t.fighter = f; t.isTruck = true;
     if (this.rules.free && f.isPlayer) t.damage = function () { this.hurtT = this.time; }; // Free drive: dents and lost parts still happen, the truck never wrecks
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
@@ -739,7 +743,7 @@ export class Game {
       const ly = r.x * u.x + r.y * u.y + r.z * u.z; // contact height in the truck's own frame
       if (!(upN > .5 || (ly < t.bottom + .3 && upN > .15))) continue;
       if ((pb.squeezeT || 0) > this.time) continue; pb.squeezeT = this.time + .7;
-      pb.collisionFilterMask &= ~4; this.after(.7, () => { pb.collisionFilterMask |= 4; });
+      this.letPass(pb, .5);
       const rt = q.vmult(new CANNON.Vec3(1, 0, 0)), side = Math.sign((pb.position.x - tb.position.x) * rt.x + (pb.position.z - tb.position.z) * rt.z) || 1;
       pb.velocity.set(tb.velocity.x * .5 + rt.x * side * 3.5, Math.max(pb.velocity.y, 1.2), tb.velocity.z * .5 + rt.z * side * 3.5);
       pb.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 4, (Math.random() - .5) * 8); pb.wakeUp();
@@ -753,25 +757,28 @@ export class Game {
     const P = this.punts; if (!P?.length) return;
     const fw = this._pfw || (this._pfw = new CANNON.Vec3()), rt = this._prt || (this._prt = new CANNON.Vec3()), up = this._pup || (this._pup = new CANNON.Vec3());
     for (const t of this.trucks) {
-      if (t.dead) continue; const tb = t.body, v = tb.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2.5) continue;
+      if (t.dead) continue; const tb = t.body, v = tb.velocity, sp = Math.hypot(v.x, v.z);
       const ext = t._foot || (t._foot = t.m.physics.boxes.reduce((e, [hx, , hz, c]) => ({ x: Math.max(e.x, Math.abs(c.x) + hx), z: Math.max(e.z, Math.abs(c.z) + hz) }), { x: 0, z: 0 }));
       tb.quaternion.vmult(new CANNON.Vec3(0, 0, 1), fw); tb.quaternion.vmult(new CANNON.Vec3(1, 0, 0), rt); tb.quaternion.vmult(new CANNON.Vec3(0, 1, 0), up);
       if (up.y < .6) continue;
       const belly = tb.position.y + t.bottom * up.y, reach = (ext.z + 3) ** 2;
       for (const b of P) {
-        if (!b.world || (b.puntT || 0) > this.time) continue;
+        if (!b.world || (b.puntT || 0) > this.time || sp < 2.5 && b.collisionFilterMask & 4) continue; // a slow truck only clears what it doesn't touch
         const dx = b.position.x - tb.position.x, dz = b.position.z - tb.position.z; if (dx * dx + dz * dz > reach) continue;
         b.updateAABB(); const a = b.aabb;
-        if (a.upperBound.y > belly + .12 || a.upperBound.y < belly - 1.8) continue; // taller: the chassis hits it for real
+        const soft = !(b.collisionFilterMask & 4) && b.userData?.breakable?.release && (a.upperBound.y - a.lowerBound.y < 2 || 1 - 2 * (b.quaternion.x ** 2 + b.quaternion.z ** 2) < .8); // a pole or a tree lying in the road, or come to rest against something: trucks don't touch it (props.js letGo), so it's kicked aside at any height
+        if (!soft && a.upperBound.y > belly + .12 || a.upperBound.y < belly - 1.8) continue; // taller: the chassis hits it for real
         // nearest point of the prop's box to the truck, in the truck's frame
         const nx = Math.max(a.lowerBound.x, Math.min(tb.position.x, a.upperBound.x)) - tb.position.x, nz = Math.max(a.lowerBound.z, Math.min(tb.position.z, a.upperBound.z)) - tb.position.z;
         const lx = nx * rt.x + nz * rt.z, lz = nx * fw.x + nz * fw.z;
         if (Math.abs(lx) > ext.x + .05 || Math.abs(lz) > ext.z + .1) continue;
+        if (soft && !this.crosses(b, tb, rt, fw, ext)) continue;
         b.puntT = this.time + .6; b.wakeUp();
-        const side = Math.sign((dx * rt.x + dz * rt.z)) || 1, k = Math.min(1, 220 / Math.max(20, b.mass));
-        b.collisionFilterMask &= ~4; this.after(.45, () => { b.collisionFilterMask |= 4; });
-        b.velocity.set(v.x * (.9 + Math.random() * .3) + rt.x * side * (1 + Math.random() * 2.5), Math.min(8, 2.5 + sp * .22 * k + Math.random() * 1.5), v.z * (.9 + Math.random() * .3) + rt.z * side * (1 + Math.random() * 2.5));
+        const side = Math.sign((dx * rt.x + dz * rt.z)) || 1, k = Math.min(1, 220 / Math.max(20, b.mass)), on = soft ? .75 + .25 * k : 1;
+        if (b.collisionFilterMask & 4) this.letPass(b, .45);
+        b.velocity.set(v.x * on * (.9 + Math.random() * .3) + rt.x * side * (1 + Math.random() * 2.5), Math.min(8, 2.5 + sp * .22 * k + Math.random() * 1.5), v.z * on * (.9 + Math.random() * .3) + rt.z * side * (1 + Math.random() * 2.5));
         b.angularVelocity.set(rt.x * (6 + Math.random() * 6) * (Math.random() < .5 ? 1 : -1), (Math.random() - .5) * 6, rt.z * (6 + Math.random() * 6) * (Math.random() < .5 ? 1 : -1));
+        if (sp < 2.5) { b.velocity.set(rt.x * side * 3, 1.6, rt.z * side * 3); b.angularVelocity.scale(.25, b.angularVelocity); continue; } // parked on it: it rolls out from under
         const slow = 1 - Math.min(.06, b.mass / 1200); v.x *= slow; v.z *= slow;
         const br = b.userData?.breakable, at = new THREE.Vector3(b.position.x, a.upperBound.y, b.position.z);
         if (br && !br.broken) {
@@ -780,6 +787,13 @@ export class Game {
         }
       }
     }
+  }
+  // does a long thing on the ground really run under the truck? (its upright box covers a lot of empty road)
+  crosses(b, tb, rt, fw, ext) {
+    const p = this._cp ||= new CANNON.Vec3(); for (let i = 0; i < b.shapes.length; i++) {
+      const h = b.shapes[i].halfExtents, o = b.shapeOffsets[i]; if (!h) return true; const ax = h.x > h.y && h.x > h.z ? 'x' : h.y > h.z ? 'y' : 'z', n = Math.min(12, Math.ceil(h[ax] / .4));
+      for (let j = -n; j <= n; j++) { p.copy(o); p[ax] += h[ax] * j / n; b.quaternion.vmult(p, p); const x = p.x + b.position.x - tb.position.x, z = p.z + b.position.z - tb.position.z; if (Math.abs(x * rt.x + z * rt.z) < ext.x + .1 && Math.abs(x * fw.x + z * fw.z) < ext.z + .1) return true; }
+    } return false;
   }
   // after a step in which a truck rammed a parked car (Breakable.ram): the solver treated the car as a 520 kg wall
   // and took a big bite out of the truck's speed. Give most of it back, keep the truck pointing where it was going,
@@ -799,15 +813,44 @@ export class Game {
       cb.angularVelocity.set(cb.angularVelocity.x + (Math.random() - .5) * 2, side * Math.min(4, hs * .18) * (Math.random() < .5 ? 1 : -1) + (Math.random() - .5), cb.angularVelocity.z + (Math.random() - .5) * 2);
     }
   }
+  // posts, signs and parked cars a truck is pushing at without getting anywhere (Breakable.pressed)
+  pressProps() {
+    const dt = this.W.dt || 1 / 60; for (const c of this.W.contacts) {
+      const br = c.bi.userData?.breakable || c.bj.userData?.breakable; if (!br || !(br.release || br.ram)) continue;
+      const tb = c.bi === br.body ? c.bj : c.bi, t = tb.userData?.truck; if (t && br.release?.mass <= 60 && br.body.type === CANNON.Body.STATIC && Math.abs(c.ni.y) > .5) { br.letGo(tb); continue; } // a truck came down on top of a thin post: it folds, it doesn't hold the truck up
+      if (!t || t.dead || Math.abs(t.throttle || 0) < .2 || Math.abs(t.speed()) > 3 || br.pressStep === this.W.stepnumber) continue;
+      const f = tb.quaternion.vmult(new CANNON.Vec3(0, 0, Math.sign(t.throttle))), s = c.bi === tb ? 1 : -1; if ((f.x * c.ni.x + f.z * c.ni.z) * s < .2) continue; // pushing at it, not away
+      br.pressStep = this.W.stepnumber; br.pressed(tb, dt);
+    }
+  }
   // a car a truck has been leaning on for a while rolls off sideways over whatever it's jammed against
   unpin(br, tb) {
     const cb = br.body, fw = tb.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), fl = Math.hypot(fw.x, fw.z) || 1, dx = fw.x / fl, dz = fw.z / fl;
     const side = Math.sign((cb.position.x - tb.position.x) * dz - (cb.position.z - tb.position.z) * dx) || (Math.random() < .5 ? -1 : 1);
-    cb.wakeUp(); cb.collisionFilterMask &= ~4; this.after(.7, () => { cb.collisionFilterMask |= 4; });
+    cb.wakeUp(); this.letPass(cb, .5);
     cb.velocity.set(dz * side * 4.5 + dx * 2, 5.5, -dx * side * 4.5 + dz * 2);
     cb.angularVelocity.set(dx * side * -5, (Math.random() - .5) * 2, dz * side * -5); // roll about the truck's heading, away from it
     const along = tb.velocity.x * dx + tb.velocity.z * dz; if (along < 4) { tb.velocity.x += dx * (4 - along); tb.velocity.z += dz * (4 - along); }
     br.hit(new THREE.Vector3(cb.position.x, cb.position.y + .3, cb.position.z), new THREE.Vector3(dx, 0, dz), 14 / (br.toughness || 1), .9, 'crash');
+  }
+  // trucks go through b for `sec` seconds, and until none is still in it: solid again any sooner and the two are stuck inside each
+  // other, or thrown apart
+  letPass(b, sec) {
+    b.collisionFilterMask &= ~4; const until = this.time + sec + 2.5, back = () => {
+      if (!b.world) return; if (this.time < until && this.inTruck(b)) return this.after(.1, back); b.collisionFilterMask |= 4;
+    }; this.after(sec, back);
+  }
+  // the truck a body is overlapping, if any (the truck's own box against the body's, both a little shy of their real size)
+  inTruck(b, only = null) {
+    b.updateAABB(); const a = b.aabb, p = this._ip ||= new CANNON.Vec3(), q = this._iq ||= new CANNON.Vec3();
+    for (const t of this.trucks) {
+      const tb = t.body; if (only && t !== only || Math.abs(tb.position.x - b.position.x) > 9 || Math.abs(tb.position.z - b.position.z) > 9) continue;
+      for (const [hx, hy, hz, c] of t.m.physics.boxes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k += 2) { // points through the box: corners, edges and middle
+        tb.quaternion.vmult(p.set(c.x + hx * .92 * i, c.y + hy * .8 * k, c.z + hz * .95 * j), q); q.vadd(tb.position, q);
+        if (q.x < a.lowerBound.x || q.x > a.upperBound.x || q.y < a.lowerBound.y || q.y > a.upperBound.y || q.z < a.lowerBound.z || q.z > a.upperBound.z) continue;
+        return t;
+      }
+    } return null;
   }
   after(sec, fn) { const a = this.act; this.timers.push({ t: this.time + sec, fn: a ? () => { this.focus(a.by, null, a.w); fn(); this.focus(); } : fn }); } // a volley's later shots still know who fired them
   // where the ground (or a deck, or a roof) is under x,z, looking down from y; null if nothing solid is there
@@ -854,15 +897,15 @@ export class Game {
   updatePuddles(dt) {
     for (const t of this.trucks) {
       if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2) continue;
-      let wet = 0;
+      let wet = 0, drag = 1;
       for (let i = 0; i < 4; i++) {
         const wi = t.vehicle.wheelInfos[i]; if (!t.grounded?.[i] || t.wheelLost?.[i]) continue; const wp = wi.worldTransform.position, p = this.inPuddle(wp.x, wp.z); if (!p) continue;
-        wet++; p.rip = 1;
+        wet++; p.rip = 1; drag = Math.min(1, 3.6 / p.rx); // a puddle that has spread wide is a thin film: crossing it costs no more speed
         const n = Math.min(4, 1 + sp / 8) * (this.fx.budget < 2000 ? .5 : 1);
         for (let k = 0; k < n; k++) this.fx.emit('water', new THREE.Vector3(wp.x, wp.y - .25, wp.z), { vel: new THREE.Vector3(-v.x * .35 + (Math.random() - .5) * 5, 2.5 + Math.random() * sp * .22, -v.z * .35 + (Math.random() - .5) * 5), size: .3, grow: 1.4, life: .9 });
       }
       if (wet) {
-        const k = Math.max(0, 1 - dt * .5 * wet); t.body.velocity.x *= k; t.body.velocity.z *= k; // water drags at the tires
+        const k = Math.max(0, 1 - dt * .5 * wet * drag); t.body.velocity.x *= k; t.body.velocity.z *= k; // water drags at the tires
         if (!t.splashT || this.time - t.splashT > .35) { t.splashT = this.time; sfx.splash(t.center()); }
       }
     }
@@ -870,11 +913,14 @@ export class Game {
   }
   // A sheared hydrant: a hard white jet of water ten metres up, a crown where it breaks into rain, mist drifting off
   // downwind, a ring of splash at the foot and a puddle that spreads while it runs. Trucks in the column get lifted.
-  geyser(pos, life = 25) {
+  // Puddles already lying under the spray fill up too; one the pipe stands in simply takes the water.
+  geyser(pos, life = 25, silt = null) {
     const wind = new THREE.Vector3(Math.random() - .5, 0, Math.random() - .5).normalize().multiplyScalar(.6 + Math.random() * .8);
     const g = { pos: pos.clone(), life, t: 0, wind, acc: 0, mesh: geyserMesh(), pud: null };
     g.mesh.position.copy(pos); this.S.add(g.mesh);
-    if (life > 6) { g.pud = puddle(this, pos.x + wind.x, pos.z + wind.z, .6, .5); g.pudE = this.puddles[this.puddles.length - 1]; }
+    const had = this.puddles || [], fx = pos.x + wind.x, fz = pos.z + wind.z, own = !silt && had.length ? this.inPuddle(fx, fz) : null;
+    if (own) g.pud = own; else { puddle(this, fx, fz, .6, .5, undefined, silt); g.pud = this.puddles[this.puddles.length - 1]; }
+    g.fed = silt ? [] : this.puddles.filter(p => p !== g.pud && Math.hypot(p.x - fx, p.z - fz) < p.rx + 3.5); // the crown rains down this far out
     this.geysers.push(g); sfx.splash(pos);
   }
   updateGeysers(dt) {
@@ -902,7 +948,8 @@ export class Game {
       if (R() < dt * 6 * k) this.fx.emit('mist', new V3(p.x + w.x * 2, p.y + .4, p.z + w.z * 2), { vel: new V3(w.x * 1.5, .3, w.z * 1.5), size: 1.2, grow: 3.5, life: 1.8, opacity: .18 });
       if (R() < dt * 2.5) sfx.splash(p);
       this.wetScreen?.(new V3(p.x + w.x * 2, p.y + H * .6, p.z + w.z * 2), Math.min(1, k * 1.1)); // drops on the lens if you're close (rate-limits itself)
-      if (g.pudE) { const r = Math.min(4.5, .6 + g.t * .28); g.pud.scale.set(r / .6, 1, r / .6); g.pudE.rx = r * .8; g.pudE.rz = r * .67; } // the puddle spreads while it runs
+      soakPuddle(this, g.pud, dt * k * 1.7); g.pud.rip = Math.max(g.pud.rip, .5 * k); // the puddle spreads for as long as it runs, and the falling water keeps it rippling
+      for (const q of g.fed) { soakPuddle(this, q, dt * k * .9); q.rip = Math.max(q.rip, .3 * k); }
       // the column of water shoves anything standing in it upward, and puts out burning trucks
       for (const d of [...this.dyn, ...this.debris, ...this.trucks]) {
         const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -940,7 +987,7 @@ export class Game {
     music.heat(this.heat);
   }
   dispose() {
-    this.goo?.dispose();
+    this.goo?.dispose(); this.pudWarm?.geometry.dispose(); this.pudWarm?.material.dispose();
     for (const fn of this.cleanups) try { fn(); } catch (e) { /* keep tearing down */ }
     for (const f of this.fighters) f.engine?.stop(); for (const e of this.extraEngines || []) e.stop(); tyres(0);
     // shadow maps belong to the lights, not the materials: without this every match left its sun's 4096² depth map
