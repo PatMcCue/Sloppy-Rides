@@ -220,7 +220,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `state()` in truckbatch.js packs it, `wear` in surface.js reads it: change both or neither). Lake holes: loose chunks and slabs are three instanced meshes (`g.iceBits`), room for `HOLES` = 7 at once; move
   the plain Object3Ds in `h.bits` and `writeBits` copies them over.
   Ground is drawn last, smallest floor first (`area()` in fastloop.js), with `depthFunc` Less, so grass under a rink or a path is never shaded: any new floor material gets this through `groundGrain`
-  (`userData.floor`). Far land (`kit.land`) is drawn after what stands on it (`renderOrder` 45, sky 50).
+  (`userData.floor`). Far land (`kit.land`) is drawn first; on the mall and campus (`late: true`), where walls hide it, after what stands on it (`renderOrder` 45, sky 50). On rally that order cost 12%: time it per lot (`togg2.mjs`).
   Physics: `aabbQuery` searches one flat array of body boxes; if you change a body's `aabb` by hand call `boxMoved(b)`, otherwise set `aabbNeedsUpdate`. The solver only visits bodies that are in a contact.
   Checked with `dev-tools/perf-2026-12-24/` (project files): `solver.mjs` and `trace.mjs` compare both with the plain versions.
 - High's extras (Pat 2026-12-22: "only for high setting and make sure we aren't sacrificing performance"). `rich.js`: one uniform,

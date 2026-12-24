@@ -272,7 +272,7 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // ground from the hole (the level's own floor) out to the horizon. plane: the level's ground mesh, whose material
   // and texture tiling carry on seamlessly; hills(x, z, d) rises with d = metres outside the hole; tint(x, z, d) -> colour
-  kit.land = ({ hole: H, plane = null, mat = null, R: rad = 1500, y = -.06, base = () => 0, hills = () => 0, tint = null, cell = 16, grow = 1.13, uv = null }) => {
+  kit.land = ({ hole: H, plane = null, mat = null, R: rad = 1500, y = -.06, base = () => 0, hills = () => 0, tint = null, cell = 16, grow = 1.13, uv = null, late = false }) => {
     hole = H; const [x0, z0, x1, z1] = H;
     const xs = gridAxis(x0, x1, cell, rad, grow), zs = gridAxis(z0, z1, cell, rad, grow), nx = xs.length, nz = zs.length;
     const dOut = (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
@@ -299,7 +299,7 @@ export function backdrop(g, { seed = 7 } = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     let m2 = mat;
     if (!m2) { m2 = plane ? plane.material.clone() : toon('#fff', { map: grain() }); m2.vertexColors = true; if (plane) { m2.stencilWrite = false; m2.stencilFunc = THREE.AlwaysStencilFunc; } }
-    m2.depthFunc = THREE.LessDepth; const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = 45; root.add(m); // after everything in front of it (most of it is hidden from inside the lot), before the sky; on a tie with a road or the lot's own floor, they stay
+    m2.depthFunc = THREE.LessDepth; const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = late ? 45 : -2; root.add(m); // late: after everything that stands on it, before the sky. Pays where walls hide most of it (mall, campus: 8-13% of a frame); elsewhere it's better first, as it hides the buried feet of hills and woods. On a tie with a road or the lot's own floor, they stay
     landAt = (x, z) => y + hAt(x, z); kit.landMesh = m; return m;
   };
 
