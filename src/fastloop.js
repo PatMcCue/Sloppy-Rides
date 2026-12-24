@@ -87,14 +87,22 @@ P.updateWorldMatrix = function (updateParents = false, updateChildren = false, f
 // ---------- 2. draw order ----------
 // three draws solid things in the order their materials were made, so it hops between shader programs all the time, and every
 // hop sends the camera, the fog and all the lights again. Same solids, grouped by program. The ground goes after everything
-// that stands on it, so its (expensive) shader only runs where you can see it. The far-off backdrop keeps three's own order:
+// that stands on it, so its (expensive) shader only runs where you can see it; where one floor lies on another (a rink on the snow, a
+// road on the dirt) the bigger one waits for the smaller (floors: groundGrain, detail.js). The far-off backdrop keeps three's own order:
 // some of its lit windows lie flat in the walls, and there whoever is drawn last wins.
+const _size = new THREE.Vector3();
+function area(o, m) { // how much ground a floor covers; 0 = not a floor
+  if (!m.userData.floor || o.userData.backdrop) return 0; if (o._area !== undefined) return o._area;
+  const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const e = o.matrixWorld.elements; g.boundingBox.getSize(_size);
+  const x = Math.abs(e[0]) * _size.x + Math.abs(e[4]) * _size.y + Math.abs(e[8]) * _size.z, z = Math.abs(e[2]) * _size.x + Math.abs(e[6]) * _size.y + Math.abs(e[10]) * _size.z;
+  return (o._area = Math.max(1, x * z));
+}
 export function sortByProgram(R) {
-  const key = m => { let k = m._pk; if (k === undefined || m._pkv !== m.version) { const p = R.properties.get(m).currentProgram; k = p ? p.id + (m.userData.grain ? 1e6 : 0) : 0; if (p) { m._pk = k; m._pkv = m.version; } } return k; };
+  const key = m => { let k = m._pk; if (k === undefined || m._pkv !== m.version) { const p = R.properties.get(m).currentProgram; k = p ? p.id : 0; if (p) { m._pk = k; m._pkv = m.version; } } return k; };
   R.setOpaqueSort((a, b) => {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
-    const A = a.material, B = b.material;
+    const A = a.material, B = b.material, fa = area(a.object, A), fb = area(b.object, B); if (fa !== fb) return fa - fb;
     if (A !== B) { const d = (a.object.userData.backdrop ? 9e5 : key(A)) - (b.object.userData.backdrop ? 9e5 : key(B)); return d || A.id - B.id; }
     if (a.materialVariant !== b.materialVariant) return a.materialVariant - b.materialVariant;
     return a.z !== b.z ? a.z - b.z : a.id - b.id;
@@ -127,13 +135,30 @@ export function ownDepth(root) {
   });
 }
 
+// A batch keeps where its pieces are in a texture, and three sends the whole of it whenever one of them moves. Here only the
+// stretches of rows that moved go up. Anything else that changes the texture (a piece joining, a bigger texture) still sends it all:
+// `at` is the version up to which every change is covered by the ranges. Each stretch is a call of its own, so a small texture, or one
+// with movers in more than a couple of rows, goes up whole: one call, as before.
+const ROWS = 2, SMALL = 2048; // numbers, not bytes
+const rowsGo = new WeakMap();
+export function putMatrix(mesh, id, m) {
+  const t = mesh._matricesTexture, w = t.image.width * 4, start = id * 16, row = Math.floor(start / w); m.toArray(t.image.data, start);
+  let U = rowsGo.get(t); if (!U) { rowsGo.set(t, (U = { at: -1, rows: new Map() })); t.onUpdate = () => { U.at = t.version; U.rows.clear(); }; }
+  if (t.version !== U.at) { if (U.rows.size) { U.rows.clear(); t.clearUpdateRanges(); } t.needsUpdate = true; return; } // it all goes up anyway
+  const r = U.rows.get(row);
+  if (r) { const end = Math.max(r.start + r.count, start + 16); r.start = Math.min(r.start, start); r.count = end - r.start; }
+  else if (U.rows.size >= ROWS || t.image.data.length <= SMALL) { U.rows.clear(); t.clearUpdateRanges(); t.needsUpdate = true; U.at = -1; return; }
+  else { const n = { start, count: 16 }; U.rows.set(row, n); t.updateRanges.push(n); }
+  t.needsUpdate = true; U.at = t.version;
+}
+
 // ---------- 3. physics: who might touch whom ----------
 // cannon tests every pair of bodies, sleeping ones included, before it looks at where they are. Two bodies that are both
 // asleep or fixed can never be a pair, so those only get compared with the ones that are awake.
 // Pairs come out in the same order as before: the solver depends on it.
 const awake = [];
 CANNON.SAPBroadphase.prototype.collisionPairs = function (world, p1, p2) {
-  if (this.dirty) { this.sortList(); this.dirty = false; }
+  if (this.dirty) { this.sortList(); this.dirty = false; } this._boxN = -1; // the list is sorted again, so the box array below is out of date
   const list = this.axisList, N = list.length, ax = this.axisIndex, STATIC = CANNON.Body.STATIC, SLEEPING = CANNON.Body.SLEEPING, check = CANNON.SAPBroadphase.checkBounds;
   awake.length = 0; for (let i = 0; i < N; i++) { const b = list[i]; if (!((b.type & STATIC) !== 0 || b.sleepState === SLEEPING)) awake.push(i); }
   const M = awake.length; let next = 0; // awake[next] = the first awake body after i
@@ -148,19 +173,50 @@ CANNON.SAPBroadphase.prototype.collisionPairs = function (world, p1, p2) {
     }
   }
 };
-// every ray (four wheels a truck, bots looking ahead, cameras) first asks which bodies its box touches
-CANNON.SAPBroadphase.prototype.aabbQuery = function (world, aabb, result = []) {
-  if (this.dirty) { this.sortList(); this.dirty = false; }
-  const list = this.axisList, lo = aabb.lowerBound, hi = aabb.upperBound, x0 = lo.x, y0 = lo.y, z0 = lo.z, x1 = hi.x, y1 = hi.y, z1 = hi.z;
-  for (let i = 0, N = list.length; i < N; i++) {
-    const b = list[i]; if (b.aabbNeedsUpdate) b.updateAABB();
-    const l = b.aabb.lowerBound, u = b.aabb.upperBound;
+// Every ray (four wheels a truck, bots looking ahead, cameras) first asks which bodies its box touches: some 30 times a step, of 200-400
+// bodies. Their boxes are kept side by side in one array, so asking doesn't mean visiting every body. Same answer, in the same order.
+// The array is rebuilt after each step's sort and when a body comes or goes; a box worked out again in between is written through.
+const BP = CANNON.Body.prototype, SAP = CANNON.SAPBroadphase.prototype, updateAABB = BP.updateAABB; let stale = false; // some body has been moved and its box not yet worked out
+Object.defineProperty(BP, 'aabbNeedsUpdate', { configurable: true, get() { return this._boxOld; }, set(v) { this._boxOld = v; if (v) stale = true; } });
+BP._bi = -1; // its place in the array
+function boxOut(b, i, B) { const l = b.aabb.lowerBound, u = b.aabb.upperBound, k = i * 6; B[k] = l.x; B[k + 1] = u.x; B[k + 2] = l.z; B[k + 3] = u.z; B[k + 4] = l.y; B[k + 5] = u.y; }
+export function boxMoved(b) { const s = b.world?.broadphase; if (s?._boxes && b._bi >= 0 && s.axisList[b._bi] === b) boxOut(b, b._bi, s._boxes); } // call it after changing a body's `aabb` by hand
+BP.updateAABB = function () { updateAABB.call(this); boxMoved(this); };
+for (const k of ['addBody', 'removeBody']) { const f = CANNON.World.prototype[k]; CANNON.World.prototype[k] = function (b) { f.call(this, b); this.broadphase._boxN = -1; stale = true; }; }
+SAP.aabbQuery = function (world, aabb, result = []) {
+  const list = this.axisList, N = list.length;
+  if (this.dirty) { this.sortList(); this.dirty = false; this._boxN = -1; }
+  if (stale) { stale = false; for (let i = 0; i < N; i++) if (list[i]._boxOld) list[i].updateAABB(); }
+  if (this._boxN !== N) { if (!(this._boxes?.length >= N * 6)) this._boxes = new Float64Array((N + 64) * 6); for (let i = 0; i < N; i++) { list[i]._bi = i; boxOut(list[i], i, this._boxes); } this._boxN = N; }
+  const lo = aabb.lowerBound, hi = aabb.upperBound, x0 = lo.x, y0 = lo.y, z0 = lo.z, x1 = hi.x, y1 = hi.y, z1 = hi.z, B = this._boxes;
+  for (let i = 0, k = 0; i < N; i++, k += 6) {
     // the same three "one end lies inside the other" tests as AABB.overlaps
-    if (!((l.x <= x1 && x1 <= u.x) || (x0 <= u.x && u.x <= x1))) continue;
-    if (!((l.z <= z1 && z1 <= u.z) || (z0 <= u.z && u.z <= z1))) continue;
-    if ((l.y <= y1 && y1 <= u.y) || (y0 <= u.y && u.y <= y1)) result.push(b);
+    const lx = B[k], ux = B[k + 1]; if (!((lx <= x1 && x1 <= ux) || (x0 <= ux && ux <= x1))) continue;
+    const lz = B[k + 2], uz = B[k + 3]; if (!((lz <= z1 && z1 <= uz) || (z0 <= uz && uz <= z1))) continue;
+    const ly = B[k + 4], uy = B[k + 5]; if ((ly <= y1 && y1 <= uy) || (y0 <= uy && uy <= y1)) result.push(list[i]);
   }
   return result;
+};
+// The solver clears, reads and moves every body in the lot each step. Only those in a contact can change, and one step has a few dozen.
+const inPlay = [], lambda = [], invC = [], Bs = []; let solves = 0; BP._solve = 0;
+CANNON.GSSolver.prototype.solve = function (dt) {
+  const E = this.equations, n = E.length, most = this.iterations, tol = this.tolerance * this.tolerance; if (!n) return 0;
+  solves++; let m = 0, iter = 0;
+  for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const b = s ? E[i].bj : E[i].bi; if (b._solve !== solves) { b._solve = solves; b.updateSolveMassProperties(); inPlay[m++] = b; } }
+  for (let i = 0; i < n; i++) { const c = E[i]; lambda[i] = 0; Bs[i] = c.computeB(dt); invC[i] = 1 / c.computeC(); }
+  for (let i = 0; i < m; i++) { inPlay[i].vlambda.set(0, 0, 0); inPlay[i].wlambda.set(0, 0, 0); }
+  for (; iter !== most; iter++) {
+    let tot = 0;
+    for (let j = 0; j < n; j++) {
+      const c = E[j], l = lambda[j]; let d = invC[j] * (Bs[j] - c.computeGWlambda() - c.eps * l);
+      if (l + d < c.minForce) d = c.minForce - l; else if (l + d > c.maxForce) d = c.maxForce - l;
+      lambda[j] += d; tot += d > 0 ? d : -d; c.addToWlambda(d);
+    }
+    if (tot * tot < tol) break;
+  }
+  for (let i = 0; i < m; i++) { const b = inPlay[i]; b.vlambda.vmul(b.linearFactor, b.vlambda); b.velocity.vadd(b.vlambda, b.velocity); b.wlambda.vmul(b.angularFactor, b.wlambda); b.angularVelocity.vadd(b.wlambda, b.angularVelocity); inPlay[i] = null; }
+  for (let i = 0; i < n; i++) E[i].multiplier = lambda[i] * (1 / dt);
+  return iter;
 };
 // terrain levels look up two triangles per square under every wheel; the library builds a text key each time
 const H = CANNON.Heightfield.prototype;

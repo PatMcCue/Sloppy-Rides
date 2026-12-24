@@ -32,7 +32,7 @@ const LAKE = { x: 0, z: 10, rx: 92, rz: 62 }; // the frozen part, an ellipse
 const onIce = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1;
 // A hole's life, counted down in h.t: open water, then ice races in from the rim (FREEZE seconds; what's still open keeps
 // shrinking and stops swallowing trucks two thirds of the way), then a frosty patch that bears weight and fades (SCAR).
-const SCAR = 6, FREEZE = 2.6, HOLE_LIFE = 3.4 + FREEZE + SCAR;
+const HOLES = 7, SCAR = 6, FREEZE = 2.6, HOLE_LIFE = 3.4 + FREEZE + SCAR;
 const openK = h => h.t >= SCAR + FREEZE ? 1 : Math.max(0, (h.t - SCAR) / FREEZE); // 1 = open water, 0 = frozen over
 const swallows = h => openK(h) > .35;
 const OPEN = new THREE.Color('#0b2230'), SLUSH = new THREE.Color('#8aa4b8');
@@ -190,6 +190,11 @@ export const lake = {
       const K = deepKit(), S = holeShapes()[0], blend = holeSkin(S), plane = m => { const o = new THREE.Mesh(RIM_GEO, m); o.receiveShadow = true; return o; }; blend.transparent = true;
       g._fish = { list: FISH.map((_, k) => ({ m: fishModel(k), k })), t: 0, fresh: true }; for (const f of g._fish.list) f.m.visible = false;
       g.warmups = [K.wellMat, K.capMat, K.shaftMat, K.glowMat, K.maskMat, K.chunkMat, holeRim(S), holeSkin(S), blend].map(plane).concat(g._fish.list.map(f => f.m));
+    }
+    { // the broken ice in and around every hole: one draw each for the floating bits, the slabs and the slabs' ink, however many holes are open (writeBits)
+      const ink = addOutline(new THREE.Mesh(SLAB_GEO, SLAB_MAT), .02), inst = (geo, m, n) => { const I = new THREE.InstancedMesh(geo, m, n); I.count = 0; I.frustumCulled = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); I.raycast = () => {}; return I; };
+      g.iceBits = { chunk: inst(deepKit().chunkGeo, deepKit().chunkMat, HOLES * 7), slab: inst(SLAB_GEO, SLAB_MAT, HOLES * 10), ink: inst(ink.geometry, ink.material, HOLES * 10) }; g.warmups.push(...Object.values(g.iceBits));
+      g.cleanups.push(() => Object.values(g.iceBits).forEach(I => I.dispose()));
     }
     g.holes = []; g.danger = (x, z) => g.holes.some(h => swallows(h) && Math.hypot(h.x - x, h.z - z) < h.r * h.shp.sh.max * HOLE_K + 1.5); // rivals steer round open water
 
@@ -354,7 +359,7 @@ export const lake = {
     if (!onIce(p.x, p.z) || p.y > 3 || power < .45) return;
     const r = Math.min(4.6, 1.6 + power * 1.7);
     if (g.holes.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5)) { const h = g.holes.find(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r * h.shp.sh.at(Math.atan2(p.z - h.z, p.x - h.x) + h.yaw) + r * .5); h.t = HOLE_LIFE; thaw(g, h); h.r = Math.min(6, h.r + .6); h.grp.scale.setScalar(h.r); h.deep.scale.set(h.r, 1, h.r); h.shaft.scale.set(h.r, 1, h.r); return; } // widen it
-    if (g.holes.length >= 7) { const o = g.holes.shift(); o.grp.removeFromParent(); o.deep.removeFromParent(); o.shaft.removeFromParent(); }
+    if (g.holes.length >= HOLES) { const o = g.holes.shift(); o.grp.removeFromParent(); o.deep.removeFromParent(); o.shaft.removeFromParent(); }
     const K = deepKit(), S = pick(holeShapes()), yaw = rnd(0, 6.3);
     const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); grp.rotation.y = yaw; grp.scale.setScalar(r); g.add(grp);
     // the surface: dark, glassy, rippling water you can see a little way down into
@@ -364,18 +369,19 @@ export const lake = {
     // the water column under the hole (seen from above), and the light shaft (seen from below); not scaled in y with the hole
     const deep = new THREE.Group(); deep.position.set(p.x, 0, p.z); deep.rotation.y = yaw; deep.scale.set(r, 1, r); deep.add(new THREE.Mesh(S.well, K.wellMat), new THREE.Mesh(S.cap, K.capMat)); g.add(deep);
     const shaft = new THREE.Mesh(S.shaft, K.shaftMat); shaft.position.set(p.x, -.1, p.z); shaft.rotation.y = yaw; shaft.scale.set(r, 1, r); shaft.visible = !!g.underwater?.(); deep.visible = !shaft.visible; g.add(shaft);
+    const bits = new THREE.Group(); bits.position.copy(grp.position); bits.rotation.copy(grp.rotation); // the loose ice: only places, drawn by g.iceBits
     // floating brash ice bobbing in the hole
-    const chunks = []; for (let k = 0; k < 7; k++) { const a = rnd(0, 6.3), rr = rnd(.15, .75) * S.sh.at(a) * HOLE_K, c = PO(new THREE.Mesh(K.chunkGeo, K.chunkMat), Math.cos(a) * rr, .04, Math.sin(a) * rr); c.scale.set(rnd(.6, 1.4), .45, rnd(.6, 1.4)).multiplyScalar(1 / Math.max(1, r * .6)); c.rotation.y = rnd(0, 6); c.userData.ph = rnd(0, 6); grp.add(c); chunks.push(c); }
+    const chunks = []; for (let k = 0; k < 7; k++) { const a = rnd(0, 6.3), rr = rnd(.15, .75) * S.sh.at(a) * HOLE_K, c = PO(new THREE.Object3D(), Math.cos(a) * rr, .04, Math.sin(a) * rr); c.scale.set(rnd(.6, 1.4), .45, rnd(.6, 1.4)).multiplyScalar(1 / Math.max(1, r * .6)); c.rotation.y = rnd(0, 6); c.userData.ph = rnd(0, 6); bits.add(c); chunks.push(c); }
     const rim = new THREE.Mesh(RIM_GEO, holeRim(S)); rim.position.y = .035; grp.add(rim);
     // the skin that freezes over it, waiting
     const skin = new THREE.Mesh(S.frost.geo, holeSkin(S)); skin.position.y = .042; skin.receiveShadow = true; skin.visible = false; grp.add(skin);
     // broken slabs tipped up around the edge
     const slabs = [];
-    for (let k = 0, n = Math.floor(rnd(6, 11)); k < n; k++) { const a = rnd(0, Math.PI * 2), e = S.sh.at(a) * HOLE_K * rnd(1.02, 1.4), s = PO(new THREE.Mesh(SLAB_GEO, SLAB_MAT), Math.cos(a) * e, .06, Math.sin(a) * e); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.5, 1.6), rnd(.8, 1.3), rnd(.5, 1.5)); addOutline(s, .02); grp.add(s); slabs.push(s); } // broken slabs tipped up round the edge
+    for (let k = 0, n = Math.floor(rnd(6, 11)); k < n; k++) { const a = rnd(0, Math.PI * 2), e = S.sh.at(a) * HOLE_K * rnd(1.02, 1.4), s = PO(new THREE.Object3D(), Math.cos(a) * e, .06, Math.sin(a) * e); s.rotation.set(0, -a, 0); s.rotateZ(rnd(.35, .8)); s.scale.set(rnd(.5, 1.6), rnd(.8, 1.3), rnd(.5, 1.5)); bits.add(s); slabs.push(s); } // broken slabs tipped up round the edge
     const at = V(p.x, .2, p.z); sfx.splash(at); sfx.crunch(1.2, at); g.wetScreen?.(at, .9); g.ripple(p.x, p.z, 1.4); g.timers.push({ t: g.time + .4, fn: () => g.ripple(p.x, p.z, .9) });
     for (let k = 0; k < 40; k++) g.fx.emit('water', at.clone().add(V(rnd(-r, r) * .5, 0, rnd(-r, r) * .5)), { vel: V(rnd(-4, 4), rnd(5, 13), rnd(-4, 4)), size: .45, grow: 1.4, life: 1.3 });
     for (let k = 0; k < 14; k++) g.fx.emit('smoke', at.clone(), { vel: V(rnd(-7, 7), rnd(3, 8), rnd(-7, 7)), size: .5, grow: 1.6, life: 1, shade: 1, opacity: .8 });
-    g.holes.push({ x: p.x, z: p.z, r, yaw, shp: S, t: HOLE_LIFE, grp, water, deep, shaft, chunks, skin, slabs, rim, mask });
+    g.holes.push({ x: p.x, z: p.z, r, yaw, shp: S, t: HOLE_LIFE, grp, water, deep, shaft, chunks, skin, slabs, rim, mask, bits });
   },
   update(g, dt) {
     followLight(g);
@@ -395,6 +401,7 @@ export const lake = {
       }
       if (h.t <= 0) { if ([...g.trucks, ...g.wrecks.map(w => w.truck)].some(t => t.sunk?.hole === h && t.sunk.d < 11)) { h.t = .5; continue; } h.grp.removeFromParent(); h.deep.removeFromParent(); h.shaft.removeFromParent(); g.holes.splice(i, 1); }
     }
+    writeBits(g);
     for (const w of g.wrecks) if (w.truck.sunk) sink(g, w.truck, dt); // its driver is back in a new truck; the old one keeps going down
     for (const t of g.trucks) {
       if (t.sunk) { sink(g, t, dt); continue; }
@@ -414,6 +421,17 @@ export const lake = {
     for (const t of g.trucks) if (t.onIce && !t.dead) { const v = t.body.velocity, sp = Math.hypot(v.x, v.z), side = Math.abs(t.speed()) < sp * .85; if (sp > 6 && side && Math.random() < .6) g.fx.emit('dust', V(t.body.position.x, .3, t.body.position.z), { vel: V(-v.x * .2 + rnd(-1, 1), 1.2, -v.z * .2 + rnd(-1, 1)), size: .6, grow: 2.4, life: .9, tint: '#ffffff' }); }
   },
 };
+
+// where every hole's loose ice is now
+function writeBits(g) {
+  const { chunk, slab, ink } = g.iceBits; let c = 0, s = 0;
+  for (const h of g.holes) {
+    h.bits.scale.copy(h.grp.scale); h.bits.updateMatrixWorld(true);
+    for (const o of h.chunks) if (o.visible) chunk.setMatrixAt(c++, o.matrixWorld);
+    for (const o of h.slabs) { slab.setMatrixAt(s, o.matrixWorld); ink.setMatrixAt(s++, o.matrixWorld); }
+  }
+  for (const [I, n] of [[chunk, c], [slab, s], [ink, s]]) { if (n && !I.parent) g.add(I); if (I.visible !== n > 0) I.visible = n > 0; I.count = n; if (n) I.instanceMatrix.needsUpdate = true; }
+}
 
 // the ice closing: needles grow in from the rim, glinting along the front, the loose chunks get caught, cold mist rolls off
 function freezing(g, h, k, dt) {

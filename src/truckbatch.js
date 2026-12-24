@@ -20,14 +20,13 @@
 // several materials splits up: the common ones go to their batches and a stand-in mesh draws each one that's its alone.
 import * as THREE from 'three';
 import { touch, tree } from './bare.js';
-import { seen, walk as walked } from './fastloop.js';
+import { seen, putMatrix, walk as walked } from './fastloop.js';
 
 export const BATCH_LAYER = 29;
 const MIN_SHARE = 3; // pieces that must share a look before it gets a batch
 // The same class batches the level's own loose pieces (props: benches, lamps, carts, trees' parts...), as `props: true`. Those
-// mostly stand still, so a piece that has been moving for a while goes back to drawing itself (one mover would send the
-// whole batch's matrices up every frame) and tries again once it has had time to settle.
-const RESTLESS = 90, STRIKES = 4, MAX_VERTS = 30000; // frames of moving; times a prop may leave before it's left alone; bigger pieces aren't worth copying
+// mostly stand still; the ones that never do (pickups turning, the carousel, a windmill) only send their own rows (putMatrix).
+const STRIKES = 4, MAX_VERTS = 30000; // times a prop may leave before it's left alone; bigger pieces aren't worth copying
 export const batchStats = { hosts: 0, batches: 0, left: 0 };
 
 // rays must still hit the real pieces
@@ -60,8 +59,8 @@ function lookKey(m) {
 // a material we can rebuild for a batch: stock three, or worn by surface.js (we wear the copy the same way)
 const rebuildable = m => m.onBeforeCompile === PROTO_OBC || (m.userData?.wear && !m.userData?.grain);
 // changes that send a piece back to drawing itself (cheap numbers, compared every frame)
-function state(m) {
-  const e = m.emissive, mud = m.userData?.mudU?.value;
+function state(m, seats) { // seats: mud is looked up per truck (mud.js), so getting muddy changes nothing here
+  const e = m.emissive, mud = seats && m.userData?.mudU?.seat ? null : m.userData?.mudU?.value;
   return (e ? e.r * 3.1 + e.g * 5.3 + e.b * 7.7 + m.emissiveIntensity * 11 : 0) + (m.transparent ? 100 : 0) + m.opacity * 1000 + (m.visible ? 0 : 1e4)
     + (m.map ? m.map.id * 1e5 : 0) + (m.emissiveMap ? m.emissiveMap.id * 1e7 : 0) + (mud && mud.x > .001 ? 1e9 : 0);
 }
@@ -105,8 +104,8 @@ const kind = (g, list) => list.map(a => { const A = g.attributes[a]; return A ? 
 const _white = new THREE.Color('#fff'), NO_HOOK = THREE.Object3D.prototype.onBeforeRender;
 
 export class TruckBatch {
-  constructor(scene, { wear, props = false, goo = null } = {}) {
-    this.scene = scene; this.turn = 0; this.wear = wear; this.goo = goo; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
+  constructor(scene, { wear, props = false, goo = null, mud = null } = {}) {
+    this.scene = scene; this.turn = 0; this.wear = wear; this.goo = goo; this.mud = mud; this.props = props; this.watch = new Map(); this.strikes = new WeakMap(); this.dents = new WeakMap(); this.batches = new Map(); this.hosts = new Map(); this.geoCache = new WeakMap(); this.roots = new Set(); this.waitFor = [];
     this.bodies = new Map(); // a truck's body -> the truck: `goo(truck)` gives the tile its stuck-on food is on (goo.js), carried in the alpha of each piece's colour
     this.solo = new Map(); this.looks = new Map(); this.soloT = 0; // pieces drawing themselves for want of company: piece -> its material, look -> its pieces
   }
@@ -118,6 +117,7 @@ export class TruckBatch {
     let mat = m;
     if (!shared) {
       mat = m.clone(); mat.userData = m.userData?.paint ? { paint: m.userData.paint } : m.userData?.leafy ? { leafy: m.userData.leafy } : {}; mat.color?.set('#ffffff'); mat.onBeforeCompile = PROTO_OBC; mat.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+      if (this.mud && m.userData?.wear) mat.userData.mudT = this.mud;
       if (m.userData?.wear) this.wear?.(mat);
       mat.userData.batch = true;
     } else { // the outline ink, as a copy: one material on both batched and plain meshes made three look its shader up again at every hop between them
@@ -167,7 +167,7 @@ export class TruckBatch {
     const parts = multi ? g.groups.filter(x => mats[x.materialIndex]).map(x => ({ m: mats[x.materialIndex], grp: x })) : [{ m: o.material, grp: null }];
     if (!parts.length || (multi && !g.index)) return false;
     for (const { m } of parts) {
-      if (m.transparent || m.wireframe || m.blending !== THREE.NormalBlending || !m.visible || m.userData?.mudU?.value?.x > .001) return false; // see-through or muddy: stays itself (wireframes too: three draws lines from another index list, a batch's offsets don't fit it)
+      if (m.transparent || m.wireframe || m.blending !== THREE.NormalBlending || !m.visible || m.userData?.mudU?.value?.x > .001 && !(this.mud && m.userData.mudU.seat && m.userData.wear)) return false; // see-through or muddy: stays itself (wireframes too: three draws lines from another index list, a batch's offsets don't fit it)
       if (!m.defines?.OUTLINE && !rebuildable(m)) return false;
       if (this.props && (m.stencilWrite || !m.colorWrite || m.isMeshPhysicalMaterial || m.alphaTest > 0)) return true;
     }
@@ -185,7 +185,7 @@ export class TruckBatch {
       const iid = M.addInstance(gid); B.uses.set(gid, (B.uses.get(gid) || 0) + 1);
       ents.push({ B, iid, gid, w: this.watched(m), cv: -1, list, kind: kind(g, list), d: dent ? this.lastGeo : null }); B.n++; M.visible = true;
     }
-    const h = { o, ents, g, mat: o.material, ver: vers(g), dent, goo: this.gooOf(o), wv: -1, moves: 0, top: null, moves0: -1, vis: null, mask: o.layers.mask };
+    const h = { o, ents, g, mat: o.material, ver: vers(g), dent, goo: this.gooOf(o), wv: -1, top: null, moves0: -1, vis: null, mask: o.layers.mask };
     o.layers.mask = 1 << BATCH_LAYER; this.hosts.set(o, h); o.updateWorldMatrix(true, false); this.place(h); return true;
   }
   // Point a piece at another shape of itself (its lighter far copy, or back): every part, each at its own stretch of the new
@@ -207,16 +207,16 @@ export class TruckBatch {
   }
   // a material in use here: its look and colour are read once a frame, however many pieces wear it
   watched(m) {
-    let w = this.watch.get(m); if (!w) this.watch.set(m, (w = { m, st: state(m), bad: false, col: new THREE.Color().copy(m.color || _white), cv: 0, n: 0 })); w.n++; return w;
+    let w = this.watch.get(m); if (!w) this.watch.set(m, (w = { m, st: state(m, this.mud), bad: false, seat: m.userData?.mudU?.seat || 0, col: new THREE.Color().copy(m.color || _white), cv: 0, n: 0 })); w.n++; return w;
   }
   gooOf(o) { if (!this.goo) return 0; let p = o; while (p.parent && p.parent !== this.scene) p = p.parent; const t = this.bodies.get(p); return t ? this.goo(t) : 0; }
-  tint(h, e) { e.cv = e.w.cv; const M = e.B.mesh; M.setColorAt(e.iid, e.w.col); M._colorsTexture.image.data[e.iid * 4 + 3] = 1 + (e.B.mat.userData.gooU ? h.goo : 0); }
+  tint(h, e) { e.cv = e.w.cv; const M = e.B.mesh, mudT = e.B.mat.userData.mudT; M.setColorAt(e.iid, e.w.col); const D = M._colorsTexture.image.data, k = e.iid * 4; if (mudT) for (let i = 0; i < 3; i++) if (D[k + i] < 1e-5) D[k + i] = 1e-5; /* the mud shader divides by it */ D[k + 3] = 1 + (e.B.mat.userData.gooU ? h.goo : 0) + (mudT ? 16 * e.w.seat : 0); }
   // put a piece's instances where it is, in its colour
   place(h) {
     const o = h.o; h.wv = o._wv;
     for (const e of h.ents) {
       if (e.lone) { e.lone.matrixWorld.copy(o.matrixWorld); continue; }
-      e.B.mesh.setMatrixAt(e.iid, o.matrixWorld); ball(e, o); if (e.B.tint && e.cv !== e.w.cv) this.tint(h, e);
+      putMatrix(e.B.mesh, e.iid, o.matrixWorld); ball(e, o); if (e.B.tint && e.cv !== e.w.cv) this.tint(h, e);
     }
   }
   // Is any of this piece's looks common enough for a batch? Looks that aren't get noted down (`own`: that part draws
@@ -275,7 +275,7 @@ export class TruckBatch {
   leave(h, why, wait = 0) {
     for (const e of h.ents) this.drop(e);
     this.hosts.delete(h.o); if (h.o.layers.mask === 1 << BATCH_LAYER) { h.o.layers.mask = h.mask; touch(h.o); }
-    if (why === 'look' || why === 'geo' || why === 'moving') { batchStats.left++; this.strikes.set(h.o, (this.strikes.get(h.o) || 0) + 1); this.waitFor.push({ o: h.o, t: -wait }); } // may come back once it looks batchable again
+    if (why === 'look' || why === 'geo') { batchStats.left++; this.strikes.set(h.o, (this.strikes.get(h.o) || 0) + 1); this.waitFor.push({ o: h.o, t: -wait }); } // may come back once it looks batchable again
   }
   /** Everything this batch puts on screen (paint.js leaves the trucks out of the reflection shot). */
   *drawn() { for (const B of this.batches.values()) yield B.mesh; for (const h of this.hosts.values()) for (const e of h.ents) if (e.lone) yield e.lone; }
@@ -284,7 +284,7 @@ export class TruckBatch {
     const S = this.scene, ON = 1 << BATCH_LAYER;
     for (const r of this.roots) if (!r.parent) { this.roots.delete(r); this.bodies.delete(r); }
     let sick = false, tinted = false; let turn = this.turn = (this.turn + 1) & 3, i = 0; // looks and shapes are checked in turns, a quarter a frame; things that dent, every frame
-    for (const w of this.watch.values()) { if ((i++ & 3) === turn) w.bad = state(w.m) !== w.st; if (w.bad) sick = true; const c = w.m.color; if (c && !c.equals(w.col)) { w.col.copy(c); w.cv++; tinted = true; } }
+    for (const w of this.watch.values()) { if ((i++ & 3) === turn) { w.bad = state(w.m, this.mud) !== w.st; if (this.mud) { const s = w.m.userData.mudU?.seat || 0; if (s !== w.seat) { w.seat = s; w.cv++; tinted = true; } } } if (w.bad) sick = true; const c = w.m.color; if (c && !c.equals(w.col)) { w.col.copy(c); w.cv++; tinted = true; } }
     for (const h of this.hosts.values()) {
       i++; const o = h.o; if (h.moves0 !== tree.moves) { h.moves0 = tree.moves; h.top = null; } if (h.top !== null && h.top._skip === walked.frame && !tinted) continue; // far off and still: looked at every fourth frame, like its matrices (fastloop.js)
       const up = seen(o.parent, S); if (up < 0) { this.leave(h, 'gone'); continue; }
@@ -304,7 +304,7 @@ export class TruckBatch {
       if (vis !== h.vis) { for (const e of h.ents) if (e.lone) e.lone.visible = vis; else e.B.mesh.setVisibleAt(e.iid, vis); h.vis = vis; }
       if (this.goo) { const t = this.bodies.get(h.top), n = t ? this.goo(t) : 0; if (n !== h.goo) { h.goo = n; for (const e of h.ents) if (e.B?.tint) this.tint(h, e); } }
       if (!vis) continue;
-      if (o._wv !== h.wv) { if (this.props && dt && ++h.moves > RESTLESS) { this.leave(h, 'moving', 3); continue; } this.place(h); }
+      if (o._wv !== h.wv) this.place(h);
       else for (const e of h.ents) if (e.cv !== e.w.cv && e.B?.tint) this.tint(h, e);
     }
     if ((this.soloT += dt) > 1) { this.soloT = 0; this.checkSolo(); }

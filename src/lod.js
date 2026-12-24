@@ -14,7 +14,7 @@
 // a shape shared by a hundred trees is simplified once.
 import * as THREE from 'three';
 import { MeshoptSimplifier as MS } from 'meshoptimizer';
-import { seen, walk as walked } from './fastloop.js';
+import { seen, putMatrix, walk as walked } from './fastloop.js';
 import { touch, tree } from './bare.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -314,7 +314,7 @@ export class ShadowBatch {
       if (e.top === null) { let p = e.p; while (p !== null && p.parent !== S) p = p.parent; if (p === null) { this.release(e.p); continue; } e.top = p; }
       if (vis !== e.vis) { e.B.mesh.setVisibleAt(e.id, vis); e.vis = vis; }
       if (!vis) continue;
-      if (e.wv !== e.p._wv) { e.wv = e.p._wv; e.B.mesh.setMatrixAt(e.id, e.p.matrixWorld); }
+      if (e.wv !== e.p._wv) { e.wv = e.p._wv; putMatrix(e.B.mesh, e.id, e.p.matrixWorld); }
     }
   }
   dispose() {

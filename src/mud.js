@@ -159,14 +159,22 @@ export function findMudSpot(g, cands, rx, rz = rx * .7, jitter = 0) {
 // Held weakly, and only while that truck is still on the field: shared materials outlive the match, and a strong
 // truck here kept the whole finished match (level, physics, every fighter) in memory through the menus.
 const mudOwner = new WeakMap();
+// Every muddy truck has a place in this table, so that its pieces can stay in the shared batches (truckbatch.js): a batched piece says
+// which place is its truck's and the shader looks the mud up here. Place 0 is always clean.
+export const mudT = { value: Array.from({ length: 25 }, () => new THREE.Vector3()) };
+const mudSeats = [];
+function seat(t) {
+  for (let i = 1; i < mudT.value.length; i++) { const o = mudSeats[i]?.deref(); if (o && o !== t && o.m?.root?.parent) continue; mudSeats[i] = new WeakRef(t); mudT.value[i].set(0, 0, 0); return i; }
+  return 0; // full: that truck's pieces draw themselves while they're muddy
+}
 const ownerOf = m => { const t = mudOwner.get(m)?.deref(); return t && t.m?.root?.parent ? t : null; };
 function mudUp(t) {
   if (t.mudRoot === t.m.root) return; t.mudRoot = t.m.root;
-  t.mud = 0; t.mudWet = 0; t.mudUs = [];
+  t.mud = 0; t.mudWet = 0; t.mudUs = []; t.mudSeat = seat(t);
   t.m.root.traverse(o => { if (!o.isMesh || o.userData.outline) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
     if (!m || (ownerOf(m) && ownerOf(m) !== t)) continue; // shared with another truck: leave it clean rather than muddy both
-    if (!m.userData.wear) wear(m); if (!m.userData.mudU || ownerOf(m) === t) continue;
-    mudOwner.set(m, new WeakRef(t)); t.mudUs.push(m.userData.mudU.value);
+    const had = m.userData.wear; if (!had) wear(m); if (!m.userData.mudU || ownerOf(m) === t) continue;
+    mudOwner.set(m, new WeakRef(t)); m.userData.mudU.seat = had ? t.mudSeat : 0; /* (one that had no wear is in a batch that can't show mud: it leaves it and draws itself) */ t.mudUs.push(m.userData.mudU.value);
   } });
 }
 
@@ -194,7 +202,7 @@ export function updateMud(g, dt) {
         if (inWater) t.mud = Math.max(0, t.mud - dt * .3); else t.mud = Math.max(0, t.mud - dt * .002);
       }
     }
-    for (const u of t.mudUs) u.set(t.mud, gy, t.mudWet);
+    for (const u of t.mudUs) u.set(t.mud, gy, t.mudWet); if (t.mudSeat) mudT.value[t.mudSeat].set(t.mud, gy, t.mudWet);
   }
   for (const p of g.mud) if (p.rip > 0) p.rip = Math.max(0, p.rip - dt);
 }

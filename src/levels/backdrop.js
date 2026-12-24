@@ -299,7 +299,7 @@ export function backdrop(g, { seed = 7 } = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     let m2 = mat;
     if (!m2) { m2 = plane ? plane.material.clone() : toon('#fff', { map: grain() }); m2.vertexColors = true; if (plane) { m2.stencilWrite = false; m2.stencilFunc = THREE.AlwaysStencilFunc; } }
-    const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = -2; root.add(m);
+    m2.depthFunc = THREE.LessDepth; const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = 45; root.add(m); // after everything in front of it (most of it is hidden from inside the lot), before the sky; on a tie with a road or the lot's own floor, they stay
     landAt = (x, z) => y + hAt(x, z); kit.landMesh = m; return m;
   };
 
