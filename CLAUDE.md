@@ -332,6 +332,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   it a `bump()` (lkit.js: only wheels feel it, h <= .5: desert rocks, rally logs) or give it a collider over 1.2 m so bumpers stop cleanly (planters,
   basins, bridge parapets, stadium cannons). `squeezeProps` also spits out any loose thing up to 400 kg under a stopped truck. Test loops must
   `await null` per step or leaning on a post never knocks it over.
+- Glancing off scenery (`glance.js`, Pat 2026-12-24, a reviewer: "collision needs some work"). cannon-es applies a friction limit as an impulse, 60x too strong: any 20 degree
+  brush on a wall stopped a truck dead. Side contacts between a truck and anything that isn't a truck now get a real limit; `glideTrucks` (postStep) keeps the speed along the wall and turns the nose
+  with it, and `t.hop` steps a truck past a corner it caught with the edge of its nose. Over 60 degrees (`GLANCE.square`) is a crash. Truck on truck and belly contacts still have the old strong grip.
+  cannon's 'collide' event fires on first touch only: anything that needs "still leaning on it" goes in `Game.pressProps` / `Breakable.pressed`. Posts up to 60 kg fold at a touch.
+- Things inside each other: `vetprops.js` moves props placed inside scenery or each other at match start (`g.vetted` lists them). `Game.letPass(b, sec)` = trucks go through b, solid again only
+  once none is in it: use it instead of flipping mask bit 4 on a timer. What's been knocked down stays soft and is kicked aside by `puntProps`.
+  Tests: project files `dev-tools/collision-test/`. After editing src, restart Vite before patching `Truck.prototype` from a test, or the patch lands on a second copy of the module.
 - Knocked-loose props (`release`, props.js `letGo`): the body's centre moves from its foot to its middle on release
   (`settleCentre`; `g.dyn` entry's `off` keeps the picture in step), else wide things sit back down and trucks ghost
   through them. `ownCentre: true` opts out (windmill). Low light ones become hittable again (`solidAgain`). `fall(other, pre)`
