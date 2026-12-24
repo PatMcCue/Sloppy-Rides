@@ -394,7 +394,8 @@ export class Game {
     if (!initial) this.onTruckBuilt?.(t); // the same surface pass the level got at match start (app.js sharpen)
   }
   wrecked(f, killer, why) {
-    f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile this.story?.onWreck(f, killer);
+    f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile
+    this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
