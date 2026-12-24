@@ -1702,7 +1702,7 @@ function storyResults(S, SS, won, last) {
   S.tries = won ? 0 : (S.tries || 0) + 1; const sealed = STORIES.filter(x => x.id !== S.id && !storyOpen(x.id)), on = won || (S.tries >= 2 && !last), stop = SS.stops[S.stop], next = SS.stops[S.stop + 1];
   const at = on ? clearStop(S.id, S.stop, won) : storyAt(S.id), again = () => startStory(S.id, S.stop), go_ = () => startStory(S.id, S.stop + 1);
   $('rTour').innerHTML = SS.stops.map((o, k) => `<span class="${k === S.stop ? (won ? 'done' : 'lost') : at.best[k] === 'won' ? 'done' : at.best[k] ? 'lost' : ''}">${stopLot(o).split(' ').slice(0, 2).join(' ')}</span>`).join('');
-  const opens = sealed.find(x => storyOpen(x.id));
+  const opens = sealed.find(x => storyOpen(x.id)) || (STORY_TEST && won && last ? STORIES[STORIES.indexOf(SS) + 1] : null); // the test copy shows the opening every time
   $('rMenu').textContent = 'Back to the Story'; $('rAgain').textContent = won ? 'Play this stop again' : 'Try it again'; rAction = { again, menu: () => quit() };
   if (won && last) { $('rTitle').textContent = 'The end!'; $('rLine').textContent = `${SS.name}: all ${SS.stops.length} stops. Read all about it.${opens ? ` ${ROSTER[driverIx(opens.id)].truck}'s story is open.` : ''}`; $('rAgain').textContent = 'Back to the stories'; rAction.again = () => quit(); if (opens) { opening = opens.id; $('rAgain').hidden = true; startAuto('Open the next story', () => quit(), 15); } return; } // long enough to read the paper
   $('rTitle').textContent = won ? `Stop ${S.stop + 1} of ${SS.stops.length}: done` : 'Not this time';

@@ -51,7 +51,7 @@ export const storyOf = id => STORIES.find(s => s.id === id);
 // Each story is tougher than the one before it, and opens when that one is finished (Pat 2026-12-22: the first was "a little too easy", fine
 // for a first; 2026-12-24, after players got stuck: easier all round, a small step up each time, none of them "all that hard"). skill = added to the rivals' aim, nerve and how hard they hit you (game.js skillBoost); boss = Grimsby's armour (damage taken,
 // lower is tougher; the Tournament's is his own); chase = how much closer you look to a rival choosing a target; gang = how many go for you at once; dish = the Hotline's health
-const HEAT = [{ skill: -.26, boss: .95, chase: 1.3, gang: 1, dish: .85 }, { skill: -.17, boss: .85, chase: 1.1, gang: 2, dish: .95 }, { skill: -.08, boss: .75, chase: .95, gang: 2, dish: 1 },
+const HEAT = [{ skill: -.26, boss: .8, chase: 1.3, gang: 1, dish: .85 }, { skill: -.17, boss: .78, chase: 1.1, gang: 2, dish: .95 }, { skill: -.08, boss: .75, chase: .95, gang: 2, dish: 1 },
   { skill: -.03, boss: .7, chase: .9, gang: 2, dish: 1.1 }, { skill: .02, boss: .65, chase: .85, gang: 2, dish: 1.2 }];
 // Every miss in a row takes some of it off again, quietly, so nobody stays stuck on a stop (the last one never lets you past without a win)
 export const heatOf = (id, tries = 0) => { const h = HEAT[Math.min(HEAT.length - 1, STORIES.findIndex(s => s.id === id))], n = Math.min(3, tries); return { ...h, skill: h.skill - .08 * n, boss: h.boss + .15 * n, dish: h.dish * (1 - .15 * n), secs: 20 * n }; };
