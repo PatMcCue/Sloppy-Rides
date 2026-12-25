@@ -841,7 +841,7 @@ function storyRivals(o, me) {
 }
 function storyRules(rules, o, level) {
   if (o.starter) starterRules(rules, level);
-  return Object.assign(rules, { story: o, heat: heatOf(st.story.id, st.story.tries), timeLimit: o.secs + heatOf(st.story.id, st.story.tries).secs, fragLimit: o.first || (o.starter ? 3 : Infinity), lives: 0, storm: false, win: 'wrecks' });
+  return Object.assign(rules, { story: o, heat: heatOf(st.story.id, st.story.tries), timeLimit: o.secs + heatOf(st.story.id, st.story.tries).secs, fragLimit: o.first || Infinity, lives: 0, storm: false, win: 'wrecks' });
 }
 function renderMode() {
   $('mHead').firstChild.textContent = st.players > 1 ? 'Multiplayer' : 'Single player';
@@ -1220,7 +1220,7 @@ function startMatch(seats) {
   const pool = WEAPONS.filter(w => allowedWeapon(w.id));
   const randomLoadout = () => { const roof = pool.filter(w => w.where === 'roof' && (w.kind === 'ammo' || BATTLE.weapons === 'power')), other = pool.filter(w => w.where !== 'roof'); return [roof[Math.floor(Math.random() * roof.length)].id, other[Math.floor(Math.random() * other.length)].id]; };
   st.config = { level: LEVELS[st.level], players: seats.map((x, i) => ({ char: humans[i], loadoutIds: x.picks.filter(allowedWeapon) })), rivals: others.map(c => ({ char: c, loadoutIds: randomLoadout() })),
-    skillBoost: stop ? (stop.starter ? -.18 : heatOf(st.story.id, st.story.tries).skill + st.story.stop * .015) + ({ easy: -.08, normal: 0, hard: .15 }[BATTLE.diff] || 0) : starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
+    skillBoost: stop ? heatOf(st.story.id, st.story.tries).skill + st.story.stop * .015 + ({ easy: -.08, normal: 0, hard: .15 }[BATTLE.diff] || 0) : starter ? -.18 : (st.tour ? -.08 + st.tour.round * .045 : 0) + ({ easy: -.18, normal: 0, hard: .15 }[BATTLE.diff] || 0) }; // the tournament starts gentle and ends mean
   newGame();
 }
 // what player k's guns are lined up on, and where a lobbed weapon (meatball, popper) would come down

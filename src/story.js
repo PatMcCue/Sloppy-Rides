@@ -12,7 +12,7 @@ import { pops } from './hitfx.js';
 // air (n landed jumps), points (reach n). A stop with `first: n` and no goals is a plain race to n wrecks. `cast` = rivals who must be there, the rest are drawn from the roster.
 export const STORIES = [
   { id: 'jefe', name: 'Who said mild?', about: 'Somebody told the whole county his salsa was mild. Ramón wants a name.', stops: [
-    { lot: 'railyard', starter: true, secs: 120, rivals: 3, line: 'Somebody in this county said "mild." I start here.', say: 'Wreck the most trucks. First to 3 wins', goals: [] },
+    { lot: 'railyard', starter: true, secs: 180, rivals: 3, line: 'Somebody in this county said "mild." I start here.', say: 'Wreck 2 trucks', goals: [{ kind: 'wrecks', n: 2, label: 'Wrecks' }] },
     { lot: 'school', secs: 120, rivals: 3, line: 'The potato saw everything. The potato is not talking.', say: 'Knock down Spuddy and wreck a truck', goals: [{ kind: 'smash', names: ['Spuddy the mascot'], n: 1, label: 'Spuddy' }, { kind: 'wrecks', n: 1, label: 'Wrecks' }] },
     { lot: 'pier', secs: 150, rivals: 3, cast: ['lobster'], line: 'The lobster lady put it in a chowder. She said it "needed help."', say: 'Wreck Big Claw twice', goals: [{ kind: 'wreck', id: 'lobster', n: 2, label: 'Big Claw' }] },
     { lot: 'camp', secs: 180, rivals: 2, callers: 2, line: 'There is a dish by the lake. It is telling the whole county I am mild.', say: 'Smash the Complaint Hotline before it calls in more trucks', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }], dish: { near: [24, 6] } },

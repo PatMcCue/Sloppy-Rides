@@ -643,7 +643,7 @@ export class Game {
     this.dish?.update(dt); this.story?.tick(dt);
     let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
     for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
-    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
+    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.story?.goals.length && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
