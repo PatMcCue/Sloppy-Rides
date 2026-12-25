@@ -56,7 +56,7 @@ import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
 import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
-import { layCard, stampCard, countCard, stamping } from './cardstamp.js';
+import { layCard, stampCard } from './cardstamp.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
 import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
 import { toon, paint, paintCached, paintRest, addOutline, chrome, outlinePx } from './kit.js';
@@ -1346,7 +1346,7 @@ function buildMatch() {
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
-  { const me = game; game.stamps = new StampWatch(game, (s, f) => { track('stamp', { stamp: s.id, level: s.lot, mode: statMode(), ...cardStats() }); pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); game.cardFrom = completion(inspectorUnlocked()).pct; } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
+  { const me = game; game.stamps = new StampWatch(game, (s, f) => { track('stamp', { stamp: s.id, level: s.lot, mode: statMode(), ...cardStats() }); pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
   // a respawned truck gets the wear/shadow pass too: without it every respawn drew with plain materials (no grime,
@@ -1409,9 +1409,8 @@ $('rMore').onclick = () => { sfx.click(); moreList(true); }; $('rSame').onclick 
 $('rNext').onclick = () => { const go = auto?.go; stopAuto(); go?.(); };
 let rAction = { again: () => newGame(), menu: () => quit() };
 // Straight into the next match (Pat 2026-12-21; PostHog: players who finished a match and played again stayed 4-8 min).
-// The results card counts AUTO_SECS down on its big button while the points tally and unlock boxes play. The clock
-// stands still while an unlock box is open (each takes ~4 s, so two or three of them would never fit in 8 s) and the
-// next match waits for the last box to land. Moving to another button, or Rematch / Back, stops it.
+// The results card counts AUTO_SECS down on its big button once the points, the unlock boxes and the Loyalty
+// Card have all been shown; until then the clock stands at the start (Pat 2026-12-25: it ran out before the rewards did). Moving to another button, or Rematch / Back, stops it.
 const AUTO_SECS = 8;
 let auto = null; // { left, go, label, tallied }
 function startAuto(label, go, secs = AUTO_SECS) {
@@ -1422,11 +1421,11 @@ function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = aut
 function tickAuto(dt) {
   if (!auto || screen !== 'results') return;
   if (focused !== $('rNext')) return stopAuto(); // they moved off it: they want something else
-  if (!revealing() && !stamping()) auto.left = Math.max(0, auto.left - dt);
+  if (auto.tallied) auto.left = Math.max(0, auto.left - dt);
   const b = $('rNext'), s = Math.ceil(auto.left), bar = b.querySelector('i'), num = b.querySelector('b');
   if (num && +num.textContent !== s) { num.textContent = s; if (s <= 3 && s > 0) sfx.click(); }
   if (bar) bar.style.width = (auto.left / auto.secs * 100).toFixed(1) + '%';
-  if (auto.left <= 0 && auto.tallied && !revealing() && !stamping()) { const go = auto.go; auto = null; go(); }
+  if (auto.left <= 0 && auto.tallied) { const go = auto.go; auto = null; go(); }
 }
 // what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
 // to the next open lot with the same drivers and weapons (Rematch keeps the lot)
@@ -1686,7 +1685,7 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
-  $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', !!g.stamps?.got.length);
+  $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
   $('rNext').hidden = true; auto = null; $('rStory').hidden = true; $('rList').hidden = true;
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
@@ -1709,16 +1708,16 @@ function results() {
   const top = rows.filter((f, i) => i < 3 || f.isPlayer); // the top three and whoever is playing, like the board in the match (Pat 2026-12-25)
   $('results').classList.toggle('crowd', top.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = top.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
-  if (g.stamps?.got.length) { card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: g.cardFrom, to: completion(inspectorUnlocked()).pct, settled, paper: !!end }; layCard($('rCard'), card); } else $('rCard').innerHTML = '';
+  if (g.stamps?.got.length) { const to = completion(inspectorUnlocked()).pct, n = g.stamps.got.length; card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: Math.max(0, to - Math.max(1, Math.round(n * 1.25))), to, settled, /* a stamp is worth 1.25 of the 100 */ paper: !!end }; layCard($('rCard'), card); } else $('rCard').innerHTML = '';
   show_('results');
 }
 let card = null; // this match's new Loyalty Card stamps, for the tally below to play
-// after the points: the card beside the results gets its stamps. A newspaper ending has no room for it, so there it goes
+// after the points and the unlock boxes (Pat 2026-12-25): the card whooshes in from the right and gets its stamps. A newspaper ending has no room for it, so there it goes
 // over the paper, gets stamped and leaves, and a line on the results card says what it was
 async function playCard(live) {
   const c = card; if (!c || c.settled) return; await wait(250); if (!live()) return;
-  c.mid = Math.min(c.to, c.from + Math.max(1, Math.round(c.got.length * 1.25))); // a stamp is worth 1.25 of the 100; what else the match opened counts in after its box
-  await stampCard($('rCard'), { ...c, to: c.mid }, live); if (!live() || !c.paper) return;
+  $('results').classList.add('loy'); sfx.whoosh(); await wait(850); // everything else steps left, the card flies in
+  if (!live()) return; await stampCard($('rCard'), c, live); if (!live() || !c.paper) return;
   $('rCard').className = 'away'; $('rStamps').innerHTML = `<b>New stamp${c.got.length > 1 ? 's' : ''}:</b> ${c.got.map(s => s.name).join(', ')} · Loyalty Card ${c.to}%`;
 }
 
@@ -1784,10 +1783,9 @@ async function tally(res) {
   cards.forEach(x => { const n = PG.nextBox(x.r.charId); x.el.querySelector('.pin').insertAdjacentHTML('beforeend', `<p class="pnext">${n ? `Next ? at Lv ${n.level}: <b>${n.pts.toLocaleString()}</b> points to go` : 'Whole kit unlocked. The titles keep coming.'}</p>`); });
   const nd = PG.nextDriver(); if (nd) box.insertAdjacentHTML('beforeend', `<p class="pnext drv">Next sealed driver: <b>${nd.replace(/ \(/, '</b> (')}</p>`);
   // the unlocks: each flashes up in front as a big card, then drops into the stack beside the results card
-  await playCard(live);
   const show = [...cards.flatMap(x => x.r.weapons.map(w => () => weaponCard(x.c, w))), ...(res.lots || []).map(id => () => lotCard(id)), ...res.drivers.map(id => () => driverCard(id))];
   for (const f of show) { if (!live()) break; await wait(350); const it = f(); if (!it) continue; if (live()) await reveal(it.item, it.el); it.el.style.visibility = ''; }
-  if (card && !card.settled && live()) countCard($('rCard'), card.mid, card.to);
+  if (live()) await playCard(live); // last of all
   if (auto && live()) auto.tallied = true; // the countdown may go now
   paintRoster();
   function levelUp(x, lv) {
