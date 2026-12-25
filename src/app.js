@@ -50,7 +50,7 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { audioLoad, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
@@ -679,7 +679,7 @@ const st = { level: 0, driver: 0, picks: [], players: 1, chosen: [], mode: 'quic
 function show_(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
   if (id === 'title') $('tCard').innerHTML = cardChip(inspectorUnlocked());
-  screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ stage: 'menu', screen: id, gfx: SET.gfx, lowmem: LOWMEM }, true); } catch (e) { /* before settings load */ }
+  screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ ...crumbOf('menu'), screen: id }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
 const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
@@ -1298,10 +1298,13 @@ function releaseMenus() {
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+// (rAction and the story button's handler were made inside results(), so they hold on to the match that card was for: left
+// alone, every match stayed in memory while the next one was built, and phones ran out right there)
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); rAction = { again: () => newGame(), menu: () => quit() }; $('rStory').onclick = null; game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
-  tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls });
+  tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls,
+  parts: game?.fx?.parts?.length, loose: game?.debris?.length, live: audioLoad(), slow: Math.round(perf.gap || 0) }); // puffs in the air, scrap, sounds playing, the longest frame (ms) lately
 // The match load: building a level holds the page for seconds and its shaders take up to 10 s more, which used to be a
 // frozen menu and then a black screen with only the lot's name on it. Now a card with a bar goes up first, one painted
 // frame before the build starts. The bar moves by CSS transform, which the browser keeps animating while the build
@@ -1323,13 +1326,19 @@ const loadCover = { on: false, pending: false,
   hide() { this.on = false; this.to(100, 200); $('mload').classList.add('out'); this.timer = setTimeout(() => { $('mload').hidden = true; }, 400); } };
 function newGame() {
   if (loadCover.pending) return; loadCover.show(); let ran = false;
-  const build = () => { if (ran) return; ran = true; loadCover.pending = false; try { buildMatch(); loadCover.built = performance.now(); } catch (e) { loadCover.hide(); throw e; } };
+  // a phone can't hold two matches: the old one goes first, then a moment with nothing drawn, so the browser really gives
+  // the memory back before the next one asks for it
+  const build = () => { if (ran) return; ran = true; if (LOWMEM && game) { clearMatch(); loadCover.clearing = true; setTimeout(raise, 400); } else raise(); };
+  const raise = () => { loadCover.pending = loadCover.clearing = false; try { buildMatch(); loadCover.built = performance.now(); } catch (e) { loadCover.hide(); throw e; } };
   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(build, 0))); setTimeout(build, 250); // a hidden tab has no frames
 }
-function buildMatch() {
+function clearMatch() {
   crumb(crumbOf('end_last'), true);
   st.prevStats = inMatch() ? fightStats(game) : null; // a restart mid-match: matchStart below reports the old one as abandoned
   endGame();
+}
+function buildMatch() {
+  if (game || !LOWMEM) clearMatch();
   const c = st.config; crumb(crumbOf('build', c), true);
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
@@ -1811,7 +1820,7 @@ let hudT = 0, menuT = 0;
 const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
 frame.n = 0;
 function frame(ts) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
@@ -1819,7 +1828,7 @@ function frame(ts) {
   cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !paused && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
   clock.update(ts); const rawDt = Math.max(0, clock.getDelta()), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
-  tickAuto(Math.min(rawDt, .1));
+  perf.gap = Math.max((perf.gap || 0) * .97, rawDt * 1000); tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
   if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
