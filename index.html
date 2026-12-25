@@ -43,13 +43,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #cdSum{padding:18px;border-right:3px dashed #0003;font:14px Rubik,sans-serif}#cdSum .pct{font:400 34px/1 Bungee,sans-serif;color:var(--ketchup)}#cdSum .pct b{font-weight:400;font-size:72px}#cdSum p{margin:2px 0 18px;font:400 14px Bungee,sans-serif}
 .cbar{display:grid;grid-template-columns:1fr auto;margin-bottom:13px;font-weight:700}.cbar em{font-style:normal;opacity:.7}.cbar i{grid-column:1/3;height:10px;margin-top:4px;background:#0002;border-radius:5px;overflow:hidden}.cbar u{display:block;height:100%;background:var(--ketchup)}
 #cdList{overflow-y:auto;overscroll-behavior:contain;padding:8px 18px 18px}#cdList h3{margin:12px 0 7px;font:400 17px Bungee,sans-serif;display:flex;align-items:baseline;gap:10px}#cdList h3 em{margin-left:auto;font:700 13px Rubik,sans-serif;opacity:.65}#cdList h3 small{font:600 13px Rubik,sans-serif;opacity:.75}
-.crow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.crow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.crow>*{grid-column:span 2}.crow>:nth-child(n+4){grid-column:span 3}
 .stampc{--cut:var(--paper);display:flex;gap:11px;align-items:center;padding:9px 10px;min-height:84px;box-sizing:border-box;border:2px dashed #0003;border-radius:8px;outline:none;scroll-margin:44px 0 12px}
 .stampc .ic{flex:none;width:62px;height:62px;color:#2a2430}.stampc svg{width:100%;height:100%;display:block}.stampc svg.todo .d{display:none}
 .stampc b{font:400 14px/1.15 Bungee,sans-serif}.stampc p{margin:3px 0 0;font:500 12.5px/1.3 Rubik,sans-serif;opacity:.85}
 .stampc.got{border:2px solid var(--ketchup);background:#fff6}.stampc.got .ic{color:var(--ketchup);padding:7px;border:3px double var(--ketchup);border-radius:50%;box-sizing:border-box;transform:rotate(-9deg)}.stampc.got b{color:var(--ketchup)}
 .stampc.focus{box-shadow:0 0 0 3px var(--mustard)}.stampc .new{font:700 10px Rubik,sans-serif;background:var(--mustard);color:var(--ink);padding:1px 5px;margin-left:6px;border-radius:3px;vertical-align:2px}
-html.narrow .loyal{left:8px;right:8px;top:86px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}html.narrow .crow{grid-template-columns:1fr}html.narrow #cdSum{border-right:0}
+html.narrow .loyal{left:8px;right:8px;top:86px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}html.narrow .crow{grid-template-columns:1fr}html.narrow .crow>*{grid-column:auto!important}html.narrow #cdSum{border-right:0}
 #title .menu,#mode .menu{display:flex;flex-direction:column;gap:10px;margin-top:22px}
 #title .menu .chip,#mode .menu .chip{font:400 clamp(16px,calc(1.7*var(--vw)),21px) Bungee,sans-serif;padding:12px 20px;min-height:58px;text-align:left;border-radius:10px;background:#140d18d9;border:3px solid #f6ecd655;box-shadow:4px 4px 0 #000a}
 #title .menu .chip small,#mode .menu .chip small{display:block;font:600 12px Rubik,sans-serif;opacity:.75;margin-top:2px;letter-spacing:.02em}
@@ -404,12 +404,12 @@ html.narrow .hints{display:none}
 @keyframes csin{from{transform:translate(80vw,-50%) rotate(28deg)}}
 .cs-card{--cut:var(--paper);position:relative;background:var(--paper);color:var(--ink);padding:14px 14px 12px;box-shadow:8px 10px 0 #000a;border-radius:10px;outline:2px dashed #0003;outline-offset:-7px}
 .cs-hd{text-align:center}.cs-hd b{display:block;font:400 21px/1.05 Bungee,sans-serif;color:var(--ketchup)}.cs-hd small{font:600 12px Rubik,sans-serif;opacity:.75}
-.cs-row{display:flex;justify-content:center;gap:7px;margin:12px 0 8px}
-.cs-spot{flex:1 1 0;max-width:80px;aspect-ratio:1;box-sizing:border-box;border:2px dashed #0005;border-radius:50%;display:grid;place-items:center;color:#2a24302e}.cs-spot .ic{width:62%}.cs-spot svg{display:block;width:100%;height:100%}.cs-spot svg.todo .d{display:none}
-.cs-spot.next{border-color:var(--ketchup)}.cs-spot.got{border:3px double var(--ketchup);border-width:4px;color:var(--ketchup);transform:rotate(-9deg)}.cs-spot.got .ic{width:72%}.cs-spot.got:nth-child(2){transform:rotate(6deg)}.cs-spot.got:nth-child(3){transform:rotate(-4deg)}
+.cs-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 7px;margin:10px 0 7px}
+.cs-spot{flex:none;width:calc((100% - 14px)/3);max-width:72px;aspect-ratio:1;box-sizing:border-box;border:2px dashed #0005;border-radius:50%;display:grid;place-items:center;color:#2a24302e}.cs-spot .ic{width:62%}.cs-spot svg{display:block;width:100%;height:100%}.cs-spot svg.todo .d{display:none}
+.cs-spot.next{border-color:var(--ketchup)}.cs-spot.got{border:3px double var(--ketchup);border-width:4px;color:var(--ketchup);transform:rotate(-9deg)}.cs-spot.got .ic{width:72%}.cs-spot.got:nth-child(2){transform:rotate(6deg)}.cs-spot.got:nth-child(3){transform:rotate(-4deg)}.cs-spot.got:nth-child(4){transform:rotate(8deg)}
 .cs-spot.hit{animation:csink .5s ease-out}@keyframes csink{0%{background:#d8352a66;box-shadow:0 0 0 7px #d8352a44}100%{background:#d8352a00;box-shadow:0 0 0 0 #d8352a00}}
 .cs-name{margin:0 0 9px;text-align:center;font:400 14px/1.15 Bungee,sans-serif;min-height:2.3em;display:grid;place-items:center}
-.cs-holes{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;border-top:2px dashed #0003;padding-top:9px}.cs-holes i{aspect-ratio:1;border-radius:50%;box-sizing:border-box;border:1.5px solid #0004}.cs-holes i.on{background:var(--ketchup);border-color:var(--ketchup)}.cs-holes i.new{animation:cspop .5s cubic-bezier(.2,1.8,.4,1)}@keyframes cspop{from{transform:scale(3);background:var(--mustard)}}
+.cs-holes{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;border-top:2px dashed #0003;padding-top:9px}.cs-holes i{aspect-ratio:1;border-radius:50%;box-sizing:border-box;border:1.5px solid #0004}.cs-holes i.on{background:var(--ketchup);border-color:var(--ketchup)}.cs-holes i.new{animation:cspop .5s cubic-bezier(.2,1.8,.4,1)}@keyframes cspop{from{transform:scale(3);background:var(--mustard)}}
 .cs-ft{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font:600 12px Rubik,sans-serif}.cs-ft em{font:400 26px/1 Bungee,sans-serif;color:var(--ketchup);transform-origin:100% 60%}
 .cs-tool{position:absolute;left:0;top:0;width:120px;height:150px;opacity:0;z-index:3;filter:drop-shadow(8px 12px 0 #0006);transform-origin:50% 90%}.cs-tool svg{display:block;width:100%;height:100%}
 .cs-ink{position:absolute;border-radius:50%;background:var(--ketchup);z-index:2}
@@ -740,7 +740,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 </div></section>
 
 <section class="screen" id="card">
-  <div class="plank">Loyalty card<small>three stamps a lot · collect the whole menu</small></div>
+  <div class="plank">Loyalty card<small>five stamps a lot · collect the whole menu</small></div>
   <div class="loyal hit"><div id="cdSum"></div><div id="cdList"></div></div>
   <div class="hints"><span><span class="g-back"></span> back</span></div>
 </section>

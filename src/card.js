@@ -1,4 +1,4 @@
-// The Loyalty Card page: the percentage and what goes into it, then every lot's three stamps. Ones you haven't earned are
+// The Loyalty Card page: the percentage and what goes into it, then every lot's five stamps. Ones you haven't earned are
 // a dark silhouette with how to get them (Pat 2026-12-22). Opens from the title and from the pause menu.
 import { STAMPS, stampsOf, hasStamp, iconSVG, completion } from './stamps.js';
 import * as PG from './progress.js';

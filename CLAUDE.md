@@ -378,7 +378,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   that glitchy. `Wind` = one instanced draw of world-fixed specks stretched by the view's own speed, all in the shader, per view in split
   screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
-- Loyalty Card (Pat 2026-12-22): `stamps.js` = three stamps per lot (`STAMPS`: name, how-to, and `smash` prop names or an `on` event with a
+- Loyalty Card (Pat 2026-12-22): `stamps.js` = five stamps per lot (60; three until 2026-12-25, never reuse or rename an `id`: saves hold them) (`STAMPS`: name, how-to, and `smash` prop names or an `on` event with a
   `when` test), saved in `sloppy.stamps`; `completion()` = the game out of 100 (stamps 45, weapons 20, drivers 15, lots 10, finished stories 10, counting only what
   has to be earned). `Game.addScore` feeds smashes, `g.stampEvent(name, fighter|null, victim, data)` the rest (null = whichever player last hit
   the victim; rival stamps are off in Free drive). A prop renamed or without points breaks its stamp. Page = `card.js` (title card, pause menu);
