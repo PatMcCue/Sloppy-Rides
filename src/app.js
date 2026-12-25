@@ -841,7 +841,7 @@ function storyRivals(o, me) {
 }
 function storyRules(rules, o, level) {
   if (o.starter) starterRules(rules, level);
-  return Object.assign(rules, { story: o, heat: heatOf(st.story.id, st.story.tries), timeLimit: o.secs + heatOf(st.story.id, st.story.tries).secs, fragLimit: o.first || Infinity, lives: 0, storm: false, win: 'wrecks' });
+  return Object.assign(rules, { story: o, heat: heatOf(st.story.id, st.story.tries), timeLimit: o.secs + heatOf(st.story.id, st.story.tries).secs, fragLimit: Infinity, lives: 0, storm: false, win: 'wrecks' });
 }
 function renderMode() {
   $('mHead').firstChild.textContent = st.players > 1 ? 'Multiplayer' : 'Single player';
