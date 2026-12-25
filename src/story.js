@@ -20,7 +20,7 @@ export const STORIES = [
   ] },
   { id: 'glaze', name: 'One more bout', about: 'The county condemned her roller rink. Tamika is lacing up again.', stops: [
     { lot: 'school', bait: true, secs: 180, rivals: 3, line: 'Sign says no donuts in the lot. Watch me.', say: 'Wreck 2 trucks', goals: [{ kind: 'wrecks', n: 2, label: 'Wrecks' }] },
-    { lot: 'lake', secs: 180, rivals: 3, line: 'They said get back on skates. This is close enough.', say: 'Flatten 4 ice shacks', goals: [{ kind: 'smash', names: ['Ice shack'], n: 4, label: 'Ice shacks' }] },
+    { lot: 'lake', secs: 120, rivals: 3, line: 'They said get back on skates. This is close enough.', say: 'Flatten 6 ice shacks', goals: [{ kind: 'smash', names: ['Ice shack'], n: 6, label: 'Ice shacks' }] },
     { lot: 'railyard', secs: 240, rivals: 4, line: 'A jammer scores by going through people. Remember that.', say: 'Land 2 boost rams', goals: [{ kind: 'boost', n: 2, label: 'Boost rams' }] },
     { lot: 'stadium', secs: 180, rivals: 3, line: 'Eight thousand fans. I have played smaller rooms and louder ones.', say: 'Score 2,000 points before the horn', goals: [{ kind: 'points', n: 2000, label: 'Points' }] },
     { lot: 'pier', secs: 240, rivals: 2, boss: true, line: 'He is the one who condemned my rink. Lace up, Harold.', say: 'Wreck Grimsby', goals: [{ kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }] },
