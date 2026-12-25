@@ -9,21 +9,21 @@ import { persist } from './cloudsave.js';
 import { pops } from './hitfx.js';
 
 // goal kinds: wrecks (n), smash (names, n: whoever knocks them down), wreck (id, n: a rival by name), dish, boost (n boost rams),
-// air (n landed jumps), points (reach n). A stop with `first: n` and no goals is a plain race to n wrecks. `cast` = rivals who must be there, the rest are drawn from the roster.
+// air (n landed jumps), points (reach n). `cast` = rivals who must be there, the rest are drawn from the roster. `bait` = one rival has no weapons and 45% health, and drives at you all match (game.js).
 export const STORIES = [
   { id: 'jefe', name: 'Who said mild?', about: 'Somebody told the whole county his salsa was mild. Ramón wants a name.', stops: [
-    { lot: 'railyard', starter: true, secs: 120, rivals: 3, line: 'Somebody in this county said "mild." I start here.', say: 'Wreck the most trucks. First to 3 wins', goals: [] },
-    { lot: 'school', secs: 120, rivals: 3, line: 'The potato saw everything. The potato is not talking.', say: 'Knock down Spuddy and wreck a truck', goals: [{ kind: 'smash', names: ['Spuddy the mascot'], n: 1, label: 'Spuddy' }, { kind: 'wrecks', n: 1, label: 'Wrecks' }] },
-    { lot: 'pier', secs: 150, rivals: 3, cast: ['lobster'], line: 'The lobster lady put it in a chowder. She said it "needed help."', say: 'Wreck Big Claw twice', goals: [{ kind: 'wreck', id: 'lobster', n: 2, label: 'Big Claw' }] },
-    { lot: 'camp', secs: 180, rivals: 2, callers: 2, line: 'There is a dish by the lake. It is telling the whole county I am mild.', say: 'Smash the Complaint Hotline before it calls in more trucks', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }], dish: { near: [24, 6] } },
-    { lot: 'desert', secs: 180, rivals: 2, boss: true, line: 'It was on a form. Line nine. "Salsa: mild." Signed, H. Grimsby.', say: 'Wreck Grimsby', goals: [{ kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }] },
+    { lot: 'railyard', starter: true, bait: true, secs: 180, rivals: 3, line: 'Somebody in this county said "mild." I start here.', say: 'Wreck 2 trucks', goals: [{ kind: 'wrecks', n: 2, label: 'Wrecks' }] },
+    { lot: 'school', secs: 180, rivals: 3, line: 'The potato saw everything. The potato is not talking.', say: 'Knock down Spuddy and wreck a truck', goals: [{ kind: 'smash', names: ['Spuddy the mascot'], n: 1, label: 'Spuddy' }, { kind: 'wrecks', n: 1, label: 'Wrecks' }] },
+    { lot: 'pier', secs: 180, rivals: 3, cast: ['lobster'], line: 'The lobster lady put it in a chowder. She said it "needed help."', say: 'Wreck Big Claw', goals: [{ kind: 'wreck', id: 'lobster', n: 1, label: 'Big Claw' }] },
+    { lot: 'camp', secs: 240, rivals: 2, callers: 1, line: 'There is a dish by the lake. It is telling the whole county I am mild.', say: 'Smash the Complaint Hotline before it calls in another truck', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }], dish: { near: [24, 6] } },
+    { lot: 'desert', secs: 240, rivals: 2, boss: true, line: 'It was on a form. Line nine. "Salsa: mild." Signed, H. Grimsby.', say: 'Wreck Grimsby', goals: [{ kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }] },
   ] },
   { id: 'glaze', name: 'One more bout', about: 'The county condemned her roller rink. Tamika is lacing up again.', stops: [
-    { lot: 'school', first: 3, secs: 120, rivals: 3, line: 'Sign says no donuts in the lot. Watch me.', say: 'Wreck the most trucks. First to 3 wins', goals: [] },
+    { lot: 'school', bait: true, secs: 180, rivals: 3, line: 'Sign says no donuts in the lot. Watch me.', say: 'Wreck 2 trucks', goals: [{ kind: 'wrecks', n: 2, label: 'Wrecks' }] },
     { lot: 'lake', secs: 120, rivals: 3, line: 'They said get back on skates. This is close enough.', say: 'Flatten 6 ice shacks', goals: [{ kind: 'smash', names: ['Ice shack'], n: 6, label: 'Ice shacks' }] },
-    { lot: 'railyard', secs: 180, rivals: 4, line: 'A jammer scores by going through people. Remember that.', say: 'Land 3 boost rams', goals: [{ kind: 'boost', n: 3, label: 'Boost rams' }] },
-    { lot: 'stadium', secs: 150, rivals: 3, line: 'Eight thousand fans. I have played smaller rooms and louder ones.', say: 'Score 3,000 points before the horn', goals: [{ kind: 'points', n: 3000, label: 'Points' }] },
-    { lot: 'pier', secs: 210, rivals: 2, boss: true, line: 'He is the one who condemned my rink. Lace up, Harold.', say: 'Wreck Grimsby twice', goals: [{ kind: 'wreck', id: 'inspector', n: 2, label: 'Grimsby' }] },
+    { lot: 'railyard', secs: 240, rivals: 4, line: 'A jammer scores by going through people. Remember that.', say: 'Land 2 boost rams', goals: [{ kind: 'boost', n: 2, label: 'Boost rams' }] },
+    { lot: 'stadium', secs: 180, rivals: 3, line: 'Eight thousand fans. I have played smaller rooms and louder ones.', say: 'Score 2,000 points before the horn', goals: [{ kind: 'points', n: 2000, label: 'Points' }] },
+    { lot: 'pier', secs: 240, rivals: 2, boss: true, line: 'He is the one who condemned my rink. Lace up, Harold.', say: 'Wreck Grimsby', goals: [{ kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }] },
   ] },
   { id: 'habana', name: 'She said left', about: 'Rafa and Yoli are late to cater a party. He drives, she navigates.', stops: [
     { lot: 'pier', secs: 180, rivals: 4, line: 'Yoli: I said left. Rafa: Left is the ocean.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
@@ -49,9 +49,9 @@ export const STORIES = [
 ];
 export const storyOf = id => STORIES.find(s => s.id === id);
 // Each story is tougher than the one before it, and opens when that one is finished (Pat 2026-12-22: the first was "a little too easy", fine
-// for a first; 2026-12-24, after players got stuck: easier all round, a small step up each time, none of them "all that hard"). skill = added to the rivals' aim, nerve and how hard they hit you (game.js skillBoost); boss = Grimsby's armour (damage taken,
+// for a first; 2026-12-24, after players got stuck: easier all round, a small step up each time, none of them "all that hard"; 2026-12-25, players still losing: the first two stories eased again, goals and all). skill = added to the rivals' aim, nerve and how hard they hit you (game.js skillBoost); boss = Grimsby's armour (damage taken,
 // lower is tougher; the Tournament's is his own); chase = how much closer you look to a rival choosing a target; gang = how many go for you at once; dish = the Hotline's health
-const HEAT = [{ skill: -.26, boss: .8, chase: 1.3, gang: 1, dish: .85 }, { skill: -.17, boss: .78, chase: 1.1, gang: 2, dish: .95 }, { skill: -.08, boss: .75, chase: .95, gang: 2, dish: 1 },
+const HEAT = [{ skill: -.34, boss: 1.1, chase: 1.6, gang: 1, dish: .6 }, { skill: -.25, boss: .95, chase: 1.3, gang: 1, dish: .8 }, { skill: -.08, boss: .75, chase: .95, gang: 2, dish: 1 },
   { skill: -.03, boss: .7, chase: .9, gang: 2, dish: 1.1 }, { skill: .02, boss: .65, chase: .85, gang: 2, dish: 1.2 }];
 // Every miss in a row takes some of it off again, quietly, so nobody stays stuck on a stop (the last one never lets you past without a win)
 export const heatOf = (id, tries = 0) => { const h = HEAT[Math.min(HEAT.length - 1, STORIES.findIndex(s => s.id === id))], n = Math.min(3, tries); return { ...h, skill: h.skill - .08 * n, boss: h.boss + .15 * n, dish: h.dish * (1 - .15 * n), secs: 20 * n }; };

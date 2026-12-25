@@ -169,9 +169,10 @@ export class Game {
     // Starter matches (a new player's first few, rules.starter): one rival, the "bait", rolls in already beaten up and
     // comes straight for you, so your first wreck lands in the first half minute. 85% of new players closed the tab in
     // the middle of their first match and 14 of the 16 who finished one lost it (PostHog, Dec 2026).
-    if (this.rules.starter) {
+    // A story stop marked `bait` keeps sending that rival back in the same state, so the second wreck is there to be had too.
+    if (this.rules.starter || this.rules.story?.bait) {
       const bait = this.fighters.find(f => !f.isPlayer && f.bot && !f.char.boss);
-      if (bait) { this.bait = bait; bait.bot.bait = true; bait.bot.skill = .3; bait.truck.integrity = 45; bait.truck.armor = Math.min(bait.truck.armor || 1, 1); }
+      if (bait) { this.bait = bait; bait.bot.bait = true; bait.bot.skill = .3; this.softenBait(bait.truck); }
     }
     if (this.rules.story) {
       this.story = new StoryRun(this, this.rules.story);
@@ -179,6 +180,7 @@ export class Game {
     }
     contactShadows(this);
   }
+  softenBait(t) { t.integrity = 45; t.armor = Math.min(t.armor || 1, 1); }
   // a rival who isn't here yet (dish.js): the truck is built with the rest, so its shaders are ready, then leaves until it's called
   setAside(f) { f.away = true; f.truck.dead = true; f.truck.dispose(); f.engine?.stop(); f.engine = null; }
   get truck() { return this.player.truck; }
@@ -399,7 +401,7 @@ export class Game {
     f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile
     this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
-    if (f === this.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
+    if (f === this.bait && !this.rules.story?.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
     if (f.truck) sfx.wreck(f.truck.center());
     if (f.truck) this.level.onWreck?.(this, f.truck, f, killer); // levels react: forest scavengers, desert vultures, the Dome's crowd
     const name = f.char.truck;
@@ -646,8 +648,8 @@ export class Game {
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     this.dish?.update(dt); this.story?.tick(dt);
     let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
-    for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) this.spawnFighter(f); }
-    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
+    for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) { this.spawnFighter(f); if (f === this.bait) this.softenBait(f.truck); } }
+    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.story?.goals.length && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
