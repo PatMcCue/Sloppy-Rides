@@ -113,7 +113,7 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .scard li i{grid-row:1/3;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#0002;font:400 13px Bungee,sans-serif}.scard li b{font:400 14px/1.1 Bungee,sans-serif}.scard li span{font:500 13px/1.25 Rubik,sans-serif}
 .scard li .won i{background:var(--green);color:#fff}.scard li .missed i{background:var(--ketchup);color:#fff}.scard li .now{border-color:var(--ink)}.scard li [disabled]{opacity:.45}
 .scard .play{grid-column:1/3;background:var(--mustard);color:var(--ink);font:400 18px Bungee,sans-serif;min-height:48px}
-#rStory small{display:block;font:600 12px Rubik,sans-serif;opacity:.85}#rStory[hidden],#mStory[hidden]{display:none}.board .btns #rStory{background:var(--green)}
+#rStory small{display:block;font:600 13px Rubik,sans-serif;opacity:.85}#rStory[hidden],#mStory[hidden]{display:none}.board .btns #rStory{flex:1 1 100%;min-height:62px;background:var(--green);color:var(--ink);font-size:20px;line-height:1.15}.board .btns #rMore{flex:1 1 100%;min-height:40px;font-size:14px}
 #iBlurb q,#mlBlurb q{display:block;font:400 clamp(17px,calc(2*var(--vw)),24px)/1.25 "Permanent Marker",cursive;quotes:'“' '”'}#iBlurb em,#mlBlurb em{display:inline-block;font-style:normal;margin-top:10px;background:var(--mustard);color:var(--ink);padding:4px 10px;text-shadow:none}
 #hud .timer.goal{font-size:20px;color:var(--mustard);white-space:nowrap}
 
@@ -272,7 +272,7 @@ html.driving,html.driving *{cursor:none!important}
 #rNext{flex:1 1 100%;position:relative;overflow:hidden;background:var(--ketchup);font-size:18px}#rNext[hidden]{display:none}
 #rNext i{position:absolute;left:0;bottom:0;height:5px;background:var(--mustard);transition:width .1s linear}#rNext b{font-weight:400;color:var(--mustard)}
 .board table{width:100%;border-collapse:collapse}.board td,.board th{padding:4px 6px;text-align:left;border-bottom:1px dashed #0004}.board th{font-size:12px;letter-spacing:.06em}
-.board td.n{text-align:right;font-weight:700}
+.board td.n{text-align:right;font-weight:700}.board th.n{text-align:right}#rList[hidden]{display:none}#rList{flex-wrap:nowrap;margin-top:10px!important;gap:8px;animation:popin .2s ease-out}#rList button{min-width:0;min-height:48px;font-size:14px;line-height:1.15}
 #results.won .board{left:auto;right:calc(4*var(--vw));transform:translateY(-50%) rotate(.8deg);width:min(440px,calc(40*var(--vw)))}
 .paper{display:none;position:absolute;left:calc(4*var(--vw));top:50%;width:min(560px,calc(50*var(--vw)));max-height:calc(92*var(--vh));overflow:hidden;transform:translateY(-50%) rotate(-2.2deg);background:#efe8d6;color:#1b1814;padding:16px 22px 18px;box-shadow:12px 14px 0 #000b;font:13.5px/1.42 Georgia,"Times New Roman",serif}
 #results.won .paper{display:block;animation:spinin .9s cubic-bezier(.2,1.4,.4,1)}
@@ -394,6 +394,26 @@ html.narrow .hints{display:none}
 #results.unl:not(.won) .board{left:calc(50% + 160px)}#results.unl:not(.won) .unlocks{left:calc(50% - 440px);top:50%;transform:translateY(-50%);width:300px}
 /* a short window or a full lot: the card squeezes instead of running off the bottom */
 #results .board{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
+/* the Loyalty Card gets stamped to the right of the results card (src/cardstamp.js). --mid = where the results card's centre goes; with unlocks as well all three share the width */
+#results{--bw:min(560px,calc(50*var(--vw)));--cw:min(290px,calc(23*var(--vw)));--uw:min(300px,calc(22*var(--vw)));--gp:min(26px,calc(1.4*var(--vw)))}
+#rCard{display:none;position:absolute;width:var(--cw);top:50%;transform:translateY(-50%) rotate(1.6deg);pointer-events:none;z-index:2}
+#results.loy #rCard{display:block;left:calc(var(--mid) + var(--bw)/2 + var(--gp));animation:csin .7s cubic-bezier(.16,1.25,.4,1)}#results:not(.won) .board{transition:left .45s cubic-bezier(.3,1.2,.4,1),width .45s}#results:not(.won) .unlocks{transition:left .45s cubic-bezier(.3,1.2,.4,1),width .45s}
+#results.loy{--mid:calc(50% - (var(--gp) + var(--cw))/2)}#results.loy.unl{--mid:calc(50% + (var(--uw) - var(--cw))/2)}
+#results.loy:not(.won) .board{left:var(--mid);width:var(--bw)}#results.loy.unl:not(.won) .unlocks{left:calc(var(--mid) - var(--bw)/2 - var(--gp) - var(--uw));width:var(--uw)}
+#results.won.loy #rCard{left:calc(27*var(--vw) - var(--cw)/2)}#results.won.loy.unl #rCard{left:min(calc(5*var(--vw) + min(300px,calc(30*var(--vw))) + var(--gp)),calc(56*var(--vw) - var(--cw)))}#results.won #rCard.away{opacity:0;translate:0 -110vh;transition:translate .45s cubic-bezier(.6,-.2,.9,.5),opacity .45s}
+@keyframes csin{from{transform:translate(80vw,-50%) rotate(28deg)}}
+.cs-card{--cut:var(--paper);position:relative;background:var(--paper);color:var(--ink);padding:14px 14px 12px;box-shadow:8px 10px 0 #000a;border-radius:10px;outline:2px dashed #0003;outline-offset:-7px}
+.cs-hd{text-align:center}.cs-hd b{display:block;font:400 21px/1.05 Bungee,sans-serif;color:var(--ketchup)}.cs-hd small{font:600 12px Rubik,sans-serif;opacity:.75}
+.cs-row{display:flex;justify-content:center;gap:7px;margin:12px 0 8px}
+.cs-spot{flex:1 1 0;max-width:80px;aspect-ratio:1;box-sizing:border-box;border:2px dashed #0005;border-radius:50%;display:grid;place-items:center;color:#2a24302e}.cs-spot .ic{width:62%}.cs-spot svg{display:block;width:100%;height:100%}.cs-spot svg.todo .d{display:none}
+.cs-spot.next{border-color:var(--ketchup)}.cs-spot.got{border:3px double var(--ketchup);border-width:4px;color:var(--ketchup);transform:rotate(-9deg)}.cs-spot.got .ic{width:72%}.cs-spot.got:nth-child(2){transform:rotate(6deg)}.cs-spot.got:nth-child(3){transform:rotate(-4deg)}
+.cs-spot.hit{animation:csink .5s ease-out}@keyframes csink{0%{background:#d8352a66;box-shadow:0 0 0 7px #d8352a44}100%{background:#d8352a00;box-shadow:0 0 0 0 #d8352a00}}
+.cs-name{margin:0 0 9px;text-align:center;font:400 14px/1.15 Bungee,sans-serif;min-height:2.3em;display:grid;place-items:center}
+.cs-holes{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;border-top:2px dashed #0003;padding-top:9px}.cs-holes i{aspect-ratio:1;border-radius:50%;box-sizing:border-box;border:1.5px solid #0004}.cs-holes i.on{background:var(--ketchup);border-color:var(--ketchup)}.cs-holes i.new{animation:cspop .5s cubic-bezier(.2,1.8,.4,1)}@keyframes cspop{from{transform:scale(3);background:var(--mustard)}}
+.cs-ft{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font:600 12px Rubik,sans-serif}.cs-ft em{font:400 26px/1 Bungee,sans-serif;color:var(--ketchup);transform-origin:100% 60%}
+.cs-tool{position:absolute;left:0;top:0;width:120px;height:150px;opacity:0;z-index:3;filter:drop-shadow(8px 12px 0 #0006);transform-origin:50% 90%}.cs-tool svg{display:block;width:100%;height:100%}
+.cs-ink{position:absolute;border-radius:50%;background:var(--ketchup);z-index:2}
+.cs-card.full{animation:csfull 1s ease-out}@keyframes csfull{0%,60%{box-shadow:8px 10px 0 #000a,0 0 0 5px var(--mustard),0 0 60px #ffc928}100%{box-shadow:8px 10px 0 #000a}}
 #results.crowd .board{padding:14px 22px}#results.crowd .board h2{font-size:28px;margin-bottom:4px}#results.crowd .board td{padding:1px 6px}#results.crowd #rLine{font-size:13px;line-height:1.3}#results.crowd .board .btns{margin-top:10px}#results.crowd .board .btns button{min-height:40px}
 .ucard{display:flex;gap:12px;align-items:center;background:var(--cream);color:var(--ink);border-top:8px solid var(--c);padding:10px 12px;box-shadow:8px 10px 0 #000a;animation:slidein .5s cubic-bezier(.2,1.4,.4,1)}
 .ucard .mbox{flex:none;width:58px;height:52px;display:grid;place-items:center;background:#7a4a1e;border:3px solid #3a2410;overflow:hidden}
@@ -725,13 +745,14 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="hints"><span><span class="g-back"></span> back</span></div>
 </section>
 
-<section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="unlocks" id="rUnlocks"></div><div class="board hit">
+<section class="screen" id="results"><article class="paper" id="rPaper"></article><div class="unlocks" id="rUnlocks"></div><div id="rCard"></div><div class="board hit">
   <h2 id="rTitle">Results</h2><p id="rLine" style="margin:0 0 10px"></p>
-  <table><thead><tr><th>Truck</th><th>Wrecks</th><th>Wrecked</th><th>Score</th></tr></thead><tbody id="rBody"></tbody></table>
+  <table><thead><tr><th>Truck</th><th class="n">Wrecks</th><th class="n">Score</th></tr></thead><tbody id="rBody"></tbody></table>
   <div class="tour" id="rTour"></div>
   <p id="rStamps"></p>
   <div class="prog" id="rProg"></div>
-  <div class="btns"><button data-nav id="rNext" class="next">Next match</button><button data-nav id="rStory" hidden></button><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Change it up</button></div>
+  <div class="btns"><button data-nav id="rNext" class="next">Next match</button><button data-nav id="rStory" hidden></button><button data-nav id="rAgain">Rematch</button><button data-nav id="rMenu">Back</button><button data-nav id="rMore" hidden>Change it up</button></div>
+  <div class="btns" id="rList" hidden><button data-nav id="rSame">Same match again</button><button data-nav id="rPick">Pick my lot &amp; truck</button><button data-nav id="rHome">Back to the title</button></div>
 </div></section>
 
 </div>
