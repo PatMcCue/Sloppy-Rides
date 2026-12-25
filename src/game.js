@@ -1,5 +1,6 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
 import { leafy } from './surface.js';
+import { LOWMEM } from './lowmem.js';
 import * as THREE from 'three';
 import { Box } from './shape.js';
 import { placeQuirks } from './quirks.js';
@@ -438,11 +439,14 @@ export class Game {
   blastAt(p, power, src, by, spare) {
     const was = this.act, using = by?.using; if (by) { this.focus(by, p, using); this.goo?.blast(by, was?.w || using, p, power); } // a rival's blast on another rival is turned down; near you it isn't
     if (this.truck && p.distanceTo(this.truck.center()) < 45) this.heat = 1;
+    // Phones died right after a dozen blasts inside half a second (8 of the first 10 iPhone/iPad crash notes, Dec 2026). There, from
+    // the fourth in a row on, a blast hurts, shoves and looks as always, but reshapes a truck's metal only every .15 s
+    let volley = false; if (LOWMEM) { this.volley = (this.volley || []).filter(t => this.time - t < .5); volley = this.volley.push(this.time) > 3; }
     this.fx.explode(p, power, this.cam.position);
     this.level.onBlast?.(this, p, power, by); // levels can react: the lake's ice breaks
     { const wy = this.waterAt?.(p.x, p.z); if (wy != null && p.y < wy + 2.5) this.splash(p, 1 + power, { sound: false }); } // a blast on the water throws up a column
-    for (const t of this.trucks) if (t !== spare) t.blast(p, power, 6, by);
-    for (const w of this.wrecks) w.truck.blast(p, power, 6);
+    for (const t of this.trucks) if (t !== spare) t.blast(p, power, 6, by, volley);
+    for (const w of this.wrecks) w.truck.blast(p, power, 6, undefined, volley);
     const R = 8 * power, P = new CANNON.Vec3(p.x, p.y, p.z);
     for (const d of [...this.dyn, ...this.debris]) {
       const b = d.body; if (b.type !== CANNON.Body.DYNAMIC) continue;
