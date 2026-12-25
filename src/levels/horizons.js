@@ -178,7 +178,7 @@ function drivein(g) {
 function mall(g) {
   const B = backdrop(g, { seed: 14 }), F = floorOf(g); reach(g, 320, 80);
   const tint = (x, z, d) => d < 60 ? C('#fff') : mix('#a0a8a0', '#6a7a5a', fbm(x / 100, z / 100, 3, 4)).multiplyScalar(.7);
-  B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(400, 1300, d) * 70 * fbm(x / 280, z / 280, 3, 8), tint });
+  B.land({ late: true, hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(400, 1300, d) * 70 * fbm(x / 280, z / 280, 3, 8), tint });
   // the parking lot runs on into the neighbours' lots: big boxes, a few cars left overnight, lamp standards
   const keep = (x, z) => !(Math.abs(x) < 125 && Math.abs(z) < 105);
   B.place('store', [[-260, -160, 0, 1], [-140, -260, 0, 1], [40, -280, 0, 1.1], [240, -230, 0, 1], [320, -60, -Math.PI / 2, 1], [-320, 40, Math.PI / 2, 1], [300, 160, -Math.PI / 2, .9]], { variants: 4 });
@@ -330,7 +330,7 @@ function park(g) {
 function campus(g) {
   const B = backdrop(g, { seed: 20 }); reach(g, 640);
   const river = (x, z) => Math.abs(x - (-820 + Math.sin(z / 260) * 60)) < 55;
-  B.land({ hole: [-698, -698, 698, 698], R: 2000, y: .9, tint: (x, z) => river(x, z) ? C('#4a6a86') : mix('#5f8a3a', '#7a9a4a', fbm(x / 200, z / 200, 3, 4)).multiplyScalar(1.15),
+  B.land({ late: true, hole: [-698, -698, 698, 698], R: 2000, y: .9, tint: (x, z) => river(x, z) ? C('#4a6a86') : mix('#5f8a3a', '#7a9a4a', fbm(x / 200, z / 200, 3, 4)).multiplyScalar(1.15),
     hills: (x, z, d) => river(x, z) ? -.4 : (x < -900 ? smooth(-900, -1150, x) * 120 * fbm(x / 200, z / 200, 3, 2) : smooth(200, 1100, d) * 30 * fbm(x / 260, z / 260, 3, 4)) });
   // Salem's blocks fill the lawn round campus (clear of the capitol, the hospital and the streets the level lays)
   const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 280) || Math.abs(z + 74) < 16 || Math.abs(z - 111) < 16 || (Math.abs(x + 130) < 14 && Math.abs(z) < 350) || (Math.abs(x - 62) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;

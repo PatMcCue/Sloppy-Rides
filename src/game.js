@@ -12,6 +12,7 @@ import { bake } from './bake.js';
 import { syncBody } from './kit.js';
 import { heard, Engine, tyres, music, audioReady, engineSamplesReady, engineSamplesLoading, engineStart } from './audio.js';
 import * as CANNON from 'cannon-es';
+import { boxMoved } from './fastloop.js';
 import { FX, sfx } from './fx.js';
 import { Truck, truckKit } from './truck.js';
 import { Loadout, updateShots, updateMines } from './weapons.js';
@@ -121,7 +122,7 @@ export class Game {
     vetProps(this); // and so do props standing in a wall, a step or each other (vetprops.js)
     if (!this.puddles) { this.pudWarm = puddleWarm(this); (this.warmups || (this.warmups = [])).push(this.pudWarm); }
     if (level.puddles) scatterPuddles(this, level.puddles.n, level.puddles.rects, level.puddles.size);
-    if (gq > .5) groundGrain(this, level.grain ?? .55);
+    groundGrain(this, gq > .5 ? level.grain ?? .55 : 0);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
     scatter(this, gq);
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
@@ -246,7 +247,7 @@ export class Game {
       if (b.aabbNeedsUpdate) b.updateAABB();
       const p = b.position, gy = this.heightAt(p.x, p.z), pen = gy - b.aabb.lowerBound.y;
       if (pen <= 0) return;
-      p.y += pen; b.aabb.lowerBound.y += pen; b.aabb.upperBound.y += pen; const v = b.velocity;
+      p.y += pen; b.aabb.lowerBound.y += pen; b.aabb.upperBound.y += pen; boxMoved(b); const v = b.velocity;
       if (v.y < 0) v.y = v.y < -2.5 ? -v.y * .25 : 0;
       v.x *= .9; v.z *= .9; b.angularVelocity.scale(.88, b.angularVelocity);
     };

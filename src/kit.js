@@ -64,6 +64,8 @@ outlineMat.onBeforeCompile = sh => {
   sh.vertexShader = 'attribute vec3 outlineNormal;\nuniform float outlinePx;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_BATCHING
       mat4 olMV = modelViewMatrix * batchingMatrix; // a batched truck piece (truckbatch.js): its own matrix is per instance
+    #elif defined(USE_INSTANCING)
+      mat4 olMV = modelViewMatrix * instanceMatrix;
     #else
       mat4 olMV = modelViewMatrix;
     #endif

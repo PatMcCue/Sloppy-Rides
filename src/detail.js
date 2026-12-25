@@ -120,7 +120,7 @@ function patchGrain(mat, strength) {
   };
   mat.customProgramCacheKey = () => 'grain4' + strength + glow + (X?.key || ''); mat.needsUpdate = true;
 }
-export function groundGrain(g, strength = .55) {
+export function groundGrain(g, strength = .55) { // strength 0 (Low graphics): only notes which meshes are the ground, so they're drawn last (fastloop.js)
   g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
   const box = new THREE.Box3(), size = new THREE.Vector3(); g.S.updateMatrixWorld(true);
   g.S.traverse(m => {
@@ -130,7 +130,7 @@ export function groundGrain(g, strength = .55) {
     // the floor, fields and lots: anything big and flat, plus the terrain (whose hills past the fence made it too tall
     // for the flat test, so the rally and camp ground never got grain at all)
     const big = size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25, lot = Math.min(size.x, size.z) > (rich.build ? 6 : 10) && size.y < .6; // High: narrow roads too, or they'd be the one dry thing in the rain
-    if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; patchGrain(m.material, strength); }
+    if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; if (strength > 0) patchGrain(m.material, strength); m.material.userData.floor = true; m.material.depthFunc = THREE.LessDepth; } // drawn smallest first; far off, where a road and the dirt under it are as good as level, what's there already stays
   });
 }
 
