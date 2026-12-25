@@ -233,6 +233,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Phones freeze on anything built mid-match. The warm-up `compileAsync` runs with `comp.sceneTarget` set as the render target: compiled
   for the bare screen, ~60 shaders per lot were linked a second time in the first frames (`linkProgram` calls after the intro should be 0-1).
   Prop batches are cut to size after `adoptLevel` (`settled`): none is born or grows later; what doesn't fit draws itself.
+- One match in memory at a time (Pat 2026-12-25: iPhone died at the end of a level). Anything made inside `results()` that outlives it (`rAction`, `rStory.onclick`) keeps the whole match alive while the next is
+  built: `endGame` resets them, so a new handler there must be reset too. On `LOWMEM`, `newGame` tears the old match down, draws nothing for 400 ms (`loadCover.clearing`), then builds; the menu song (50 MB decoded) is let go
+  for the match and one rendered level song is kept. Check with a heap snapshot (`held.mjs`, project files `dev-tools/iphone-2026-12-25/`): the last `Game` must be gone once the next one runs.
 - Post chain (`finish.js`): `Chain` = scene into its one anti-aliased target (`sceneTarget`) → `GlowPass` (bloom, reads the scene directly and scrubs
   NaN on the way; no full-size blend) → `FinishPass`: glow, lens water, NaN scrub, tone map and palette in one draw to the screen, in four variants (glow / lens on or off;
   `warm()` builds them behind the loading card). A new full-screen effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.

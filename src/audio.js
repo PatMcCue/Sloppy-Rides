@@ -4,6 +4,7 @@
 //  - each truck has its own engine (V8, diesel, whiny van, flat-four) run through a fake gearbox
 //  - original music per level, with a calm layer and an action layer that fades in when things kick off
 import * as THREE from 'three';
+import { LOWMEM } from './lowmem.js';
 
 let AC = null, NB = null, bus = null, meter = null;
 const listener = { pos: new THREE.Vector3(), right: new THREE.Vector3(1, 0, 0) };
@@ -1124,7 +1125,7 @@ const SONG_BARS = 16, songBufs = new Map(); let songBufsFor = null;
 function songBuffers(name) {
   if (songBufsFor !== AC) { songBufs.clear(); songBufsFor = AC; }
   if (!songBufs.has(name)) {
-    while (songBufs.size >= 3) songBufs.delete(songBufs.keys().next().value); // keep a few levels' worth, not every one
+    while (songBufs.size >= (LOWMEM ? 1 : 3)) songBufs.delete(songBufs.keys().next().value); // keep a few levels' worth, not every one
     const ctx = AC, S = SONGS[name], s16 = 60 / S.bpm / 4, steps = SONG_BARS * 16, sr = ctx.sampleRate, len = Math.round(steps * s16 * sr), tail = Math.round(2.5 * sr);
     const render = layer => {
       if (!S[layer]) return Promise.resolve(null);
@@ -1343,12 +1344,12 @@ class Track {
   stop(fade = 1.2) {
     this.stopped = true; const t = AC.currentTime, g = this.out.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
     try { this.src?.stop(t + fade + .05); } catch (e) { /* never started */ }
-    setTimeout(() => this.out.disconnect(), fade * 1000 + 200);
+    setTimeout(() => { this.out.disconnect(); if (this.src) try { this.src.buffer = null; } catch (e) { /* older Safari */ } }, fade * 1000 + 200);
   }
 }
 
 export const music = {
-  play(name) { if (!ok() || !(SONGS[name] || TRACKS[name]?.url)) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); mus = TRACKS[name]?.url ? new Track(name) : new Music(name); },
+  play(name) { if (!ok() || !(SONGS[name] || TRACKS[name]?.url)) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); if (LOWMEM && !TRACKS[name]?.url) trackBufs.clear(); /* the menu song is 50 MB once decoded: a phone lets it go for the match and decodes it again at the menus */ mus = TRACKS[name]?.url ? new Track(name) : new Music(name); },
   stop(fade) { mus?.stop(fade); mus = null; },
   heat(h) { mus?.setHeat(h); },
   get name() { return mus?.name; },
