@@ -293,6 +293,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (`@font-face` right after the loader script; licences in `public/font-licenses.txt`; latin subset only). Match load: `newGame()` puts up `loadCover`
   (`#mload`) and builds two frames later in `buildMatch()`, so `__fh.game` is not the new match right after `startMatch()`: wait for it.
   The cover's bar follows shader readiness and `frame()` drops it after the match's first drawn frame. The CrazyGames page preloads the app chunk while their SDK starts.
+- Loyalty Card on the results screen (`cardstamp.js`, Pat 2026-12-25: its own thing, never points): a match that earned stamps lays the card to the right of the
+  results card (class `loy`; unlocks keep the left, class `unl`; widths `--bw --cw --uw` in index.html share 1000 px) and after the tally, before the unlock boxes, a rubber
+  stamp slams each new one down (`stampCard`). `stamping()` holds the next-match clock. Newspaper endings: the card lies over the paper and leaves. No new stamp = no card.
+- Results card (Pat 2026-12-25): the scoreboard is the top three plus the players, wrecks and score only. After a one-off match the buttons are `rNext`, the story offer (the clear second choice: story visits last far longer) and
+  `rMore` "Change it up", which opens `rList` (same match, pick lot and truck, title) and stops the clock; B / Esc closes it. Story and tournament keep `rAgain` / `rMenu`.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
   (`startAuto`/`tickAuto`/`stopAuto` in app.js) while the tally and unlock boxes play; the clock stops while a box is
   open and the match waits for the last one (`auto.tallied`). Play now -> `playNow()`, quick match -> `nextLot()` with
