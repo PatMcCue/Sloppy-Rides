@@ -236,6 +236,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - One match in memory at a time (Pat 2026-12-25: iPhone died at the end of a level). Anything made inside `results()` that outlives it (`rAction`, `rStory.onclick`) keeps the whole match alive while the next is
   built: `endGame` resets them, so a new handler there must be reset too. On `LOWMEM`, `newGame` tears the old match down, draws nothing for 400 ms (`loadCover.clearing`), then builds; the menu song (50 MB decoded) is let go
   for the match and one rendered level song is kept. Check with a heap snapshot (`held.mjs`, project files `dev-tools/iphone-2026-12-25/`): the last `Game` must be gone once the next one runs.
+- Crash notes from real iPhones/iPads (PostHog `unclean_exit`, 2026-12-25): 8 of 10 end within a second of 9-14 `blastAt`s in half a second, or on the results card seconds later. Cause not proven. In a replay
+  (`burst2.mjs`, `touchb.mjs`, `cover.mjs` beside `held.mjs`) smoke, sounds and textures stay under their caps; dents were what multiplied (80 reshapes a second, each sent to the graphics card), so `LOWMEM` limits them in a volley.
+  The note now also carries `parts`, `loose`, `live` (sounds) and `slow` (longest recent frame, ms), on the results card too: read those before guessing again.
 - Post chain (`finish.js`): `Chain` = scene into its one anti-aliased target (`sceneTarget`) → `GlowPass` (bloom, reads the scene directly and scrubs
   NaN on the way; no full-size blend) → `FinishPass`: glow, lens water, NaN scrub, tone map and palette in one draw to the screen, in four variants (glow / lens on or off;
   `warm()` builds them behind the loading card). A new full-screen effect costs phones a whole extra trip through memory: add it to `FinishPass` if it needs only its own pixel.

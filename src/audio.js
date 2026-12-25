@@ -266,7 +266,7 @@ function grainBuf(dur, n, fLo, fHi, q) {
       d[s0 + j] += y * a * (j < att ? j / att : Math.exp(k * j));
     }
   }
-  list.push(b); grains.set(key, list); return b;
+  list.push(b); grains.delete(key); grains.set(key, list); if (LOWMEM && grains.size > 40) grains.delete(grains.keys().next().value); return b; // phones: the recipes not heard for longest go (it grew by megabytes a match)
 }
 function sprinkle(dst, t, dur, n, fLo, fHi, v, q = 8) {
   const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = grainBuf(dur, n, fLo, fHi, q); g.gain.value = v;
@@ -318,6 +318,7 @@ function dealBlast(p) {
   const all = BLAST_FOR(p), old = lastBlasts.slice(-Math.min(3, all.length - 1)), left = all.filter(k => !old.includes(k)), k = left[Math.random() * left.length | 0];
   lastBlasts.push(k); if (lastBlasts.length > 8) lastBlasts.shift(); return k;
 }
+export const audioLoad = () => live; // sounds playing now, for the crash note
 export const blastLog = () => lastBlasts.slice(); // tests
 
 // ---------- one-shot effects. Every one takes an optional world position as its last argument. ----------

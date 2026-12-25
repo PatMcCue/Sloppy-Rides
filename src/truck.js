@@ -364,7 +364,7 @@ export class Truck {
     }
   }
   // Rockets, mines, exploding propane
-  blast(pW, power, radius = 6, by) {
+  blast(pW, power, radius = 6, by, volley = false) {
     const c = V3(this.body.position), dist = c.distanceTo(pW); if (dist > radius + 3) return;
     if (by && by !== this && !this.dead) this.lastHit = { by, t: this.time }; // after the range check: a blast across the map used to claim whatever hurt this truck next
     const fall = Math.max(0, 1 - dist / (radius + 3));
@@ -373,9 +373,9 @@ export class Truck {
     this.hitAt = c.clone().addScaledVector(push, -1.3); this.hitAtT = this.time;
     const kick = power * fall; this.knock(push, Math.min(6, 4.2 * kick), kick > 1 ? 4.3 + (kick - 1) * 2 : kick > .65 ? 2.4 + kick * 1.1 : kick * 1.5); // past 1: onto your side
     // find the nearest point on the body to dent: cast from the blast toward the truck
-    const p = this.closestSurface(pW), dir = this.dir2local(c.clone().sub(pW).normalize());
-    this.dent(p, dir, .7 + power * .45, Math.min(.6, .26 * power * (.4 + fall)), 1);
-    this.scorch(p, 1.2 + power * .8, .85 * Math.min(1, fall + .3));
+    const p = this.closestSurface(pW), dir = this.dir2local(c.clone().sub(pW).normalize()), bend = !volley || this.time - (this.bentT ?? -9) > .15; if (bend) this.bentT = this.time;
+    if (bend) this.dent(p, dir, .7 + power * .45, Math.min(.6, .26 * power * (.4 + fall)), 1);
+    if (bend) this.scorch(p, 1.2 + power * .8, .85 * Math.min(1, fall + .3));
     this.hitParts(p, 1.5 + power * .9, 55 * power * (.3 + fall), push);
     this.hitWheels(p, 1.4 + power * .6, 60 * power * (.3 + fall));
     // several blasts in the same instant (a rocket volley, a chain reaction) hurt less than the sum
