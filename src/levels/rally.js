@@ -34,9 +34,51 @@ const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-sou
 // the water stands a hand's depth over the bed all the way along (it used to be one flat level: dry in places, a deep hole in others)
 const creekY = z => Math.max(.02, heightFn(creekX(z), z)) + .42;
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// ---------- the ridge road ----------
+// A dirt track off the west road that climbs through the redwoods, runs along a ridge 7 m over the fight and comes down
+// onto the road by the south bend: a shortcut across the loop. Two kicked-up lips leave it on the way: one into the campground,
+// one onto the picnic lawn. All of it is the terrain itself (nothing to draw, no ledge to hang on), and the
+// flanks are gentle enough to drive up, so nobody down below is ever cut off from it.
+const RIDGE = [[-105, -17], [-90, -20], [-74, -23], [-58, -25], [-43, -25], [-31, -16], [-24, -2], [-21, 12], [-21, 26], [-22, 40]];
+const ridgeCurve = new THREE.CatmullRomCurve3(RIDGE.map(([x, z]) => V(x, 0, z)), false, 'centripetal');
+const RIDGE_PTS = ridgeCurve.getSpacedPoints(110), RIDGE_LEN = ridgeCurve.getLength(), RIDGE_W = 5, RIDGE_TOP = 9; // W: half the flat top
+const LIPS = [ // from (x, z) out to the edge; `kick` = how much it curls up there; `soft` = metres before the edge where it starts to round off; `run` = the open landing ground kept free of trees beyond it
+  { x: -45, z: -25, to: [-25, -26.5], run: 30, kick: .9 }, // over the drop into Pine Knot Campground
+  { x: -26, z: -8, to: [-35, 7], run: 24, kick: .3, soft: 5 },      // down onto the picnic lawn
+].map(l => { const dx = l.to[0] - l.x, dz = l.to[1] - l.z, L = Math.hypot(dx, dz); return { ...l, dx: dx / L, dz: dz / L, L, yaw: Math.atan2(dx, dz) }; });
+const ridgeY = s => { const m = Math.min(s / 46, (RIDGE_LEN - s) / 38); return THREE.MathUtils.lerp(2.2, RIDGE_TOP, smooth(.06, 1, m)); };
+function ridgeDist(x, z) { let best = 1e9, bi = 0; for (let i = 0; i < RIDGE_PTS.length; i++) { const p = RIDGE_PTS[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } } return [Math.sqrt(best), bi / (RIDGE_PTS.length - 1) * RIDGE_LEN]; }
+const lipAt = (l, x, z) => { const px = x - l.x, pz = z - l.z; return [px * l.dx + pz * l.dz, Math.abs(px * l.dz - pz * l.dx)]; }; // [along, across]
+// metres from the drivable top (0 on it), and whether a landing strip is underfoot: what keeps trees, ferns and logs out of the way
+function offRidge(x, z) {
+  if (x > 14 || z > 60 || z < -60) return 99;
+  let d = ridgeDist(x, z)[0] - RIDGE_W;
+  for (const l of LIPS) { const [u, v] = lipAt(l, x, z); if (u > -2 && u < l.L + l.run) d = Math.min(d, v - 6.5); }
+  return Math.max(0, d);
+}
+const topDist = (x, z) => Math.max(0, Math.min(ridgeDist(x, z)[0] - RIDGE_W, ...LIPS.map(l => { const [u, v] = lipAt(l, x, z); return u < 0 ? 99 : Math.hypot(Math.max(0, v - 4.5), Math.max(0, u - l.L + (l.soft || 0))); }))); // metres from the drivable top
+function ridgeHeight(x, z, h) {
+  if (x > 24 || z > 74 || z < -64) return h;
+  const [d, s] = ridgeDist(x, z), y = ridgeY(s), foot = (top, k) => 2 + Math.max(0, top - h) * k; // foot: how far out the flank runs
+  // a rounded shoulder, then an even slope, then a soft foot
+  const flank = t => { t = Math.min(1, Math.max(0, t)); return 1 - (t * .55 + smooth(0, 1, t) * .45); };
+  let out = d < RIDGE_W ? y : THREE.MathUtils.lerp(h, y, flank((d - RIDGE_W) / foot(y, 1.9)));
+  for (const l of LIPS) { const [u, v] = lipAt(l, x, z); if (u < 0) continue;
+    const top = RIDGE_TOP + l.kick * smooth(l.L - 11, l.L, u) ** 1.5, e = Math.hypot(Math.max(0, v - 4.5) / foot(top, 1.7), Math.max(0, u - l.L) / 12);
+    out = Math.max(out, THREE.MathUtils.lerp(h, top, flank(e))); }
+  return out;
+}
 // where the redwoods stand: the woods inside the fence, and everything past it
 const woods = (x, z) => (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10) || Math.abs(x) > 116 || Math.abs(z) > 84;
+// Where the ridge's flanks run out into the rolling fields they leave dips, and a truck's nose digs into anything sharper than
+// it can pitch over (the terrain grid is 4 m): round the flanks and feet off by averaging with the ground a few metres round about.
 function heightFn(x, z) {
+  const h = rawHeight(x, z); if (x > 22 || z > 60 || z < -56) return h;
+  const d = topDist(x, z), w = smooth(0, 3, d) * (1 - smooth(20, 28, d)); if (w <= 0) return h;
+  let sum = h * 2; for (let k = 0; k < 8; k++) { const r = k % 2 ? 5.5 : 3.5, a = k * Math.PI / 4; sum += rawHeight(x + Math.cos(a) * r, z + Math.sin(a) * r); }
+  return THREE.MathUtils.lerp(h, sum / 10, w);
+}
+function rawHeight(x, z) {
   let h = 1.6 + 2.6 * Math.sin(x * .038 + 1.3) * Math.sin(z * .046 + .4) + 1.5 * Math.sin(x * .085 + z * .031) + .8 * Math.sin(z * .12 - x * .05);
   const [d] = trackDist(x, z);
   h = THREE.MathUtils.lerp(1.6 + (h - 1.6) * .45, h, smooth(TRACK_W * .5, TRACK_W * 1.6, d)); // the track is gentler than the fields
@@ -46,6 +88,7 @@ function heightFn(x, z) {
   // stand a 3 m bank right at the water's edge) and the bed is a broad dip a truck can climb out of from a standstill.
   // The terrain grid is 4 m, so anything narrower than ~12 m turns into a V that a truck's nose digs into.
   const cx = Math.abs(x - creekX(z)); h = THREE.MathUtils.lerp(1.4 + (h - 1.6) * .3, h, smooth(10, 26, cx)); h -= 1.05 * Math.exp(-((cx / 6.5) ** 2));
+  h = ridgeHeight(x, z, h);
   const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += edge * edge * .02 + edge * .5; // hills close in past the fence
   return h;
 }
@@ -76,6 +119,16 @@ function groundTex() {
     c.save(); c.beginPath(); SAMPLES.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.closePath(); c.lineWidth = TRACK_W * ppm; c.strokeStyle = '#000'; c.globalCompositeOperation = 'source-atop';
     for (let i = 0; i < 9000; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; c.fillStyle = pick(['rgba(206,176,130,.4)', 'rgba(110,80,50,.35)', 'rgba(186,154,112,.4)', 'rgba(96,68,42,.35)']); c.fillRect(X(p.x + rnd(-6, 6)), Z(p.z + rnd(-6, 6)), rnd(.8, 1.6), rnd(.8, 1.6)); }
     c.restore();
+    // grass and duff over the ridge's flanks, so the plowed rows stop at its foot
+    for (let i = 0; i < 2600; i++) { const x = rnd(-100, 0), z = rnd(-50, 46), d = topDist(x, z); if (d > 11 || trackDist(x, z)[0] < TRACK_W * .62) continue;
+      c.fillStyle = pick(woods(x, z) ? ['rgba(86,64,46,.6)', 'rgba(62,90,38,.5)', 'rgba(78,104,44,.45)'] : ['rgba(106,138,58,.6)', 'rgba(122,150,64,.55)', 'rgba(90,120,48,.6)', 'rgba(130,112,66,.45)']); c.beginPath(); c.ellipse(X(x), Z(z), rnd(1, 2.6) * ppm, rnd(.8, 2) * ppm, rnd(0, 3), 0, 7); c.fill(); }
+    // the ridge road: narrower, packed harder, two ruts, and the lips worn pale where everybody leaves the ground
+    for (const pts of [RIDGE_PTS, ...LIPS.map(l => Array.from({ length: 14 }, (_, i) => V(l.x + l.dx * l.L * i / 13, 0, l.z + l.dz * l.L * i / 13)))]) {
+      const line = off => { c.beginPath(); pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = X(p.x - (b.z - a.z) / l * off), y = Z(p.z + (b.x - a.x) / l * off); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
+      c.lineCap = c.lineJoin = 'round'; c.lineWidth = 5.4 * ppm; c.strokeStyle = 'rgba(150,118,78,.85)'; line(0);
+      for (let i = 0; i < pts.length * 16; i++) { const p = pick(pts), o = rnd(-1, 1), a = rnd(0, 6.3), q = Math.sign(o) * Math.abs(o) ** .8 * 4.4; dab(X(p.x + Math.cos(a) * q), Z(p.z + Math.sin(a) * q), rnd(.7, 2) * ppm, pick(['154,122,82', '172,140,96', '138,106,70', '184,152,108']), rnd(.25, .55)); }
+      c.lineWidth = .7 * ppm; c.strokeStyle = 'rgba(80,60,35,.45)'; for (const off of [-1.3, 1.3]) line(off);
+    }
     // puddles on the road
     for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; const x = X(p.x + rnd(-3, 3)), y = Z(p.z + rnd(-3, 3)); for (let k = 0; k < 5; k++) dab(x + rnd(-8, 8), y + rnd(-6, 6), rnd(5, 13), '64,50,36', .5); }
     // creek bed: wet mud and stones
@@ -100,7 +153,7 @@ function ferns(g) {
   const geos = [], h = g.heightAt, fr = new THREE.PlaneGeometry(.22, 1, 1, 3); fr.translate(0, .5, 0);
   { const p = fr.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y * .8)); p.setZ(i, y * y * .55); } } // taper + arch
   for (let i = 0, n = 0; i < 4000 && n < 520; i++) { const x = rnd(-114, 114), z = rnd(-84, 84); if (!woods(x, z)) continue; const [d] = trackDist(x, z);
-    if (d < TRACK_W * .9 || Math.hypot(x - CAMP.x, z - CAMP.z) < 20 || Math.abs(x - creekX(z)) < 5 || Math.hypot(x - START.x, z - START.z) < 18) continue;
+    if (d < TRACK_W * .9 || Math.hypot(x - CAMP.x, z - CAMP.z) < 20 || Math.abs(x - creekX(z)) < 5 || Math.hypot(x - START.x, z - START.z) < 18 || offRidge(x, z) < 1) continue;
     const s = rnd(.65, 1.05), k = 7 + (Math.random() * 4 | 0), y = h(x, z);
     for (let j = 0; j < k; j++) { const f = fr.clone(), a = j / k * 6.3 + rnd(-.2, .2);
       f.rotateX(-rnd(.25, .6)); f.scale(s, s * rnd(.8, 1.1), s); f.rotateY(a); f.translate(x, y - .05, z); geos.push(f); }
@@ -247,6 +300,19 @@ function chevronSign(g, x, z, yaw, left) {
   const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1, .9, .1)), new CANNON.Vec3(0, .9, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
   return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Corner sign', points: 20, size: .8, centerOff: V(0, 1, 0), mat: 'wood', fragile: 5, onBreak: br => P.shatterWood(g, br, br.fragileV) }); // a slow nudge shoves it; at speed it splinters
 }
+// The ridge road's signs, all painted on one sheet: which quarter of it a board shows is in its corners' uv
+const RIDGE_SIGNS = [['RIDGE ROAD', 'NOT ON THE MAP. NOT ON PURPOSE.'], ['RIDGE ROAD', 'LAST CHANCE FOR FLAT GROUND'], ['CAMP: ONE SECOND', 'KNOCK BEFORE LANDING'], ['PICNIC AREA', 'DELIVERIES FROM ABOVE ONLY']];
+function ridgeSign(g, x, z, yaw, n) {
+  const t = g._ridgeSigns ??= paint(1024, 512, (c, w, h) => RIDGE_SIGNS.forEach(([a, b], i) => { const x0 = (i % 2) * w / 2, y0 = (i >> 1) * h / 2; c.fillStyle = '#5a3a22'; c.fillRect(x0, y0, w / 2, h / 2); c.strokeStyle = '#e8d8a8'; c.lineWidth = 8; c.strokeRect(x0 + 14, y0 + 14, w / 2 - 28, h / 2 - 28);
+    words(c, a, x0 + w / 4, y0 + h * .2, 42, '#ffe9b0'); words(c, b, x0 + w / 4, y0 + h * .36, 22, '#f4e4b8', null, 'Rubik, Arial', 800); }));
+  const M = g._ridgeSignMats ??= { face: toon('#fff', { map: t }), wood: toon('#6a4a2e') };
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
+  const face = new THREE.PlaneGeometry(2.4, 1.2), uv = face.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) + n % 2) / 2, (uv.getY(i) + 1 - (n >> 1)) / 2);
+  const f = new THREE.Mesh(face, M.face); f.position.set(0, 1.7, .045); const board = new THREE.Mesh(new Box(2.44, 1.24, .08), M.wood); board.position.y = 1.7; board.castShadow = true; grp.add(f, board);
+  for (const px of [-.9, .9]) { const p = new THREE.Mesh(new Box(.12, 1.6, .12), M.wood); p.position.set(px, .7, -.06); p.castShadow = true; grp.add(p); }
+  const b = new CANNON.Body({ mass: 15, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, 1.15, .1)), new CANNON.Vec3(0, 1.15, 0)); b.position.copy(grp.position); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b); b.sleep();
+  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Trail sign', points: 20, size: .8, centerOff: V(0, 1.2, 0), mat: 'wood', fragile: 5, onBreak: br => P.shatterWood(g, br, br.fragileV) });
+}
 function canopy(g, x, z, yaw, col, label) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw;
   const t = paint(512, 96, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); words(c, label, w / 2, h / 2, 40, '#fff', 'rgba(0,0,0,.4)'); for (let k = 0; k < 12; k++) { c.fillStyle = '#fff'; c.beginPath(); c.arc(k * 44 + 22, h, 22, Math.PI, 0); c.fill(); } });
@@ -313,6 +379,11 @@ export const rally = {
     const gt = groundTex();
     terrain(g, { x0: -180, x1: 180, z0: -150, z1: 150, es: 4, h: heightFn, map: gt, steep: slopes('rally', '#8a7058', '#4d6428') });
     g.bounds = { x: 118, z: 86 };
+    // the solver's friction on a resting contact is some 60 times too strong, so a belly brushing the edge of a lip held the
+    // truck there: this level's dirt lets bodywork slide (tyres don't use it, and props keep the grip they had)
+    const dirt = new CANNON.Material('dirt'), cms = g.W.contactmaterials.filter(c => c.materials.includes(g.mats.ground));
+    for (const c of cms) { const o = c.materials.find(m => m !== g.mats.ground) || g.mats.ground; g.W.addContactMaterial(new CANNON.ContactMaterial(dirt, o, { friction: o === g.mats.chassis ? .02 : c.friction, restitution: c.restitution, contactEquationStiffness: c.contactEquationStiffness, contactEquationRelaxation: c.contactEquationRelaxation })); }
+    g.terrainBody.material = dirt;
 
     // water in the creek, plus a wooden bridge to cut across
     // (waterkit.js: clear over the stones, flowing south to north, foam where it runs shallow over the bed)
@@ -335,7 +406,8 @@ export const rally = {
     g.spawn = { pos: g.spawns[0].pos.clone().setY(2), yaw: g.spawns[0].yaw };
     const pk = (kind, x, z) => ({ kind, pos: V(x, g.heightAt(x, z), z) });
     g.pickupSpots = [pk('oil', PICNIC.x + 6, PICNIC.z), pk('oil', FARM.x - 12, FARM.z - 4), pk('oil', at(.47).x, at(.47).z), pk('oil', at(.95).x, at(.95).z),
-      pk('ammo', at(.2).x, at(.2).z), pk('ammo', at(.62).x, at(.62).z), pk('ammo', -20, -20), pk('ammo', 50, -20), pk('ammo', -90, 70)];
+      pk('ammo', at(.2).x, at(.2).z), pk('ammo', -22, 4), pk('java', LIPS[0].to[0] - 9, LIPS[0].to[1] + .7), // up on the ridge: ammo at the top, espresso on the run-up to the big lip
+      pk('ammo', 50, -20), pk('ammo', -90, 70)];
 
     beehives(g, FARM.x + 12, FARM.z + 18, 0); // (finds its own height)
     onGround(g, () => {
@@ -356,6 +428,9 @@ export const rally = {
         for (let k = -2; k <= 2; k++) { const q = p.clone().addScaledVector(n, TRACK_W * .62).addScaledVector(d, k * 1.4); P.tireStack(g, q.x, q.z, 2); }
         const sp = p.clone().addScaledVector(n, TRACK_W * .62 + 2).addScaledVector(d, -9); chevronSign(g, sp.x, sp.z, Math.atan2(-n.x, -n.z), turn < 0);
       }
+      // ===== THE RIDGE ROAD ===== (the ground is in heightFn; these are the signs at both ends and by the lips)
+      for (const [x, z, yaw, n] of [[-97, -26, -1.9, 0], [-15, 34, .25, 1]]) ridgeSign(g, x, z, yaw, n);
+      LIPS.forEach((l, i) => ridgeSign(g, l.to[0] - l.dx * 3 + l.dz * 4.6, l.to[1] - l.dz * 3 - l.dx * 4.6, l.yaw + Math.PI, 2 + i));
       // ===== PICNIC GROUND =====
       const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = surf('shakes', 4, 1.5, '#5f8496');
       for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new Box(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
@@ -405,20 +480,22 @@ export const rally = {
       // ===== THE FOREST =====
       // trees near the road can be knocked down; the deep forest is scenery (welded into a few meshes)
       // solid trunks keep room for a truck between them: the woods are somewhere to weave through, not a fence
-      let placed = 0; const trunks = [], room = (x, z, r) => trunks.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > r * r);
+      let placed = 0, loose = 0; const trunks = [], room = (x, z, r) => trunks.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > r * r);
       for (let i = 0; i < 1400 && placed < 250; i++) {
         const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
         if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 10 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+        const rd = offRidge(x, z); if (rd < 4.5) continue;
         const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
-        if (!forest && Math.random() > .12) continue;
-        const giant = forest && d > TRACK_W * 1.25 && Math.random() < .8, falls = !giant && (d < TRACK_W * 2.2 || placed % 2 === 0);
+        if (!forest && Math.random() > (rd < 26 ? .3 : .12)) continue; // a thicker belt of young trees below the ridge: up there you look over their tops
+        const giant = forest && d > TRACK_W * 1.25 && rd > 6 && Math.random() < .8, falls = !giant && (rd < 20 || d < TRACK_W * 2.2 || placed % 2 === 0);
         if (!falls) { if (!room(x, z, 8.5)) continue; trunks.push([x, z]); }
+        else if (++loose > 128) continue; // each one that can fall is drawn and simulated by itself: no more of them than before the ridge
         if (giant) redwood(g, x, z, rnd(.8, 1.25)); // the giants
         else pine(g, x, z, rnd(.8, 1.4), falls); // young redwoods: every one near the course falls, and half the rest
         placed++;
       }
       for (let i = 0, n = 0; i < 600 && n < 7; i++) { const x = rnd(-112, 112), z = rnd(-82, 82), [d] = trackDist(x, z);
-        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 11 || Math.hypot(x - START.x, z - START.z) < 22 || !room(x, z, 7)) continue;
+        if (!woods(x, z) || d < TRACK_W * 1.4 || Math.hypot(x - CAMP.x, z - CAMP.z) < 24 || Math.abs(x - creekX(z)) < 11 || Math.hypot(x - START.x, z - START.z) < 22 || !room(x, z, 7) || offRidge(x, z) < 8) continue;
         fallenLog(g, x, z, rnd(0, 6.3), rnd(.8, 1.2)); n++; }
       for (let i = 0; i < 11; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
@@ -433,6 +510,10 @@ export const rally = {
     if (g.windmill) g.windmill.rotation.z += dt * (g.windmillSpin ?? 1.6);
     // dust behind every truck on the dirt, and spray in the creek
     for (const t of g.trucks) {
+      if (!t.dead && t.contacts === 0) for (const l of LIPS) { // off a ridge lip a truck pitches nose down all the way: ease it level, over the drop only, so it lands on its wheels
+        const p = t.body.position, [u, w] = lipAt(l, p.x, p.z); if (u < l.L - 1 || u > l.L + 28 || w > 9 || p.y - g.heightAt(p.x, p.z) < 1.4) continue;
+        const b = t.body, up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0)), k = Math.pow(.2, dt); if (up.y < .3) continue; // (already going over: let it)
+        b.angularVelocity.x = b.angularVelocity.x * k - up.z * dt * 9; b.angularVelocity.z = b.angularVelocity.z * k + up.x * dt * 9; }
       if (t.dead) continue; const v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 6) continue;
       const p = t.body.position, gy = g.heightAt(p.x, p.z); if (p.y - gy > 2.2) continue; // airborne
       const inCreek = Math.abs(p.x - creekX(p.z)) < 4.2;

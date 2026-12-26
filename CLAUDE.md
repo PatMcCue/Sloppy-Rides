@@ -47,6 +47,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
+- Rally's ridge road (Pat 2026-12-26: "more verticality"): `RIDGE` (path), `LIPS` (two jumps: campground, picnic lawn) and `ridgeHeight` in rally.js. It is only terrain height plus floor paint, so it draws nothing extra.
+  Flanks stay under ~30 degrees and `heightFn` rounds their feet off, so trucks and rivals drive up anywhere and nothing digs its nose in. `offRidge(x, z)` keeps trees, logs and ferns off the road and the landing strips.
+  Rally's terrain has its own cannon material (chassis friction .02) so a belly slides off an edge; `update` levels a truck pitching over a lip. Trees that can fall are capped at 128 (each is its own draw).
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). Bridges have culvert blocks under them. The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
