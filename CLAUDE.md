@@ -53,6 +53,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
+- Campus Sky Bridge (`SKY`, `skyBridge`, Pat 2026-12-26): drivable, a landing at each end and a ramp running south from each (beside Putnam, beside Kaneko's south wing). The freight's top is
+  5.6 m over the lawn: keep the deck's underside above that. Parapets are `slick`, landing corners cut off (square ones jammed trucks). Leave open ground south of both ramp feet: a ramp into Kaneko's
+  courtyard was tried, and rivals couldn't make the turn. `g.floorOf` ('west' | 'east' | 'bridge') + `g.routes`; `g.aloft(p)` = up there, so `g.danger` (the train) doesn't apply (bot.js).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.

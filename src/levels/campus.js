@@ -42,7 +42,7 @@ const QUAD = { x: 0, z: -32 };                    // the Quad, Hatfield Fountain
 const STARS = { x: 28, z: -36.5 };                  // the Star Trees
 const FIELD = { x0: -76, x1: -22, z0: 66, z1: 98 }; // Sparks Field
 const KAN = { x0: 87, x1: 123, z0: -42, z1: 42, wing: 12 }; // Kaneko Commons: a U open to the west
-const SKY = { z: 15, x0: 52, x1: 90, deck: Y0 + 6.6 }; // the Sky Bridge
+const SKY = { z: 26, x0: 50.5, x1: 79.2, w: 8, deck: Y0 + 6.6, out: 8, z0: 22, z1: 33, ramp: 24 }; // the Sky Bridge: the deck, a landing at each end (`out` wide, z0 to z1: by Putnam, and beside Kaneko's south wing), and a ramp south from each
 const LOT = { x0: 84, x1: 123, z0: 56, z1: 96 };  // Kaneko's parking lot
 const RIB = { x0: 82, x1: 106, z: -104.8 };          // Adam's Rib: the building's front wall, facing State Street
 const ES = 1.72, GX0 = -80 * ES, GX1 = 80 * ES, GZ0 = -65 * ES, GZ1 = 65 * ES; // ES = the ground's grid
@@ -305,7 +305,7 @@ const WALKS = [ // brick walks: [width, points]
   [4, [[PLAZA.x, PLAZA.z], [26, 29]]], [3.4, [[PLAZA.x, PLAZA.z], [-13, 32]]], [3.4, [[PLAZA.x, PLAZA.z], [21.5, 67]]],
   [3.4, [[-36.5, -19.5], [BRIDGES[1].x, BRIDGES[1].z], [-43, 17]]], [3.4, [[32.5, -26], [BRIDGES[3].x, BRIDGES[3].z], [34.5, 19.5]]],
   [3.6, [[-112, 49.5], [-67, 49.5], [-24, 60.5], [11, 62.5], [50, 60.5], [54, 54]]], [3.4, [[-93, -35.5], [-86, -20], [-69, -17]]], [3.4, [[-67, 15], [-92, 19]]],
-  [3, [[43.5, SKY.z], [SKY.x0 - 2, SKY.z]]], [3.4, [[-112, -71], [-112, -59]]],
+  [4, [[46.3, 58], [46.3, 60.5]]], [3.4, [[-112, -71], [-112, -59]]],
 ];
 const SERVICE = [[-71, -70], [-69, -32], [BRIDGES[2].x, BRIDGES[2].z], [-67, 15], [-71, 43]]; // the service lane: concrete, truck-wide
 function campusSheet() {
@@ -344,7 +344,7 @@ function campusSheet() {
     // Kaneko's courtyard: concrete pavers; Goudy's patio; the Sky Bridge landing
     rect(KAN.x0 - 2, KAN.z0 + KAN.wing, KAN.x1 - KAN.wing, KAN.z1 - KAN.wing, '#c8c0b2');
     c.strokeStyle = 'rgba(90,80,70,.35)'; c.lineWidth = 1; for (let x = KAN.x0 - 2; x < KAN.x1 - KAN.wing; x += 1.5) { c.beginPath(); c.moveTo(X(x), Z(KAN.z0 + KAN.wing)); c.lineTo(X(x), Z(KAN.z1 - KAN.wing)); c.stroke(); } for (let z = KAN.z0 + KAN.wing; z < KAN.z1 - KAN.wing; z += 1.5) { c.beginPath(); c.moveTo(X(KAN.x0 - 2), Z(z)); c.lineTo(X(KAN.x1 - KAN.wing), Z(z)); c.stroke(); }
-    rect(-64.5, 11, -34.5, 20, '#b8ae9c'); rect(43.5, SKY.z - 4, SKY.x0 + 3, SKY.z + 4, '#c4bcae');
+    rect(-64.5, 11, -34.5, 20, '#b8ae9c');
     // Sparks Field: turf with the lines
     rect(FIELD.x0, FIELD.z0, FIELD.x1, FIELD.z1, '#3f7a2a'); for (let x = FIELD.x0; x < FIELD.x1; x += 6) rect(x, FIELD.z0, x + 3, FIELD.z1, 'rgba(255,255,255,.05)');
     c.strokeStyle = 'rgba(250,250,245,.85)'; c.lineWidth = .14 * ppm; c.strokeRect(X(FIELD.x0 + 1.5), Z(FIELD.z0 + 1.5), (FIELD.x1 - FIELD.x0 - 3) * ppm, (FIELD.z1 - FIELD.z0 - 3) * ppm);
@@ -647,7 +647,7 @@ function setupTrain(g) {
       const lo = Math.min(E.z, tail) - 1.5, hi = Math.max(E.z, tail) + 1.5;
       for (const t of g.trucks) {
         if (t.dead || E.hit.has(t)) continue; const c = t.center();
-        if (c.z > lo && c.z < hi && Math.abs(c.x - RX) < 3.1 && c.y < top + 6) {
+        if (c.z > lo && c.z < hi && Math.abs(c.x - RX) < 3.1 && c.y < top + 5.6) {
           E.hit.add(t); const side = Math.sign(c.x - RX) || 1, dir = V(side * .7, .35, E.dir).normalize();
           t.hit(c.clone().add(V(0, 0, -E.dir * 1.2)), dir, 120, 1.4, 'ram', null); t.push(c, dir, 4800); g.stampEvent('freight', null, t); t.damage(55, 'Hit by the 4:15 freight');
           g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4); g.say(`${t.name} lost an argument with the 4:15 freight`);
@@ -661,31 +661,46 @@ function setupTrain(g) {
 }
 
 // ---------- the Sky Bridge over the tracks and 12th Street, to Kaneko ----------
-// Stair towers of concrete and glass at each end (stairs only: the elevator has been "coming soon" for years), a glazed
-// steel truss between them on one slim pier, and a banner. High enough for the freight to pass under.
+// Drivable since 2026-12-26 (Pat): a ramp up beside Putnam to a landing, a truss deck over the freight and the street, and a ramp down along
+// Kaneko's south wing. High enough for the freight to pass under. The parapets turn trucks aside (slick, glance.js).
 function skyBridge(g) {
-  const { z, x0, x1, deck } = SKY, L = x1 - x0, cx = (x0 + x1) / 2, grp = new THREE.Group(); g.add(grp);
-  const steel = M('truss', () => toon('#e8e6e0')), glass = M('skyGlass', () => new THREE.MeshStandardMaterial({ color: '#9ec0d4', roughness: .1, metalness: .3, transparent: true, opacity: .45, depthWrite: false }));
-  put(grp, bx(L, .5, 3.6), CONC(), cx, deck, z, { ol: .03 }); put(grp, bx(L, .25, 3.8), steel, cx, deck + 3, z, { ol: .03 });
-  for (const s of [-1, 1]) {
-    put(grp, bx(L, .25, .25), steel, cx, deck + .35, z + s * 1.75); put(grp, bx(L, .25, .25), steel, cx, deck + 2.85, z + s * 1.75);
-    const n = Math.round(L / 3); for (let k = 0; k <= n; k++) { const x = x0 + k * L / n; put(grp, bx(.22, 2.6, .22), steel, x, deck + 1.6, z + s * 1.75, { shadow: false }); if (k < n) put(grp, bx(.16, Math.hypot(L / n, 2.5), .16), steel, x + L / n / 2, deck + 1.6, z + s * 1.75, { rz: (k % 2 ? 1 : -1) * Math.atan2(L / n, 2.5), shadow: false }); }
-    put(grp, new THREE.PlaneGeometry(L, 2.5), glass, cx, deck + 1.6, z + s * 1.7, { ry: s > 0 ? 0 : PI, shadow: false });
+  const { z, x0, x1, w, deck, out, z0, z1, ramp } = SKY, H = deck - Y0, L = x1 - x0, cx = (x0 + x1) / 2, grp = new THREE.Group(); g.add(grp);
+  const steel = M('truss', () => toon('#e8e6e0')), no = new THREE.Quaternion(), road = tiled('skyRoad', (c, cw, h) => { c.fillStyle = '#6e6f72'; c.fillRect(0, 0, cw, h); speckle(c, cw, h, 2600, ['rgba(0,0,0,.12)', 'rgba(255,255,255,.08)'], 2); grime(c, cw, h, 300, .08); });
+  const arrow = tiled('skyRamp', (c, cw, h) => { c.fillStyle = '#6e6f72'; c.fillRect(0, 0, cw, h); speckle(c, cw, h, 2600, ['rgba(0,0,0,.12)', 'rgba(255,255,255,.08)'], 2); c.strokeStyle = 'rgba(232,184,48,.9)'; c.lineWidth = 16; for (const y of [60, 188]) { c.beginPath(); c.moveTo(cw * .3, y - 16); c.lineTo(cw * .5, y + 24); c.lineTo(cw * .7, y - 16); c.stroke(); } });
+  // the landings: a brick block against Putnam's east wall, and one on the pavement in front of Kaneko
+  const ends = [[x0, -1], [x1, 1]].map(([x, s]) => ({ s, x, far: x + s * out, mx: x + s * out / 2 })), lw = out, ld = z1 - z0, lz = (z0 + z1) / 2; // x = where the deck starts, far = the landing's outer edge
+  for (const { mx } of ends) {
+    put(grp, bx(lw, H - .4, ld), BRICK(), mx, Y0 + (H - .4) / 2, lz, { uv: 2.4, ol: .03 }); put(grp, bx(lw, .4, ld), road, mx, deck - .2, lz, { uv: 4 });
+    g.solid(null, [[lw / 2, H / 2, ld / 2]], { pos: V(mx, Y0 + H / 2, lz), quat: no });
   }
-  const ban = paint(1024, 128, (c, w, h) => { c.fillStyle = '#8a1a20'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8b830'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); words(c, 'KANEKO ⟷ CAMPUS', w * .3, h / 2 + 2, 54, '#f4ecd2', null); c.font = 'italic 700 26px Georgia'; c.fillStyle = '#e8b830'; c.textAlign = 'center'; c.fillText('Stairs only. Elevator coming soon (since 2006).', w * .73, h / 2 + 8); });
-  for (const s of [-1, 1]) put(grp, new THREE.PlaneGeometry(14, 1.75), toon('#fff', { map: ban, side: THREE.DoubleSide }), cx + 4, deck - .9, z + s * 1.82, { ry: s > 0 ? 0 : PI, shadow: false });
-  put(grp, bx(.9, deck - Y0 - .25, 1.6), CONC(), RX + 5.5, (deck + Y0 - .25) / 2, z, { ol: .03 }); // the pier between the tracks and the street
-  // stair towers
-  const towerAt = (tx) => {
-    const tg = new THREE.Group(); tg.position.set(tx, Y0, z); grp.add(tg); const H = deck - Y0 + 3.6;
-    for (const [a, b] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]]) put(tg, bx(.5, H, .5), CONC(), a, H / 2, b, { ol: .03 });
-    for (const yy of [deck - Y0 - .25, H]) put(tg, bx(5.2, .4, 5.2), CONC(), 0, yy, 0, { ol: .02 });
-    for (const F of Object.values(facesOf(4.6, 4.6))) { const [px, pz] = at(F, 0, -.02); put(tg, new THREE.PlaneGeometry(4.1, H - .6), glass, px, H / 2, pz, { ry: F.ry, shadow: false }); }
-    for (let k = 0; k < 12; k++) put(tg, bx(1.4, .14, .3), steel, -1 + (Math.floor(k / 6) ? 1.6 : 0), .5 + k * .55, -1.6 + (k % 6) * .62 * (Math.floor(k / 6) ? -1 : 1) + (Math.floor(k / 6) ? 3.2 : 0), { shadow: false }); // the stairs
-    g.solid(null, [[2.5, H / 2, 2.5]], { pos: V(tx, Y0 + H / 2, z), quat: new THREE.Quaternion() });
+  // the deck
+  put(grp, bx(L, .5, w), road, cx, deck - .25, z, { uv: 4, ol: .03 }); g.solid(null, [[L / 2, .25, w / 2]], { pos: V(cx, deck - .25, z), quat: no });
+  put(grp, bx(.9, H - .9, 2.4), CONC(), RX + 5.5, Y0 + (H - .9) / 2, z, { ol: .03 }); put(grp, bx(1.3, .5, w - .6), CONC(), RX + 5.5, deck - .7, z, { ol: .02 }); // one pier, between the tracks and the street
+  g.solid(null, [[.45, H / 2 - .3, 1.2]], { pos: V(RX + 5.5, Y0 + H / 2 - .3, z), quat: no, userData: { slick: true } });
+  // steel truss parapets: run(from, to)
+  const run = (ax, az, bx_, bz) => {
+    const len = Math.hypot(bx_ - ax, bz - az), ry = -Math.atan2(bz - az, bx_ - ax), mx = (ax + bx_) / 2, mz = (az + bz) / 2, n = Math.max(1, Math.round(len / 2.4)), st = len / n;
+    for (const y of [.2, 1.5]) put(grp, bx(len, .2, .22), steel, mx, deck + y, mz, { ry, ol: .015 });
+    for (let k = 0; k <= n; k++) { const t = k / n; put(grp, bx(.18, 1.4, .18), steel, ax + (bx_ - ax) * t, deck + .85, az + (bz - az) * t, { shadow: false }); if (k < n) { const q = (k + .5) / n; put(grp, bx(Math.hypot(st, 1.2), .1, .1), steel, ax + (bx_ - ax) * q, deck + .85, az + (bz - az) * q, { ry, rz: (k % 2 ? 1 : -1) * Math.atan2(1.2, st), shadow: false }); } }
+    g.solid(null, [[len / 2, .85, .15]], { pos: V(mx, deck + .85, mz), quat: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ry), userData: { slick: true } });
   };
-  towerAt(x0 - 2.5); towerAt(x1 + 2.5);
-  g.solid(null, [[L / 2, .3, 1.9]], { pos: V(cx, deck, z), quat: new THREE.Quaternion() }); g.solid(null, [[.45, (deck - Y0) / 2, .8]], { pos: V(RX + 5.5, (deck + Y0) / 2, z), quat: new THREE.Quaternion() });
+  for (const s of [-1, 1]) run(x0, z + s * (w / 2 - .15), x1, z + s * (w / 2 - .15));
+  // the ramps, both running south; at each landing the outer corner is cut off, so a truck that overshoots is led round it
+  const yellow = T('#e8b830'), side = CONC();
+  for (const { s, x, far, mx } of ends) {
+    run(far - s * 6, z0 + .15, x, z0 + .15); run(far - s * .15, z0 + 6, far - s * 6, z0 + .15); run(far - s * .15, z1, far - s * .15, z0 + 6); run(x + s * .15, z + w / 2, x + s * .15, z1);
+    rampAt(g, mx, Y0, z1 + ramp / 2, PI, ramp, lw - .3, H, arrow, { sides: side, rails: yellow });
+  }
+  const ban = paint(1024, 128, (c, cw, h) => { c.fillStyle = '#8a1a20'; c.fillRect(0, 0, cw, h); c.fillStyle = '#e8b830'; c.fillRect(0, 0, cw, 8); c.fillRect(0, h - 8, cw, 8); words(c, 'KANEKO ⟷ CAMPUS', cw * .3, h / 2 + 2, 54, '#f4ecd2', null); c.font = 'italic 700 26px Georgia'; c.fillStyle = '#e8b830'; c.textAlign = 'center'; c.fillText('Now with ramps. Elevator coming soon (since 2006).', cw * .73, h / 2 + 8); });
+  for (const s of [-1, 1]) put(grp, new THREE.PlaneGeometry(14, 1.75), toon('#fff', { map: ban }), cx + 4, deck + .7, z + s * (w / 2 + .06), { ry: s > 0 ? 0 : PI, shadow: false });
+  // rivals: which side of the tracks they're on or up on the bridge, and the way between (bot.js)
+  const top = deck, up = p => p.y > deck - .6 && p.x > x0 - out - 1 && p.x < x1 + out + 1 && p.z > z0 - 1 && p.z < z1 + 3;
+  g.floorOf = p => up(p) ? 'bridge' : p.x < RX ? 'west' : 'east'; g.aloft = up;
+  // mid = a run-up or a ramp: rivals join before it and take it in order; steps up of under 2.4 m, or they think they fell off (bot.js)
+  const G = Y0, foot = z1 + ramp, mid = (x, y, z) => Object.assign(V(x, y, z), { mid: true });
+  const [A, B] = ends.map(({ s, x, mx }) => [mid(mx, G, foot + 6), mid(mx, Y0 + H / 3, foot - ramp / 3), mid(mx, Y0 + H * 2 / 3, z1 + ramp / 3), V(mx, top, z1 - 1), V(x + s * 1.5, top, z + .5), V(x - s * 8, top, z)]), back = R => [...R].reverse();
+  const e = ends[1].mx, a = [V(2, G, 60), V(ends[0].mx + 11, G, foot + 3), V(ends[0].mx + 5, G, foot + 15)], b = [V(TWELFTH.x, G, z - 12), V(e - 10, G, foot + 9), V(e - 3, G, foot + 27)];
+  g.routes = { 'west>bridge': [...a, ...A], 'bridge>west': back(A), 'east>bridge': [...b, ...B], 'bridge>east': back(B) };
 }
 
 // ---------- Kaneko Commons: the residential college across the tracks ----------
@@ -869,7 +884,7 @@ function updateDucks(g, dt) {
 
 // ---------- props: everything that makes it a campus on a weekday ----------
 const FOOT = [[-62.5, -64, -28.5, -48], [-15.5, -66, 6.5, -52], [21.5, -67.5, 43.5, -51.5], [-49, -35, -25, -19], [-114, -57.5, -94, -37.5], [26, 19, 42, 41], [-22, 31, -4, 56], [-102, 22, -84, 38],
-  [-111, 62.5, -97, 88.5], [12, 69, 44, 93], [-64.5, 10, -34.5, 37], [87, -42, 123, -30], [87, 30, 123, 42], [111, -30, 123, 30], [47, 12, 52, 18], [90, 12, 95, 18], [55.5, -118, 65.5, 118], [65.5, -70, 82.5, 118], [-138, -90, 138, -70], [56, -118, 138, -90]];
+  [-111, 62.5, -97, 88.5], [12, 69, 44, 93], [-64.5, 10, -34.5, 37], [87, -42, 123, -30], [87, 30, 123, 42], [111, -30, 123, 30], [41, 19, 52, 58], [79, 21, 88, 58], [55.5, -118, 65.5, 118], [65.5, -70, 82.5, 118], [-138, -90, 138, -70], [56, -118, 138, -90]];
 function free(x, z, r = 1, { lawn = false } = {}) {
   if (Math.abs(x) > 125 || Math.abs(z) > 103 || streamDist(x, z) < BANK + 1 + r) return false;
   if (FOOT.some(([a, b, c, d]) => x > a - r && x < c + r && z > b - r && z < d + r)) return false;
@@ -933,14 +948,14 @@ function campusProps(g) {
   alongWalks(19, .9, (x, z) => { if (ok(x, z, .5)) { onGround(g, () => parkLamp(g, x, z)); taken.push([x, z, 1.5]); } });
   alongWalks(28, 1.3, (x, z, yaw) => { if (ok(x, z, 1.2)) { onGround(g, () => P.bench(g, x, z, yaw)); taken.push([x, z, 2]); const tx = x + Math.cos(yaw) * 1.8, tz = z - Math.sin(yaw) * 1.8; if (ok(tx, tz, .4)) { onGround(g, () => P.trashCan(g, tx, tz)); taken.push([tx, tz, .8]); } } });
   for (let x = -126; x < 126; x += 26) for (const [zz, yaw] of [[STATE.z + STATE.w / 2 + 1.5, PI], [STATE.z - STATE.w / 2 - 1.5, 0]]) { if (Math.abs(x - RX) < 9) continue; onGround(g, () => P.lampPost(g, x + (yaw ? 0 : 12), zz, yaw, 7.5)); }
-  for (const [x, z] of [[-65, STATE.z + 9], [15, STATE.z + 9], [95, STATE.z - 9], [TWELFTH.x + 6.5, 22], [-119, STATE.z + 9]]) onGround(g, () => P.hydrant(g, x, z));
+  for (const [x, z] of [[-65, STATE.z + 9], [15, STATE.z + 9], [95, STATE.z - 9], [TWELFTH.x + 6.5, 12], [-119, STATE.z + 9]]) onGround(g, () => P.hydrant(g, x, z));
   // the campus sign at the Waller Hall walk: brick piers, the name, the motto
   const sg = new THREE.Group(); sg.position.set(-54, Y0, STATE.z + STATE.w / 2 + 3.5); g.add(sg);
   put(sg, new Box(6, 1.1, .8), BRICK(), 0, .55, 0, { uv: 2.4, ol: .03 }); for (const s of [-1, 1]) put(sg, new Box(.9, 1.6, .9), BRICK(), s * 3.2, .8, 0, { uv: 2.4, ol: .03 });
   put(sg, new THREE.PlaneGeometry(5.2, 5.2 * 96 / 512), namePlate('WILLAMETTE UNIVERSITY', 'founded 1842 · non nobis solum nati sumus'), 0, .62, -.41, { ry: PI, shadow: false });
   topple(g, sg, 3.6, .8, .45, { name: 'Campus sign', mat: 'stone', points: 80, release: { mass: 240 } });
   // bike racks at the doors, chairs on the Quad, news boxes
-  for (const [x, z, yaw] of [[-30, -17.5, 0], [23, 24, PI / 2], [-31.5, 16.5, 0], [-6, 29, 0], [-16, -69.4, 0], [47.5, -69.4, 0], [97, 24, 0], [95, -24, 0], [17, 66, 0]]) if (streamDist(x, z) > BANK + 2) bikeRack(g, x, z, yaw);
+  for (const [x, z, yaw] of [[-30, -17.5, 0], [23, 24, PI / 2], [-31.5, 16.5, 0], [-6, 29, 0], [-16, -69.4, 0], [47.5, -69.4, 0], [106, 12, PI / 2], [95, -24, 0], [17, 66, 0]]) if (streamDist(x, z) > BANK + 2) bikeRack(g, x, z, yaw);
   const cols = ['#c4161c', '#e8b830', '#2a6ab0', '#2a8a4a', '#f2eee4'];
   for (let i = 0; i < 9; i++) { const a = rnd(0, 6.3), r = rnd(8, 15), x = QUAD.x + Math.cos(a) * r, z = QUAD.z + Math.sin(a) * r; if (ok(x, z, .6)) { adirondack(g, x, z, Math.atan2(QUAD.x - x, QUAD.z - z) + PI, pick(cols)); taken.push([x, z, 1]); } }
   for (let i = 0; i < 7; i++) { const x = rnd(93, 107), z = rnd(-21, 21); adirondack(g, x, z, rnd(0, 6.3), pick(cols)); }
@@ -952,7 +967,7 @@ function campusProps(g) {
   sandwichBoard(g, 80, -94.5, PI + .3, ["ADAM'S RIB", 'RIBS ARE READY', 'BRISKET TILL 2', 'HUSH PUPPIES', 'TRUCKS PARK AROUND BACK']);
   // Sparks Field goals, the lots' cars
   goal(g, FIELD.x0 + 1.6, (FIELD.z0 + FIELD.z1) / 2, PI / 2); goal(g, FIELD.x1 - 1.6, (FIELD.z0 + FIELD.z1) / 2, -PI / 2);
-  for (const [x, z, yaw, c] of [[89.5, 60, 0, '#c8c4bc'], [98.5, 60, 0, '#2a4a6a'], [113.5, 60, .05, '#8a1a20'], [92.5, 92, PI, '#e8e0cc'], [110.5, 92, PI, '#3a3a3e'], [97.5, -100.5, PI / 2 + 1.57, '#6a8aa0']]) onGround(g, () => P.junkCar(g, x, z, yaw, c));
+  for (const [x, z, yaw, c] of [[104.5, 60, 0, '#c8c4bc'], [98.5, 60, 0, '#2a4a6a'], [113.5, 60, .05, '#8a1a20'], [92.5, 92, PI, '#e8e0cc'], [110.5, 92, PI, '#3a3a3e'], [97.5, -100.5, PI / 2 + 1.57, '#6a8aa0']]) onGround(g, () => P.junkCar(g, x, z, yaw, c));
   // shrubs along the building fronts (rhododendrons in bloom, mostly), and the hedge where campus meets Mission Street
   for (const [x0, z0, x1, z1] of FOOT.slice(0, 11)) for (const [ax, az, bx_, bz] of [[x0, z0 - 1.6, x1, z0 - 1.6], [x0, z1 + 1.6, x1, z1 + 1.6], [x0 - 1.6, z0, x0 - 1.6, z1], [x1 + 1.6, z0, x1 + 1.6, z1]]) {
     const L = Math.hypot(bx_ - ax, bz - az); for (let s = 2; s < L - 2; s += rnd(3.5, 6)) { const x = ax + (bx_ - ax) * s / L, z = az + (bz - az) * s / L; if (Math.random() < .55 && streamDist(x, z) > BANK + 1 && !WALKS.some(([w, pts]) => nearLine(pts, x, z, w / 2 + 1.2)) && !nearLine(SERVICE, x, z, 4) && Math.abs(z - STATE.z) > STATE.w / 2 + 3.2) bush(g, x, z, rnd(.8, 1.15), Math.random() < .6 ? 'rhodo' : 'green'); }
@@ -995,7 +1010,8 @@ export const campus = {
       .map(([x, z, yaw]) => ({ pos: V(x, Y0, z), yaw }));
     g.spawn = { pos: g.spawns[0].pos.clone().setY(Y0 + 1.4), yaw: g.spawns[0].yaw };
     const pk = (kind, x, z) => ({ kind, pos: V(x, g.heightAt(x, z), z) });
-    g.pickupSpots = [pk('oil', -75, -30), pk('oil', 99, 4), pk('oil', 0, STATE.z), pk('oil', -48.5, 75), pk('ammo', 17.5, 13), pk('ammo', BRIDGES[2].x, BRIDGES[2].z), pk('ammo', 108, 78), pk('ammo', 73, -91),
+    g.pickupSpots = [pk('oil', -75, -30), pk('oil', 99, 4), { kind: 'foil', pos: V(RX + 4, SKY.deck, SKY.z) }, // foil armour up on the bridge
+      pk('oil', 0, STATE.z), pk('oil', -48.5, 75), pk('ammo', 17.5, 13), pk('ammo', BRIDGES[2].x, BRIDGES[2].z), pk('ammo', 108, 78), pk('ammo', 73, -91),
       pk('ammo', 50, -32), pk('ammo', -9, 67), pk('ammo', -84, 5), pk('oil', 6.5, -71)];
   },
   update(g, dt) {
