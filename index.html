@@ -402,6 +402,7 @@ html.narrow .hints{display:none}
 #results .board{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
 /* the Loyalty Card gets stamped to the right of the results card (src/cardstamp.js). --mid = where the results card's centre goes; with unlocks as well all three share the width */
 #results{--bw:min(560px,calc(50*var(--vw)));--cw:min(290px,calc(23*var(--vw)));--uw:min(300px,calc(22*var(--vw)));--gp:min(26px,calc(1.4*var(--vw)))}
+#results.kept,#results.kept *{animation-duration:0s!important;animation-delay:0s!important}#results.ready #rCard,#results.ready #rStamps{pointer-events:auto;cursor:pointer}#rCard .cs-open{margin:10px 0 0;text-align:center;font:700 14px Rubik,sans-serif;color:#fff;text-shadow:0 2px 0 #000}#rStamps .cs-open{font-weight:700;text-decoration:underline;text-underline-offset:3px}#results.ready #rCard:hover .cs-card{outline:3px solid var(--mustard)}
 #rCard{display:none;position:absolute;width:var(--cw);top:50%;transform:translateY(-50%) rotate(1.6deg);pointer-events:none;z-index:2}
 #results.loy #rCard{display:block;left:calc(var(--mid) + var(--bw)/2 + var(--gp));animation:csin .7s cubic-bezier(.16,1.25,.4,1)}#results:not(.won) .board{transition:left .45s cubic-bezier(.3,1.2,.4,1),width .45s}#results:not(.won) .unlocks{transition:left .45s cubic-bezier(.3,1.2,.4,1),width .45s}
 #results.loy{--mid:calc(50% - (var(--gp) + var(--cw))/2)}#results.loy.unl{--mid:calc(50% + (var(--uw) - var(--cw))/2)}

@@ -53,7 +53,6 @@ export async function stampCard(el, { got, from, to }, live) {
     await wait(420); if (!live()) return;
   }
   if (!card.querySelector('.cs-spot:not(.got)')) { card.classList.add('full'); sfx.ding(); }
-  await wait(1100); // a moment to look at it before the countdown starts
 }
 
 function splat(card, x, y) { // ink flicked out from under the rubber

@@ -706,6 +706,7 @@ function nav(n) {
     if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
   }
   if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
+  if (n.y && cardReady()) return openCard();
   if (screen === 'title' && (n.ok || n.start) && !focused) return $('tPlay').onclick();
   // battle settings: left/right change the highlighted rule, confirm steps it on, Start goes
   if (screen === 'battle') {
@@ -719,12 +720,12 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { if (screen === 'results' && $('rList').hidden === false) { sfx.click(); return moreList(false); } sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) show_('pause'); else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => pause(false) })[screen]?.(); }
+function back() { if (screen === 'results' && $('rList').hidden === false) { sfx.click(); return moreList(false); } sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: closeCard, pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio(e);
   if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
-  const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
+  const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && (screen === 'loadout' || screen === 'results'), select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
   if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { if (!e.repeat) skipIntro(); e.preventDefault(); return; }
   if (screen === 'hud' && !n.start && !n.select) return;
@@ -739,7 +740,7 @@ addEventListener('pointerdown', () => { if (screen === 'hud' && intro?.phase ===
 addEventListener('pointerdown', () => { try { if (!document.hasFocus()) window.focus(); } catch (e) { /* framed */ } });
 for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => game ? 'Paused' : 'Title',
+const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => cardFrom === 'results' ? 'Results' : game ? 'Paused' : 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
 for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
@@ -747,7 +748,8 @@ function paintBack(id) {
   const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
   const h = [...$(id).querySelectorAll('.hints > span')].find(x => x.querySelector('.g-back')); if (h) h.lastChild.textContent = ' ' + label.toLowerCase();
 }
-document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
+let hoverOff = 0; // a page that opened under a resting mouse: that's not pointing at anything yet
+document.addEventListener('mouseover', e => { if (performance.now() < hoverOff) return; const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
 
 // ---------- title ----------
 // title: one player or several, then quick match or tournament, then the battle settings, then Start
@@ -949,7 +951,21 @@ $('tControls').onclick = () => go('controls');
 const statMode = () => st.story ? 'story' : st.tour ? 'tournament' : st.config.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo'; // the kind of match, for the play stats
 const cardStats = () => ({ stamps: STAMPS.filter(s => hasStamp(s.id)).length, card_pct: completion(inspectorUnlocked()).pct }); // rides along on both Loyalty Card events
 const cardData = () => ({ levels: LEVELS, drivers: [...ROSTER.filter(c => c.id !== 'inspector'), INSPECTOR], open: id => id === 'inspector' ? inspectorUnlocked() : PG.driverOpen(id), sealedArt, fresh: game?.stamps?.got.map(s => s.id) || [] });
-const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card'); if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+let cardFrom = 'title', cardBack = null; // which screen it was opened from, and what was picked there
+const ended = () => screen === 'results' || (screen === 'card' && cardFrom === 'results'); // the match is over and the world stands still
+const openCard = () => {
+  cardFrom = screen === 'results' ? 'results' : game ? 'pause' : 'title'; cardBack = focused;
+  track('card_open', { from: cardFrom, ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card');
+  if (game) { const row = $('cdList').querySelectorAll('.crow')[LEVELS.indexOf(game.level)]; if (row) { $('cdList').scrollTop = row.previousElementSibling.offsetTop - $('cdList').firstElementChild.offsetTop; setFocus(row.querySelector('.stampc:has(.new)') || row.firstElementChild); hoverOff = performance.now() + 400; } } // this lot's row at the top, on the stamp you just got
+};
+function closeCard() {
+  if (cardFrom !== 'results') { if (game) show_('pause'); else go('title'); return setFocus($(game ? 'pCard' : 'tCard')); }
+  const b = cardBack; $('results').classList.add('kept'); show_('results'); if (b?.offsetParent) setFocus(b); // back on the button they left, so the countdown carries on
+}
+// the results screen's card and its "New stamp" line open the whole Loyalty Card once the stamping is done (Pat 2026-12-26)
+const cardReady = () => screen === 'results' && $('results').classList.contains('ready');
+for (const id of ['rCard', 'rStamps']) $(id).addEventListener('click', () => { if (cardReady()) openCard(); });
+const cardHint = () => padKind() === 'touch' ? 'Tap to see the whole card' : `<span class="g-y">${G('y')}</span> See the whole card`;
 $('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
@@ -1699,7 +1715,7 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
-  $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
+  $('rStamps').innerHTML = ''; card = null; $('results').classList.remove('kept', 'ready'); $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
   $('rNext').hidden = true; auto = null; $('rStory').hidden = true; $('rList').hidden = true;
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
@@ -1722,17 +1738,19 @@ function results() {
   const top = rows.filter((f, i) => i < 3 || f.isPlayer); // the top three and whoever is playing, like the board in the match (Pat 2026-12-25)
   $('results').classList.toggle('crowd', top.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = top.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
-  if (g.stamps?.got.length) { const to = completion(inspectorUnlocked()).pct, n = g.stamps.got.length; card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: Math.max(0, to - Math.max(1, Math.round(n * 1.25))), to, settled, /* a stamp is worth 1.25 of the 100 */ paper: !!end }; layCard($('rCard'), card); } else $('rCard').innerHTML = '';
+  if (g.stamps?.got.length) { const to = completion(inspectorUnlocked()).pct, n = g.stamps.got.length; card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: Math.max(0, to - Math.max(1, Math.round(n * 1.25))), to, settled, /* a stamp is worth 1.25 of the 100 */ paper: !!end }; layCard($('rCard'), card); if (settled) openable(); } else $('rCard').innerHTML = '';
   show_('results');
 }
 let card = null; // this match's new Loyalty Card stamps, for the tally below to play
 // after the points and the unlock boxes (Pat 2026-12-25): the card whooshes in from the right and gets its stamps. A newspaper ending has no room for it, so there it goes
 // over the paper, gets stamped and leaves, and a line on the results card says what it was
+function openable() { $('results').classList.add('ready'); $('rCard').insertAdjacentHTML('beforeend', `<p class="cs-open">${cardHint()}</p>`); }
 async function playCard(live) {
   const c = card; if (!c || c.settled) return; await wait(250); if (!live()) return;
   $('results').classList.add('loy'); sfx.whoosh(); await wait(850); // everything else steps left, the card flies in
-  if (!live()) return; await stampCard($('rCard'), c, live); if (!live() || !c.paper) return;
-  $('rCard').className = 'away'; $('rStamps').innerHTML = `<b>New stamp${c.got.length > 1 ? 's' : ''}:</b> ${c.got.map(s => s.name).join(', ')} · Loyalty Card ${c.to}%`;
+  if (!live()) return; await stampCard($('rCard'), c, live); if (!live()) return;
+  if (!c.paper) openable(); await wait(1100); if (!live() || !c.paper) return; // a moment to look at it before the countdown starts
+  $('rCard').className = 'away'; $('rStamps').innerHTML = `<b>New stamp${c.got.length > 1 ? 's' : ''}:</b> ${c.got.map(s => s.name).join(', ')} · Loyalty Card ${c.to}%<br><span class="cs-open">${cardHint()}</span>`; $('results').classList.add('ready');
 }
 
 // the last stop of the last unfinished story brings the Inspector in as well
@@ -1765,7 +1783,7 @@ let tallyRun = 0;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.ptsForLevel(lv + 1); return { lv, f: (p - a) / (b - a), into: p - a, span: b - a }; };
 async function tally(res) {
-  const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
+  const run = ++tallyRun, live = () => run === tallyRun && ended(), box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
   $('results').classList.toggle('unl', res.drivers.length > 0 || res.lots?.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
@@ -1864,11 +1882,11 @@ function frame(ts) {
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
   // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
-  if (audioReady() && !loadCover.pending && !(screen === 'results' && performance.now() - results.at < 3500)) { const want = game && (screen !== 'results' || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
+  if (audioReady() && !loadCover.pending && !(ended() && performance.now() - results.at < 3500)) { const want = game && (!ended() || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
   if (!game && (screen === 'drivers' || screen === 'loadout')) music.warm(songOf()); // the lot is picked: its song is ready by the time it's needed
   soundAsk();
-  if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
-  if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
+  if (audioReady()) { const amb = game && !ended() ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
+  if (audioReady()) { const wx = game?.storm && !ended() ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   keysLost.tick(); const still = paused || keysLost.on;
   cgPlaying(!!game && screen === 'hud' && !still && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !still && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
@@ -1892,23 +1910,23 @@ function frame(ts) {
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); else if (game._paintJob && !intro?.wait) tickPaintEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1 || inp.fire2 || inp.special || inp.boost || Math.abs(inp.throttle) > .5 || Math.abs(inp.steer) > .5)) { skipIntro(); /* W counts: someone trying to drive isn't watching the fly-over */ inp.nav = {}; }
-    if (!still && screen !== 'results' && !photo.freeze) {
+    if (!still && !ended() && !photo.freeze) {
       if (!game.hold && game.moveAt == null && Math.abs(inp.throttle) > .3) game.moveAt = Math.round(game.live * 10) / 10;
       statFrame(rawDt); audioOff(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
-    const fin = !!game.over?.pos && screen !== 'results'; $('hud').classList.toggle('finale', fin);
+    const fin = !!game.over?.pos && !ended(); $('hud').classList.toggle('finale', fin);
     if (fin) finaleCam(Math.min(rawDt, .1));
-    else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
+    else if (ended()) { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(still ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(still ? 0 : dt, input.ps[k] || {}, k); }
-    rushFrame(cams, dt, still || screen === 'results'); game.wind.tick(windN());
+    rushFrame(cams, dt, still || ended()); game.wind.tick(windN());
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
-    if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
+    if ((hudT -= dt) <= 0 && !ended()) { hudT = .1; hud(); }
     if (screen === 'hud' && !intro) game.players.forEach((f, k) => radar(f, sfxOf(k), cams[k]));
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
