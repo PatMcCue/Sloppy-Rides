@@ -145,6 +145,7 @@ export function cropDuster(g) {
       k.m.position.copy(p); k.m.rotation.x += dt * k.spin; k.m.rotation.z += dt * k.spin * .6;
       if (u >= 1) {
         k.on = false; k.m.visible = false; R.hide(k.ring);
+        for (const f of g.fighters) if (f.human && f.truck && !f.truck.dead && f.truck.center().distanceTo(k.to) < 5) g.stampEvent('duster', f);
         g.blastAt(k.to.clone().setY(k.to.y + .4), .85, null, null);
         for (let i = 0; i < 10; i++) g.fx.emit('dust', k.to.clone().add(V(rnd(-1, 1), .5, rnd(-1, 1))), { vel: V(rnd(-5, 5), rnd(2, 6), rnd(-5, 5)), size: 1.6, grow: 5, life: 2.4, tint: '#cdbf98', opacity: .7 });
       }
@@ -211,7 +212,7 @@ export function cartStampede(g, makeCart, { x = 0, z = -60, n = 16 } = {}) {
         if (t.dead || (c.cool.get(t) || 0) > g.time) continue; const tc = t.center();
         if ((tc.x - b.position.x) ** 2 + (tc.z - b.position.z) ** 2 > 6.2 || Math.abs(tc.y - b.position.y) > 2.2) continue;
         c.cool.set(t, g.time + 1); const dir = V(v.x, 0, v.z).normalize(), at = V(b.position.x, b.position.y + .4, b.position.z);
-        t.hit(at, dir, 14, .55, 'ram', null); t.push(at, dir, 220); sfx.crunch(.7, at); g.fx.sparks(at, 8);
+        t.hit(at, dir, 14, .55, 'ram', null); t.push(at, dir, 220); sfx.crunch(.7, at); g.fx.sparks(at, 8); if (t.fighter?.human) g.stampEvent('doorbuster', t.fighter);
         v.x *= -.4; v.z *= -.4; v.y = 4; b.angularVelocity.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6));
       }
     }
@@ -358,7 +359,7 @@ export function fireboat(g, { shore = 30, waterY = -1.6, onDeck }) {
         const dd = (c.x - F.tgt.x) ** 2 + (c.z - F.tgt.z) ** 2; if (dd > 30) continue;
         const k = 1 - Math.sqrt(dd) / 5.5, m = t.body.mass;
         t.body.wakeUp(); t.body.velocity.x += -F.side * 34 * k * dt; t.body.velocity.z += rnd(-1, 1) * 2 * dt;
-        t.slipT = Math.max(t.slipT || 0, .5);
+        t.slipT = Math.max(t.slipT || 0, .5); if (t.fighter?.human && dd < 12) g.stampEvent('fireboat', t.fighter);
         if (t === g.truck && Math.random() < dt * 3) g.fx.shake = Math.max(g.fx.shake, .12);
         if (m && Math.random() < dt * 2) t.hit(c.clone().add(V(F.side * 1.2, .6, 0)), V(-F.side, 0, 0), 3, .15, 'crash', null);
       }

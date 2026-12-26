@@ -484,7 +484,9 @@ function latrine(g, x, z, yaw) {
   grp.add(PO(new THREE.Mesh(new Box(1.5, 2.4, 1.5), [lm, lm, lm, lm, toon('#fff', { map: door }), lm]), 0, 1.2, 0), PO(new THREE.Mesh(new Box(1.9, .12, 1.9), toon('#3e5a3a')), 0, 2.5, 0).rotateX(.15));
   shadow(grp);
   const b = new CANNON.Body({ mass: 140, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.75, 1.2, .75)), new CANNON.Vec3(0, 1.2, 0)); b.position.set(x, 0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b);
-  return new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Outhouse', points: 200, size: 1, mat: 'wood', centerOff: V(0, 1.1, 0), onRelease() {} });
+  const br = new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Outhouse', points: 200, size: 1, mat: 'wood', centerOff: V(0, 1.1, 0), onRelease() {} });
+  br.onHit = sev => { if (sev > .3 && g.trucks.some(t => t.center().distanceTo(br.center()) < 5)) br.score(); }; // it never breaks, so a good knock from a truck is what pays
+  return br;
 }
 // the archway over the path up from the dock, where the boat drops campers off: logs, antlers, the camp's name
 function arch(g) {

@@ -658,7 +658,7 @@ function updateCannons(g, dt, H) {
         if (dx * dx + dz * dz > 2.4 * 2.4 || c.y > 9) continue;
         t.damage(dt * 14, 'Pyro');
         if (!gun.hit.has(t)) { gun.hit.add(t); t.knock(V(dx * .3, 0, -Math.sign(gun.p.z)), 3.2, 1.2); t.body.velocity.y = Math.max(t.body.velocity.y, 3.5); if (Math.random() < .25) t.ignite();
-          H.bump(.55, t.center(), 'toast'); H.announce('toast', true); H.flashBoard('TOASTED!', t.name.toUpperCase(), '#ff6a1a', 2.2); }
+          if (t.fighter?.human) g.stampEvent('toasted', t.fighter); H.bump(.55, t.center(), 'toast'); H.announce('toast', true); H.flashBoard('TOASTED!', t.name.toUpperCase(), '#ff6a1a', 2.2); }
       }
       return;
     }

@@ -30,6 +30,7 @@ import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
 import { touch, fitUI } from './touch.js';
 import { LOWMEM } from './lowmem.js';
+import { light, LIGHT_RIVALS } from './lighter.js';
 import { sw2 } from './switch2.js';
 import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
@@ -50,7 +51,7 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { audioLoad, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
@@ -683,7 +684,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ ...crumbOf('menu'), screen: id }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { results: () => $(nextGo ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -713,18 +714,20 @@ function nav(n) {
     const key = focused?.dataset?.key; if (key && (n.left || n.right)) return cycleRow(key, n.left ? -1 : 1);
   }
   if (focused?.step && (n.left || n.right)) return focused.step(n.left ? -1 : 1); // a volume slider
+  const wasTab = screen === 'card' && !!focused?.dataset.tab;
   if (n.left) move(-1, 0); if (n.right) move(1, 0); if (n.up) move(0, -1); if (n.down) move(0, 1);
+  if (screen === 'card' && focused?.dataset.tab && (n.left || n.right || n.up || n.down)) { if (wasTab) focused.click(); else setFocus($('cdSum').querySelector('.on')); } // the Loyalty Card's tabs turn the page as you step through them; coming back from a card lands on the open one
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
 function back() { if (screen === 'results' && $('rList').hidden === false) { sfx.click(); return moreList(false); } sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) show_('pause'); else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
-  unlockAudio();
+  unlockAudio(e);
   if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
-  if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { skipIntro(); e.preventDefault(); return; }
+  if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { if (!e.repeat) skipIntro(); e.preventDefault(); return; }
   if (screen === 'hud' && !n.start && !n.select) return;
   if (n.start) n.back = false;
   if (screen === 'loadout' && k === 'Enter' && st.picks.length === 2 && focused?.id === 'lGo') { startMatch(); return; }
@@ -732,7 +735,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('pointerdown', unlockAudio); addEventListener('touchend', unlockAudio); addEventListener('click', unlockAudio);
 // phones: a tap skips the fly-over; the sign at the top of a menu is the back button
-addEventListener('pointerdown', () => { if (touch.on && screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
+addEventListener('pointerdown', () => { if (screen === 'hud' && intro?.phase === 'fly') skipIntro(); });
+// a click in the game always brings the keyboard back to it
+addEventListener('pointerdown', () => { try { if (!document.hasFocus()) window.focus(); } catch (e) { /* framed */ } });
 for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
 const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => game ? 'Paused' : 'Title',
@@ -944,7 +949,8 @@ $('tControls').onclick = () => go('controls');
 // the Loyalty Card (card.js): what's stamped, what isn't and how to get it. From the title, or a paused match
 const statMode = () => st.story ? 'story' : st.tour ? 'tournament' : st.config.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo'; // the kind of match, for the play stats
 const cardStats = () => ({ stamps: STAMPS.filter(s => hasStamp(s.id)).length, card_pct: completion(inspectorUnlocked()).pct }); // rides along on both Loyalty Card events
-const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), LEVELS, inspectorUnlocked(), game?.stamps?.got.map(s => s.id)); go('card'); $('cdList').scrollTop = 0; if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+const cardData = () => ({ levels: LEVELS, drivers: [...ROSTER.filter(c => c.id !== 'inspector'), INSPECTOR], open: id => id === 'inspector' ? inspectorUnlocked() : PG.driverOpen(id), sealedArt, fresh: game?.stamps?.got.map(s => s.id) || [] });
+const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card'); if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
 $('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
@@ -989,7 +995,7 @@ function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
   const steps = res.rung - startRung(); // how far from where the ladder starts
-  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
+  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.low = Math.min(res.low || 0, res.rungs.length - 1); /* a shorter ladder: a lowest rung that's gone made match_end lose all its numbers */ res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(startRung() + (game ? steps : 0)); // a new preset starts one below its top rung; mid-match the ladder keeps its place
@@ -1301,7 +1307,7 @@ function releaseMenus() {
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
 // (rAction and the story button's handler were made inside results(), so they hold on to the match that card was for: left
 // alone, every match stayed in memory while the next one was built, and phones ran out right there)
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); rAction = { again: () => newGame(), menu: () => quit() }; $('rStory').onclick = null; game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); rAction = { again: () => newGame(), menu: () => quit() }; $('rStory').onclick = null; nextGo = null; game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls,
@@ -1315,7 +1321,7 @@ const loadCover = { on: false, pending: false,
   to(p, ms) { for (const [q, f] of [['.fill', p - 100], ['.rig', p]]) { const e = $('mload').querySelector(q); e.style.transitionDuration = ms + 'ms'; e.style.transform = `translateX(${f}%)`; } },
   text(place, name, blurb, html) { $('mlPlace').textContent = place; $('mlName').textContent = name; if (html) $('mlBlurb').innerHTML = html; else $('mlBlurb').textContent = blurb; },
   show() {
-    const el = $('mload'), L = st.config.level; clearTimeout(this.timer); this.on = this.pending = true; this.ready = 0;
+    const el = $('mload'), L = st.config.level; clearTimeout(this.timer); this.at = performance.now(); this.on = this.pending = true; this.ready = 0;
     const o = storyStop(); this.text(o ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length}` : L.place || '', L.name, L.blurb || '', o && `<q>${o.line}</q><em>${o.say}.</em>`); el.classList.remove('out'); el.hidden = false;
     this.to(0, 0); void el.offsetWidth; this.to(55, 5000);
   },
@@ -1325,8 +1331,16 @@ const loadCover = { on: false, pending: false,
     this.hide();
   },
   hide() { this.on = false; this.to(100, 200); $('mload').classList.add('out'); this.timer = setTimeout(() => { $('mload').hidden = true; }, 400); } };
+const songOf = () => LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard';
+// Browsers keep a page silent until a click, tap or key (a controller doesn't always count), and phones take the sound away
+// after a call or a trip to another app. The game asks for one, instead of just being quiet.
+function soundAsk() {
+  const now = performance.now(), off = audioBlocked() && (SET.music > 0 || SET.sfx > 0); if (!off) soundAsk.t = now;
+  const on = off && now - (soundAsk.t ??= now) > 1500; if (on === !!soundAsk.on) return; soundAsk.on = on;
+  const el = $('soundAsk'); el.textContent = touch.on ? 'Tap for sound' : 'Click or press a key for sound'; el.hidden = !on;
+}
 function newGame() {
-  if (loadCover.pending) return; loadCover.show(); let ran = false;
+  if (loadCover.pending) return; loadCover.show(); music.warm(songOf()); let ran = false;
   // a phone can't hold two matches: the old one goes first, then a moment with nothing drawn, so the browser really gives
   // the memory back before the next one asks for it
   const build = () => { if (ran) return; ran = true; if (LOWMEM && game) { clearMatch(); loadCover.clearing = true; setTimeout(raise, 400); } else raise(); };
@@ -1338,6 +1352,7 @@ function clearMatch() {
   st.prevStats = inMatch() ? fightStats(game) : null; // a restart mid-match: matchStart below reports the old one as abandoned
   endGame();
 }
+const ownRivals = () => !!(st.quick || st.story); // the game picked how many rivals, not the player
 function buildMatch() {
   if (game || !LOWMEM) clearMatch();
   const c = st.config; crumb(crumbOf('build', c), true);
@@ -1345,7 +1360,9 @@ function buildMatch() {
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
+  // a phone known to struggle: three rivals and fewer extras (lighter.js). The named ones come first in a story's list; a Hotline stop has few enough and needs its callers
+  if (light.begin(c.players.length === 1 && !st.free) && ownRivals() && !rules.story?.dish) c.rivals = c.rivals.slice(0, LIGHT_RIVALS);
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.light = light.on; drawn.scene = game.S; pops.reset();
   { const me = game; game.stamps = new StampWatch(game, (s, f) => { track('stamp', { stamp: s.id, level: s.lot, mode: statMode(), ...cardStats() }); pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
@@ -1386,7 +1403,7 @@ function buildMatch() {
   R.setRenderTarget(null); comps.slice(0, c.players.length).forEach(x => x.finish.warm(R));
   game.S.remove(warm); if (game.warmups) { warm.remove(...game.warmups); game.warmups = null; }
   show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
-  intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; } };
+  intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; if (intro.skip) skipIntro(); } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
   for (const k of ['blastAt', 'wrecked']) { const f = game[k].bind(game); game[k] = (...a) => { crumbLog(k); return f(...a); }; } // for the crash note
@@ -1399,6 +1416,8 @@ function buildMatch() {
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: statMode(), round: st.story ? st.story.stop + 1 : st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined, straight: st.straight ? 1 : undefined });
 }
+// found out mid-match that this phone can't keep up: the extras go now, the extra rivals before the 3-2-1 or the next time they're wrecked
+function lighten_() { game.light = true; crumbLog('light'); if (ownRivals()) game.keepRivals = LIGHT_RIVALS; }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
@@ -1406,15 +1425,16 @@ $('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick
 // one-off matches: everything that isn't the next match sits behind one button (Pat 2026-12-25). Pressing it stops the clock
 function moreList(open) { $('rList').hidden = !open; $('rMore').hidden = open; if (open) stopAuto(); setFocus($(open ? 'rSame' : 'rMore')); }
 $('rMore').onclick = () => { sfx.click(); moreList(true); }; $('rSame').onclick = () => newGame(); $('rPick').onclick = () => quit('levels'); $('rHome').onclick = () => quit('title');
-$('rNext').onclick = () => { const go = auto?.go; stopAuto(); go?.(); };
+$('rNext').onclick = () => { const go = nextGo; stopAuto(); nextGo = null; go?.(); };
 let rAction = { again: () => newGame(), menu: () => quit() };
 // Straight into the next match (Pat 2026-12-21; PostHog: players who finished a match and played again stayed 4-8 min).
 // The results card counts AUTO_SECS down on its big button once the points, the unlock boxes and the Loyalty
 // Card have all been shown; until then the clock stands at the start (Pat 2026-12-25: it ran out before the rewards did). Moving to another button, or Rematch / Back, stops it.
 const AUTO_SECS = 8;
-let auto = null; // { left, go, label, tallied }
+let auto = null; // { left, label, tallied }: the clock on the button
+let nextGo = null; // what the button does. It outlives the clock: with the clock stopped (they moved off it) Next match has to work all the same
 function startAuto(label, go, secs = AUTO_SECS) {
-  auto = { left: secs, secs, go, label, tallied: false, tick: Math.ceil(secs) };
+  nextGo = go; auto = { left: secs, secs, label, tallied: false, tick: Math.ceil(secs) };
   const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${secs}</b><i style="width:100%"></i>`;
 }
 function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = auto.label; auto = null; }
@@ -1425,7 +1445,7 @@ function tickAuto(dt) {
   const b = $('rNext'), s = Math.ceil(auto.left), bar = b.querySelector('i'), num = b.querySelector('b');
   if (num && +num.textContent !== s) { num.textContent = s; if (s <= 3 && s > 0) sfx.click(); }
   if (bar) bar.style.width = (auto.left / auto.secs * 100).toFixed(1) + '%';
-  if (auto.left <= 0 && auto.tallied) { const go = auto.go; auto = null; go(); }
+  if (auto.left <= 0 && auto.tallied) $('rNext').onclick();
 }
 // what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
 // to the next open lot with the same drivers and weapons (Rematch keeps the lot)
@@ -1435,7 +1455,12 @@ function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
-const FLY = 8.5, FADE = .55, BEAT = .85;
+const FLY = 8.5, FLY_AGAIN = 4, FADE = .55, BEAT = .85;
+// The whole fly-over is for the first time on a lot; after that only its last stretch runs, at the same pace (Pat 2026-12-26).
+// A lot counts as seen once they've watched a bit of it: a skip straight away, Free drive or a first visit's drop-in don't.
+const FLOWN = 'sloppy.flown', FLOWN_SECS = 1.5;
+function flownLots() { try { const a = JSON.parse(localStorage.getItem(FLOWN)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function lotFlown(id) { const a = flownLots(); if (!a.includes(id)) persist(FLOWN, JSON.stringify([...a, id])); }
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
@@ -1444,7 +1469,8 @@ function beginIntro() {
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
-  intro = { t: 0, phase: 'fly', a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
+  const again = flownLots().includes(L.id);
+  intro = { t: 0, phase: 'fly', len: again ? FLY_AGAIN : FLY, from: again ? 1 - FLY_AGAIN / FLY : 0, saw: 0, a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
 }
 // the intro card's weather report, in a line
 function forecast() {
@@ -1453,25 +1479,27 @@ function forecast() {
   const sky = !W ? '' : W.kind === 'snow' ? 'blizzard warning' : W.kind === 'dust' ? 'dust storm, visibility: no' : W.kind === 'indoor' ? 'storm on the roof' : 'thunderstorms, scattered lightning';
   return [when && game.atmo.tod !== 'indoor' ? when : '', sky].filter(Boolean).map(x => ' · ' + x).join('');
 }
-function skipIntro() { if (intro?.phase === 'fly') intro.t = Math.max(intro.t, FLY - FADE); }
+function skipIntro() { if (intro?.phase === 'fly') { intro.skip = true; intro.t = Math.max(intro.t, intro.len - FADE); } } // pressed while the lot is still loading: remembered (go_ in buildMatch)
 function introCam(dt) {
   const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
   // a first visit: no fly-over, on to 3-2-1. If the page around the game still has the keyboard (nobody clicked in here
   // yet) keys would do nothing, so the fly-over runs until they click.
   if (st.straight && !I.wait) {
-    if (touch.on || document.hasFocus()) { st.straight = false; skipIntro(); }
-    else { $('iBlurb').textContent = 'Click to drive'; I.t = Math.min(I.t, FLY - FADE - .1 - dt); }
+    if (input.hears) { st.straight = false; skipIntro(); }
+    else { I.t = Math.min(I.t, I.len - FADE - .1 - dt); }
   }
-  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, FLY - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
+  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, I.len - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
+  if (I.phase === 'count' && keysLost.on) { I.t = Math.max(I.t, Math.min(I.t + dt, FADE * .6 - .001)); $('hFade').style.opacity = 0; return false; } // nobody's at the wheel yet: the count waits for the click
   I.t += dt;
   if (I.phase === 'fly') {
-    const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
+    I.saw += dt;
+    const u = Math.min(1, I.t / I.len), e = I.from + (1 - I.from) * u * u * (3 - 2 * u);
     const a = I.a0 + (I.a1 - I.a0) * e, r = I.R * (1.05 - .5 * e), h = 46 - 24 * e;
     gameCam.position.set(Math.sin(a) * r, h, Math.cos(a) * r);
     gameCam.position.y = Math.max(gameCam.position.y, game.heightAt(gameCam.position.x, gameCam.position.z) + 8);
     gameCam.lookAt(V(0, 0, 0).lerp(I.sp, e * .7));
-    $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (FLY - FADE)) / FADE);
-    if (I.t >= FLY) { I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
+    $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (I.len - FADE)) / FADE);
+    if (I.t >= I.len) { if (I.saw >= FLOWN_SECS) lotFlown(st.config.level.id); if (game.keepRivals) game.sendHome(); I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
     return true;
   }
   // behind the driver: fade up, then the count
@@ -1480,7 +1508,7 @@ function introCam(dt) {
   if (beat !== I.beat && beat >= 0 && beat <= 3) {
     I.beat = beat; const go = beat === 3;
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
-    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); if (st.story) game.say(`${storyStop().say}.`, 6, '#ffc23a', 3); game.hold = false; game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
+    sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); if (st.story) game.say(`${storyStop().say}.`, 6, '#ffc23a', 3); game.hold = false; game.goAt = Math.round((performance.now() - loadCover.at) / 100) / 10; game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
@@ -1583,9 +1611,9 @@ function radar(who = game.player, x = '', cam = gameCam) {
 let coach = null, coachHtml = '', coachT = 0;
 function coachHud() { // first-match tips for player 1 (coach.js)
   const g = game, me = g.player, t = me.truck; let h = '';
-  if (coach && !g.hold && !g.over && !t.dead && !paused && !(intro && intro.phase === 'fly')) {
+  if (coach && !g.over && !t.dead && !paused && !keysLost.on && !(intro && intro.phase === 'fly')) {
     const dt = Math.max(0, Math.min(.5, g.time - coachT));
-    h = coach.tick(dt, { t, L: me.loadout, char: me.char, aim: g.aimOf(me), G: a => Gk(a, 0), time: g.time, ramOnly: g.rules.weapons === 'ram' });
+    h = coach.tick(dt, { t, L: me.loadout, char: me.char, aim: g.aimOf(me), G: a => Gk(a, 0), time: g.time, ramOnly: g.rules.weapons === 'ram', hold: g.hold, gas: input.ps[0]?.throttle || 0, kind: g.player2 ? (/^kb/.test(input.devs?.[0] || 'kb') ? 'kb' : 'pad') : padKind() });
   }
   coachT = g.time;
   if (h !== coachHtml) { coachHtml = h; $('hCoach').innerHTML = h; }
@@ -1657,7 +1685,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); if (g.over.winner.isPlayer) cgHappy();
+  light.finish(); sfx.fanfare(g.over.winner.isPlayer); music.stop(2); results.at = performance.now(); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   const settled = !!g.awarded; // been here before with this match: nothing plays again
   if (!g.awarded) { // points for each human's driver; the card below plays them back
@@ -1686,7 +1714,7 @@ function results() {
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
   $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
-  $('rNext').hidden = true; auto = null; $('rStory').hidden = true; $('rList').hidden = true;
+  $('rNext').hidden = true; auto = nextGo = null; $('rStory').hidden = true; $('rList').hidden = true;
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
   else if (!T) {
@@ -1836,19 +1864,33 @@ const perf = { upd: 0, ren: 0, maxUpd: 0, maxRen: 0, calls: 0, tris: 0, programs
 let hudT = 0, menuT = 0;
 const photo = { pos: null, look: null, freeze: false }; // __fh.photo: park the camera somewhere (and optionally stop the clock) for screenshots
 frame.n = 0;
+// The page around the game (a site's chat box, a cookie notice, a click beside the frame) or another window has the keyboard: every
+// key was silently lost and the truck sat there being shot at. Now the match waits, like a pause, and says to click.
+const keysLost = { on: false, since: 0,
+  tick() {
+    const live = !!game && screen === 'hud' && !paused && !notes.open && !game.over && !intro?.wait && (intro?.phase !== 'fly' || st.straight), now = performance.now();
+    if (!live || game.players.length > 1 || input.hears) this.since = 0; else this.since ||= now;
+    const on = !!this.since && now - this.since > 200; if (on === this.on) return; // a blink doesn't count
+    this.on = on; $('hClick').hidden = !on; if (on) game.lostKeys = (game.lostKeys || 0) + 1;
+  } };
 function frame(ts) {
   requestAnimationFrame(frame); if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
-  if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
+  // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
+  // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
+  if (audioReady() && !loadCover.pending && !(screen === 'results' && performance.now() - results.at < 3500)) { const want = game && (screen !== 'results' || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
+  if (!game && (screen === 'drivers' || screen === 'loadout')) music.warm(songOf()); // the lot is picked: its song is ready by the time it's needed
+  soundAsk();
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
-  cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
-  document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !paused && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
+  keysLost.tick(); const still = paused || keysLost.on;
+  cgPlaying(!!game && screen === 'hud' && !still && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
+  document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !still && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
   clock.update(ts); const rawDt = Math.max(0, clock.getDelta()), dt = Math.min(rawDt, sim.dtMax); adaptRes(rawDt);
   perf.gap = Math.max((perf.gap || 0) * .97, rawDt * 1000); tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
-  rumble.live = !!game && screen === 'hud' && !paused && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
-  if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
+  rumble.live = !!game && screen === 'hud' && !still && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
+  if (game) game.fx.budget = Math.min(res.fx || 5200, game.light ? 800 : res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title(); if (screen === 'pause') $('pRumble').hidden = !(noRumble() && sw2.supported);
@@ -1863,9 +1905,11 @@ function frame(ts) {
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); else if (game._paintJob && !intro?.wait) tickPaintEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
-    if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
-    if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+    if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1 || inp.fire2 || inp.special || inp.boost || Math.abs(inp.throttle) > .5 || Math.abs(inp.steer) > .5)) { skipIntro(); /* W counts: someone trying to drive isn't watching the fly-over */ inp.nav = {}; }
+    if (!still && screen !== 'results' && !photo.freeze) {
+      if (!game.hold && game.moveAt == null && Math.abs(inp.throttle) > .3) game.moveAt = Math.round(game.live * 10) / 10;
+      if (!intro?.wait && !game.over && light.tick(rawDt, intro?.phase || 'play', res.rung >= res.rungs.length - 2 || perf.upd > rawDt * 600)) lighten_();
+      statFrame(rawDt); audioOff(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
@@ -1873,8 +1917,8 @@ function frame(ts) {
     if (fin) finaleCam(Math.min(rawDt, .1));
     else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
-    else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(paused ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(paused ? 0 : dt, input.ps[k] || {}, k); }
-    rushFrame(cams, dt, paused || screen === 'results'); game.wind.tick(windN());
+    else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(still ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(still ? 0 : dt, input.ps[k] || {}, k); }
+    rushFrame(cams, dt, still || screen === 'results'); game.wind.tick(windN());
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);
@@ -1894,7 +1938,7 @@ function frame(ts) {
     showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
   }
   if (game && rp.scene === game.S) fitSun();
-  tickLens(game && rp.scene === game.S && !paused ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
+  tickLens(game && rp.scene === game.S && !still ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   const live = game && rp.scene === game.S; if (live) updateScene(game.S, game.cams || [gameCam]); // once for the whole frame: the culling, the batches and every view drawn below all read it
   if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
   if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
@@ -1926,12 +1970,12 @@ const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
 // carried no wrecks or deaths, so nobody could tell why players left a minute in). st.prevStats = the match a
 // restart just replaced, which newGame() has already torn down when matchStart reports it.
 const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.player;
-  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, starter: g.rules.starter ? 1 : undefined }; };
+  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, go_secs: g.goAt, first_gas: g.moveAt, /* pressing play to BATTLE!, and BATTLE! to the first gas */ keys_lost: g.lostKeys || undefined, starter: g.rules.starter ? 1 : undefined, light: light.from || undefined, rivals_end: light.from ? g.fighters.filter(f => !f.isPlayer).length : undefined }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rungs[res.rung].step, rung_low: res.rungs[res.low].step, rungs: res.rungs[res.rungs.length - 1].step + 1, rich: baseRung() ? +!!res.rungs[res.rung].rich : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
-  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
+  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out, ...audioStats() };
 });
 
 // ---------- F3: performance readout ----------
@@ -1975,8 +2019,9 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
+  const first = firstVisit(); primeAudio(first ? null : 'menu');
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
-  if (firstVisit()) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
+  if (first) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
   else (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
 })();
