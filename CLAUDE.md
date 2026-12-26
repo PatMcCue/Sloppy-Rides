@@ -181,6 +181,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- Sound that stays on (2026-12-26, a player: "the sounds kept bugging and turning off"). `busy()` (audio.js): when too much plays at once, `rankOf` decides what is skipped: rivals' scraps, then small change (`SMALL`),
+  then the rest, your own (`heard.own`) and last `VITAL`. A new effect needs no priority number, only a line there if it's small or vital. (The old number was read backwards: in a big fight your own hits were the first to go.)
+  The context is built at boot (`primeAudio`) and samples, engines and the menu song load then; the first click only wakes it. `soundAsk` (app.js, `#soundAsk`) asks for a click whenever the browser holds the sound back.
+  Songs: `music.warm(name)` gets one ready (driver / loadout screens, `newGame`), `music.play` lets the old one run until the new one is ready. Level songs are rendered bar by bar (about 1 s; all at once took 6 s).
+  Results card: sting, then music after 3.5 s (phones: the lot's song, not the 50 MB menu song). Decoded sounds outlive a reboot; a context a real click can't wake is replaced inside the next click.
+  match_end carries `snd_off` (seconds with no sound allowed), `snd_restarts`, `snd_skipped`, `snd_gaps`. Slow phones (stats 2026-12-26: up to 4,800 holes a match on Android at 8-22 fps): `LIGHT` (Android and small machines, not iPhones) = 24 kHz, no reverb, half as many sounds, a longer queue; about a third of the
+  processor time. `room` = share of the sound budget in use on any machine: cut by a third for every 3 s with holes (floor 30%), handed back slowly; under 60% the reverbs are unplugged. `snd_room` (percent) in match_end; `?lightsound` / `?fullsound` to compare. Safari can't count holes.
+  Testing the click rule: Playwright's `evaluate` counts as a user gesture, so record from an init script. Tests: project files `dev-tools/audio-2026-12-26/`.
 - HUD clutter (Pat 2026-12-22, a reviewer: "noticeable clutter"): `g.say(s, t, color, rank)`: rank 3 = it happened to the
   player, 2 = news (default when coloured), 1 = jokes/scenery. `feedLines` (app.js) shows two lines at most (one under a
   tip card), rank 3 first, rank 1 only when nothing else is up, repeats as ×N. Taunts are bubbles only. The rivals board is
@@ -294,6 +302,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
   keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:
   `straight_in`, `title_press` {button}, `rotate_prompt`, `load_ms` on app_open; session_end last_screen 'boot' = left while loading.
+- Can the player drive yet (2026-12-26, a reviewer: "couldnt move in the first 15 seconds"; cause not proven, all of these were real). `keysLost` (app.js): when the page around the game or another
+  window has the keyboard and no pad or finger is in use (`input.hears`), the match waits and `#hClick` says "Click to drive". Playwright fakes focus: turn it off with CDP
+  `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. Any driving or fire key, or a click, ends the fly-over
+  (12 s until you can move otherwise), also when pressed while the lot loads (`intro.skip`). A held key beats a pad axis (pedals resting at full brake); a touch newer than the last pad movement
+  brings the on-screen kit back (`touch.at`, `padAt`). match_end: `go_secs` (load to BATTLE!), `first_gas` (BATTLE! to first gas), `keys_lost`.
 - Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The
   Google Fonts link there kept the page (and the boot loader) unpainted until Google answered. Fonts now live in `src/fonts/`
   (`@font-face` right after the loader script; licences in `public/font-licenses.txt`; latin subset only). Match load: `newGame()` puts up `loadCover`
@@ -378,11 +391,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   that glitchy. `Wind` = one instanced draw of world-fixed specks stretched by the view's own speed, all in the shader, per view in split
   screen; 420 on High, 170 Medium, 60 Low or a struggling machine; the aiming middle stays clear. High only: dirt off the rear tyres (truck.js).
   Pat chose to ship without an edge blur (15-20% of a High boost frame): don't add it back.
-- Loyalty Card (Pat 2026-12-22): `stamps.js` = three stamps per lot (`STAMPS`: name, how-to, and `smash` prop names or an `on` event with a
+- Loyalty Card (Pat 2026-12-22): `stamps.js` = five stamps per lot (60; three until 2026-12-25, never reuse or rename an `id`: saves hold them) (`STAMPS`: name, how-to, and `smash` prop names or an `on` event with a
   `when` test), saved in `sloppy.stamps`; `completion()` = the game out of 100 (stamps 45, weapons 20, drivers 15, lots 10, finished stories 10, counting only what
   has to be earned). `Game.addScore` feeds smashes, `g.stampEvent(name, fighter|null, victim, data)` the rest (null = whichever player last hit
   the victim; rival stamps are off in Free drive). A prop renamed or without points breaks its stamp. Page = `card.js` (title card, pause menu);
-  unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
+  unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. The bars on the left are tabs (Pat 2026-12-26): `cardpages.js` `PAGES` lists each tab's groups and cards (weapons per driver + the special, drivers, lots, story stops), `card.js` draws them all alike, five to a row.
+  A new shared weapon needs a picture in `WPN` there; sealed drivers and lots stay "? ? ?". In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
 - `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
   train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
 - `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it

@@ -861,6 +861,7 @@ function updateDucks(g, dt) {
     const p = STREAM.getPointAt(THREE.MathUtils.clamp(d.u, 0, 1)), t = STREAM.getTangentAt(THREE.MathUtils.clamp(d.u, 0, 1));
     d.dg.position.set(p.x - t.z * d.off, WY + Math.sin(g.time * 2 + d.off * 5) * .02, p.z + t.x * d.off); d.dg.rotation.y = Math.atan2(-t.z * Math.sign(d.sp), t.x * Math.sign(d.sp));
     for (const tr of g.trucks) if (!tr.dead && tr.body.position.distanceTo(d.dg.position) < 10) {
+      if (tr.fighter?.human) g.stampEvent('ducks', tr.fighter);
       d.fly = 2.4; d.from = d.dg.position.clone(); d.u = THREE.MathUtils.clamp(d.u + rnd(.12, .25) * (Math.random() < .5 ? -1 : 1), .05, .95); const q = STREAM.getPointAt(d.u); d.to = V(q.x, WY, q.z);
       sfx.squawk(d.from); for (let k = 0; k < 6; k++) g.fx.emit('water', d.from.clone(), { vel: V(rnd(-1, 1), rnd(1, 2.5), rnd(-1, 1)), size: .14, grow: .3, life: .5 }); break;
     }

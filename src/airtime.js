@@ -41,7 +41,7 @@ export function airTick(g, f, dt) {
   let a = s.fly;
   if (!a) {
     if (t.contacts || g.time - s.wheelsT > .15 || t.ghost > 0 || t.righting || t.time - (t.lastKnockT ?? -9) < .6 || Math.hypot(v.x, v.z) < AIR.speed) return;
-    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued, from: { x: p.x, z: p.z } };
+    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued, from: { x: p.x, y: p.y, z: p.z } };
   }
   if (t.rescued !== a.rescued || (t.ghost > 0 && !t.righting)) { s.fly = null; return; } // towed or put back on the road: that wasn't a landing
   const high = !t.contacts && !t.righting && p.y - (g.groundAt(p.x, p.z, p.y) ?? 0) > AIR.clear && v.length() > 3;
