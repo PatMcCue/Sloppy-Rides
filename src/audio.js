@@ -4,7 +4,7 @@
 //  - each truck has its own engine (V8, diesel, whiny van, flat-four) run through a fake gearbox
 //  - original music per level, with a calm layer and an action layer that fades in when things kick off
 import * as THREE from 'three';
-import { LOWMEM } from './lowmem.js';
+import { LOWMEM, IOS } from './lowmem.js';
 
 let AC = null, NB = null, bus = null, meter = null;
 const listener = { pos: new THREE.Vector3(), right: new THREE.Vector3(1, 0, 0) };
@@ -45,10 +45,27 @@ export function toggleAudioPanel(on = !dbgPanel) {
   dbgPanel = document.createElement('pre'); Object.assign(dbgPanel.style, { position: 'fixed', right: '8px', top: '8px', margin: 0, padding: '6px 8px', background: 'rgba(0,0,0,.72)', color: '#9f9', font: '11px monospace', zIndex: 99999, pointerEvents: 'none', maxWidth: '46ch', whiteSpace: 'pre-wrap' });
   document.body.appendChild(dbgPanel);
   const tick = () => { if (!dbgPanel) return; const m = meterRead(), h = audioHealth;
-    dbgPanel.textContent = `AUDIO  ${AC ? AC.state : 'none'}  clock ${AC ? AC.currentTime.toFixed(1) : '-'}s\nout peak ${m ? m.peak.toFixed(3) : '-'}  voices ${voices}  live ${live}  dropped ${dropped}\nreboots ${h.reboots}  resumes ${h.resumes}  stalls ${h.stalls}  underruns ${h.underruns} (${h.underrunMs.toFixed(0)} ms)\n` + h.log.slice(-8).join('\n');
+    dbgPanel.textContent = `AUDIO  ${AC ? AC.state : 'none'}  clock ${AC ? AC.currentTime.toFixed(1) : '-'}s\nout peak ${m ? m.peak.toFixed(3) : '-'}  voices ${voices}  live ${live}  dropped ${dropped}  budget ${Math.round(room * 100)}%${dry ? ' dry' : ''}\nreboots ${h.reboots}  resumes ${h.resumes}  stalls ${h.stalls}  underruns ${h.underruns} (${h.underrunMs.toFixed(0)} ms)\n` + h.log.slice(-8).join('\n');
     setTimeout(tick, 250); }; tick();
 }
 if (typeof location !== 'undefined' && /[?&]audio/.test(location.search)) addEventListener('load', () => toggleAudioPanel(true));
+// Slow phones can't work the full mix out in time, and what's late is a hole in the sound: PostHog 2026-12-26, up to 4,800 holes a
+// match on Android phones at 8-22 fps. So Android and small machines get the light mix from the start: half the sample rate (nothing
+// over 12 kHz, which a phone's speaker hardly has), no reverb, fewer sounds at once, a longer queue. iPhones keep the full rate (Safari
+// has had trouble with a context that isn't at the hardware's). Anything that still runs dry steps down: `room` is the share of the
+// budget in use, cut by a third for every 3 s with holes, and handed back slowly after a calm half minute. ?fullsound / ?lightsound to compare.
+const urlQ = location.search;
+const LIGHT = /[?&]lightsound/.test(urlQ) || (!/[?&]fullsound/.test(urlQ) && LOWMEM && !IOS);
+const ROOM_MIN = .3; let room = LIGHT ? .5 : 1, strain = { n: 0, calm: 0, t: 0 }, dry = false;
+export const audioRoom = () => room; const roomLeft = audioRoom; // (unlockAudio has a reverb called room)
+function setDry(on) { if (!bus || on === dry) return; dry = on; if (on) { bus.verb.disconnect(); bus.room.disconnect(); } else { bus.verb.connect(bus.verbOut); bus.room.connect(bus.roomOut); } } // the reverbs are nearly half the cost of a fight
+// twice a second, with the holes since last time
+function easeOff(n) {
+  strain.n += n; if (++strain.t < 6) return; const bad = strain.n >= 4; strain.t = strain.n = 0; const top = LIGHT ? .5 : 1; // one stray click isn't a struggle
+  if (bad) { strain.calm = 0; if (room > ROOM_MIN) { room = Math.max(ROOM_MIN, room * .66); note(`sound can't keep up: budget down to ${Math.round(room * 100)}%`); } }
+  else if (room < top && ++strain.calm >= 10) { strain.calm = 5; room = Math.min(top, room * 1.2); }
+  setDry(LIGHT || room < .6);
+}
 // Has the player clicked, tapped or pressed a key yet? Browsers keep a page silent until then (a controller doesn't count everywhere).
 let gestured = false;
 const mayStart = () => navigator.userActivation ? navigator.userActivation.hasBeenActive : gestured;
@@ -66,7 +83,7 @@ export function unlockAudio(e) {
   try {
     if (!AC) {
       // 20 ms of sound queued on the card, 40 on small machines: 'interactive' asks for as little as 3-10, and any hiccup of a busy machine is then a hole
-      AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: LOWMEM || (navigator.hardwareConcurrency || 8) <= 4 ? .04 : .02 });
+      AC = new (window.AudioContext || window.webkitAudioContext)({ ...(LIGHT && { sampleRate: 24000 }), latencyHint: LIGHT ? .1 : LOWMEM || (navigator.hardwareConcurrency || 8) <= 4 ? .04 : .02 });
       AC.onstatechange = () => { if (AC?.state === 'running') stuckAt = 0; if (AC && AC.state !== 'running' && AC.state !== 'closed' && document.visibilityState === 'visible') tryResume(); };
       NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NB.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -86,7 +103,7 @@ export function unlockAudio(e) {
       // music ducks a little under big explosions so they hit harder
       // one tap per bus, so when something goes wrong we can say where it started
       const probes = {}; for (const [k, n] of Object.entries({ sfx: sfxB, music: musB, engine: engB, reverb: verbOut, room: roomOut })) { const a = AC.createAnalyser(); a.fftSize = 512; n.connect(a); probes[k] = a; }
-      bus = { master, world, sfx: sfxB, music: musB, engine: engB, verb, room, probes };
+      bus = { master, world, sfx: sfxB, music: musB, engine: engB, verb, room, verbOut, roomOut, probes }; dry = false; setDry(LIGHT || roomLeft() < .6);
       if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', () => tryResume()); }
     }
     if (AC.state === 'running') stuckAt = 0;
@@ -112,7 +129,7 @@ function watchdog() {
   // The audio clock stopping while the context claims to be running: the output device went away under us.
   const ps = AC.playbackStats; if (ps && ps.underrunEvents != null) { // Chrome 2025+: count the glitches we cause by asking too much of the audio thread
     if (urWas) { const n = ps.underrunEvents - urWas.n, ms = (ps.underrunDuration - urWas.d) * 1000; if (n > 0) { audioHealth.underruns += n; audioHealth.underrunMs += ms; note(`glitch: ${n} underrun${n > 1 ? 's' : ''}, ${ms.toFixed(0)} ms (live ${live}, voices ${voices})`); } }
-    urWas = { n: ps.underrunEvents, d: ps.underrunDuration };
+    if (urWas) easeOff(ps.underrunEvents - urWas.n); urWas = { n: ps.underrunEvents, d: ps.underrunDuration };
   }
   if (document.visibilityState === 'visible') { clockStuck = AC.currentTime === clockWas ? clockStuck + 1 : 0; clockWas = AC.currentTime; if (clockStuck >= 6) reboot('audio clock stalled'); }
 }
@@ -188,7 +205,7 @@ const rankOf = key => VITAL.test(key) ? 4 : heard.own ? 3 : heard.k < 1 ? 0 : SM
 function busy(key, gap) {
   const rank = rankOf(key); if (heard.own) key += ':me';
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
-  if (voices > MAX_VOICES[rank] || live > MAX_LIVE[rank]) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
+  if (voices > MAX_VOICES[rank] * room || live > MAX_LIVE[rank] * room) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
   lastPlay.set(key, now); return false;
 }
 
@@ -351,7 +368,7 @@ function dealBlast(p) {
 // for the play stats: seconds a match ran with no sound allowed, restarts, skipped sounds, holes in the output (since the last call)
 const stat = { off: 0, r: 0, d: 0, u: 0 };
 export const audioOff = dt => { if (!ok()) stat.off += dt; };
-export function audioStats() { const h = audioHealth, o = { snd_off: Math.round(stat.off), snd_restarts: h.reboots - stat.r, snd_skipped: dropped - stat.d, snd_gaps: h.underruns - stat.u }; Object.assign(stat, { off: 0, r: h.reboots, d: dropped, u: h.underruns }); return o; }
+export function audioStats() { const h = audioHealth, o = { snd_off: Math.round(stat.off), snd_restarts: h.reboots - stat.r, snd_skipped: dropped - stat.d, snd_gaps: h.underruns - stat.u, snd_room: Math.round(room * 100) }; Object.assign(stat, { off: 0, r: h.reboots, d: dropped, u: h.underruns }); return o; }
 export const audioLoad = () => live; // sounds playing now, for the crash note
 export const blastLog = () => lastBlasts.slice(); // tests
 
