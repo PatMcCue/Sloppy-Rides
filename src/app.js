@@ -1987,10 +1987,9 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  primeAudio();
+  const first = firstVisit(); primeAudio(first ? null : 'menu');
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
-  if (!firstVisit()) music.warm('menu');
-  if (firstVisit()) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
+  if (first) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
   else (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
 })();
