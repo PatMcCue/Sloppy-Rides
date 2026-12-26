@@ -324,7 +324,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `rMore` "Change it up", which opens `rList` (same match, pick lot and truck, title) and stops the clock; B / Esc closes it. Story and tournament keep `rAgain` / `rMenu`.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
   (`startAuto`/`tickAuto`/`stopAuto` in app.js), but only once points, unlock boxes and Loyalty Card have all been shown (`auto.tallied`; Pat 2026-12-25). Play now -> `playNow()`, quick match -> `nextLot()` with
-  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops it.
+  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops the clock only: the
+  button's action lives in `nextGo` (reset in `endGame`), so it still works afterwards (it was lost with the clock until 2026-12-26).
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).

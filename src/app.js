@@ -684,7 +684,7 @@ function show_(id) {
   screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ ...crumbOf('menu'), screen: id }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { results: () => $(auto ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { results: () => $(nextGo ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -1307,7 +1307,7 @@ function releaseMenus() {
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
 // (rAction and the story button's handler were made inside results(), so they hold on to the match that card was for: left
 // alone, every match stayed in memory while the next one was built, and phones ran out right there)
-function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); rAction = { again: () => newGame(), menu: () => quit() }; $('rStory').onclick = null; game = null; window.__fh.game = null; } // the split-screen passes held the old scene
+function endGame() { if (!game) return; cabReset(); try { game.truckBatch?.dispose(); game.propBatch?.dispose(); game.shadowBatch?.dispose(); } catch (e) { console.warn('batch', e); } try { game.dispose(); } catch (e) { console.warn('dispose', e); } try { freeDrawn(); } catch (e) { console.warn('free', e); } rps.forEach(r => { r.scene = show; }); forgetShapes(); memo.clear(); rAction = { again: () => newGame(), menu: () => quit() }; $('rStory').onclick = null; nextGo = null; game = null; window.__fh.game = null; } // the split-screen passes held the old scene
 // what the game was doing, for the crash note (metrics.js crumb): which lot, how far in, on what settings
 const crumbOf = (stage, c = st.config) => ({ stage, level: c?.level?.id, gfx: SET.gfx, storm: !!game?.storm, rung: res.rung, lowmem: LOWMEM, dpr: Math.round(devicePixelRatio * 100) / 100, secs: game ? Math.round(game.time) : 0, rivals: c?.rivals?.length,
   tex: R.info.memory.textures, geo: R.info.memory.geometries, prog: R.info.programs?.length, ms: Math.round(perf.upd + perf.ren), pr: res.pr, draws: perf.calls,
@@ -1425,15 +1425,16 @@ $('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick
 // one-off matches: everything that isn't the next match sits behind one button (Pat 2026-12-25). Pressing it stops the clock
 function moreList(open) { $('rList').hidden = !open; $('rMore').hidden = open; if (open) stopAuto(); setFocus($(open ? 'rSame' : 'rMore')); }
 $('rMore').onclick = () => { sfx.click(); moreList(true); }; $('rSame').onclick = () => newGame(); $('rPick').onclick = () => quit('levels'); $('rHome').onclick = () => quit('title');
-$('rNext').onclick = () => { const go = auto?.go; stopAuto(); go?.(); };
+$('rNext').onclick = () => { const go = nextGo; stopAuto(); nextGo = null; go?.(); };
 let rAction = { again: () => newGame(), menu: () => quit() };
 // Straight into the next match (Pat 2026-12-21; PostHog: players who finished a match and played again stayed 4-8 min).
 // The results card counts AUTO_SECS down on its big button once the points, the unlock boxes and the Loyalty
 // Card have all been shown; until then the clock stands at the start (Pat 2026-12-25: it ran out before the rewards did). Moving to another button, or Rematch / Back, stops it.
 const AUTO_SECS = 8;
-let auto = null; // { left, go, label, tallied }
+let auto = null; // { left, label, tallied }: the clock on the button
+let nextGo = null; // what the button does. It outlives the clock: with the clock stopped (they moved off it) Next match has to work all the same
 function startAuto(label, go, secs = AUTO_SECS) {
-  auto = { left: secs, secs, go, label, tallied: false, tick: Math.ceil(secs) };
+  nextGo = go; auto = { left: secs, secs, label, tallied: false, tick: Math.ceil(secs) };
   const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${secs}</b><i style="width:100%"></i>`;
 }
 function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = auto.label; auto = null; }
@@ -1444,7 +1445,7 @@ function tickAuto(dt) {
   const b = $('rNext'), s = Math.ceil(auto.left), bar = b.querySelector('i'), num = b.querySelector('b');
   if (num && +num.textContent !== s) { num.textContent = s; if (s <= 3 && s > 0) sfx.click(); }
   if (bar) bar.style.width = (auto.left / auto.secs * 100).toFixed(1) + '%';
-  if (auto.left <= 0 && auto.tallied) { const go = auto.go; auto = null; go(); }
+  if (auto.left <= 0 && auto.tallied) $('rNext').onclick();
 }
 // what "next match" means: Play now rolls a fresh one, a tournament goes on to the next round, a quick match moves on
 // to the next open lot with the same drivers and weapons (Rematch keeps the lot)
@@ -1713,7 +1714,7 @@ function results() {
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
   $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
-  $('rNext').hidden = true; auto = null; $('rStory').hidden = true; $('rList').hidden = true;
+  $('rNext').hidden = true; auto = nextGo = null; $('rStory').hidden = true; $('rList').hidden = true;
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
   else if (!T) {
