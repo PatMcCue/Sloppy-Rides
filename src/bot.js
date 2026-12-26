@@ -69,8 +69,10 @@ export class Bot {
     if (g.floorOf && goal && mode !== 'wander') {
       const mf = g.floorOf(me), gf = g.floorOf(goal);
       if (mf !== gf) {
-        const key = mf + '>' + gf, route = g.routes?.[key];
+        const key = mf + '>' + gf, near2 = r => Math.min(...r.filter(w => w.y < me.y + .5).map(w => Math.hypot(w.x - me.x, w.z - me.z)));
+        let route = g.routes?.[key]; if (Array.isArray(route?.[0])) route = this.routeKey === key ? this.route : route.reduce((a, b) => near2(b) < near2(a) ? b : a); // several ways there: the nearer one, and stick to it
         if (route) {
+          this.route = route;
           if (this.routeKey !== key || route[this.routeI].y - me.y > 2.6) { // new route, or fell off: rejoin at the nearest waypoint we can drive to
             this.routeKey = key; let bi = 0, bd = Infinity;
             route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (w.y < me.y + .5 && d < bd) { bd = d; bi = i; } });

@@ -1,6 +1,7 @@
 // FIGHTIN' FRYCOOKS HIGH: Friday night, homecoming's been cancelled, the stadium lights are on anyway.
 // A football field ringed by a running track, bleachers you can drive up, a three-level school
-// (cafeteria roof, then the main roof by the loading ramps), a courtyard, the student lot, and the auto shop.
+// (cafeteria roof, main roof, gym roof), a courtyard, the student lot, and the auto shop. The roofs are a loop (Pat 2026-12-26):
+// up by the cafeteria ramps or the long ramp from the lot, off by the courtyard kicker or the big jump off the gym.
 import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
@@ -15,11 +16,12 @@ import { sky } from './sky.js';
 import { groundPaint } from './groundpaint.js';
 import { serviceWall } from './servicewall.js';
 import { surf } from './mats.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, rampMouth, levelOut, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
 import { fieldGoals } from '../gags.js';
 
 const MAROON = '#7a1d2e', GOLD = '#f2b632', CREAM = '#f4ecd8';
+const GYM = { x: 67.5, x1: 73, jump: -10 }; // the flat strip along the gym roof's west side: its middle, where the vault starts, the edge you leave
 
 // ---------- the stadium floor: grass, track, field, all painted on one sheet ----------
 const ST = { x0: -104, x1: 4, z0: -36, z1: 16, cx: -50, cz: -10, half: 28, rin: 17, rout: 24 };
@@ -294,7 +296,7 @@ export const school = {
       { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(84, 0, 60), yaw: Math.PI }, { pos: V(52, 0, -24), yaw: 0 }, { pos: V(4, 0, 10), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.pickupSpots = [{ kind: 'oil', pos: V(-50, 0, -10) }, { kind: 'oil', pos: V(60, 9, -50) }, { kind: 'oil', pos: V(80, 0, 26) }, { kind: 'oil', pos: V(-40, 0, 60) },
-      { kind: 'ammo', pos: V(-88, 0, -10) }, { kind: 'ammo', pos: V(28, 4.5, -26) }, { kind: 'ammo', pos: V(52, 0, -22) }, { kind: 'ammo', pos: V(30, 0, 60) }, { kind: 'ammo', pos: V(50, 0, -76) }];
+      { kind: 'ammo', pos: V(-88, 0, -10) }, { kind: 'ammo', pos: V(28, 4.5, -26) }, { kind: 'java', pos: V(GYM.x, 11, -24) }, { kind: 'ammo', pos: V(56, 0, -20) }, { kind: 'ammo', pos: V(30, 0, 60) }, { kind: 'ammo', pos: V(50, 0, -76) }];
 
     // ===== STADIUM =====
     const stad = new THREE.Mesh(new THREE.PlaneGeometry(ST.x1 - ST.x0, ST.z1 - ST.z0), toon('#fff', { map: stadiumTex() }));
@@ -358,31 +360,57 @@ export const school = {
       c.fillStyle = '#2a2420'; c.fillRect(w * .44, h * .7, w * .12, h * .3); words(c, 'GYM', w / 2, h * .66, 26, MAROON); grime(c, w, h, 900, .12);
     });
     const gymE = facade(23, 11, { floors: 1, base: '#c9b48a', block: true, win: false });
-    const gymB = block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
+    const gymB = block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), roofM, toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
     dressBlock(gymB, { w: 34, h: 11, d: 23, wall: '#c9b48a', trim: '#e8dcc0', parapet: false, units: false, faces: ['+x', '-x', '-z'], pil: [.2, .4, .6, .8] });
-    serviceWall(g, { x: 79, z: -33, ry: Math.PI, len: 32, h: 10, every: 4.4 }); for (const q of [-1, 1]) serviceWall(g, { x: 79 + q * 17, z: -21.5, ry: q * Math.PI / 2, len: 21, h: 10, every: 4 });
-    { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls
-      const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide });
-      const vault = new THREE.Mesh(new Cyl(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
-      vault.position.set(79, y0, -21.5); vault.castShadow = true; g.add(vault);
+    for (const q of [-1, 1]) serviceWall(g, { x: 79 + q * 17, z: -21.5, ry: q * Math.PI / 2, len: 21, h: 10, every: 4 });
+    // the link corridor: fills the slot between the gym and the classrooms (too narrow for a truck), its top level with the main roof
+    block(g, 33, 9, 2, [toon('#c9b48a'), toon('#c9b48a'), roofM, toon('#333'), toon('#c9b48a'), toon('#c9b48a')], 78.5, 0, -34, 0, { outline: 0 });
+    { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls. It stops short of the west end, where the roof
+      // is flat: that strip is the run-up for the big jump. Solid, so nobody falls through it.
+      const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide }), W = 96 - GYM.x1, cx = (96 + GYM.x1) / 2;
+      const vault = new THREE.Mesh(new Cyl(R, R, W, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
+      vault.position.set(cx, y0, -21.5); vault.castShadow = true; g.add(vault);
       const sh = new THREE.Shape(); sh.moveTo(-R * Math.sin(half), 11 - y0); for (let k = 0; k <= 16; k++) { const a = -half + k / 16 * half * 2; sh.lineTo(R * Math.sin(a), R * Math.cos(a)); }
-      for (const ex of [62, 96]) { const end = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon('#c9b48a', { side: THREE.DoubleSide })); end.rotation.y = Math.PI / 2; end.position.set(ex, y0, -21.5); g.add(end); }
+      for (const ex of [GYM.x1, 96]) { const end = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon('#c9b48a', { side: THREE.DoubleSide })); end.rotation.y = Math.PI / 2; end.position.set(ex, y0, -21.5); g.add(end); }
+      const N = 7, v = [], faces = [[], []]; for (const e of [0, 1]) for (let k = 0; k < N; k++) { const a = -half + k / (N - 1) * half * 2; v.push([(e ? 1 : -1) * W / 2, R * (Math.cos(a) - Math.cos(half)) - 1, R * Math.sin(a)]); faces[e].push(e * N + k); }
+      for (let k = 0; k < N; k++) { const n = (k + 1) % N; faces.push([k, n, N + n, N + k]); } g.convex(v, faces, V(cx, 12, -21.5), new THREE.Quaternion(), {});
     }
-    // the two ramps: ground -> cafeteria roof -> main roof
+    // the west way up: ground -> cafeteria roof -> main roof
     const rampM = surf('concrete', .25, .25), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } speckle(c, w, h, 5000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3); for (const x of [.3, .7]) { const gr = c.createLinearGradient((x - .12) * w, 0, (x + .12) * w, 0); gr.addColorStop(0, 'rgba(12,10,10,0)'); gr.addColorStop(.5, 'rgba(12,10,10,.5)'); gr.addColorStop(1, 'rgba(12,10,10,0)'); c.fillStyle = gr; c.fillRect((x - .12) * w, 0, .24 * w, h); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
+    const uphill = t => { t.center.set(.5, .5); t.rotation = Math.PI; return t; }; uphill(chev); // a ramp's top face runs its picture downhill: turned round, the arrows point up and the words read as you climb
     rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
     rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
-    // roof parapets (open where the ramp arrives and at the kicker)
+    { // the north way up: one long ramp from the student lot, along the cafeteria wall, straight onto the main roof
+      const L = 34, W = 8, H = 9, x = 42.1 + W / 2, z = -35 + L / 2;
+      const long = paint(256, 1024, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3);
+        for (let y = 40; y < h; y += 150) { c.strokeStyle = '#f2c230'; c.lineWidth = 16; c.beginPath(); c.moveTo(48, y + 44); c.lineTo(w / 2, y); c.lineTo(w - 48, y + 44); c.stroke(); }
+        for (const q of [.3, .7]) { const gr = c.createLinearGradient((q - .12) * w, 0, (q + .12) * w, 0); gr.addColorStop(0, 'rgba(12,10,10,0)'); gr.addColorStop(.5, 'rgba(12,10,10,.45)'); gr.addColorStop(1, 'rgba(12,10,10,0)'); c.fillStyle = gr; c.fillRect((q - .12) * w, 0, .24 * w, h); }
+        words(c, 'ROOF', w / 2, h * .86, 52, '#fff'); words(c, 'PARKING', w / 2, h * .915, 44, '#fff'); });
+      rampAt(g, x, 0, z, Math.PI, L, W, H, toon('#fff', { map: uphill(long) }), { sides: rampM });
+      rampMouth(g, x, 0, z, Math.PI, L, W, H, { run: 12, mat: roofM, side: rampM, rails: toon('#f2c230') });
+      const mural = paint(1024, 256, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.strokeStyle = GOLD; c.lineWidth = 10; c.strokeRect(10, 10, w - 20, h - 20); words(c, 'ROOF PARKING', w / 2, h * .4, 96, GOLD, '#fff'); words(c, 'SENIORS ONLY · PERMIT REQUIRED · NO JUMPING', w / 2, h * .76, 32, '#fff', null, 'Rubik, Arial', 800); });
+      const mm = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), toon('#fff', { map: mural })); mm.position.set(x + W / 2 + .02, 2.6, -26.5); mm.rotation.y = Math.PI / 2; g.add(mm);
+    }
+    { // up onto the gym, and off the end of it: 12 m down into the student lot
+      rampAt(g, GYM.x, 9, -39, 0, 12, 9, 2, toon('#fff', { map: chev }), { sides: rampM });
+      const K = { len: 7, w: 9, h: 1.1 }; rampAt(g, GYM.x, 11, GYM.jump - K.len / 2, 0, K.len, K.w, K.h, toon('#fff', { map: chev }), { sides: rampM });
+      const lip = paint(1024, 128, (c, w, h) => { c.fillStyle = GOLD; c.fillRect(0, 0, w, h); for (let k = -1; k < 12; k++) { c.fillStyle = '#1c1a18'; c.beginPath(); c.moveTo(k * 100, h); c.lineTo(k * 100 + 50, h); c.lineTo(k * 100 + 50 + h, 0); c.lineTo(k * 100 + h, 0); c.fill(); } });
+      const lm = new THREE.Mesh(new Box(K.w, K.h, .12), toon('#fff', { map: lip })); lm.position.set(GYM.x, 11 + K.h / 2 - .02, GYM.jump + .04); g.add(lm);
+    }
+    levelOut(g, [{ x0: 58, x1: 77, z0: -11, z1: 60, y: 2 }, { x0: 50, x1: 62, z0: -36, z1: 6, y: 2 }]); // under the gym jump and the courtyard kicker
+    // roof parapets (open where the ramps arrive and at the jumps)
     const para = toon('#a86048');
-    for (const [w, d, x, z] of [[53, .5, 68.5, -63.8], [.5, 29, 94.8, -49.5], [.5, 20, 42.2, -54], [10, .5, 47, -35.2], [34, .5, 77.8, -35.2]]) block(g, w, .9, d, para, x, 9, z, 0, { outline: .02 });
+    for (const [w, d, x, z] of [[53, .5, 68.5, -63.8], [.5, 29, 94.8, -49.5], [.5, 20, 42.2, -54], [2.6, .5, 51.6, -35.2], [1.6, .5, 61.2, -35.2]]) block(g, w, .9, d, para, x, 9, z, 0, { outline: .02 });
     for (const [w, d, x, z] of [[27, .5, 28.5, -22.2], [.5, 2.5, 15.2, -23.4], [.5, 7, 15.2, -38.6], [9, .5, 19.5, -41.8]]) block(g, w, .8, d, para, x, 4.5, z, 0, { outline: .02 });
+    block(g, .5, .9, 23, para, 62.3, 11, -21.5, 0, { outline: .02 }); // and along the gym's west edge
     rampAt(g, 56.5, 9, -36.6, 0, 3, 6, 1.1, toon('#fff', { map: chev })); // the senior-prank kicker: off the roof, into the courtyard
-    // how rivals get between floors: 0 ground, 1 cafeteria roof, 2 main roof
-    g.floorOf = p => p.y > 7.2 && p.x > 38 && p.z < -34 ? 2 : p.y > 3.4 && p.x > 14 && p.x < 43 && p.z < -21 && p.z > -43 ? 1 : 0;
+    // how rivals get between floors: 0 ground, 1 cafeteria roof, 2 main roof, 3 gym roof. Two ways to the same place: they take the nearer one.
+    g.floorOf = p => p.y > 10.4 && p.x > 61.5 && p.z > -34 && p.z < -9 ? 3 : p.y > 7.2 && p.x > 38 && p.z < -33 ? 2 : p.y > 3.4 && p.x > 14 && p.x < 42 && p.z < -21 && p.z > -43 ? 1 : 0;
     const up1 = [V(-14, 0, -30), V(-4, 0, -30), V(7, 2.5, -30), V(17, 4.5, -31)], up2 = [V(22, 4.5, -35), V(27, 4.5, -38.5), V(36, 6.8, -38.5), V(47, 9, -38.5)], down2 = [V(56.5, 9, -44), V(56.5, 9, -36), V(56.5, 0, -26)], down1 = [V(18, 4.5, -30), V(-4, 0, -30)];
-    g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '1>2': up2, '2>0': down2, '2>1': down2, '1>0': down1 };
+    const north = [V(46.1, 0, 9), V(46.1, 1.6, -7), V(46.1, 5, -20), V(46.1, 9, -39)], up3 = [V(GYM.x, 9, -49), V(GYM.x, 10, -39), V(GYM.x, 11, -28)], down3 = [V(GYM.x, 11, -28), V(GYM.x, 11, -18), V(GYM.x, 0, 14)], back3 = [V(GYM.x, 11, -30), V(GYM.x, 10, -39), V(GYM.x, 9, -48)];
+    g.routes = { '0>1': up1, '0>2': [[...up1, ...up2], north], '0>3': [[...up1, ...up2, ...up3], [...north, ...up3]], '1>2': up2, '1>3': [...up2, ...up3], '2>3': up3, '2>0': [down2, [...up3, ...down3]], '2>1': down2, '1>0': down1, '3>0': down3, '3>1': down3, '3>2': back3 };
     // things on the roofs
-    for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
+    for (const [x, z] of [[58, -61], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
     for (let k = 0; k < 4; k++) skylight(g, 52, -42 - k * 5.5);
     for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
     { const car = P.junkCar(g, 90, -38, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
@@ -390,10 +418,10 @@ export const school = {
     for (let i = 0; i < 4; i++) P.crate(g, 22 + i * 1.3, -26, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
     for (const c of g.breakables.slice(-4)) { c.body.position.y += 4.5; }
     // courtyard between the wings
-    mascot(g, 52, -24, Math.PI * .1); flagpole(g, 58, -14);
-    for (const [x, z, y] of [[46, -28, .3], [46, -20, -.2], [48, -16, 1.2]]) picnicTable(g, x, z, y);
-    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02, solid: false }); g.solid(null, [[1.2, 1.2, 1.2]], { pos: V(x, 1.2, z), quat: pl.quaternion }); /* taller than the planter: at its real height a bumper rode up on it and the truck hung there */ const tr = new THREE.Mesh(crownGeo(1.6, '#3a6a2c', x), toon('#fff', { vc: true })); tr.position.set(x, 3, z); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
-    bikeRack(g, 40, -14, 0); P.vendingMachine(g, 43, -36, 0); P.trashCan(g, 50, -34); P.trashCan(g, 61, -20);
+    mascot(g, 53, -22, Math.PI * .1); flagpole(g, 58, -14);
+    for (const [x, z, y] of [[36, -8, .3], [32, -14, -.2], [28, -8, 1.2]]) picnicTable(g, x, z, y);
+    for (const [x, z] of [[60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02, solid: false }); g.solid(null, [[1.2, 1.2, 1.2]], { pos: V(x, 1.2, z), quat: pl.quaternion }); /* taller than the planter: at its real height a bumper rode up on it and the truck hung there */ const tr = new THREE.Mesh(crownGeo(1.6, '#3a6a2c', x), toon('#fff', { vc: true })); tr.position.set(x, 3, z); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
+    bikeRack(g, 40, -14, 0); P.vendingMachine(g, 51.6, -34, 0); P.trashCan(g, 53, -34); P.trashCan(g, 61, -20);
     // kitchen yard behind the cafeteria: dumpsters, used fry oil, propane cage, tot pallets
     dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');
     for (let i = 0; i < 6; i++) P.oilDrum(g, 32 + (i % 3) * .95, -47 - Math.floor(i / 3) * .95, { kind: 'oil' });
@@ -408,8 +436,8 @@ export const school = {
 
     // ===== STUDENT LOT (north-east) =====
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
-    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
-    for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
+    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24 && !(row < 40 && Math.abs(13.5 + k * 2.9 - GYM.x) < 5)) P.junkCar(g, 13.5 + k * 2.9, row + /* (the landing strip below the gym jump stays clear) */ (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
+    for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, row === 21 && k === 2 ? 80 : 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
     for (const row of [21, 39, 57]) { const sb = block(g, 6, .25, .6, toon('#f2c230'), 60, 0, row, 0, { outline: .015 }); } // speed bumps
     portable(g, 92, 76, Math.PI, 7); portable(g, 76, 76, Math.PI, 8);
     hoop(g, 100, 6, -Math.PI / 2); hoop(g, 100, 18, -Math.PI / 2);
