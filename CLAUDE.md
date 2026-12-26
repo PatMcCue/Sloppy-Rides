@@ -422,6 +422,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
+- Canyon jump (Pat 2026-12-26: "yes to all 5" height ideas; `levels/mesa.js`): Hot Plate Mesa along the desert's back edge, two 7 m tables with a 13.5 m gap (`MESA`, `ROAD`, `KICK`, `LAND` hold every size).
+  A ramp up each outer end, boards kicker on the jumper's right, landing lane on the left, so it works both ways; the front edge is open to drive off, and the canyon floor drives through. Two draws, no lights.
+  A `ConvexPolyhedron` body must sit at its shape's own centroid (cannon decides inside or outside from the body's position, else trucks are fired across the map). The rock has its own near frictionless material,
+  and a ticker levels noses in the air over it: a nose-first landing used to stop a truck dead. Rivals: `g.floorOf` 0 ground, 1 west top, 2 east top, `g.routes`; a waypoint with `fast` = flat out, with boost (bot.js).
+  Every truck clears it unboosted from the ramp foot (17-21 m/s at the lip, needs about 14): recheck Bill and Dill, the slowest, after touching sizes or top speed. `g.onMesa(x, z, pad)` keeps scatter off it.
+
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.
