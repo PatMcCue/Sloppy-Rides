@@ -422,6 +422,14 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
+- Railyard container stacks (`levels/stacks.js`, Pat 2026-12-26: "more verticality"): ramp off the road onto a first tier, turn, second ramp, a 5.6 m gap
+  between two high stacks, prize on the far one, off its end into the yard. One mesh over one sheet; colliders are a few big boxes of a slippery `steel` material (a nose touching
+  a flat top with the usual friction stops a truck dead). Every truck clears the gap from 11 m/s; a truck needs ~18 m to turn round at 10 m/s, and the rail guides it.
+  `STACKS.clear` = where nothing loose may start. Rivals climb by `g.routes`; `g.routeDrop` = how far below the next waypoint counts as fallen off (bot.js, default 2.6).
+  `ledge.js` `ledges(g)`: trucks hung on an edge get a hop off after .5 s; call it in any level with drops. Pickup kind `special` (silver dome): ammo full, special ready, and
+  the next two uses have no wait (`loadout.sigFree`). Rivals don't look for it.
+  Tests: project files `dev-tools/height-2026-12-26/`.
+
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.

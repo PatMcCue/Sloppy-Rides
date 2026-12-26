@@ -142,7 +142,7 @@ const DRESS = {
     // a few tumbleweeds blowing through the yard on the evening wind
     tumbleweeds(g, 7, { x0: -88, x1: 88, z0: -60, z1: 68 }, { wind: [1, -.12] });
     // scrub growing up through the gravel along the access road
-    for (let x = -70; x < 80; x += rnd(9, 16)) D.bush(g, x, 30 + rnd(-.8, .8), rnd(.7, 1), pick(['sage', 'autumn']));
+    for (let x = -46; x < 80; x += rnd(9, 16)) D.bush(g, x, 30 + rnd(-.8, .8), rnd(.7, 1), pick(['sage', 'autumn']));
   },
   school(g) {
     gymGraffiti(g);

@@ -12,6 +12,7 @@ import { crushable } from '../dressing.js';
 import { serviceWall } from './servicewall.js';
 import { surf } from './mats.js';
 import { magnetCrane } from '../gags2.js';
+import { containerStacks, STACKS } from './stacks.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -410,7 +411,7 @@ function skyDome(top, mid, bot) {
 }
 
 export const railyard = {
-  id: 'railyard', puddles: { n: 14, rects: [[-85, 26, 85, 34], [-60, 40, 60, 70], [-80, -4, 80, 20], [-85, -70, 85, -58]] }, name: 'Sloppy Junction', place: 'Rail yard',
+  id: 'railyard', puddles: { n: 14, rects: [[-50, 26, 85, 34], [-60, 40, 60, 70], [-80, -4, 80, 20], [-85, -70, 85, -58]] }, name: 'Sloppy Junction', place: 'Rail yard',
   blurb: 'Dusk at the switching yard. Thread the gaps between boxcars, drive the flatcars and jump the end, wreck the depot platform, and do not hit the gasoline tanker. Or do.',
   build(g) {
     const S = g.S;
@@ -438,7 +439,7 @@ export const railyard = {
     g.spawns = [{ pos: V(-5, 0, 30), yaw: Math.PI / 2 }, { pos: V(42, 0, 30), yaw: -Math.PI / 2 }, { pos: V(10, 0, 8), yaw: Math.PI }, { pos: V(-30, 0, 62), yaw: Math.PI },
       { pos: V(30, 0, 62), yaw: Math.PI }, { pos: V(-80, 0, 2), yaw: Math.PI / 2 }, { pos: V(84, 0, -12), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -42), yaw: Math.PI / 2 }];
     g.pickupSpots = [{ kind: 'oil', pos: V(15, 0, 31) }, { kind: 'oil', pos: V(-75, 0, 8) }, { kind: 'oil', pos: V(60, 0, -14) }, { kind: 'oil', pos: V(0, 0, 64) },
-      { kind: 'ammo', pos: V(-18, 0, 22) }, { kind: 'ammo', pos: V(34, 0, 57) }, { kind: 'ammo', pos: V(72, 0, 46) }, { kind: 'ammo', pos: V(-20, 0, -42) }, { kind: 'ammo', pos: V(0, 0, -14) }];
+      { kind: 'ammo', pos: V(-18, 0, 22) }, { kind: 'ammo', pos: V(34, 0, 57) }, { kind: 'ammo', pos: V(72, 0, 46) }, { kind: 'ammo', pos: V(-20, 0, -42) }, { kind: 'ammo', pos: V(0, 0, -14) }, { kind: 'special', pos: STACKS.prize.clone() }];
 
     // three tracks with trains you can thread between
     for (const z of [-32, -20, -8, -52]) track(g, z);
@@ -465,8 +466,8 @@ export const railyard = {
     for (let i = 0; i < 2; i++) P.propaneTank(g, -15 + i * .8, 10);
     // water tower and the access road
     waterTower(g, 20, 44);
-    for (let k = 0; k < 8; k++) P.lampPost(g, -60 + k * 17, 24.6, 0);
-    for (let k = 0; k < 7; k++) P.lampPost(g, -52 + k * 17, 35.4, Math.PI);
+    for (let k = 2; k < 8; k++) P.lampPost(g, -60 + k * 17, 24.6, 0); // the first two would stand in the container stacks
+    for (let k = 1; k < 7; k++) P.lampPost(g, -52 + k * 17, 35.4, Math.PI);
 
     // junkyard (east): scrap mounds, wrecked cars, tires, barrels
     const scrap = paint(512, 512, (c, w, h) => { // trodden-down scrap, seen from above: torn sheet, pipe, bar, springs and washers, each lying in its own shadow; tiles without a seam
@@ -492,29 +493,26 @@ export const railyard = {
     const cr = new THREE.Mesh(new Box(6, 4, 9), [crS, crS, surf('plate', 2, 3, '#c9a020'), toon('#222'), crF, crF]); cr.position.set(88, 2, 40); cr.userData.noBake = true; cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
     magnetCrane(g, { x: 93.2, z: 40, crusher: V(88, 0, 40) });
 
-    // container stacks (west), some stacked two high, a few loose on the ground to shove
-    const cols = [['#c4161c', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f9d55', 'EL JEFE IMPORTS'], ['#e0a72a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO'], ['#d9d4c8', 'FRY-COLA']];
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
-      const [c1, l1] = pick(cols), x = -85 + k * 10.5, z = 20 + r * 14;
-      P.container(g, x, 0, z, 0, c1, l1, true);
-      if (Math.random() < .6) { const [c2, l2] = pick(cols); P.container(g, x, 2.6, z + rnd(-.3, .3), rnd(-.04, .04), c2, l2, true); }
-    }
-    P.container(g, -56, 0, 56, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -60, 0, 8, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
+    // container stacks (west): a climb with a gap to jump and a prize on top (stacks.js)
+    containerStacks(g); const K = STACKS.clear, off = (x, z) => x > K.x0 && x < K.x1 && z > K.z0 && z < K.z1; // nothing loose starts inside them
+    const spot = (x0, x1, z0, z1) => { let x, z; do { x = rnd(x0, x1); z = rnd(z0, z1); } while (off(x, z)); return [x, z]; };
+    P.container(g, -82, 0, 60, .1, '#1f9d55', 'EL JEFE IMPORTS', true); P.container(g, -82, 2.6, 60.2, .04, '#e0a72a', 'GRUBCO', true);
+    P.container(g, -38, 0, 48, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -60, 0, 8, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
     // loading dock with a ramp, to launch off
-    const dock = new THREE.Mesh(new Box(12, 1.6, 8), [surf('concrete', 2, .5), surf('concrete', 2, .5), surf('concrete', 3, 2), surf('concrete', 3, 2), surf('concrete', 3, .5), surf('concrete', 3, .5)]); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
-    g.ramp(-50, 30.5, 0, 6, 5, 1.6, surf('boards', 1, 2));
+    const dock = new THREE.Mesh(new Box(12, 1.6, 8), [surf('concrete', 2, .5), surf('concrete', 2, .5), surf('concrete', 3, 2), surf('concrete', 3, 2), surf('concrete', 3, .5), surf('concrete', 3, .5)]); dock.position.set(-54, .8, 57); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
+    g.ramp(-63, 57, Math.PI / 2, 6, 5, 1.6, surf('boards', 1, 2));
 
     // gravel piles in the middle of the yard
     const grav = surf('stone', 1, 1.6, '#b9ab98');
     mound(g, -12, 52, Math.PI / 2, 10, 3, 2, grav, false);
 
     // scatter: crates (some full of hot sauce or soda), pallets, cones, drums, propane cage
-    for (let i = 0; i < 11; i++) P.crate(g, rnd(-70, 40), rnd(-2, 64), { size: pick([.9, 1.1, 1.3]) });
-    for (let i = 0; i < 6; i++) P.crate(g, -64 + i * 1.2, 46, { kind: 'sauce', size: 1 });
-    for (let i = 0; i < 5; i++) P.pallet(g, rnd(-80, 60), rnd(0, 64));
+    for (let i = 0; i < 11; i++) P.crate(g, ...spot(-70, 40, -2, 64), { size: pick([.9, 1.1, 1.3]) });
+    for (let i = 0; i < 6; i++) P.crate(g, -57 + i * 1.2, 51, { kind: 'sauce', size: 1 });
+    for (let i = 0; i < 5; i++) P.pallet(g, ...spot(-80, 60, 0, 64));
     for (let i = 0; i < 10; i++) P.cone(g, -2 + i * 2.4, 18);
     for (let i = 0; i < 6; i++) P.oilDrum(g, -10 + (i % 3) * .9, 12 + Math.floor(i / 3) * .9, { kind: 'fuel' });
-    for (let i = 0; i < 5; i++) P.trashCan(g, rnd(-70, 70), rnd(20, 40));
+    for (let i = 0; i < 5; i++) P.trashCan(g, ...spot(-70, 70, 20, 40));
 
     // chain-link fence around the yard, and the town beyond it
     const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });

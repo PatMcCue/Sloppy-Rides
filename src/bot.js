@@ -71,7 +71,7 @@ export class Bot {
       if (mf !== gf) {
         const key = mf + '>' + gf, route = g.routes?.[key];
         if (route) {
-          if (this.routeKey !== key || route[this.routeI].y - me.y > 2.6) { // new route, or fell off: rejoin at the nearest waypoint we can drive to
+          if (this.routeKey !== key || route[this.routeI].y - me.y > (g.routeDrop ?? 2.6)) { // new route, or fell off: rejoin at the nearest waypoint we can drive to
             this.routeKey = key; let bi = 0, bd = Infinity;
             route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (w.y < me.y + .5 && d < bd) { bd = d; bi = i; } });
             this.routeI = bi;
