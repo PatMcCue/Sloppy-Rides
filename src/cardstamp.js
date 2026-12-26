@@ -1,6 +1,6 @@
 // The Loyalty Card on the results screen (Pat 2026-12-25: its own thing, to the right of the results card, stamped in a
 // cool animation; it never adds points). Only there when the match earned a stamp, and last: points, unlocks, then the
-// card whooshes in from the right with this lot's three spots, new ones blank; a rubber stamp swings over, slams each one
+// card whooshes in from the right with this lot's five spots, new ones blank; a rubber stamp swings over, slams each one
 // down with a thud, and the hole punches and the percentage catch up. Level and driver unlocks stay on the left.
 import { STAMPS, stampsOf, hasStamp, iconSVG } from './stamps.js';
 import { sfx } from './audio.js';
@@ -52,7 +52,7 @@ export async function stampCard(el, { got, from, to }, live) {
     if (b > a && !still) pct.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
     await wait(420); if (!live()) return;
   }
-  if (card.querySelectorAll('.cs-spot.got').length === 3) { card.classList.add('full'); sfx.ding(); }
+  if (!card.querySelector('.cs-spot:not(.got)')) { card.classList.add('full'); sfx.ding(); }
   await wait(1100); // a moment to look at it before the countdown starts
 }
 
