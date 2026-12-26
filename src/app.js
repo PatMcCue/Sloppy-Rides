@@ -50,7 +50,7 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { audioLoad, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
@@ -720,7 +720,7 @@ function nav(n) {
 function back() { if (screen === 'results' && $('rList').hidden === false) { sfx.click(); return moreList(false); } sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) show_('pause'); else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => pause(false) })[screen]?.(); }
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
-  unlockAudio();
+  unlockAudio(e);
   if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
   const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
@@ -1325,8 +1325,16 @@ const loadCover = { on: false, pending: false,
     this.hide();
   },
   hide() { this.on = false; this.to(100, 200); $('mload').classList.add('out'); this.timer = setTimeout(() => { $('mload').hidden = true; }, 400); } };
+const songOf = () => LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard';
+// Browsers keep a page silent until a click, tap or key (a controller doesn't always count), and phones take the sound away
+// after a call or a trip to another app. The game asks for one, instead of just being quiet.
+function soundAsk() {
+  const now = performance.now(), off = audioBlocked() && (SET.music > 0 || SET.sfx > 0); if (!off) soundAsk.t = now;
+  const on = off && now - (soundAsk.t ??= now) > 1500; if (on === !!soundAsk.on) return; soundAsk.on = on;
+  const el = $('soundAsk'); el.textContent = touch.on ? 'Tap for sound' : 'Click or press a key for sound'; el.hidden = !on;
+}
 function newGame() {
-  if (loadCover.pending) return; loadCover.show(); let ran = false;
+  if (loadCover.pending) return; loadCover.show(); music.warm(songOf()); let ran = false;
   // a phone can't hold two matches: the old one goes first, then a moment with nothing drawn, so the browser really gives
   // the memory back before the next one asks for it
   const build = () => { if (ran) return; ran = true; if (LOWMEM && game) { clearMatch(); loadCover.clearing = true; setTimeout(raise, 400); } else raise(); };
@@ -1657,7 +1665,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); if (g.over.winner.isPlayer) cgHappy();
+  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); results.at = performance.now(); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   const settled = !!g.awarded; // been here before with this match: nothing plays again
   if (!g.awarded) { // points for each human's driver; the card below plays them back
@@ -1839,7 +1847,11 @@ frame.n = 0;
 function frame(ts) {
   requestAnimationFrame(frame); if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
-  if (audioReady() && screen !== 'results') { const want = game ? (LEVELS[st.level]?.song || LEVELS[st.level]?.id || 'railyard') : 'menu'; if (music.name !== want) music.play(want); }
+  // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
+  // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
+  if (audioReady() && !loadCover.pending && !(screen === 'results' && performance.now() - results.at < 3500)) { const want = game && (screen !== 'results' || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
+  if (!game && (screen === 'drivers' || screen === 'loadout')) music.warm(songOf()); // the lot is picked: its song is ready by the time it's needed
+  soundAsk();
   if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
   if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   cgPlaying(!!game && screen === 'hud' && !paused && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
@@ -1865,7 +1877,7 @@ function frame(ts) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); else if (game._paintJob && !intro?.wait) tickPaintEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1)) { skipIntro(); inp.nav = {}; }
     if (!paused && screen !== 'results' && !photo.freeze) {
-      statFrame(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
+      statFrame(rawDt); audioOff(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
@@ -1931,7 +1943,7 @@ setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rungs[res.rung].step, rung_low: res.rungs[res.low].step, rungs: res.rungs[res.rungs.length - 1].step + 1, rich: baseRung() ? +!!res.rungs[res.rung].rich : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
     cpu_ms: A.n ? Math.round(A.cpu / A.n * 10) / 10 : undefined, upd_ms: A.n ? Math.round(A.upd / A.n * 10) / 10 : undefined, gpu_ms: A.gn ? Math.round(A.gpu / A.gn * 10) / 10 : undefined, draws: A.n ? Math.round(A.calls / A.n) : undefined };
-  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out };
+  A.n = A.cpu = A.upd = A.calls = A.gpu = A.gn = 0; res.low = res.rung; return { ...fight, ...out, ...audioStats() };
 });
 
 // ---------- F3: performance readout ----------
@@ -1975,7 +1987,9 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
   await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
+  primeAudio();
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
+  if (!firstVisit()) music.warm('menu');
   if (firstVisit()) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
   else (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
   requestAnimationFrame(frame);
