@@ -56,7 +56,9 @@ const mayStart = () => navigator.userActivation ? navigator.userActivation.hasBe
 export const audioBlocked = () => !!AC && AC.state !== 'running' && AC.state !== 'closed';
 // At boot: build the graph and load everything while the title is up, so the first click has music and effects right away.
 // They used to start downloading on that click, seconds behind it.
-export function primeAudio() { if (!AC) unlockAudio(); }
+// song = the one wanted first: it goes ahead of the 190 effects in the queue.
+let firstSong = null;
+export function primeAudio(song) { firstSong = song; if (!AC) unlockAudio(); }
 let stuckAt = 0; // the first real click or key that failed to wake a sleeping context
 // e = the click, tap or key behind this call, if there was one
 export function unlockAudio(e) {
@@ -93,6 +95,7 @@ export function unlockAudio(e) {
       if (stuckAt && performance.now() - stuckAt > 2000) { stuckAt = 0; return reboot('would not resume'); }
       stuckAt ||= performance.now(); tryResume(true);
     } else tryResume();
+    if (firstSong) { const s = firstSong; firstSong = null; music.warm(s); }
     loadSamples(); loadEngines();
   } catch (err) { console.warn('[audio] no sound', err); try { AC?.close(); } catch (x) { /* never opened */ } AC = null; bus = null; }
 }
@@ -1171,7 +1174,7 @@ function songBuffers(name) {
         finally { AC = was; offline = false; }
         const d = (await oc.startRendering()).getChannelData(0); for (let k = 0; k < d.length; k++) out[(from + k) % len] += d[k]; // what rings past the end lands on the start, so it loops without a seam
       };
-      for (let b = 0; b < SONG_BARS; b++) await bar(b);
+      for (let b = 0; b < SONG_BARS; b += 4) await Promise.all([bar(b), bar(b + 1), bar(b + 2), bar(b + 3)]); // four at a time: every wait costs a frame, and frames are long while a match starts
       const buf = ctx.createBuffer(1, len, sr); buf.copyToChannel(out, 0); return buf;
     };
     songBufs.set(name, Promise.all([render('calm'), render('heat')]).then(([calm, heat]) => ({ calm, heat })).catch(e => { console.warn('[audio] could not render song', name, e); songBufs.delete(name); return null; }));
