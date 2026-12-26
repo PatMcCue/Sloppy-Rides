@@ -65,35 +65,18 @@ export function slick(g) {
   if (!g.mats.slick) { g.mats.slick = new CANNON.Material('slick'); g.W.addContactMaterial(new CANNON.ContactMaterial(g.mats.chassis, g.mats.slick, { friction: .006, restitution: .05 })); }
   return g.mats.slick;
 }
-// The mouth of a railed ramp: the bottom `run` metres widen by `out` on each side, with the kerbs opening like a funnel, so a truck
-// that comes in off-centre is guided on. (A straight kerb's blunt end stops it dead.) x, y0, z, yaw, len, wid and h are the ramp's own,
-// built with rails: null; this adds its kerbs all the way up. left / right: which sides flare (false = straight from the foot).
-export function rampMouth(g, x, y0, z, yaw, len, wid, h, { run = 12, out = 2.2, mat, side = mat, rails, left = true, right = true }) {
-  const k = h / len, z0 = -len / 2, z1 = z0 + run, y1 = run * k, ang = Math.atan2(h, len), rot = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), at = V(x, y0, z), world = p => p.applyQuaternion(rot).add(at);
-  for (const [s, open] of [[-1, right], [1, left]]) { // seen going up, local +x is on the left
-    const a = s * wid / 2, b = s * (wid / 2 + out), kerb = (from, to) => { // a rail from one point on the slope to another
-      const d = to.clone().sub(from), L = d.length(), up = V(0, Math.cos(ang), -Math.sin(ang)), m = new THREE.Matrix4(), f = d.clone().normalize(), r = up.clone().cross(f).normalize(); m.makeBasis(r, f.clone().cross(r), f);
-      const q = new THREE.Quaternion().setFromRotationMatrix(m).premultiply(rot), c = world(from.clone().add(to).multiplyScalar(.5).addScaledVector(up, .3)), me = new THREE.Mesh(new Box(.35, .7, L), rails); me.position.copy(c); me.quaternion.copy(q); me.castShadow = true; addOutline(me, .03); g.add(me);
-      g.solid(null, [[.18, .6, L / 2, V(0, .25, 0)]], { pos: c, quat: q, material: slick(g), userData: { ramp: true } }); }; // a little taller than it looks and slippery, so nobody climbs it
-    const edge = a - s * .18;
-    if (!open) { kerb(V(edge, k * .8, z0 + .8), V(edge, h, len / 2)); continue; }
-    kerb(V(edge, y1, z1), V(edge, h, len / 2)); kerb(V(b - s * .18, k * .8, z0 + .8), V(edge, y1, z1));
-    const c = a - s * 2, m = [(b + c) / 2, y1 * .3, z0 + run * .6], v = [[c, 0, z0], [b, 0, z0], [a, 0, z1], [c, 0, z1], [a, y1, z1], [c, y1, z1]].map(p => p.map((q, i) => q - m[i])); // no three corners of a face in a line: cannon takes a face's normal from its first three
-    g.convex(v, [[0, 1, 2, 3], [0, 1, 4, 5], [3, 2, 4, 5], [1, 2, 4], [0, 3, 5]], world(V(...m)), rot);
-    const geo = new THREE.BufferGeometry(), P = s > 0 ? [a, 0, z0, a, y1, z1, b, 0, z0, b, 0, z0, a, y1, z1, a, 0, z1] : [a, 0, z0, b, 0, z0, a, y1, z1, b, 0, z0, a, 0, z1, a, y1, z1]; // the sliver of slope outside the ramp, and the wall under its edge
-    const uv = []; for (let i = 0; i < 9; i += 3) uv.push(P[i] / 4, P[i + 2] / 4); for (let i = 9; i < 18; i += 3) uv.push(P[i + 2] / 4, P[i + 1] / 4);
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.addGroup(0, 3, 0); geo.addGroup(3, 3, 1); geo.computeVertexNormals();
-    const me = new THREE.Mesh(geo, [mat, side]); me.position.copy(at); me.quaternion.copy(rot); me.receiveShadow = true; g.add(me);
-  }
-}
 // Off a high roof a truck has over a second to tip nose-first into the ground, and there it stops. Inside `zone` (x0, x1, z0, z1, y =
 // the lowest height it works at) one that drove off is eased level as it falls, so it lands on its wheels and keeps rolling.
-// One that's tumbling (a blast, a boosted flip) is left to it.
+// One that's tumbling (a blast, a boosted flip) is left to it. One that crept off and now leans on the wall, nose down, is pushed clear of it.
 export function levelOut(g, zones) {
   const up = V(0, 1, 0), u = V(), ax = V(), w = V();
   (g.tickers || (g.tickers = [])).push(dt => {
     for (const t of g.trucks) {
-      const b = t.body, p = b.position; if (t.dead || t.contacts || p.y < 2 || t.righting || t.time - (t.lastKnockT ?? -9) < 1 || !zones.some(q => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1 && p.y > q.y)) continue;
+      const b = t.body, p = b.position, s = b.velocity;
+      if (!t.dead && !t.righting && t.contacts < 3 && p.y > 1.4 && s.x * s.x + s.y * s.y + s.z * s.z < 3 && t.up().y < .82 && zones.some(q => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1)) {
+        if ((t.leanT = (t.leanT || 0) + dt) > .5) { t.leanT = 0; const o = t.up(), l = Math.hypot(o.x, o.z) || 1; b.wakeUp(); s.x = o.x / l * 5; s.z = o.z / l * 5; s.y = 3; b.angularVelocity.scale(.2, b.angularVelocity); } // its roof faces away from the wall
+      } else t.leanT = 0;
+      if (t.dead || t.contacts || p.y < 2 || t.righting || t.time - (t.lastKnockT ?? -9) < 1 || !zones.some(q => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1 && p.y > q.y)) continue;
       u.copy(up).applyQuaternion(b.quaternion); w.set(b.angularVelocity.x, 0, b.angularVelocity.z); if (u.y < .3 || w.lengthSq() > 9) continue;
       ax.crossVectors(u, up).multiplyScalar(9).addScaledVector(w, -4.5); b.angularVelocity.x += ax.x * dt; b.angularVelocity.z += ax.z * dt;
       if (b.velocity.y < -15) b.velocity.y = -15; // and set down a little softer: a jump like that is worth doing twice
@@ -105,11 +88,12 @@ export function levelOut(g, zones) {
 // One convex solid, mesh and collider built from the same corners.
 // soil: the level's flat floor mesh. The hump is then drawn as a rounded swell of that same ground, one skin with the floor
 // (same material, texture running straight on, no outline), a few centimetres proud at the foot so there's no seam.
-export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null }) {
+export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null, slip = false }) {
   const X = w / 2 + ends, v = [[-X, 0, -d / 2 - front], [X, 0, -d / 2 - front], [X, 0, d / 2 + back], [-X, 0, d / 2 + back],
     [-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]];
   const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
-  g.convex(v, faces, V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), m0 = slip ? V(0, h * .35, -front * .2) : V(0, 0, 0); // slip: a big steep-sided one: a bumper that digs into its flank slides up it instead of stopping dead
+  const hull = g.convex(v.map(p => [p[0] - m0.x, p[1] - m0.y, p[2] - m0.z]), faces, m0.applyQuaternion(q).add(V(x, 0, z)), q); if (slip) hull.material = slick(g);
   if (soil) return swell(g, x, z, yaw, { w, d, h, front, back, ends, soil });
   const pos = [], geo = new THREE.BufferGeometry();
   faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });

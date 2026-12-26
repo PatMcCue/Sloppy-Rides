@@ -176,6 +176,9 @@ function iprop(g, kind, wx, wy, wz, yaw) {
   return new Breakable(g, { obj: grp, body, hp: 30 + mass * .3, name, mat: m, points: 20, size: Math.max(hw, hd) });
 }
 
+// a row of the same windows on a wall that isn't a whole building(): the wall's face is local z = 0 of the group, y = the middle of the windows
+export function windowRow(grp, len, y, { every = 3.2, w = 1.6, h = 2, trim = '#e8e0cc', lit } = {}) { const n = Math.max(1, Math.floor((len - 1.5) / every)), sp = len / n; for (let i = 0; i < n; i++) window_(grp, -len / 2 + sp * (i + .5), y, 0, w, h, { trim, lit }); }
+
 // ---------------- the building ----------------
 /**
  * building(g, {x, z, yaw, w, d, floors, gh, fh, wall, color, trim, roof, shops, crash, ...})
