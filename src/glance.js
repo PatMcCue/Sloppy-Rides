@@ -50,9 +50,10 @@ export function glideTrucks(g) {
     b.quaternion.vmult(F.set(0, 0, 1), F); const fl = Math.hypot(F.x, F.z) || 1, way = sp > 1.5 ? Math.sign(pre.x * F.x + pre.z * F.z) || 1 : Math.sign(th) || 1, fx = F.x / fl * way, fz = F.z / fl * way;
     const dx = sp > 1.5 ? pre.x / sp : fx, dz = sp > 1.5 ? pre.z / sp : fz, square = -(dx * nx + dz * nz); // the way it's going, or trying to go
     if (square < .02 || sp <= 1.5 && Math.abs(th) < .2) continue; // moving off it already, or just parked against it
-    if (square > GLANCE.square) { startHop(g, t, best, fx, fz, sp); continue; }
-    let tx = dx + nx * square, tz = dz + nz * square; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; // along the wall
-    const along = pre.x * tx + pre.z * tz, want = Math.max(0, along - GLANCE.bite * Math.max(0, most)), have = b.velocity.x * tx + b.velocity.z * tz;
+    const slick = best.other.userData?.slick; // a face built to turn trucks aside: no such thing as a crash into it
+    if (square > GLANCE.square && !slick) { startHop(g, t, best, fx, fz, sp); continue; }
+    let tx = dx + nx * square, tz = dz + nz * square; if (Math.hypot(tx, tz) < .08) { tx = -nz; tz = nx; } const tl = Math.hypot(tx, tz); // dead square on: either way will do tx /= tl; tz /= tl; // along the wall
+    const along = pre.x * tx + pre.z * tz, want = slick ? Math.max(along, sp * .8, Math.abs(th) > .2 ? 4 : 0) : Math.max(0, along - GLANCE.bite * Math.max(0, most)), have = b.velocity.x * tx + b.velocity.z * tz;
     if (have < want) { b.velocity.x += tx * (want - have); b.velocity.z += tz * (want - have); }
     // bring the nose round, a touch past parallel so the throttle leads away from the wall
     const gx = tx + nx * .06, gz = tz + nz * .06, d = Math.atan2(fz * gx - fx * gz, fx * gx + fz * gz);
