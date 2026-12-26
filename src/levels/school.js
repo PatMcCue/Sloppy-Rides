@@ -378,8 +378,8 @@ export const school = {
     // the west way up: ground -> cafeteria roof -> main roof
     const rampM = surf('concrete', .25, .25), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } speckle(c, w, h, 5000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3); for (const x of [.3, .7]) { const gr = c.createLinearGradient((x - .12) * w, 0, (x + .12) * w, 0); gr.addColorStop(0, 'rgba(12,10,10,0)'); gr.addColorStop(.5, 'rgba(12,10,10,.5)'); gr.addColorStop(1, 'rgba(12,10,10,0)'); c.fillStyle = gr; c.fillRect((x - .12) * w, 0, .24 * w, h); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
     const uphill = t => { t.center.set(.5, .5); t.rotation = Math.PI; return t; }; uphill(chev); // a ramp's top face runs its picture downhill: turned round, the arrows point up and the words read as you climb
-    rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
-    rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
+    rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM }); rampMouth(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, { run: 9, out: 2, mat: roofM, side: rampM, rails: toon('#f2c230') });
+    rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM }); rampMouth(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, { run: 11, out: 2.5, left: false, mat: roofM, side: rampM, rails: toon('#f2c230') });
     { // the north way up: one long ramp from the student lot, along the cafeteria wall, straight onto the main roof
       const L = 34, W = 8, H = 9, x = 42.1 + W / 2, z = -35 + L / 2;
       const long = paint(256, 1024, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3);
@@ -392,7 +392,7 @@ export const school = {
       const mm = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), toon('#fff', { map: mural })); mm.position.set(x + W / 2 + .02, 2.6, -26.5); mm.rotation.y = Math.PI / 2; g.add(mm);
     }
     { // up onto the gym, and off the end of it: 12 m down into the student lot
-      rampAt(g, GYM.x, 9, -39, 0, 12, 9, 2, toon('#fff', { map: chev }), { sides: rampM });
+      rampAt(g, GYM.x, 9, -39, 0, 12, 9, 2, toon('#fff', { map: chev }), { sides: rampM }); rampMouth(g, GYM.x, 9, -39, 0, 12, 9, 2, { run: 6, out: 1.4, mat: roofM, side: rampM, rails: toon('#f2c230') });
       const K = { len: 7, w: 9, h: 1.1 }; rampAt(g, GYM.x, 11, GYM.jump - K.len / 2, 0, K.len, K.w, K.h, toon('#fff', { map: chev }), { sides: rampM });
       const lip = paint(1024, 128, (c, w, h) => { c.fillStyle = GOLD; c.fillRect(0, 0, w, h); for (let k = -1; k < 12; k++) { c.fillStyle = '#1c1a18'; c.beginPath(); c.moveTo(k * 100, h); c.lineTo(k * 100 + 50, h); c.lineTo(k * 100 + 50 + h, 0); c.lineTo(k * 100 + h, 0); c.fill(); } });
       const lm = new THREE.Mesh(new Box(K.w, K.h, .12), toon('#fff', { map: lip })); lm.position.set(GYM.x, 11 + K.h / 2 - .02, GYM.jump + .04); g.add(lm);
@@ -405,14 +405,16 @@ export const school = {
     block(g, .5, .9, 23, para, 62.3, 11, -21.5, 0, { outline: .02 }); // and along the gym's west edge
     rampAt(g, 56.5, 9, -36.6, 0, 3, 6, 1.1, toon('#fff', { map: chev })); // the senior-prank kicker: off the roof, into the courtyard
     // how rivals get between floors: 0 ground, 1 cafeteria roof, 2 main roof, 3 gym roof. Two ways to the same place: they take the nearer one.
+    // Each way up starts with a point off to either side, for whoever comes from behind the ramp, and the last
+    // point on the flat is well back from the foot, so they're straight by the time they reach it.
     g.floorOf = p => p.y > 10.4 && p.x > 61.5 && p.z > -34 && p.z < -9 ? 3 : p.y > 7.2 && p.x > 38 && p.z < -33 ? 2 : p.y > 3.4 && p.x > 14 && p.x < 42 && p.z < -21 && p.z > -43 ? 1 : 0;
-    const up1 = [V(-14, 0, -30), V(-4, 0, -30), V(7, 2.5, -30), V(17, 4.5, -31)], up2 = [V(22, 4.5, -35), V(27, 4.5, -38.5), V(36, 6.8, -38.5), V(47, 9, -38.5)], down2 = [V(56.5, 9, -44), V(56.5, 9, -36), V(56.5, 0, -26)], down1 = [V(18, 4.5, -30), V(-4, 0, -30)];
-    const north = [V(46.1, 0, 9), V(46.1, 1.6, -7), V(46.1, 5, -20), V(46.1, 9, -39)], up3 = [V(GYM.x, 9, -49), V(GYM.x, 10, -39), V(GYM.x, 11, -28)], down3 = [V(GYM.x, 11, -28), V(GYM.x, 11, -18), V(GYM.x, 0, 14)], back3 = [V(GYM.x, 11, -30), V(GYM.x, 10, -39), V(GYM.x, 9, -48)];
+    const up1 = [V(-12, 0, -46), V(-12, 0, -14), V(-16, 0, -30), V(6, 2.2, -30), V(17, 4.5, -31)], up2 = [V(22, 4.5, -35), V(27, 4.5, -38.5), V(36, 6.8, -38.5), V(47, 9, -38.5)], down2 = [V(67, 9, -49), V(56.5, 9, -46), V(56.5, 0, -24)], down1 = [V(18, 4.5, -30), V(-4, 0, -30)];
+    const north = [V(59, 0, 6), V(33, 0, 6), V(46.1, 0, 14), V(46.1, 2.4, -10), V(46.1, 5, -20), V(46.1, 9, -39)], up3 = [V(80, 9, -45), V(62, 9, -57), V(GYM.x, 11, -29)], down3 = [V(GYM.x, 11, -28), V(GYM.x, 0, 16)], back3 = [V(GYM.x, 11, -30), V(GYM.x, 9, -49)];
     g.routes = { '0>1': up1, '0>2': [[...up1, ...up2], north], '0>3': [[...up1, ...up2, ...up3], [...north, ...up3]], '1>2': up2, '1>3': [...up2, ...up3], '2>3': up3, '2>0': [down2, [...up3, ...down3]], '2>1': down2, '1>0': down1, '3>0': down3, '3>1': down3, '3>2': back3 };
     // things on the roofs
-    for (const [x, z] of [[58, -61], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
+    for (const [x, z] of [[58, -61.5], [70, -61.5], [92.5, -47], [89, -61.5], [92.5, -55]]) hvac(g, x, 9, z);
     for (let k = 0; k < 4; k++) skylight(g, 52, -42 - k * 5.5);
-    for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
+    for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -51 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .7, 1.1]], { pos: V(80, 9.7, -51 - r * 4), quat: new THREE.Quaternion() }); } // solid to 1.4 m: at the panel's own height a truck rode up and hung on it
     { const car = P.junkCar(g, 90, -38, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
       const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(68, 8.4, -64.4); bm.rotation.y = Math.PI; g.add(bm); }
     for (let i = 0; i < 4; i++) P.crate(g, 22 + i * 1.3, -26, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
@@ -436,7 +438,7 @@ export const school = {
 
     // ===== STUDENT LOT (north-east) =====
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
-    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24 && !(row < 40 && Math.abs(13.5 + k * 2.9 - GYM.x) < 5)) P.junkCar(g, 13.5 + k * 2.9, row + /* (the landing strip below the gym jump stays clear) */ (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
+    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24 && !(row < 40 && Math.abs(13.5 + k * 2.9 - GYM.x) < 5) && !(row === 12 && Math.abs(13.5 + k * 2.9 - 46.1) < 6)) P.junkCar(g, 13.5 + k * 2.9, row + /* (the landing strip below the gym jump and the run-up to the ramp stay clear) */ (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
     for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, row === 21 && k === 2 ? 80 : 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
     for (const row of [21, 39, 57]) { const sb = block(g, 6, .25, .6, toon('#f2c230'), 60, 0, row, 0, { outline: .015 }); } // speed bumps
     portable(g, 92, 76, Math.PI, 7); portable(g, 76, 76, Math.PI, 8);

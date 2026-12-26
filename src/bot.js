@@ -29,6 +29,11 @@ export class Bot {
     }
     return me.clone().addScaledVector(best, Math.max(8, bestD - 3));
   }
+  // nothing solid at bumper height between me and a waypoint
+  sees(me, w) {
+    _rr.reset(); this.g.W.raycastClosest(new CANNON.Vec3(me.x, me.y - .3, me.z), new CANNON.Vec3(w.x, w.y + .5, w.z), { collisionFilterMask: 1, skipBackfaces: true }, _rr);
+    return !_rr.hasHit || !!_rr.body.userData?.isFloor || _rr.body.type !== CANNON.Body.STATIC || !!_rr.body.userData?.breakable?.release;
+  }
   think(dt) {
     const o = this.out, t = this.f.truck, L = this.f.loadout, g = this.g;
     o.fire1 = o.fire2 = o.special = o.brake = o.boost = false;
@@ -69,18 +74,23 @@ export class Bot {
     if (g.floorOf && goal && mode !== 'wander') {
       const mf = g.floorOf(me), gf = g.floorOf(goal);
       if (mf !== gf) {
-        const key = mf + '>' + gf, near2 = r => Math.min(...r.filter(w => w.y < me.y + .5).map(w => Math.hypot(w.x - me.x, w.z - me.z)));
-        let route = g.routes?.[key]; if (Array.isArray(route?.[0])) route = this.routeKey === key ? this.route : route.reduce((a, b) => near2(b) < near2(a) ? b : a); // several ways there: the nearer one, and stick to it
+        const key = mf + '>' + gf, low = w => w.y < me.y + .5, foot = r => { let w = null; for (const q of r) if (low(q)) w = q; else if (w) break; return w ? Math.hypot(w.x - me.x, w.z - me.z) : 1e9; };
+        let route = g.routes?.[key]; if (Array.isArray(route?.[0])) route = this.routeKey === key ? this.route : route.reduce((a, b) => foot(b) < foot(a) ? b : a); // several ways there: the nearer one, and stick to it
         if (route) {
-          this.route = route;
-          if (this.routeKey !== key || route[this.routeI].y - me.y > 2.6) { // new route, or fell off: rejoin at the nearest waypoint we can drive to
-            this.routeKey = key; let bi = 0, bd = Infinity;
-            route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (w.y < me.y + .5 && d < bd) { bd = d; bi = i; } });
-            this.routeI = bi;
+          const w = route[this.routeI], u = route[this.routeI - 1], look = this.routeKey === key && (this.lookT = (this.lookT || 0) - dt) <= 0; if (look) this.lookT = .5;
+          const beside = look && u && w.y > me.y + .5 && Math.abs((w.z - u.z) * (me.x - u.x) - (w.x - u.x) * (me.z - u.z)) > 4.6 * Math.hypot(w.x - u.x, w.z - u.z) && !this.sees(me, w);
+          const fresh = this.routeKey !== key || w.y - me.y > 2.6 || beside || (look && low(w) && !this.sees(me, w)); // new route, fell off, or missed the ramp and ended up next to it
+          if (fresh || (look && low(w))) { // (re)join at the furthest point along that we can drive straight to, so nobody leans on the side of a ramp
+            this.routeKey = key; this.route = route; let bi = 0, bd = Infinity, far = -1;
+            route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (!low(w)) return; if (d < bd) { bd = d; bi = i; } if ((fresh || i > this.routeI) && this.sees(me, w)) far = i; });
+            if (far >= 0) this.routeI = far; else if (fresh) this.routeI = bi;
           }
-          const near = w => Math.hypot(w.x - me.x, w.z - me.z) < 3.8 && Math.abs(w.y + .9 - me.y) < 2.5;
+          const near = w => Math.hypot(w.x - me.x, w.z - me.z) < 5 && Math.abs(w.y + .9 - me.y) < 2.5;
           while (this.routeI < route.length - 1 && near(route[this.routeI])) this.routeI++;
           goal = route[this.routeI]; mode = 'route';
+          const q = route[this.routeI - 1]; if (q && goal.y > q.y + 1) { // up a ramp: get onto its centre line first, then along it, instead of cutting the corner into its side
+            const L = Math.hypot(goal.x - q.x, goal.z - q.z), a = ((me.x - q.x) * (goal.x - q.x) + (me.z - q.z) * (goal.z - q.z)) / L; goal = q.clone().lerp(goal, Math.max(0, Math.min(1, (a + 8) / L)));
+          }
         }
       } else this.routeKey = null;
     }
@@ -123,7 +133,7 @@ export class Bot {
       o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * (mode === 'route' ? 1.4 : 2.2) + (mode === 'route' ? this.avoid * .5 : this.avoid) * 1.6));
       if (Math.abs(ang) > 2.3 && dist < 18 && mode === 'hunt') { o.throttle = -.8; o.steer = -Math.sign(ang); } // target behind: back round
       if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
-      if (mode === 'route') { o.throttle = Math.abs(ang) > .5 ? .7 : sp > 11 ? 0 : .85; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; } // ramps and roofs: careful
+      if (mode === 'route') { o.throttle = Math.abs(ang) > .5 ? (sp > 7 ? 0 : .7) : sp > 11 ? 0 : .85; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; } // ramps and roofs: careful
       if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = (Math.sign(ang) || 1) * (this.stucks % 2 ? -1 : 1); this.stuck = 0; this.stucks = (t.time - this.lastStuck < 7 ? this.stucks : 0) + 1; this.lastStuck = t.time; if (this.stucks >= 2) { this.escape = this.openest(me, t); this.escapeT = 3.5; this.stucks = 0; } } } else this.stuck = Math.max(0, this.stuck - dt);
     }
     if (hazard) {

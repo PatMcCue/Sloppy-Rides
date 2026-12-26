@@ -194,7 +194,7 @@ export function building(g, o) {
   const bayW = n ? (w - endW * 2 - pil * (n - 1)) / n : 0, bd = Math.min(7.5, d - 3);
   if (n && crash) {
     // back of the ground floor, end walls and the pillars between bays are solid; the bays are open behind glass
-    box(grp, w, gh, d - bd, wm, 0, gh / 2, -bd / 2, { ol: 0 }); sbox(w / 2, gh / 2, (d - bd) / 2, 0, gh / 2, -bd / 2);
+    box(grp, w, gh, d - bd, floors ? wm : [wm, wm, roofM, roofM, wm, wm], 0, gh / 2, -bd / 2, { ol: 0 }); sbox(w / 2, gh / 2, (d - bd) / 2, 0, gh / 2, -bd / 2);
     for (const s of [-1, 1]) { box(grp, endW, gh, bd, wm, s * (w / 2 - endW / 2), gh / 2, F - bd / 2, { ol: .03 }); sbox(endW / 2, gh / 2, bd / 2, s * (w / 2 - endW / 2), gh / 2, F - bd / 2); }
     for (let i = 1; i < n; i++) { const px = -w / 2 + endW + i * bayW + (i - .5) * pil; box(grp, pil, gh, bd, wm, px, gh / 2, F - bd / 2, { ol: .03 }); sbox(pil / 2, gh / 2, bd / 2, px, gh / 2, F - bd / 2); }
     // a one-storey block: the roof carries on over the bays (it used to stop at the back room, so the school cafeteria's
