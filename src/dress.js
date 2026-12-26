@@ -169,7 +169,7 @@ const DRESS = {
   desert(g) {
     // the trading post's porch: water and whiskey barrels; sagebrush out in the open desert
     for (const [x, z, k] of [[-37, -32.5, 'water'], [-36.2, -32, 'whiskey'], [-17, -32.6, 'plain']]) D.woodBarrel(g, x, z, k);
-    for (let i = 0, n = 0; i < 200 && n < 30; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - 4) < 9 || (z < -4 && z > -58 && x > -98 && x < 84) || Math.abs(z - 52) < 10) continue; D.bush(g, x, z, rnd(.6, 1.1), 'sage'); n++; }
+    for (let i = 0, n = 0; i < 200 && n < 30; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - 4) < 9 || (z < -4 && z > -58 && x > -98 && x < 84) || Math.abs(z - 52) < 10 || g.onMesa?.(x, z)) continue; D.bush(g, x, z, rnd(.6, 1.1), 'sage'); n++; }
   },
 };
 const FRONT_MALL = -60;

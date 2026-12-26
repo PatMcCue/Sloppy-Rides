@@ -1,6 +1,6 @@
 // FRY GULCH: a two-lane-highway truck stop in the desert at high noon. Gas pumps under a canopy (they
 // go up like you'd hope), Mom's Skillet diner, the Sleep-Eezy Motor Court, the World's Largest Corn Dog,
-// a dry wash with banks to jump, saguaros that topple, tumbleweeds that roll, dust devils that shove.
+// a dry wash with banks to jump, a red rock mesa with a canyon to jump (mesa.js), saguaros that topple, tumbleweeds that roll, dust devils that shove.
 import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -17,6 +17,7 @@ import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, 
 import { building } from './buildings.js';
 import { shopFireworks } from '../gags.js';
 import { topple, picnicTable, dumpster } from './school.js';
+import { mesa, mesaSign } from './mesa.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const HWY_Z = 4; // the highway runs east-west through the middle
@@ -108,7 +109,7 @@ export const desert = {
   onWreck(g, truck) { maybeScavenger(g, truck, .2, ['vulture']); }, // one wreck in five, the buzzards come down
   id: 'desert', name: 'Fry Gulch', place: 'Desert truck stop', surface: 'dirt', song: 'desert',
   puddles: null,
-  blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.',
+  blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash and the canyon, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.',
   build(g) {
     const S = g.S; g.tumbleweeds = []; g.devils = [];
     S.background = new THREE.Color('#9ac8f0'); S.fog = new THREE.Fog('#f0d8b0', 90, 330);
@@ -146,6 +147,13 @@ export const desert = {
     // it from the channel climbs on instead of jamming against a slab (it was a slab on stilts with a slot under it)
     bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: surf('concrete', 1, 1, '#d2c6b4'), sideMat: surf('concrete', 1, 1, '#a89c8c') });
     for (const s of [-1, 1]) for (const z of [-6, 6]) { const p = PO(new THREE.Mesh(new Cyl(.08, .08, 1.1, 6), toon('#e8e0cc')), 16 + s * 5.2, 2.25, washZ + z); p.castShadow = true; g.add(p); g.add(PO(new THREE.Mesh(new Box(.18, .12, .04), toon('#ff6a2a')), 16 + s * 5.2, 2.7, washZ + z)); } // reflector posts at the corners
+
+    // ---------- Hot Plate Mesa along the south side, and a board at the foot of each ramp ----------
+    const table = mesa(g), board = toon('#fff', { map: mesaSign() });
+    for (const [x, s] of table.feet) { const grp = new THREE.Group(); grp.position.set(x, 0, -57.5); grp.rotation.y = -s * .6;
+      for (const px of [-1.9, 1.9]) grp.add(PO(new THREE.Mesh(new Cyl(.1, .12, 4.2, 8), toon('#6a5040')), px, 2.1, 0));
+      const wood = toon('#6a5040'), face = PO(new THREE.Mesh(new Box(5, 2.5, .14), [wood, wood, wood, wood, board, board]), 0, 3.4, .1); addOutline(face, .02); grp.add(face); grp.traverse(o => o.isMesh && (o.castShadow = true));
+      topple(g, grp, 2, 2.3, .15, { name: 'Mesa sign', points: 60, release: { mass: 60 } }); }
 
     // ---------- the gas station: canopy, four pumps (explosive), the store ----------
     {
@@ -242,7 +250,7 @@ export const desert = {
       for (let i = 0; i < 6; i++) P.tireStack(g, 92 + (i % 3) * 1.3, 30 + Math.floor(i / 3) * 1.3, 3);
     }
     // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
-    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
+    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9 || g.onMesa(x, z, 9)) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
     // rocks: low and flat enough to roll over like a speed bump, with a crunch and a puff of dust (Pat 2026-12-23: the
     // old knee-high solid ones caught trucks by the belly). None on the highway or in the wash and its banks.
     for (let i = 0; i < 42; i++) {
@@ -262,7 +270,7 @@ export const desert = {
       { pos: V(-90, 0, -10), yaw: Math.PI / 2 }, { pos: V(90, 0, -50), yaw: -Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI }, { pos: V(-40, 0, 72), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.pickupSpots = [{ kind: 'oil', pos: V(-28, 0, -8) }, { kind: 'oil', pos: V(34, 0, -16) }, { kind: 'oil', pos: V(16, 1.7, 52) }, { kind: 'oil', pos: V(-70, 0, -24) },
-      { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }];
+      { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }, ...table.prizes];
     g.nextDevil = 8;
   },
   update(g, dt) {
