@@ -181,6 +181,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Truck body hits use `sfx.metalHit` (against truck/metal/wall, glance, heavy). Optional recorded layers: drop files
   in `src/sfx/<group>/` (see its README); 25 Kenney CC0 metal hits are there now. Republishing: the hashed `.ogg`
   files in `dist/assets/` must go up too.
+- Sound that stays on (2026-12-26, a player: "the sounds kept bugging and turning off"). `busy()` (audio.js): when too much plays at once, `rankOf` decides what is skipped: rivals' scraps, then small change (`SMALL`),
+  then the rest, your own (`heard.own`) and last `VITAL`. A new effect needs no priority number, only a line there if it's small or vital. (The old number was read backwards: in a big fight your own hits were the first to go.)
+  The context is built at boot (`primeAudio`) and samples, engines and the menu song load then; the first click only wakes it. `soundAsk` (app.js, `#soundAsk`) asks for a click whenever the browser holds the sound back.
+  Songs: `music.warm(name)` gets one ready (driver / loadout screens, `newGame`), `music.play` lets the old one run until the new one is ready. Level songs are rendered bar by bar (about 1 s; all at once took 6 s).
+  Results card: sting, then music after 3.5 s (phones: the lot's song, not the 50 MB menu song). Decoded sounds outlive a reboot; a context a real click can't wake is replaced inside the next click.
+  match_end carries `snd_off` (seconds with no sound allowed), `snd_restarts`, `snd_skipped`, `snd_gaps`. Testing the click rule: Playwright's `evaluate` counts as a user gesture, so record from an init script. Tests: project files `dev-tools/audio-2026-12-26/`.
 - HUD clutter (Pat 2026-12-22, a reviewer: "noticeable clutter"): `g.say(s, t, color, rank)`: rank 3 = it happened to the
   player, 2 = news (default when coloured), 1 = jokes/scenery. `feedLines` (app.js) shows two lines at most (one under a
   tip card), rank 3 first, rank 1 only when nothing else is up, repeats as ×N. Taunts are bubbles only. The rivals board is
