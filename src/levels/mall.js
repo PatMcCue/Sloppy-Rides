@@ -1,6 +1,6 @@
 // CRINKLE CUT COMMONS: a dying 1980s shopping mall on a rainy December night. Half the stores are
 // closing, the fountain still runs, the holiday tree is up anyway. A huge wet parking lot with light
-// poles to knock down and carts to send flying, a two-level parking garage to drive up onto, a
+// poles to knock down and carts to send flying, a three-level parking garage to drive up, a
 // Christmas-tree lot, an inflatable snowman, a bus stop, and rain.
 import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ import { mallGuard } from '../gags2.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const FRONT = -60;            // the mall's storefront line (z)
-const DECK_Y = 5.2;           // parking garage upper deck height
+const FLOOR = 6.2;            // parking garage, floor to floor: level 2 at 6.2 m, the open roof (level 3) at 12.4
 const STORES = [ // name, what they sell, sign color, state
   ['SALT & BATTER', 'FISH · CHIPS · REGRET', '#1f6fb0', 'open'], ['SOLE PROPRIETOR', 'SHOES FOR ONE', '#7a3a8a', 'closing'],
   ['WIRED & TIRED', 'ELECTRONICS · REPAIRS', '#2a9a6a', 'open'], ['THE GRAVY BOAT', 'NAUTICAL GIFTS', '#c4161c', 'lease'],
@@ -177,8 +177,8 @@ export const mall = {
     // ---------- the lot: light poles in the islands, carts, corrals, parked cars ----------
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
     for (const r of ROWS) {
-      for (let x = -40; x <= 96; x += 34) P.lampPost(g, x, r, ((x + 40) / 34) % 2 ? 0 : Math.PI, 9);
-      for (let k = 0; k < 54; k++) { const x = -54.6 + k * 2.8; if (x < -48 && r > 30) continue; if (Math.random() < .13) P.junkCar(g, x, r + (Math.random() < .5 ? -3 : 3.2), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols)); }
+      for (let x = -40; x <= 96; x += 34) if (x > -40 || r !== 34) P.lampPost(g, x, r, ((x + 40) / 34) % 2 ? 0 : Math.PI, 9);
+      for (let k = 0; k < 54; k++) { const x = -54.6 + k * 2.8; if (x < (r === 34 ? -26 : -48) && r > 30) continue; /* clear where trucks come off the garage */ if (Math.random() < .13) P.junkCar(g, x, r + (Math.random() < .5 ? -3 : 3.2), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols)); }
     }
     for (const [x, z] of [[-20, -6], [30, 14], [70, -26], [10, 34], [58, 54]]) cartCorral(g, x, z, Math.PI / 2);
     for (let i = 0; i < 9; i++) shoppingCart(g, rnd(-50, 96), rnd(-36, 66), rnd(0, 6.3));
@@ -196,36 +196,82 @@ export const mall = {
       gc.traverse(o => o.isMesh && (o.castShadow = true));
 mallGuard(g, gc, bar); }
 
-    // ---------- parking garage: two levels, a ramp up the east side, parapets, columns ----------
+    // ---------- parking garage: ground, level 2 and an open roof; parapets, columns ----------
+    // The way up: the outside ramp runs north into level 2's south-east corner; go round past the north end and a second ramp
+    // climbs south along the west wall, up through a hole in the roof. Both floors have a gap in the east wall to drive off.
     {
-      const gx = -76, gz = 26, W = 40, D = 46, stained = (w, h, base, more) => paint(w, h, (c) => { c.fillStyle = base; c.fillRect(0, 0, w, h); speckle(c, w, h, w * 14, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.09)', 'rgba(60,40,24,.07)'], 3); more(c, w, h); grime(c, w, h, 400, .14); });
+      const gx = -76, gz = 13, W = 40, D = 52, L2 = FLOOR, ROOF = FLOOR * 2, x0 = gx - W / 2, x1 = gx + W / 2, z0 = gz - D / 2, z1 = gz + D / 2, stained = (w, h, base, more) => paint(w, h, (c) => { c.fillStyle = base; c.fillRect(0, 0, w, h); speckle(c, w, h, w * 14, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.09)', 'rgba(60,40,24,.07)'], 3); more(c, w, h); grime(c, w, h, 400, .14); });
       // board-formed concrete: pour lines, tie holes, water that's been running down from the deck for forty years
       const concT = stained(256, 128, '#a5a199', (c, w, h) => { c.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 64) { c.fillRect(x, 0, 2, h); for (let y = 16; y < h; y += 32) { c.beginPath(); c.arc(x + 14, y, 2.5, 0, 7); c.arc(x + 50, y, 2.5, 0, 7); c.fill(); } } for (let i = 0; i < 26; i++) { const x = rnd(0, w), g2 = c.createLinearGradient(0, 0, 0, h * rnd(.4, 1)); g2.addColorStop(0, 'rgba(46,36,28,.4)'); g2.addColorStop(1, 'rgba(46,36,28,0)'); c.fillStyle = g2; c.fillRect(x, 0, rnd(2, 9), h); } });
       concT.wrapS = concT.wrapT = THREE.RepeatWrapping; concT.repeat.set(8, 1); const conc = toon('#fff', { map: concT });
       // the underside of the deck: a grid of beams with the shade painted into the coffers, pipes and conduit slung below
       const under = toon('#fff', { map: stained(512, 512, '#5f5b55', (c, w, h) => { const n = 8, q = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * q + 7, y = j * q + 7, g2 = c.createRadialGradient(x + q / 2 - 7, y + q / 2 - 7, 4, x + q / 2 - 7, y + q / 2 - 7, q * .62); g2.addColorStop(0, '#6e6a62'); g2.addColorStop(1, '#26231f'); c.fillStyle = g2; c.fillRect(x, y, q - 14, q - 14); c.fillStyle = 'rgba(255,240,215,.16)'; c.fillRect(x - 3, y - 3, q - 8, 2); } for (const x of [150, 162, 402]) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x + 4, 0, 6, h); c.fillStyle = x === 402 ? '#a03a2a' : '#8d9294'; c.fillRect(x, 0, 6, h); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x + 1, 0, 1.5, h); } }) });
       const post = toon('#fff', { map: stained(64, 256, '#8d8981', (c, w, h) => { c.fillStyle = '#e2b224'; c.fillRect(0, h * .72, w, h * .28); c.fillStyle = '#1d1c1c'; for (let k = -2; k < 6; k++) { c.beginPath(); c.moveTo(k * 24, h); c.lineTo(k * 24 + 12, h); c.lineTo(k * 24 + 12 + 40, h * .72); c.lineTo(k * 24 + 40, h * .72); c.fill(); } c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, h * .71, w, 3); c.strokeStyle = 'rgba(30,26,22,.6)'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(rnd(0, w), h * rnd(.74, 1)); c.lineTo(rnd(0, w), h * rnd(.74, 1)); c.stroke(); } }) });
-      const deck = block(g, W, .6, D, [conc, conc, toon('#5a5a60'), under, conc, conc], gx, DECK_Y - .6, gz, 0, { outline: .04 });
-      for (let x = gx - W / 2 + 3; x <= gx + W / 2 - 3; x += 8.5) for (let z = gz - D / 2 + 3; z <= gz + D / 2 - 3; z += 10) block(g, .8, DECK_Y - .6, .8, post, x, 0, z, 0, { outline: .02 });
+      const topM = toon('#5a5a60'), hole = { x0: x0 + .4, x1: x0 + 8.4, z0: z0 + 9, z1: z1 - 11 }; // the roof is open over the inside ramp and its run-up, so the camera isn't squeezed under the edge
+      block(g, W, .6, D, [conc, conc, topM, under, conc, conc], gx, L2 - .6, gz, 0, { outline: .04 });
+      { // the roof: one slab with a hole in it, drawn as one mesh; four boxes to drive on
+        const X = [x0, hole.x0, hole.x1, x1], Z = [z0, hole.z0, hole.z1, z1], yb = ROOF - .6, F = [[], [], []], u = x => (x - x0) / W, v = z => 1 - (z - z0) / D; // sides, top, underside
+        for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { if (i === 1 && k === 1) continue; const [a, c, d, e] = [X[i], X[i + 1], Z[k], Z[k + 1]];
+          F[1].push([[a, ROOF, e, u(a), v(e)], [c, ROOF, e, u(c), v(e)], [c, ROOF, d, u(c), v(d)], [a, ROOF, d, u(a), v(d)], [0, 1, 0]]); F[2].push([[a, yb, d, u(a), v(d)], [c, yb, d, u(c), v(d)], [c, yb, e, u(c), v(e)], [a, yb, e, u(a), v(e)], [0, -1, 0]]); }
+        const wall = (ax, az, bx, bz, n) => F[0].push([[ax, yb, az, 0, 0], [bx, yb, bz, 1, 0], [bx, ROOF, bz, 1, 1], [ax, ROOF, az, 0, 1], n]);
+        wall(x0, z1, x1, z1, [0, 0, 1]); wall(x1, z0, x0, z0, [0, 0, -1]); wall(x1, z1, x1, z0, [1, 0, 0]); wall(x0, z0, x0, z1, [-1, 0, 0]);
+        wall(hole.x1, hole.z1, hole.x0, hole.z1, [0, 0, -1]); wall(hole.x0, hole.z0, hole.x1, hole.z0, [0, 0, 1]); wall(hole.x0, hole.z1, hole.x0, hole.z0, [1, 0, 0]); wall(hole.x1, hole.z0, hole.x1, hole.z1, [-1, 0, 0]);
+        const pos = [], nor = [], uv = [], idx = [], geo = new THREE.BufferGeometry(); let n = 0;
+        F.forEach((faces, m) => { const from = idx.length; for (const f of faces) { for (const p of f.slice(0, 4)) { pos.push(p[0] - gx, p[1] - ROOF, p[2] - gz); uv.push(p[3], p[4]); nor.push(...f[4]); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } geo.addGroup(from, idx.length - from, m); });
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+        const slab = PO(new THREE.Mesh(geo, [conc, topM, under]), gx, ROOF, gz); slab.castShadow = slab.receiveShadow = true; addOutline(slab, .04);
+        const box = (a, c, d, e) => [(c - a) / 2, .3, (e - d) / 2, V((a + c) / 2 - gx, -.3, (d + e) / 2 - gz)];
+        g.solid(slab, [box(hole.x1, x1, z0, z1), box(x0, hole.x1, z0, hole.z0), box(x0, hole.x1, hole.z1, z1), box(x0, hole.x0, hole.z0, hole.z1)]);
+      }
+      // columns: truck-wide lanes between them, none in a ramp, its landings or the gaps in the east wall
+      const PX = [x0 + .5, x0 + 9.2, gx + .3, x1 - 8.6, x1 - .5], PZ = [z0 + .5, z0 + 13, gz, z1 - 13, z1 - .5];
+      PX.forEach((x, i) => PZ.forEach((z, k) => { block(g, .8, L2 - .6, .8, post, x, 0, z, 0, { outline: .02 });
+        if (!(i === 0 && k > 0 && k < 4) && !(i === 4 && k === 4)) block(g, .8, FLOOR - .6, .8, post, x, L2, z, 0, { outline: .02 }); }));
       { // strip lights along the drive aisles, a few dead; their light on the floor, the posts and the beams is baked (sitemap.js)
         const tube = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe9c4').multiplyScalar(2) }), dead = toon('#8a8a86');
-        for (const x of [-12.7, 0, 12.7]) for (const z of [-15, -5, 5, 15]) { const off = (x === 0 && z === 5) || (x > 0 && z === -15); g.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.18, .08, 2.6), off ? dead : tube), gx + x, DECK_Y - .72, gz + z)); }
+        for (const [y, xs] of [[L2, [-12.7, 0, 12.7]], [ROOF, [-5, 5.5, 16]]]) xs.forEach((x, i) => [-19, -6.5, 6.5, 19].forEach((z, k) => { const off = (i === 1 && k === 2) || (i === 2 && k === 0); g.add(PO(new THREE.Mesh(new THREE.BoxGeometry(.18, .08, 2.6), off ? dead : tube), gx + x, y - .72, gz + z)); }));
       }
-      // the ramp: from the lot, heading north, straight up into the gap at the east end of the deck's south wall
-      rampAt(g, gx + W / 2 - 4, 0, gz + D / 2 + 15, Math.PI, 30, 7.5, DECK_Y, toon('#7a7670'), { rails: toon('#f2c230') });
-      // parapets with gaps at the ramp's top and a kicker on the west edge to jump off
-      block(g, W, 1, .4, conc, gx, DECK_Y, gz - D / 2 + .2, 0, { outline: .02 });
-      block(g, .4, 1, D, conc, gx - W / 2 + .2, DECK_Y, gz, 0, { outline: .02 });
-      block(g, W - 8, 1, .4, conc, gx - 4, DECK_Y, gz + D / 2 - .2, 0, { outline: .02 });
-      block(g, .4, 1, D - 10, conc, gx + W / 2 - .2, DECK_Y, gz - 5, 0, { outline: .02 });
-      const gs = paint(512, 128, (c, w, h) => { c.fillStyle = '#1c2f55'; c.fillRect(0, 0, w, h); words(c, 'PARKING · LEVEL 2', w / 2, h * .4, 44, '#fff'); c.font = '700 20px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('CLEARANCE 7\'2" · NO LOITERING · NO JUMPING', w / 2, h * .8); });
-      g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(8, 2), toon('#fff', { map: gs, side: THREE.DoubleSide })), gx + W / 2 - 4, DECK_Y + 3.2, gz + D / 2 + 22));
-      // stuff on the top deck: cars, cones, a lamp or two, the best health pickup in the level
-      for (let k = 0; k < 6; k++) if (Math.random() < .55) P.junkCar(g, gx - W / 2 + 4 + k * 5.5, gz - D / 2 + 4, 0, pick(cols));
-      g.onDeck = []; for (const [x, z] of [[gx - 8, gz + 6], [gx + 6, gz - 4]]) { const c = P.crate(g, x, z, { y: DECK_Y }); }
-      for (let k = 0; k < 4; k++) P.cone(g, gx - 10 + k * 5, gz + 12);
-      // under the deck: dark, a couple of cars, a flickering tube light
-      for (const k of [0, 3]) if (Math.random() < .6) P.junkCar(g, gx - 14 + k * 8, gz + 8, Math.PI / 2, pick(cols));
+      // the outside ramp: from the lot, heading north, straight up into the gap at the east end of level 2's south wall
+      const rampM = toon('#7a7670'), kerb = toon('#f2c230');
+      rampAt(g, x1 - 4, 0, z1 + 13, Math.PI, 26, 7.5, L2, rampM, { rails: kerb }); // its foot stays 23 m off the fence: room to swing in from the road
+      // the inside ramp: level 2 to the roof, heading south, closed in underneath
+      rampAt(g, x0 + 4.4, L2, hole.z1 - 13, 0, 26, 7.6, FLOOR, rampM, { sides: conc, rails: kerb });
+      g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(7.6, FLOOR - .6), conc), x0 + 4.4, L2 + (FLOOR - .6) / 2, hole.z1 + .02));
+      // parapets: gaps where the outside ramp comes in (level 2) and in the east wall of both floors, to drive off
+      for (const y of [L2, ROOF]) {
+        block(g, W, 1, .4, conc, gx, y, z0 + .2, 0, { outline: .02 });
+        block(g, .4, 1, D, conc, x0 + .2, y, gz, 0, { outline: .02 });
+        if (y === L2) block(g, W - 8, 1, .4, conc, gx - 4, y, z1 - .2, 0, { outline: .02 }); else block(g, W, 1, .4, conc, gx, y, z1 - .2, 0, { outline: .02 });
+        block(g, .4, 1, D - 10, conc, x1 - .2, y, gz - 5, 0, { outline: .02 });
+      }
+      block(g, .4, 1, hole.z1 - hole.z0, conc, hole.x1 + .2, ROOF, (hole.z0 + hole.z1) / 2, 0, { outline: .02 }); block(g, hole.x1 - x0, 1, .4, conc, (x0 + hole.x1) / 2, ROOF, hole.z0 - .2, 0, { outline: .02 }); // round the hole
+      const gs = paint(512, 128, (c, w, h) => { c.fillStyle = '#1c2f55'; c.fillRect(0, 0, w, h); words(c, 'PARKING · LEVELS 2-3', w / 2, h * .4, 40, '#fff'); c.font = '700 20px Rubik'; c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.fillText('CLEARANCE 7\'2" · NO LOITERING · NO JUMPING', w / 2, h * .8); });
+      g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(8, 2), toon('#fff', { map: gs, side: THREE.DoubleSide })), x1 - 4, L2 + 3.2, z1 + 19));
+      // up on the roof: a few cars along the north wall, crates, cones, and the best health pickup in the level. The rest are parked downstairs
+      const car = (x, y, z, yaw) => { const c = P.junkCar(g, x, z, yaw, pick(cols)); c.obj.position.y += y; c.body.position.y += y; };
+      for (let k = 0; k < 6; k++) if (Math.random() < .55) { if (k % 2) car(x0 + 4 + k * 6, ROOF, z0 + 4, 0); else car(x0 + 4 + k * 5.5, 0, z0 + 7, 0); }
+      for (const [x, z] of [[gx - 4, gz + 6], [gx + 6, gz - 4]]) P.crate(g, x, z, { y: ROOF });
+      for (let k = 0; k < 4; k++) P.cone(g, gx - 4 + k * 4, gz + 12, ROOF);
+      // under the deck: dark, a couple of cars; one more on level 2, in the middle bay
+      if (Math.random() < .6) car(gx - 14, 0, gz + 6, Math.PI / 2); if (Math.random() < .6) car(gx + 6, L2, gz + 6, Math.PI / 2);
+      // cameras: rooms you drive through count as open above level 2 (camguard.js); the floors and walls themselves still stop them
+      g.openAbove = [{ x0, x1, z0, z1, y: L2 }];
+      // how rivals get between floors: 0 ground, 1 level 2, 2 roof, 3 on the inside ramp, 4 on the outside one,
+      // 5 on the ground west of the outside ramp (its foot is reached from the other side there). Down is the quick
+      // way, off the east side. mid = part of a run-up or a ramp: not a place to join the route at
+      const e = x1 - 4, w = x0 + 4.4, mid = (x, y, z) => Object.assign(V(x, y, z), { mid: true });
+      g.floorOf = p => {
+        if (Math.abs(p.x - e) < 3.8 && p.z > z1 && p.z < z1 + 23 && p.y > 1.9) return 4;
+        if (p.x > x1 + .5 || p.z < z0 - .5 || p.z > z1 + .5 || p.y < L2 - .8) return p.x < e && p.z > z1 - 12 && p.z < z1 + 24 ? 5 : 0;
+        return p.x < hole.x1 && p.z > hole.z1 - 24 && p.z < hole.z1 && p.y > L2 + 1.6 ? 3 : p.y > ROOF - .8 ? 2 : 1;
+      };
+      const in1 = [mid(e, 3.1, z1 + 13), mid(e, L2, z1 - 4)], run = V(e, 0, z1 + 41), up1 = [V(x1 + 12, 0, z1 - 7), V(x1 + 13, 0, z1 + 28), run, mid(e, 0, z1 + 27.5), ...in1];
+      const west = [V(x0 + 14, 0, z1 + 28), run, mid(e, 0, z1 + 27.5), ...in1];
+      const in2 = [mid(w, L2 * 1.5, hole.z1 - 13), mid(w, ROOF, hole.z1 + 3)], up2 = [V(e, L2, gz), V(e - 2, L2, z0 + 9), V(gx, L2, z0 + 5), V(w + 6, L2, z0 + 4.5), mid(w, L2, z0 + 10), ...in2];
+      const off = y => [V(gx, y, z1 - 5), V(x1 - 1, y, z1 - 5), mid(x1 + 10, 0, z1 - 5)], out2 = [mid(w, L2, z0 + 7), mid(gx, L2, z0 + 5)], down2 = [V(w + 10, ROOF, z1 - 5), mid(w, ROOF, hole.z1 + 5), mid(w, L2 * 1.5, hole.z1 - 13), ...out2];
+      g.routes = { '0>1': up1, '0>2': up1, '0>3': up1, '0>4': up1, '4>0': in1, '4>1': in1, '4>2': in1, '4>3': in1, '1>2': up2, '1>3': up2, '3>2': in2, '3>1': out2, '3>0': out2, '3>4': out2,
+        '5>1': west, '5>2': west, '5>3': west, '5>4': west, '1>0': off(L2), '1>4': [V(e, L2, z1 - 12), mid(e, 3.1, z1 + 13)], '2>0': off(ROOF), '2>4': off(ROOF), '2>1': down2, '2>3': down2 };
+      for (const k of [1, 2, 3, 4]) g.routes[k + '>5'] = g.routes[k + '>0'];
     }
 
     // ---------- Christmas-tree lot (east), with a trailer and string lights ----------
@@ -275,7 +321,7 @@ mallGuard(g, gc, bar); }
     g.spawns = [{ pos: V(20, 0, 24), yaw: Math.PI }, { pos: V(80, 0, -20), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -20), yaw: Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI },
       { pos: V(-50, 0, 70), yaw: Math.PI / 2 }, { pos: V(90, 0, 44), yaw: -Math.PI / 2 }, { pos: V(0, 0, -30), yaw: Math.PI }, { pos: V(60, 0, 4), yaw: 0 }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.pickupSpots = [{ kind: 'oil', pos: V(-76, DECK_Y, 26) }, { kind: 'oil', pos: V(0, 0, -36) }, { kind: 'oil', pos: V(90, 0, 4) }, { kind: 'oil', pos: V(-30, 0, 66) },
+    g.pickupSpots = [{ kind: 'oil', pos: V(-76, FLOOR * 2, 16) }, { kind: 'oil', pos: V(0, 0, -36) }, { kind: 'oil', pos: V(90, 0, 4) }, { kind: 'oil', pos: V(-30, 0, 66) },
       { kind: 'ammo', pos: V(40, 0, -16) }, { kind: 'ammo', pos: V(-20, 0, 24) }, { kind: 'ammo', pos: V(70, 0, 44) }, { kind: 'ammo', pos: V(10, 0, 64) }, { kind: 'ammo', pos: V(-50, 0, -30) }];
     cartStampede(g, shoppingCart, { x: 0, z: FRONT + 2 }); // doorbuster
   },

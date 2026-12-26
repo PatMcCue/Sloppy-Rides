@@ -126,6 +126,9 @@ export function buildSolidMap(g, R, { margin = 40, maxRes = 1024 } = {}) {
     if (!(T2[j * nx + i] > -1e9)) continue;
     for (let dj = -er; dj <= er; dj++) for (let di = -er; di <= er; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const k = jj * nx + ii; if (!(T[k] > -1e9)) continue; T3[k] = Math.max(T3[k], T[k]); B3[k] = Math.min(B3[k], Bo[k]); }
   }
+  // floors you can drive between (the mall's garage): one lowest and one highest surface can't describe a room, so a level says
+  // above which height such a building counts as open; its slabs and walls still stop the camera through their colliders
+  for (const o of g.openAbove || []) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * cell - ex, z = ez - (j + .5) * cell; if (x > o.x0 - cell && x < o.x1 + cell && z > o.z0 - cell && z < o.z1 + cell) T3[j * nx + i] = Math.min(T3[j * nx + i], o.y); }
   g.solidMap = { ex, ez, cell, nx, nz, T: T3, B: B3 };
   return g.solidMap;
 }
