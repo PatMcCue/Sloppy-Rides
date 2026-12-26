@@ -34,7 +34,7 @@ function shaper(amount) {
 
 // Everything that keeps running between sounds, so a reboot can stop it and the game can rebuild it.
 const engines = new Set();
-let watch = null, lastReboot = -1e9, clockWas = -1, clockStuck = 0;
+let watch = null, lastReboot = -1e9, rebootGap = 4000, clockWas = -1, clockStuck = 0;
 export const audioHealth = { reboots: 0, lastReason: '', resumes: 0, stalls: 0, underruns: 0, underrunMs: 0, log: [] };
 let urWas = null; // last AudioContext.playbackStats reading: underruns are moments the sound card ran dry (heard as a click or a gap)
 function note(msg) { const l = audioHealth.log; l.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); if (l.length > 40) l.shift(); }
@@ -49,11 +49,23 @@ export function toggleAudioPanel(on = !dbgPanel) {
     setTimeout(tick, 250); }; tick();
 }
 if (typeof location !== 'undefined' && /[?&]audio/.test(location.search)) addEventListener('load', () => toggleAudioPanel(true));
-export function unlockAudio() {
+// Has the player clicked, tapped or pressed a key yet? Browsers keep a page silent until then (a controller doesn't count everywhere).
+let gestured = false;
+const mayStart = () => navigator.userActivation ? navigator.userActivation.hasBeenActive : gestured;
+// Sound that's ready but not allowed to play, or that the system took away: app.js asks for a click
+export const audioBlocked = () => !!AC && AC.state !== 'running' && AC.state !== 'closed';
+// At boot: build the graph and load everything while the title is up, so the first click has music and effects right away.
+// They used to start downloading on that click, seconds behind it.
+export function primeAudio() { if (!AC) unlockAudio(); }
+let stuckAt = 0; // the first real click or key that failed to wake a sleeping context
+// e = the click, tap or key behind this call, if there was one
+export function unlockAudio(e) {
+  if (e?.isTrusted) gestured = true;
   try {
     if (!AC) {
-      AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-      AC.onstatechange = () => { if (AC && AC.state !== 'running' && AC.state !== 'closed' && document.visibilityState === 'visible') tryResume(); };
+      // 20 ms of sound queued on the card, 40 on small machines: 'interactive' asks for as little as 3-10, and any hiccup of a busy machine is then a hole
+      AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: LOWMEM || (navigator.hardwareConcurrency || 8) <= 4 ? .04 : .02 });
+      AC.onstatechange = () => { if (AC?.state === 'running') stuckAt = 0; if (AC && AC.state !== 'running' && AC.state !== 'closed' && document.visibilityState === 'visible') tryResume(); };
       NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NB.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const master = AC.createGain(); master.gain.value = vol.master;
@@ -73,15 +85,20 @@ export function unlockAudio() {
       // one tap per bus, so when something goes wrong we can say where it started
       const probes = {}; for (const [k, n] of Object.entries({ sfx: sfxB, music: musB, engine: engB, reverb: verbOut, room: roomOut })) { const a = AC.createAnalyser(); a.fftSize = 512; n.connect(a); probes[k] = a; }
       bus = { master, world, sfx: sfxB, music: musB, engine: engB, verb, room, probes };
-      if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', tryResume); }
+      if (!watch) { watch = setInterval(watchdog, 500); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryResume(); }); addEventListener('focus', () => tryResume()); }
     }
-    if (AC.state !== 'running') tryResume();
+    if (AC.state === 'running') stuckAt = 0;
+    else if (e?.isTrusted && navigator.userActivation?.isActive !== false) { // a real click: the one moment every browser lets sound start
+      // iPhones can leave a context 'interrupted' for good after a call or a trip to another app: if an earlier click didn't wake it, start afresh inside this one
+      if (stuckAt && performance.now() - stuckAt > 2000) { stuckAt = 0; return reboot('would not resume'); }
+      stuckAt ||= performance.now(); tryResume(true);
+    } else tryResume();
     loadSamples(); loadEngines();
-  } catch (e) { AC = null; /* no audio available */ }
+  } catch (err) { console.warn('[audio] no sound', err); try { AC?.close(); } catch (x) { /* never opened */ } AC = null; bus = null; }
 }
 // Browsers suspend or "interrupt" audio (tab hidden, headphones unplugged, another app grabbing the device, the laptop sleeping).
 // Nothing asked it to come back before, so the game went quiet for good. Now we ask whenever the page is in front.
-function tryResume() { if (!AC || AC.state === 'running' || AC.state === 'closed') return; audioHealth.resumes++; note('context ' + AC.state + ', resuming'); try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
+function tryResume(sure) { if (!AC || AC.state === 'running' || AC.state === 'closed' || (sure !== true && !mayStart())) return; audioHealth.resumes++; note('context ' + AC.state + ', resuming'); try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
 const finite = an => { const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); for (let i = 0; i < d.length; i++) if (!Number.isFinite(d[i])) return false; return true; };
 function watchdog() {
   if (!AC) return;
@@ -99,7 +116,7 @@ function watchdog() {
 // Throw the old context away and build a fresh one. Music and ambience restart from the app's frame loop, truck engines
 // from the game's (they rebuild whenever theirs is not alive).
 function reboot(reason) {
-  const now = performance.now(); if (now - lastReboot < 4000) return; lastReboot = now;
+  const now = performance.now(); if (now - lastReboot < rebootGap) return; rebootGap = now - lastReboot < 60000 ? Math.min(60000, rebootGap * 2) : 4000; lastReboot = now; // a machine with no working sound output isn't restarted over and over
   audioHealth.reboots++; audioHealth.lastReason = reason; note('REBOOT: ' + reason); console.warn('[audio] rebooting sound:', reason);
   try { // a small note in the corner, so a player can tell us it happened
     const n = document.createElement('div'); n.textContent = 'Sound restarted (' + reason + ')';
@@ -107,7 +124,7 @@ function reboot(reason) {
     document.body.appendChild(n); setTimeout(() => (n.style.opacity = 0), 4000); setTimeout(() => n.remove(), 5200);
   } catch (e) { /* no page */ }
   for (const e of engines) e.alive = false; engines.clear();
-  if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; }
+  if (mus) { mus.stopped = true; clearInterval(mus.timer); mus = null; } musNext = null;
   if (amb) { clearInterval(amb.timer); amb = null; }
   wx = null;
   skid = null; legacy = null; voices = 0; live = 0; grains.clear(); lastPlay.clear(); clockStuck = 0; clockWas = -1; urWas = null;
@@ -157,11 +174,18 @@ function out(at, { wet = .18, range = 1, dur = 1, room = 0, busName = 'sfx', min
 }
 let live = 0, dropped = 0;
 let offline = false; // true while a song is being built into an OfflineAudioContext: those notes aren't live sounds
-function track(src) { if (offline) return; live++; src.onended = () => { live = Math.max(0, live - 1); src.disconnect(); }; }
-function busy(key, gap, prio = 0) {
-  if (heard.own) { key += ':me'; prio++; } else if (heard.k < 1) prio--;
+function track(src) { if (offline) return; live++; const ctx = AC; src.onended = () => { if (AC === ctx) live = Math.max(0, live - 1); src.disconnect(); }; }
+// When too much is playing at once something has to give: rivals' scraps first, then small change (chips, crackle, leaves),
+// then everything else, your own weapons near the very end and the sounds that answer you directly last of all.
+// (This ran backwards from Dec 22 to 26: your own shots and hits were the first to go, so big fights seemed to lose their sound.)
+const VITAL = /^(confirm|click|honk|bell|stamp|ding)$/, SMALL = /^(hit-|crackle|rustle|snow|splash|spray|clank|thunk|fizz|scrape|squawk|treeHit)/;
+//                      rivals  small  the rest  yours  vital
+const MAX_VOICES = [50, 50, 70, 100, 130], MAX_LIVE = [160, 160, 220, 320, 420];
+const rankOf = key => VITAL.test(key) ? 4 : heard.own ? 3 : heard.k < 1 ? 0 : SMALL.test(key) ? 1 : 2;
+function busy(key, gap) {
+  const rank = rankOf(key); if (heard.own) key += ':me';
   const now = AC.currentTime; if ((lastPlay.get(key) || 0) > now - gap) return true;
-  if (voices > 70 - prio * 20 || live > 220 - prio * 50) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
+  if (voices > MAX_VOICES[rank] || live > MAX_LIVE[rank]) { if (dropped++ % 50 === 0) note(`dropping sounds: ${live} live, ${voices} voices`); return true; }
   lastPlay.set(key, now); return false;
 }
 
@@ -177,12 +201,14 @@ function busy(key, gap, prio = 0) {
 function loudest(buf) { const d = buf.getChannelData(0), w = Math.floor(buf.sampleRate * .05); let m = 0; for (let i = 0; i < d.length; i += w) { let s = 0; const e = Math.min(d.length, i + w); for (let j = i; j < e; j++) s += d[j] * d[j]; m = Math.max(m, s / w); } return Math.sqrt(m) || 1; }
 const SAMPLE_URLS = import.meta.glob(['./sfx/**/*.{ogg,mp3,wav,m4a}', './sfx-local/**/*.{ogg,mp3,wav,m4a}'], { query: '?url', import: 'default', eager: true });
 const samples = {}; let samplesFor = null;
+// Decoded sound doesn't belong to a context: after a restart only what's missing is fetched, so effects are back at once.
+// One retry, a moment later: a dropped download used to leave that sound missing for the whole visit.
+const grab = (ctx, url) => { const go = () => fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)); return go().catch(() => new Promise(r => setTimeout(r, 1500)).then(go)); };
 function loadSamples() {
   if (samplesFor === AC) return; samplesFor = AC; const ctx = AC;
-  for (const k of Object.keys(samples)) delete samples[k];
   for (const [path, url] of Object.entries(SAMPLE_URLS)) {
-    const group = path.split('/').slice(-2)[0];
-    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } buf.name = path; buf.loud = loudest(buf); if (AC === ctx) (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
+    const group = path.split('/').slice(-2)[0], here = () => samples[group]?.some(b => b.name === path); if (here()) continue;
+    grab(ctx, url).then(buf => { if (here()) return; let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const x of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(x)); if (pk > 0) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .9 / pk; } buf.name = path; buf.loud = loudest(buf); (samples[group] ||= []).push(buf); }).catch(e => console.warn('[audio] could not load', path, e));
   }
 }
 // Engine loops: src/engine/<family>/<n>-<name>.ogg, four per family from idle to near redline, recorded at a steady
@@ -192,10 +218,11 @@ const ENGINE_URLS = import.meta.glob('./engine/**/*.ogg', { query: '?url', impor
 const engBufs = {}; let engFor = null, engPending = 0, engFailed = false;
 function loadEngines() {
   if (engFor === AC) return; engFor = AC; const ctx = AC;
-  for (const k of Object.keys(engBufs)) delete engBufs[k]; engPending = 0; engFailed = false;
-  for (const [path, url] of Object.entries(ENGINE_URLS)) { engPending++;
+  engPending = 0; engFailed = false;
+  for (const [path, url] of Object.entries(ENGINE_URLS)) {
     const parts = path.split('/'), file = parts[parts.length - 1].replace(/\.ogg$/, ''), fam = parts.length > 3 ? parts[2] : null;
-    fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { if (AC !== ctx) return; if (fam) (engBufs[fam] ||= [])[parseInt(file, 10)] = buf; else engBufs[file] = buf; }).catch(e => { engFailed = true; console.warn('[audio] could not load', path, e); }).finally(() => { if (AC === ctx) engPending--; });
+    if (fam ? engBufs[fam]?.[parseInt(file, 10)] : engBufs[file]) continue; engPending++;
+    grab(ctx, url).then(buf => { if (fam) (engBufs[fam] ||= [])[parseInt(file, 10)] = buf; else engBufs[file] = buf; }).catch(e => { engFailed = true; console.warn('[audio] could not load', path, e); }).finally(() => { if (AC === ctx) engPending--; });
   }
 }
 const famReady = fam => { const L = engBufs[fam]; return !!L && L.length >= 4 && L.every(Boolean); };
@@ -318,6 +345,10 @@ function dealBlast(p) {
   const all = BLAST_FOR(p), old = lastBlasts.slice(-Math.min(3, all.length - 1)), left = all.filter(k => !old.includes(k)), k = left[Math.random() * left.length | 0];
   lastBlasts.push(k); if (lastBlasts.length > 8) lastBlasts.shift(); return k;
 }
+// for the play stats: seconds a match ran with no sound allowed, restarts, skipped sounds, holes in the output (since the last call)
+const stat = { off: 0, r: 0, d: 0, u: 0 };
+export const audioOff = dt => { if (!ok()) stat.off += dt; };
+export function audioStats() { const h = audioHealth, o = { snd_off: Math.round(stat.off), snd_restarts: h.reboots - stat.r, snd_skipped: dropped - stat.d, snd_gaps: h.underruns - stat.u }; Object.assign(stat, { off: 0, r: h.reboots, d: dropped, u: h.underruns }); return o; }
 export const audioLoad = () => live; // sounds playing now, for the crash note
 export const blastLog = () => lastBlasts.slice(); // tests
 
@@ -421,7 +452,7 @@ export const sfx = {
   },
   // a bullet / fry pellet / shrapnel striking something
   hitMat(mat = 'metal', at) {
-    if (!ok() || busy('hit-' + mat, .035, 1)) return; const o = out(at, { wet: .12, range: .9, dur: .8, minGain: .03 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('hit-' + mat, .035)) return; const o = out(at, { wet: .12, range: .9, dur: .8, minGain: .03 }); if (!o) return; const { node, t } = o;
     if (mat === 'metal' && has('metal-light') && Math.random() < .3) layer(node, t, 'metal-light', .18, 1.3 + Math.random() * .3);
     if (mat === 'metal') { const f = 1800 + Math.random() * 1600; osc(node, t, 'sine', f, f * (Math.random() < .35 ? .45 : .92), Math.random() < .35 ? .35 : .12, .08); nz(node, t, .03, .3, 7000, 4000, 'highpass', 1); } // a ping, sometimes a ricochet whine
     else if (mat === 'wood' || mat === 'tree') { nz(node, t, .04, .4, 1800, 900, 'bandpass', 4); osc(node, t, 'triangle', 240, 140, .06, .15); }
@@ -440,7 +471,7 @@ export const sfx = {
   },
   // a fire that keeps going: called every so often by anything burning near the camera
   crackle(at, big = 1) {
-    if (!ok() || busy('crackle', .09, 1)) return; const o = out(at, { wet: .12, range: .8 + big * .4, dur: 1.4, minGain: .02 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('crackle', .09)) return; const o = out(at, { wet: .12, range: .8 + big * .4, dur: 1.4, minGain: .02 }); if (!o) return; const { node, t } = o;
     nz(node, t, 1.2, .07 * big, 700, 500, 'bandpass', .6, { att: .3, shape: 'lin' }); // the roar under it
     sprinkle(node, t, 1.2, 6 + Math.round(big * 8), 1500, 8000, .12, 6);                // pops and snaps
     if (Math.random() < .25) { const tt = t + Math.random() * .8; nz(node, tt, .03, .35, 2400, 1200, 'bandpass', 3); }  // a knot popping
@@ -472,7 +503,7 @@ export const sfx = {
   // On top sits a short two-note steel "tink" up where engines, rain and explosions leave room, and everything else
   // dips under it for a tenth of a second: nothing else in the game makes that sound, so it always means "you hit them".
   confirm(v = .5, chain = 0) {
-    if (!ok() || busy('confirm', .05, 2)) return; const o = out(null, { wet: .05, dur: .7, busName: 'hit' }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
+    if (!ok() || busy('confirm', .05)) return; const o = out(null, { wet: .05, dur: .7, busName: 'hit' }); if (!o) return; const t = o.t, up = Math.pow(2, chain / 6);
     const node = AC.createGain(); node.gain.value = .56; node.connect(o.node);
     const w = bus.world.gain; w.cancelScheduledValues(t); w.setTargetAtTime(1 - .3 - .3 * v, t, .008); w.setTargetAtTime(1, t + .09 + .06 * v, .09);
     osc(node, t, 'sine', 160, 52, .13 + v * .06, .75 * v + .15, { att: .001 });              // the punch
@@ -491,7 +522,7 @@ export const sfx = {
     if (!ok() || busy('ding', .3)) return; const o = out(at, { wet: .35, range: 1.8, dur: 3 }); if (!o) return; metal(o.node, o.t, 880, 2.4, .32, 6); osc(o.node, o.t, 'sine', 1760, 1760, 1.6, .12);
   },
   thunk(at, v = 1) { // a ball, a puck, a pad: a dull hit with a woody knock
-    if (!ok() || busy('thunk', .06, 1)) return; const o = out(at, { wet: .12, range: 1, dur: .8 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('thunk', .06)) return; const o = out(at, { wet: .12, range: 1, dur: .8 }); if (!o) return; const { node, t } = o;
     osc(node, t, 'sine', 160, 70, .18, .5 * v); nz(node, t, .06, .35 * v, 1400, 600, 'bandpass', 2); osc(node, t, 'triangle', 420, 260, .05, .15 * v);
   },
   pitch(at) { // the pitching machine's wheels catching a ball: a whir and a pop
@@ -503,7 +534,7 @@ export const sfx = {
     for (let i = 0; i < 40; i++) { const tt = t + .15 + Math.random() * 1.6 * Math.random(), f = 1800 + Math.random() * 2400; osc(node, tt, 'sine', f, f * .8, .035, .05 + Math.random() * .05); }
   },
   clank(at) {
-    if (!ok() || busy('clank', .03, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
+    if (!ok() || busy('clank', .03)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
     metal(o.node, o.t, 380 + Math.random() * 520, .55, .16, 5); nz(o.node, o.t, .03, .3, 6000, 3000, 'highpass');
   },
   glass(at) {
@@ -515,7 +546,7 @@ export const sfx = {
     sprinkle(sy, t + .1, .8, 14, 3000, 9000, .1, 10);
   },
   chainlink(at, s = 1) { // a chain-link fence taking a truck: the whole mesh jingling, the wire singing in its frame, a post clanging
-    if (!ok() || busy('chainlink', .07, 2)) return; const v = Math.min(1.3, Math.max(.15, s)), len = .5 + v * .8, o = out(at, { wet: .16, range: 1.2 + v * .3, dur: len + .6 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('chainlink', .07)) return; const v = Math.min(1.3, Math.max(.15, s)), len = .5 + v * .8, o = out(at, { wet: .16, range: 1.2 + v * .3, dur: len + .6 }); if (!o) return; const { node, t } = o;
     sprinkle(node, t, len, 26 + Math.round(v * 44), 2600, 7800, .2 * v + .04, 14);                                                  // hundreds of loose links ticking on each other
     for (let i = 0, n = 3 + Math.round(v * 3); i < n; i++) nz(node, t + i * (.075 + Math.random() * .02), .1, .26 * v * Math.pow(.72, i), 5200 + Math.random() * 1400, 3600, 'bandpass', 2.4, { att: .008 }); // the mesh slapping back and forth: shing-shing-shing
     if (v > .4) { metal(node, t, 310 + Math.random() * 70, .5 + v * .4, .06 * v, 5); osc(node, t, 'triangle', 128, 118, .35, .16 * v); if (has('metal-light')) layer(node, t, 'metal-light', .34 * v, 1.25 + Math.random() * .2); } // the pipe frame
@@ -538,14 +569,14 @@ export const sfx = {
     sprinkle(sy, t + .04, .5, 18, 3500, 11000, .14 * big, 12); sprinkle(sy, t + .35, .9, 12, 2500, 8000, .08 * big, 10); // the shards landing, then the last few skittering
   },
   woodBurst(at, s = 1) { // a barrel or crate bursting: a hollow knock and the staves clattering away
-    if (!ok() || busy('woodBurst', .06, 3)) return; const o = out(at, { wet: .15, dur: 1.4 }); if (!o) return; const { t } = o;
+    if (!ok() || busy('woodBurst', .06)) return; const o = out(at, { wet: .15, dur: 1.4 }); if (!o) return; const { t } = o;
     const sy = mix(o, 'wood', .35);
     if (has('wood')) { layer(o.node, t, 'wood', .7 * s, .9 + Math.random() * .25); layer(o.node, t + .03, 'debris', .3 * s, 1); }
     osc(sy, t, 'sine', 190, 70, .18, .35 * s); nz(sy, t, .08, .4 * s, 2600, 900, 'bandpass', 1.5);
     sprinkle(sy, t + .06, .6, 10, 600, 3200, .12 * s, 5);
   },
   cartBurst(at, s = 1) { // a vendor cart going over: a tinny steel clang, the bell, a wet splat of the stock and a flutter of napkins
-    if (!ok() || busy('cartBurst', .1, 2)) return; const o = out(at, { wet: .2, range: 1.2, dur: 1.8 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('cartBurst', .1)) return; const o = out(at, { wet: .2, range: 1.2, dur: 1.8 }); if (!o) return; const { node, t } = o;
     if (has('metal-light')) layer(node, t, 'metal-light', .6 * s, 1.1 + Math.random() * .2);
     if (has('splat')) { layer(node, t + .02, 'splat', .8 * s, .9 + Math.random() * .2); layer(node, t + .12 + Math.random() * .1, 'splat', .5 * s, 1.1 + Math.random() * .2); }
     if (has('paper')) layer(node, t + .05, 'paper', .5 * s, 1 + Math.random() * .2);
@@ -555,7 +586,7 @@ export const sfx = {
     nz(sy, t, .12, .3 * s, 1400, 500, 'bandpass', 1.2); sprinkle(sy, t + .08, .5, 9, 900, 3600, .08 * s, 5);
   },
   growl(at, kind = 'wolf', big = false) { // a grizzly's huff and roar, a wolf's snarl, a fox's yip
-    if (!ok() || busy('growl', .8, 2)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('growl', .8)) return; const o = out(at, { wet: .2, range: 1.4, dur: 2 }); if (!o) return; const { node, t } = o;
     if (kind === 'vulture') { nz(node, t, .5, .12, 900, 400, 'bandpass', 3, { att: .05 }); return; } // a hiss: they have no voice box
     if (kind === 'fox') { for (let i = 0; i < 3; i++) osc(node, t + i * .16, 'sawtooth', 1300, 700, .09, .07); return; }
     const f = kind === 'bear' ? 70 : 150, d = big ? 1.4 : .6;
@@ -563,11 +594,11 @@ export const sfx = {
     nz(node, t, d, big ? .28 : .14, kind === 'bear' ? 700 : 1400, kind === 'bear' ? 300 : 700, 'bandpass', 2, { att: .06 });
   },
   squawk(at) { // a gull: two or three falling cries
-    if (!ok() || busy('squawk', .5, 1)) return; const o = out(at, { wet: .25, range: 1.2, dur: 1.2 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('squawk', .5)) return; const o = out(at, { wet: .25, range: 1.2, dur: 1.2 }); if (!o) return; const { node, t } = o;
     const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = 1500 + Math.random() * 300; osc(node, t + i * .22, 'sawtooth', f, f * .55, .18, .035, { att: .02 }); osc(node, t + i * .22, 'square', f * 1.5, f * .8, .16, .012); }
   },
   rustle(at, s = 1) { // driving through a bush: the branches whip, the leaves thrash, twigs snap. Louder the faster you hit it
-    if (!ok() || busy('rustle', .12, 3)) return; const v = Math.min(1.3, Math.max(.25, s)), o = out(at, { wet: .08, dur: 1.4 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('rustle', .12)) return; const v = Math.min(1.3, Math.max(.25, s)), o = out(at, { wet: .08, dur: 1.4 }); if (!o) return; const { node, t } = o;
     if (has('foliage')) {
       layer(node, t, 'swish', .45 * v, 1.05 + Math.random() * .25);
       layer(node, t + .01, 'foliage', .75 * v, .95 + Math.random() * .2); layer(node, t + .07 + Math.random() * .05, 'foliage', .5 * v, 1.1 + Math.random() * .2);
@@ -578,7 +609,7 @@ export const sfx = {
   },
   // a truck into a tree trunk: the thunk of the trunk, the wood splitting, the whole crown thrashing overhead
   treeHit(at, s = 1, big = 1) {
-    if (!ok() || busy('treeHit', .1, 1)) return; const v = Math.min(1.3, Math.max(.2, s)), o = out(at, { wet: .2, range: 1.3, dur: 2, room: .2 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
+    if (!ok() || busy('treeHit', .1)) return; const v = Math.min(1.3, Math.max(.2, s)), o = out(at, { wet: .2, range: 1.3, dur: 2, room: .2 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
     if (has('wood-heavy')) layer(node, t, 'wood-heavy', .75 * v, (.75 - big * .08) * r());
     if (has('wood') && v > .3) { layer(node, t + .008, 'wood', .7 * v, (.85 - big * .08) * r()); if (v > .8) layer(node, t + .05, 'wood', .4 * v, 1.15 * r()); }
     if (has('foliage')) { layer(node, t + .06, 'foliage', .5 * v * big, .85 * r()); layer(node, t + .14, 'foliage', .35 * v * big, 1.05 * r()); layer(node, t + .03, 'swish', .3 * v * big, .8 * r()); }
@@ -588,7 +619,7 @@ export const sfx = {
   },
   // a tree giving way: the trunk splits with a crack, the crown swishes down through the air, branches smash into the ground
   treeFall(at, s = 1) {
-    if (!ok() || busy('treeFall', .25, 1)) return; const o = out(at, { wet: .3, range: 1.7, dur: 3.2, room: .3 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
+    if (!ok() || busy('treeFall', .25)) return; const o = out(at, { wet: .3, range: 1.7, dur: 3.2, room: .3 }); if (!o) return; const { node, t } = o, r = () => .9 + Math.random() * .2;
     const land = .75 + s * .35; // a bigger tree takes longer to come down
     if (has('wood')) { layer(node, t, 'wood', .85 * s, .7 * r()); layer(node, t + .06, 'wood', .55 * s, .95 * r()); layer(node, t + .2, 'wood', .3 * s, 1.25 * r()); } // the split, then the fibres tearing
     if (has('swish')) { layer(node, t + land * .45, 'swish', .45 * s, .6 * r()); layer(node, t + land * .7, 'swish', .35 * s, .75 * r()); }
@@ -601,17 +632,17 @@ export const sfx = {
     osc(sy, t + land, 'sine', 60, 32, .5, .5 * s); nz(sy, t + land, .7, .3 * s, 3000, 900, 'bandpass', .7, { att: .02 });
   },
   whoosh(at) {
-    if (!ok() || busy('whoosh', .04, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
+    if (!ok() || busy('whoosh', .04)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .55, .32, 600, 3600, 'bandpass', 2.5, { att: .03 }); osc(o.node, o.t, 'sawtooth', 140, 520, .3, .03);
   },
   thud(s = 1, at) {
-    if (!ok() || busy('thud', .04, 1)) return; const v = Math.min(1, s), o = out(at, { wet: .1, dur: .8, room: .2 }); if (!o) return;
+    if (!ok() || busy('thud', .04)) return; const v = Math.min(1, s), o = out(at, { wet: .1, dur: .8, room: .2 }); if (!o) return;
     const sy = mix(o, 'hit', 0.5);
     if (has('hit')) { layer(o.node, o.t, 'hit', .5 * v, .8); }
     osc(sy, o.t, 'sine', 90, 38, .25, .55 * v); nz(sy, o.t, .18, .4 * v, 600, 90); sprinkle(sy, o.t + .02, .25, 5, 300, 1500, .12 * v, 3);
   },
   scrape(at) {
-    if (!ok() || busy('scrape', .07, 2)) return; const o = out(at, { wet: .08, dur: .6 }); if (!o) return;
+    if (!ok() || busy('scrape', .07)) return; const o = out(at, { wet: .08, dur: .6 }); if (!o) return;
     nz(o.node, o.t, .22, .12, 3200 + Math.random() * 1500, 2200, 'bandpass', 6); metal(o.node, o.t, 900 + Math.random() * 700, .2, .03, 3);
   },
   horn(at) { // a truck horn (recorded when we have one; else a two-tone synth horn, slightly out of tune with itself)
@@ -620,7 +651,7 @@ export const sfx = {
     for (const [f, d] of [[233, 0], [294, 7], [349, -5]]) { osc(sh, o.t, 'sawtooth', f, f, .5, .07, { att: .02, detune: d }); }
   },
   honk(at, who) { // a truck's own horn (D-pad up / H). Each truck has its own: one of the recorded horns at its own pitch
-    if (!ok() || busy('honk', .18, 2)) return;
+    if (!ok() || busy('honk', .18)) return;
     if (has('horn')) { const o = out(at, { wet: .18, range: 3, dur: 1.4 }); if (!o) return; const h = HORNS[who] || [hash(who) % 2, .9 + (hash(who) >> 3) % 5 * .05]; pick(o.node, o.t, 'horn', h[0], .62, h[1]); return; }
     const kind = Math.floor(Math.random() * 3); const o = out(at, { wet: .22, range: 3, dur: 1.2 }); if (!o) return; const sh = shaper(2.4); sh.connect(o.node);
     if (kind === 0) { for (const [f, d] of [[185, 0], [220, 6], [277, -4]]) osc(sh, o.t, 'sawtooth', f, f * .985, .7, .07, { att: .03, detune: d }); } // big rig: a low sour chord
@@ -628,41 +659,41 @@ export const sfx = {
     else { osc(sh, o.t, 'sawtooth', 260, 300, .16, .07, { att: .01 }); osc(sh, o.t + .15, 'sawtooth', 300, 540, .22, .08); osc(sh, o.t + .38, 'sawtooth', 540, 380, .34, .07); } // old klaxon: ah-oo-gah
   },
   trainHorn(at) { // a five-chime air horn: a big sour chord that hangs in the air
-    if (!ok() || busy('thorn', .9, 3)) return; const o = out(at, { wet: .45, range: 6, dur: 3, minGain: .004 }); if (!o) return; const sh = shaper(1.6); sh.connect(o.node);
+    if (!ok() || busy('thorn', .9)) return; const o = out(at, { wet: .45, range: 6, dur: 3, minGain: .004 }); if (!o) return; const sh = shaper(1.6); sh.connect(o.node);
     for (const [f, d] of [[262, 0], [311, 5], [370, -4], [440, 3], [523, -6]]) osc(sh, o.t, 'sawtooth', f, f * .99, 1.9, .045, { att: .06, detune: d });
   },
-  crossingBell(at) { if (!ok() || busy('bell', .22, 2)) return; const o = out(at, { wet: .22, range: 2.2, dur: 1 }); if (!o) return; metal(o.node, o.t, 1240, .45, .07, 4); },
+  crossingBell(at) { if (!ok() || busy('bell', .22)) return; const o = out(at, { wet: .22, range: 2.2, dur: 1 }); if (!o) return; metal(o.node, o.t, 1240, .45, .07, 4); },
   rumble(at) { // the ground shaking under a train
-    if (!ok() || busy('rumble', .35, 2)) return; const o = out(at, { wet: .3, range: 4, dur: 1.4, minGain: .006 }); if (!o) return;
+    if (!ok() || busy('rumble', .35)) return; const o = out(at, { wet: .3, range: 4, dur: 1.4, minGain: .006 }); if (!o) return;
     nz(o.node, o.t, 1.1, .4, 200, 90, 'lowpass', .7, { att: .12 }); for (let k = 0; k < 4; k++) { nz(o.node, o.t + k * .17 + .05, .06, .22, 900, 300, 'bandpass', 2); } // wheel clacks over the joints
   },
   paChime(at) { // the mall PA: a three-note ding-dong-dong before the announcement nobody hears
-    if (!ok() || busy('pa', .8, 1)) return; const o = out(at, { wet: .5, range: 4, dur: 2.5 }); if (!o) return;
+    if (!ok() || busy('pa', .8)) return; const o = out(at, { wet: .5, range: 4, dur: 2.5 }); if (!o) return;
     [[784, 0], [659, .32], [523, .64]].forEach(([f, d]) => { osc(o.node, o.t + d, 'sine', f, f, 1.2, .12, { att: .01 }); osc(o.node, o.t + d, 'triangle', f * 2, f * 2, .5, .03); });
   },
   mortar(at) { // a firework tube going off: a hollow thump and a rising fizz
-    if (!ok() || busy('mortar', .08, 2)) return; const o = out(at, { wet: .4, range: 3.5, dur: 1.4, minGain: .006 }); if (!o) return;
+    if (!ok() || busy('mortar', .08)) return; const o = out(at, { wet: .4, range: 3.5, dur: 1.4, minGain: .006 }); if (!o) return;
     const sy = mix(o, 'launch', 0.5);
     if (has('launch')) { layer(o.node, o.t, 'launch', .6, 1.1); }
     osc(sy, o.t, 'sine', 160, 55, .3, .5); nz(sy, o.t, .12, .4, 1800, 400); nz(sy, o.t + .05, .9, .12, 1500, 6000, 'bandpass', 3, { att: .05 });
   },
   firework(at) { // the burst overhead, then the crackle raining down
-    if (!ok() || busy('fw', .12, 2)) return; const o = out(at, { wet: .55, range: 5, dur: 3, minGain: .006 }); if (!o) return;
+    if (!ok() || busy('fw', .12)) return; const o = out(at, { wet: .55, range: 5, dur: 3, minGain: .006 }); if (!o) return;
     const sy = mix(o, 'firework', 0.4);
     if (has('firework')) { layer(o.node, o.t, 'firework', .8); }
     osc(sy, o.t, 'sine', 90, 30, .7, .6); nz(sy, o.t, .2, .7, 7000, 900, 'lowpass', .7, { att: .001 }); nz(sy, o.t + .02, 1.2, .3, 1600, 150);
     sprinkle(sy, o.t + .4, 1.8, 40, 2000, 9000, .14, 6);
   },
   whistle(at) { // a dud on the way down
-    if (!ok() || busy('whistle', .4, 2)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
+    if (!ok() || busy('whistle', .4)) return; const o = out(at, { wet: .3, range: 3, dur: 1.8 }); if (!o) return;
     osc(o.node, o.t, 'sine', 2400, 700, 1.5, .09, { att: .05 }); nz(o.node, o.t, 1.5, .05, 3000, 1500, 'bandpass', 6, { att: .1 });
   },
   buzz(at) { // a swarm going past: two saws beating against each other
-    if (!ok() || busy('buzz', .3, 1)) return; const o = out(at, { wet: .05, range: 1.1, dur: .8 }); if (!o) return; const { node, t } = o, f = 205 + Math.random() * 40;
+    if (!ok() || busy('buzz', .3)) return; const o = out(at, { wet: .05, range: 1.1, dur: .8 }); if (!o) return; const { node, t } = o, f = 205 + Math.random() * 40;
     osc(node, t, 'sawtooth', f, f * 1.08, .6, .05, { att: .12 }); osc(node, t, 'sawtooth', f * 1.03, f * .97, .6, .05, { att: .12 }); nz(node, t, .5, .03, 900, 700, 'bandpass', 4, { att: .1 });
   },
   siren(at) { // a golf cart's idea of a siren: two small, hopeful notes
-    if (!ok() || busy('siren', .5, 1)) return; const o = out(at, { wet: .1, range: 1.3, dur: .9 }); if (!o) return; const { node, t } = o;
+    if (!ok() || busy('siren', .5)) return; const o = out(at, { wet: .1, range: 1.3, dur: .9 }); if (!o) return; const { node, t } = o;
     osc(node, t, 'square', 760, 1180, .26, .06, { att: .02 }); osc(node, t + .28, 'square', 1180, 760, .26, .06, { att: .02 });
   },
   lifeguard(at) { // a pea whistle: two hard blasts with the trill in them
@@ -670,34 +701,34 @@ export const sfx = {
     for (const dt of [0, .42]) for (let k = 0; k < 9; k++) osc(o.node, o.t + dt + k * .035, 'square', 2900, 2700, .034, .02, { att: .003 });
   },
   splash(at) {
-    if (!ok() || busy('splash', .1, 1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
+    if (!ok() || busy('splash', .1)) return; const o = out(at, { wet: .25, dur: 1.5 }); if (!o) return;
     const sy = mix(o, 'splash', 0.5);
     if (has('splash')) { layer(o.node, o.t, 'splash', .7); }
     nz(sy, o.t, 1.1, .35, 2600, 700, 'bandpass', .8, { att: .02 }); sprinkle(sy, o.t, 1.2, 26, 900, 5000, .12, 4);
   },
   snowBurst(s = 1, at) { // a truck into a snowbank: a soft heavy whumpf, the squeaky crunch of packed snow, powder sifting down
-    if (!ok() || busy('snow', .09, 1)) return; const v = Math.min(1.3, s), o = out(at, { wet: .12, dur: 1.8, room: .15 }); if (!o) return;
+    if (!ok() || busy('snow', .09)) return; const v = Math.min(1.3, s), o = out(at, { wet: .12, dur: 1.8, room: .15 }); if (!o) return;
     osc(o.node, o.t, 'sine', 105, 36, .32, .5 * v); nz(o.node, o.t, .4, .5 * v, 480, 110, 'lowpass', .8, { att: .006 });
     sprinkle(o.node, o.t + .01, .35, 16, 900, 3400, .15 * v, 5);
     nz(o.node, o.t + .1, 1.4, .12 * v, 5200, 1600, 'bandpass', .7, { att: .08 });
   },
   fizz(at) { // a giant soda bottle being shaken: sloshing, rattling, a pressure hiss climbing toward the pop
-    if (!ok() || busy('fizz', .3, 1)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
+    if (!ok() || busy('fizz', .3)) return; const o = out(at, { wet: .15, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .4, .16, 400, 1400, 'bandpass', 2, { att: .05 }); sprinkle(o.node, o.t, .38, 14, 2500, 8000, .07, 6); nz(o.node, o.t + .1, .32, .1, 3000, 9000, 'highpass', 1, { att: .2 });
   },
   pop(at) { // the cap going: a fat cork pop and a gush
-    if (!ok() || busy('pop', .2, 1)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1 }); if (!o) return;
+    if (!ok() || busy('pop', .2)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1 }); if (!o) return;
     osc(o.node, o.t, 'sine', 900, 180, .08, .4); nz(o.node, o.t, .05, .5, 4000, 1200, 'bandpass', 1.5); osc(o.node, o.t + .01, 'square', 320, 90, .06, .08);
   },
   sodaJet(at) { // the jet itself: a roaring carbonated blast with crackling bubbles
-    if (!ok() || busy('sodajet', .4, 1)) return; const o = out(at, { wet: .2, range: 1.5, dur: 1.4 }); if (!o) return;
+    if (!ok() || busy('sodajet', .4)) return; const o = out(at, { wet: .2, range: 1.5, dur: 1.4 }); if (!o) return;
     nz(o.node, o.t, .8, .38, 2400, 900, 'bandpass', .7, { att: .03 }); sprinkle(o.node, o.t, .8, 36, 1500, 7000, .1, 5); nz(o.node, o.t, .8, .14, 6000, 4000, 'highpass', 1, { att: .05 });
   },
-  hiss(at) { if (!ok() || busy('hiss', .12, 2)) return; const o = out(at, { wet: .1, dur: .8 }); if (!o) return; nz(o.node, o.t, .6, .07, 7000, 5000, 'highpass', 1, { att: .08 }); },
-  click() { if (!ok() || busy('click', .02, 2)) return; const o = out(null, { wet: .05, dur: .2 }); osc(o.node, o.t, 'square', 1400, 900, .03, .04); osc(o.node, o.t, 'sine', 300, 200, .05, .08); },
+  hiss(at) { if (!ok() || busy('hiss', .12)) return; const o = out(at, { wet: .1, dur: .8 }); if (!o) return; nz(o.node, o.t, .6, .07, 7000, 5000, 'highpass', 1, { att: .08 }); },
+  click() { if (!ok() || busy('click', .02)) return; const o = out(null, { wet: .05, dur: .2 }); osc(o.node, o.t, 'square', 1400, 900, .03, .04); osc(o.node, o.t, 'sine', 300, 200, .05, .08); },
   // ---- weapon voices ----
   gun(at) { // fry cannon: a rapid-fire pneumatic "thunk" with a pop
-    if (!ok() || busy('gun', .035, 1)) return; const o = out(at, { wet: .1, dur: .5, room: .25 }); if (!o) return;
+    if (!ok() || busy('gun', .035)) return; const o = out(at, { wet: .1, dur: .5, room: .25 }); if (!o) return;
     nz(o.node, o.t, .06, .5, 5000, 900, 'bandpass', 1.4); osc(o.node, o.t, 'square', 210, 70, .07, .16); osc(o.node, o.t, 'sine', 120, 60, .1, .3);
   },
   launch(at) { // rocket off the rail: ignition crack then a tearing hiss that trails away
@@ -716,7 +747,7 @@ export const sfx = {
     nz(o.node, o.t + .05, 2.4, .55, 320, 50, 'lowpass', .7, { att: .06 }); osc(o.node, o.t, 'sawtooth', 70, 30, .5, .5);
   },
   flame(at) { // flamethrower / smoke ring: a breathy roar
-    if (!ok() || busy('flame', .12, 1)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
+    if (!ok() || busy('flame', .12)) return; const o = out(at, { wet: .12, dur: 1 }); if (!o) return;
     nz(o.node, o.t, .45, .4, 700, 1500, 'bandpass', .6, { att: .04 }); sprinkle(o.node, o.t, .4, 8, 1500, 6000, .08, 5);
   },
   pickup(kind = 'oil') { // a cheerful arpeggio; oil gets a glug, ammo gets a ratchet
@@ -735,14 +766,14 @@ export const sfx = {
   },
   // ---------- the Tater Dome: the crowd, the horn, the pyro, the extinguisher crew ----------
   cheer(k = .6) { // the stands go up: a recorded crowd (src/sfx/crowd) over a swelling roar and a few whistles
-    if (!ok() || busy('cheer', .9, 1)) return; const o = out(null, { wet: .5, dur: 6, room: .2 }); if (!o) return;
+    if (!ok() || busy('cheer', .9)) return; const o = out(null, { wet: .5, dur: 6, room: .2 }); if (!o) return;
     const v = Math.min(1, .35 + k * .65), m = mix(o, 'crowd', .45);
     if (has('crowd')) { layer(o.node, o.t, 'crowd', .55 * v, .95 + Math.random() * .1); if (k > .75) layer(o.node, o.t + .25, 'crowd', .35 * v); }
     for (const [f, q, g] of [[480, .6, .2], [1100, .9, .1], [2600, 1.2, .035]]) nz(m, o.t, 2.2 + k * 2, g * v, f * .8, f * 1.15, 'bandpass', q, { att: .25, shape: 'lin' });
     for (let i = 0; i < 2 + k * 5; i++) { const t = o.t + .2 + Math.random() * 1.6, f = 1900 + Math.random() * 900; osc(o.node, t, 'sine', f, f * (Math.random() < .5 ? 1.25 : .8), .35 + Math.random() * .3, .012 * v, { att: .03 }); } // whistles
   },
   ooh(k = .6) { // a whole arena going "ooooh": a choir of detuned voices through an "oo" formant, rising and falling
-    if (!ok() || busy('ooh', 1.6, 2)) return; const o = out(null, { wet: .55, dur: 2.6 }); if (!o) return;
+    if (!ok() || busy('ooh', 1.6)) return; const o = out(null, { wet: .55, dur: 2.6 }); if (!o) return;
     const f1 = AC.createBiquadFilter(), f2 = AC.createBiquadFilter(), g = AC.createGain(); f1.type = f2.type = 'bandpass'; f1.frequency.value = 330; f1.Q.value = 3; f2.frequency.value = 800; f2.Q.value = 5; g.gain.value = .5 + k * .4;
     f1.connect(g); f2.connect(g); g.connect(o.node); setTimeout(() => { f1.disconnect(); f2.disconnect(); g.disconnect(); }, 4000);
     for (let i = 0; i < 9; i++) { const f = (i % 3 ? 140 : 210) * (1 + (Math.random() - .5) * .08), t = o.t + Math.random() * .12;
@@ -752,19 +783,19 @@ export const sfx = {
     nz(o.node, o.t, 2, .05, 380, 300, 'bandpass', 1.2, { att: .4, shape: 'lin' });
   },
   arenaHorn() { // the Dome's goal horn: a fat, sour, three-note blast from the scoreboard
-    if (!ok() || busy('ahorn', 1.2, 2)) return; const o = out(null, { wet: .6, dur: 2.4 }); if (!o) return; const sh = shaper(2.2); sh.connect(o.node);
+    if (!ok() || busy('ahorn', 1.2)) return; const o = out(null, { wet: .6, dur: 2.4 }); if (!o) return; const sh = shaper(2.2); sh.connect(o.node);
     for (const [f, d] of [[155, 0], [196, 6], [233, -5], [311, 3]]) osc(sh, o.t, 'sawtooth', f, f * .985, 1.7, .05, { att: .05, detune: d });
   },
   pyro(at) { // a flame cannon on the wall: a gas whump and a roaring column
-    if (!ok() || busy('pyro', .15, 1)) return; const o = out(at, { wet: .3, range: 3, dur: 1.4 }); if (!o) return;
+    if (!ok() || busy('pyro', .15)) return; const o = out(at, { wet: .3, range: 3, dur: 1.4 }); if (!o) return;
     osc(o.node, o.t, 'sine', 90, 40, .35, .35); nz(o.node, o.t, 1.1, .3, 500, 1300, 'bandpass', .5, { att: .05 }); sprinkle(o.node, o.t + .1, .9, 14, 1200, 5000, .07, 5);
   },
   pyroArm(at) { // a floor cannon arming: a solenoid clack and the pilot's gas hiss
-    if (!ok() || busy('parm', .2, 1)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1.3 }); if (!o) return;
+    if (!ok() || busy('parm', .2)) return; const o = out(at, { wet: .2, range: 1.6, dur: 1.3 }); if (!o) return;
     nz(o.node, o.t, .04, .2, 2400, 1800, 'bandpass', 2); nz(o.node, o.t + .05, 1.05, .06, 3800, 5200, 'highpass', .7, { att: .3, shape: 'lin' });
   },
   spray(at, dur = .8) { // a fire extinguisher: a hard, papery hiss with a cough at the start
-    if (!ok() || busy('spray' + Math.round((at?.x || 0) / 4), .5, 2)) return; const o = out(at, { wet: .12, range: 1.3, dur: dur + .3 }); if (!o) return;
+    if (!ok() || busy('spray' + Math.round((at?.x || 0) / 4), .5)) return; const o = out(at, { wet: .12, range: 1.3, dur: dur + .3 }); if (!o) return;
     nz(o.node, o.t, .06, .25, 1500, 900, 'bandpass', 1.5); nz(o.node, o.t + .02, dur, .16, 5200, 4200, 'highpass', .7, { att: .03, shape: 'lin' }); nz(o.node, o.t + .02, dur, .07, 1800, 1500, 'bandpass', .8, { att: .05, shape: 'lin' });
   },
   chime() { // a tiny, slightly cursed ice-cream-truck tune (original): Sprinkles' signature
@@ -1031,7 +1062,7 @@ export function engineSound(speed, on, kind = 'v8', throttle = 1) {
 // A tiny step sequencer. Songs are written as 16-step patterns per bar; chords come from a progression.
 // Every song here is original. Two layers: "calm" (always) and "heat" (fades in during fights).
 const N = s => 440 * Math.pow(2, (s - 69) / 12); // MIDI note -> Hz
-let mus = null;
+let mus = null, musNext = null; // what's playing, and what takes over once it's ready
 function drum(dst, kind, t, v = 1) {
   if (kind === 'k') { osc(dst, t, 'sine', 160, 42, .32, .9 * v, { att: .001 }); nz(dst, t, .02, .3 * v, 3000, 1000); }
   else if (kind === 's') { nz(dst, t, .2, .5 * v, 2400, 1200, 'bandpass', .8); osc(dst, t, 'triangle', 200, 160, .1, .3 * v); }
@@ -1122,39 +1153,40 @@ export const SONGS = {
 // graph at once. In a busy fight that alone ran Chrome's audio thread past its budget, and the whole mix crackled and
 // dropped out (measured: 79% of a core with the game paused, 20% without the music). It also counted against the
 // sound-effect budget, so crashes and shots were being skipped.
-const SONG_BARS = 16, songBufs = new Map(); let songBufsFor = null;
+// Each bar is rendered by itself and laid over the end of the one before. All 16 in one go meant every note of the song sat
+// in the graph from the first sample to the last: 6 s of work on a good machine, and a silent start to every match.
+const SONG_BARS = 16, songBufs = new Map();
 function songBuffers(name) {
-  if (songBufsFor !== AC) { songBufs.clear(); songBufsFor = AC; }
   if (!songBufs.has(name)) {
     while (songBufs.size >= (LOWMEM ? 1 : 3)) songBufs.delete(songBufs.keys().next().value); // keep a few levels' worth, not every one
     const ctx = AC, S = SONGS[name], s16 = 60 / S.bpm / 4, steps = SONG_BARS * 16, sr = ctx.sampleRate, len = Math.round(steps * s16 * sr), tail = Math.round(2.5 * sr);
-    const render = layer => {
-      if (!S[layer]) return Promise.resolve(null);
-      const oc = new OfflineAudioContext(1, len + tail, sr), dst = oc.createGain(); dst.connect(oc.destination);
-      const seq = { song: S, bar: 0, seed: 1, rnd: Music.prototype.rnd };
-      AC = oc; offline = true;
-      try { for (let step = 0; step < steps; step++) { const i = step % 16; if (i === 0) { seq.bar = step / 16; if (seq.bar % 8 === 0) seq.seed = 1 + (seq.bar / 8 % 4) * 977; }
-        Music.prototype.play.call(seq, S[layer], dst, i, step * s16 + (i % 2 ? S.swing * s16 : 0), s16, layer === 'heat'); } }
-      finally { AC = ctx; offline = false; }
-      return oc.startRendering().then(b => { // fold the tail that rings past the loop's end back onto its start, so it loops without a seam
-        const d = b.getChannelData(0); for (let k = 0; k < tail; k++) d[k] += d[len + k];
-        const out = ctx.createBuffer(1, len, sr); out.copyToChannel(d.subarray(0, len), 0); return out;
-      });
+    const render = async layer => {
+      if (!S[layer]) return null;
+      const seq = { song: S, bar: 0, seed: 1, rnd: Music.prototype.rnd }, out = new Float32Array(len);
+      const bar = async b => {
+        const from = Math.floor(b * 16 * s16 * sr), oc = new OfflineAudioContext(1, Math.ceil(16 * s16 * sr) + tail, sr), dst = oc.createGain(), was = AC; dst.connect(oc.destination);
+        AC = oc; offline = true;
+        try { seq.bar = b; if (b % 8 === 0) seq.seed = 1 + (b / 8 % 4) * 977;
+          for (let i = 0; i < 16; i++) Music.prototype.play.call(seq, S[layer], dst, i, Math.max(0, (b * 16 + i) * s16 - from / sr) + (i % 2 ? S.swing * s16 : 0), s16, layer === 'heat'); }
+        finally { AC = was; offline = false; }
+        const d = (await oc.startRendering()).getChannelData(0); for (let k = 0; k < d.length; k++) out[(from + k) % len] += d[k]; // what rings past the end lands on the start, so it loops without a seam
+      };
+      for (let b = 0; b < SONG_BARS; b++) await bar(b);
+      const buf = ctx.createBuffer(1, len, sr); buf.copyToChannel(out, 0); return buf;
     };
-    songBufs.set(name, Promise.all([render('calm'), render('heat')]).then(([calm, heat]) => ({ calm, heat })).catch(e => { console.warn('[audio] could not render song', name, e); return null; }));
+    songBufs.set(name, Promise.all([render('calm'), render('heat')]).then(([calm, heat]) => ({ calm, heat })).catch(e => { console.warn('[audio] could not render song', name, e); songBufs.delete(name); return null; }));
   }
   return songBufs.get(name);
 }
 class Music {
-  constructor(name) {
-    this.song = SONGS[name]; this.name = name; this.heat = 0; this.heatTarget = 0; this.stopped = false; this.srcs = []; const ctx = AC;
+  constructor(name, b) {
+    this.song = SONGS[name]; this.name = name; this.heat = 0; this.heatTarget = 0; this.stopped = false; this.srcs = [];
     this.out = AC.createGain(); this.out.gain.value = 0; this.out.connect(bus.music);
     this.calmG = AC.createGain(); this.heatG = AC.createGain(); this.heatG.gain.value = 0; this.calmG.connect(this.out); this.heatG.connect(this.out);
-    songBuffers(name).then(b => {
-      if (this.stopped || AC !== ctx || !b) return; const t = AC.currentTime + .05;
+    { const t = AC.currentTime + .05;
       for (const [buf, g] of [[b.calm, this.calmG], [b.heat, this.heatG]]) if (buf) { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start(t); this.srcs.push(s); }
       this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(1, t + 1.5);
-    });
+    }
     this.timer = setInterval(() => { if (this.stopped || !ok()) return; this.heat += (this.heatTarget - this.heat) * .1; this.heatG.gain.setTargetAtTime(this.heat, AC.currentTime, .3); }, 100);
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
@@ -1325,21 +1357,18 @@ export const weatherAudio = {
 const TRACK_URLS = import.meta.glob('./music/*.{ogg,mp3,m4a}', { query: '?url', import: 'default', eager: true });
 const trackUrl = f => Object.entries(TRACK_URLS).find(([p]) => p.split('/').pop().startsWith(f))?.[1];
 const TRACKS = { menu: { url: trackUrl('clockwork-orange'), gain: .8 } };
-const trackBufs = new Map(); let trackBufsFor = null;
+const trackBufs = new Map();
 function trackBuffer(name) {
-  if (trackBufsFor !== AC) { trackBufs.clear(); trackBufsFor = AC; }
-  if (!trackBufs.has(name)) { const ctx = AC; trackBufs.set(name, fetch(TRACKS[name].url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).catch(e => { console.warn('[audio] could not load song', name, e); return null; })); }
+  if (!trackBufs.has(name)) { const ctx = AC; trackBufs.set(name, grab(ctx, TRACKS[name].url).catch(e => { console.warn('[audio] could not load song', name, e); trackBufs.delete(name); return null; })); }
   return trackBufs.get(name);
 }
 class Track {
-  constructor(name) {
-    this.name = name; this.stopped = false; this.timer = 0; const ctx = AC;
+  constructor(name, buf) {
+    this.name = name; this.stopped = false; this.timer = 0;
     this.out = AC.createGain(); this.out.gain.value = 0; this.out.connect(bus.music);
-    trackBuffer(name).then(buf => {
-      if (this.stopped || AC !== ctx || !buf) return;
-      const s = this.src = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(this.out);
+    { const s = this.src = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(this.out);
       const t = AC.currentTime + .05; s.start(t); this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(TRACKS[name].gain, t + 1.2);
-    });
+    }
   }
   setHeat() {}
   stop(fade = 1.2) {
@@ -1349,9 +1378,25 @@ class Track {
   }
 }
 
+// The song that's playing goes on until the next one is ready, then they cross over: no silence while a song is decoded or
+// rendered. One that fails to load is asked for again every few seconds (it used to be silence until the next screen).
+const songFailed = new Map(), loadSong = name => TRACKS[name]?.url ? trackBuffer(name) : songBuffers(name);
 export const music = {
-  play(name) { if (!ok() || !(SONGS[name] || TRACKS[name]?.url)) return; if (mus?.name === name && !mus.stopped) return; mus?.stop(); if (LOWMEM && !TRACKS[name]?.url) trackBufs.clear(); /* the menu song is 50 MB once decoded: a phone lets it go for the match and decodes it again at the menus */ mus = TRACKS[name]?.url ? new Track(name) : new Music(name); },
-  stop(fade) { mus?.stop(fade); mus = null; },
+  // get a song ready ahead of time
+  warm(name) { if (AC && (SONGS[name] || TRACKS[name]?.url) && performance.now() - (songFailed.get(name) ?? -1e9) > 5000) loadSong(name); },
+  play(name) {
+    if (!ok() || !(SONGS[name] || TRACKS[name]?.url)) return;
+    if (musNext?.name === name) return; if (mus?.name === name && !mus.stopped) { musNext = null; return; }
+    if (performance.now() - (songFailed.get(name) ?? -1e9) < 5000) return;
+    const me = musNext = { name };
+    loadSong(name).then(b => {
+      if (musNext !== me) return; musNext = null; if (!b) { songFailed.set(name, performance.now()); return; }
+      if (!bus) return; mus?.stop(); const rec = !!TRACKS[name]?.url; mus = rec ? new Track(name, b) : new Music(name, b);
+      if (LOWMEM && !rec) trackBufs.clear(); // the menu song is 50 MB once decoded: a phone lets it go for the match and decodes it again at the menus
+    });
+  },
+  stop(fade) { mus?.stop(fade); mus = musNext = null; },
   heat(h) { mus?.setHeat(h); },
-  get name() { return mus?.name; },
+  get name() { return musNext?.name ?? mus?.name; },
+  get playing() { return mus?.name; },
 };
