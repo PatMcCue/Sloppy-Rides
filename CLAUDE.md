@@ -47,6 +47,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
+- Mall garage (Pat, 2026-12-26: a floor more, each a bit taller): `FLOOR` = 6.2 m; ground, level 2, open roof. Outside ramp north into level 2's south-east corner, inside ramp south along the
+  west wall up through a hole in the roof (hole longer than the ramp, or its edge squeezes the chase camera). East-wall gaps stay open to drive off; no lamp or cars where trucks land. `g.openAbove` =
+  footprints the solid map treats as open above a height (it can't describe rooms). `g.routes` waypoints with `mid: true` (run-ups, ramps) are never joined halfway, and rivals slow, back up and line up for them.
+  A ramp needs 20 m or so of clear run-in at its foot: with 13 m rivals missed it again and again. Tests: project files `dev-tools/garage-test/`.
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). Bridges have culvert blocks under them. The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
