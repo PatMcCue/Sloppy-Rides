@@ -994,7 +994,7 @@ function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
   const steps = res.rung - startRung(); // how far from where the ladder starts
-  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.capRung = -1; res.wait = 20000;
+  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.low = Math.min(res.low || 0, res.rungs.length - 1); /* a shorter ladder: a lowest rung that's gone made match_end lose all its numbers */ res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
   applyRung(startRung() + (game ? steps : 0)); // a new preset starts one below its top rung; mid-match the ladder keeps its place
