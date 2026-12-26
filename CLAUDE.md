@@ -304,7 +304,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `straight_in`, `title_press` {button}, `rotate_prompt`, `load_ms` on app_open; session_end last_screen 'boot' = left while loading.
 - Can the player drive yet (2026-12-26, a reviewer: "couldnt move in the first 15 seconds"; cause not proven, all of these were real). `keysLost` (app.js): when the page around the game or another
   window has the keyboard and no pad or finger is in use (`input.hears`), the match waits and `#hClick` says "Click to drive". Playwright fakes focus: turn it off with CDP
-  `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. Any driving or fire key, or a click, ends the fly-over
+  `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. The fly-over is 8.5 s the first time on a lot and its last 4 s after that (`sloppy.flown` = lot ids watched for 1.5 s+; Pat 2026-12-26). Any driving or fire key, or a click, ends the fly-over
   (12 s until you can move otherwise), also when pressed while the lot loads (`intro.skip`). A held key beats a pad axis (pedals resting at full brake); a touch newer than the last pad movement
   brings the on-screen kit back (`touch.at`, `padAt`). match_end: `go_secs` (load to BATTLE!), `first_gas` (BATTLE! to first gas), `keys_lost`.
 - Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The

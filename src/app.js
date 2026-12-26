@@ -1448,7 +1448,12 @@ function quit(to) { if (inMatch()) matchEnd('quit', { kills: game?.player?.kills
 
 // ---------- intro: a flyover of the level, a cut to the driver's seat, then 3-2-1 ----------
 let intro = null;
-const FLY = 8.5, FADE = .55, BEAT = .85;
+const FLY = 8.5, FLY_AGAIN = 4, FADE = .55, BEAT = .85;
+// The whole fly-over is for the first time on a lot; after that only its last stretch runs, at the same pace (Pat 2026-12-26).
+// A lot counts as seen once they've watched a bit of it: a skip straight away, Free drive or a first visit's drop-in don't.
+const FLOWN = 'sloppy.flown', FLOWN_SECS = 1.5;
+function flownLots() { try { const a = JSON.parse(localStorage.getItem(FLOWN)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function lotFlown(id) { const a = flownLots(); if (!a.includes(id)) persist(FLOWN, JSON.stringify([...a, id])); }
 function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
@@ -1457,7 +1462,8 @@ function beginIntro() {
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
-  intro = { t: 0, phase: 'fly', a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
+  const again = flownLots().includes(L.id);
+  intro = { t: 0, phase: 'fly', len: again ? FLY_AGAIN : FLY, from: again ? 1 - FLY_AGAIN / FLY : 0, saw: 0, a0, a1, R: Math.max(B.x, B.z), sp, beat: -1 };
 }
 // the intro card's weather report, in a line
 function forecast() {
@@ -1466,26 +1472,27 @@ function forecast() {
   const sky = !W ? '' : W.kind === 'snow' ? 'blizzard warning' : W.kind === 'dust' ? 'dust storm, visibility: no' : W.kind === 'indoor' ? 'storm on the roof' : 'thunderstorms, scattered lightning';
   return [when && game.atmo.tod !== 'indoor' ? when : '', sky].filter(Boolean).map(x => ' · ' + x).join('');
 }
-function skipIntro() { if (intro?.phase === 'fly') { intro.skip = true; intro.t = Math.max(intro.t, FLY - FADE); } } // pressed while the lot is still loading: remembered (go_ in buildMatch)
+function skipIntro() { if (intro?.phase === 'fly') { intro.skip = true; intro.t = Math.max(intro.t, intro.len - FADE); } } // pressed while the lot is still loading: remembered (go_ in buildMatch)
 function introCam(dt) {
   const I = intro; if (I.wait) dt = 0; // still compiling: hold on the title card
   // a first visit: no fly-over, on to 3-2-1. If the page around the game still has the keyboard (nobody clicked in here
   // yet) keys would do nothing, so the fly-over runs until they click.
   if (st.straight && !I.wait) {
     if (input.hears) { st.straight = false; skipIntro(); }
-    else { I.t = Math.min(I.t, FLY - FADE - .1 - dt); }
+    else { I.t = Math.min(I.t, I.len - FADE - .1 - dt); }
   }
-  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, FLY - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
+  if (st.free && !I.wait) { if (I.phase === 'fly') I.t = Math.max(I.t, I.len - FADE); else { game.hold = false; $('hCount').innerHTML = ''; $('hFade').style.opacity = 0; intro = null; return false; } } // Free drive: straight in, no countdown
   if (I.phase === 'count' && keysLost.on) { I.t = Math.max(I.t, Math.min(I.t + dt, FADE * .6 - .001)); $('hFade').style.opacity = 0; return false; } // nobody's at the wheel yet: the count waits for the click
   I.t += dt;
   if (I.phase === 'fly') {
-    const u = Math.min(1, I.t / FLY), e = u * u * (3 - 2 * u);
+    I.saw += dt;
+    const u = Math.min(1, I.t / I.len), e = I.from + (1 - I.from) * u * u * (3 - 2 * u);
     const a = I.a0 + (I.a1 - I.a0) * e, r = I.R * (1.05 - .5 * e), h = 46 - 24 * e;
     gameCam.position.set(Math.sin(a) * r, h, Math.cos(a) * r);
     gameCam.position.y = Math.max(gameCam.position.y, game.heightAt(gameCam.position.x, gameCam.position.z) + 8);
     gameCam.lookAt(V(0, 0, 0).lerp(I.sp, e * .7));
-    $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (FLY - FADE)) / FADE);
-    if (I.t >= FLY) { I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
+    $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (I.len - FADE)) / FADE);
+    if (I.t >= I.len) { if (I.saw >= FLOWN_SECS) lotFlown(st.config.level.id); I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
     return true;
   }
   // behind the driver: fade up, then the count
