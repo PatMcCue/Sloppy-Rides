@@ -31,11 +31,27 @@ const TIPS = [
   { id: 'ammo', at: 6, when: c => c.empty >= 0, say: c => `Out of <b>${c.w(c.empty)}</b>? Drive through the glowing crates for more.`, done: () => false, min: 5 },
 ];
 
+// Before any of those: how to drive. A first visit lands in a match without passing a menu, and nothing on the screen said which
+// keys move the truck (a player, 2026-12-26: "I couldnt move in the first 15 seconds"). Up from the 3-2-1 until they've driven, in
+// their first two matches; later on only when the truck has stood still for five seconds.
+const DRIVE = {
+  kb: () => '<b>Drive</b> with <span class="glyph k">W</span><span class="glyph k">A</span><span class="glyph k">S</span><span class="glyph k">D</span> or the <b>arrow keys</b>.',
+  touch: () => '<b>Drive</b> with your left thumb: touch the left side and push up.',
+  pad: G => `<b>Drive</b> with ${G('gas')}, brake with ${G('brake')}, steer with ${G('steer')}.`,
+};
+
 export class Coach {
-  constructor(on) { this.on = on && !/[?&]notips\b/.test(location.search); this.cur = null; this.shownT = 0; this.seen = new Set(); this.done = new Set(); this.play = 0; }
+  constructor(on) { this.on = on && !/[?&]notips\b/.test(location.search); this.cur = null; this.shownT = 0; this.seen = new Set(); this.done = new Set(); this.play = 0; this.gasT = this.idleT = 0; this.drove = false; }
   // ctx: { t (truck), L (loadout), char, aim, G (glyph html), time }
   tick(dt, x) {
     if (!this.on) return '';
+    if (!this.drove) {
+      this.gasT += Math.abs(x.gas) > .3 && !x.hold ? dt : 0; this.idleT += x.hold ? 0 : dt;
+      const known = (mem.drive || 0) >= 2 || (mem.fire1 || 0) >= 2, up = !known || this.idleT > 5;
+      if (this.gasT > .6 && Math.abs(x.t.speed()) > 3) { this.drove = true; if (up) { mem.drive = (mem.drive || 0) + 1; save(); this.endT = this.play; } }
+      else if (up) return this.html({ say: () => (DRIVE[x.kind] || DRIVE.pad)(x.G) });
+    }
+    if (x.hold) return '';
     this.play += dt;
     const { t, L } = x, slots = L.slots.length;
     const c = {
