@@ -5,7 +5,7 @@
 **Anonymous play stats.** To make the game better, Sloppy Rides counts a few things about how it gets played:
 which lots and trucks people pick, how long matches last, whether they're won, lost or quit, which screen people
 stop at, which title button they press, which Loyalty Card stamps they earn and when they open the card, how long the game took to load, the graphics setting, whether you're on a controller or the keyboard, rough frame rate and how busy the
-processor and graphics chip were, the graphics chip maker (e.g. "Intel" or "Apple", never the model), your screen's
+processor and graphics chip were, whether the sound cut out, the graphics chip maker (e.g. "Intel" or "Apple", never the model), your screen's
 sharpness, how many processor cores you have, and your operating system and browser family (e.g. "macOS, Chrome").
 
 **What it doesn't collect.** No names, emails or accounts. No cookies, no ads, no tracking across other sites.
