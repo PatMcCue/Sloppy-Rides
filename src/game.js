@@ -183,6 +183,13 @@ export class Game {
   softenBait(t) { t.integrity = 45; t.armor = Math.min(t.armor || 1, 1); }
   // a rival who isn't here yet (dish.js): the truck is built with the rest, so its shaders are ready, then leaves until it's called
   setAside(f) { f.away = true; f.truck.dead = true; f.truck.dispose(); f.engine?.stop(); f.engine = null; }
+  // A phone that can't keep up (lighter.js): `light` = less scrap, smoke and wreckage lying about, `keepRivals` = how many rivals may stay.
+  // Never the one a story is about, a Hotline stop's crew, the weak one, the Inspector, or (mid-match) whichever rival leads the board
+  tooMany() { return this.fighters.filter(f => !f.isPlayer && !f.leaving).length - this.keepRivals; }
+  canGo(f) { return !f.isPlayer && !f.leaving && f !== this.bait && !f.char.boss && !f.bot?.wanted && !this.dish; }
+  // before the match has begun, behind the fade
+  sendHome() { const n = this.tooMany(); if (n > 0) for (const f of this.fighters.filter(f => this.canGo(f)).slice(-n)) { f.truck.dead = true; f.truck.dispose(); this.leave(f); } }
+  leave(f) { f.engine?.stop(); f.engine = null; f.kit = null; f.respawnAt = null; this.fighters = this.fighters.filter(x => x !== f); }
   get truck() { return this.player.truck; }
   get weapons() { return this.player.loadout; }
   get trucks() { return this.fighters.filter(f => !f.away).map(f => f.truck).filter(Boolean); }
@@ -241,7 +248,7 @@ export class Game {
     // pieces with a shadow stand-in (lod.js) already cast through the one shadow batch: switched on again here, each loose part drew its shadow twice more
     obj.traverse(o => { if (o.isMesh && !o.userData.outline && !o.userData.lodDone && !o.userData.lodProxy) o.castShadow = true; });
     this.debris.push({ obj, body, born: this.time });
-    if (this.debris.length > (this.terrainBody ? 70 : 110)) this.removeDebris(this.debris[0]);
+    const max = this.light ? 40 : this.terrainBody ? 70 : 110; while (this.debris.length > max) this.removeDebris(this.debris[0]);
   };
   // Loose junk on rolling terrain: a height-map check instead of a full collision test against the terrain mesh
   settleDebris() {
@@ -362,7 +369,7 @@ export class Game {
   }
   spawnFighter(f, initial = false) {
     if (f.fresh) { f.fresh = false; f.truck = null; } // called in: the truck it had was put away, not wrecked
-    if (f.truck) { this.wrecks.push({ truck: f.truck, t: 18 }); f.truck.isPlayer = false; } // the old wreck stays where it died for a while, smoking
+    if (f.truck) { this.wrecks.push({ truck: f.truck, t: this.light ? 8 : 18 }); f.truck.isPlayer = false; } // the old wreck stays where it died for a while, smoking
     const sp = this.spawnPoint(f, initial);
     // clear any loose junk from the landing spot so it can't flip the truck
     for (const d of [...this.debris]) if (Math.hypot(d.body.position.x - sp.pos.x, d.body.position.z - sp.pos.z) < 6) this.removeDebris(d);
@@ -399,6 +406,7 @@ export class Game {
   }
   wrecked(f, killer, why) {
     f.deaths++; f.respawnAt = this.time + 4.5; f.kit = { steps: truckKit(f.char.build, false, this.kitPass), made: null, at: this.time + 1.2 }; // the next truck gets built bit by bit meanwhile
+    if (this.keepRivals && !this.rules.lives && this.tooMany() > 0 && this.canGo(f) && f !== this.standings().find(x => !x.isPlayer)) { f.leaving = true; f.kit = null; } // one rival too many for this phone: this one stays wrecked
     this.story?.onWreck(f, killer);
     if (f === this.player) this.stat.died1 ??= Math.round(this.live); else if (killer === this.player) this.stat.wreck1 ??= Math.round(this.live);
     if (f === this.bait && !this.rules.story?.bait) { this.bait = null; f.bot.bait = false; } // once wrecked it comes back as an ordinary (easy) rival
@@ -648,7 +656,7 @@ export class Game {
     for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter(f => f.t > 0);
     this.dish?.update(dt); this.story?.tick(dt);
     let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
-    for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) { this.spawnFighter(f); if (f === this.bait) this.softenBait(f.truck); } }
+    for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) { if (f.leaving) { this.wrecks.push({ truck: f.truck, t: 8 }); this.leave(f); continue; } this.spawnFighter(f); if (f === this.bait) this.softenBait(f.truck); } }
     if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.story?.goals.length && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);

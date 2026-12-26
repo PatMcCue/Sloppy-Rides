@@ -214,6 +214,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Lighter matches on phones that can't keep up (`lighter.js`, Pat 2026-12-26; Android under 15 fps: 9 in 10 matches quit). Measured, never guessed: two 2.5 s stretches in a row under
+  16 fps (fly-over) or 20 (driving) with the ladder at its bottom. Then `game.light` = 800 particles, 40 bits of scrap, wrecks towed after 8 s, and `game.keepRivals` = 3: the extras are gone behind the fade before the
+  3-2-1 (`sendHome`), or found out later, one stays wrecked at its next wreck (`f.leaving`; never the bait, a story's named rival, the boss, the leading rival, a Hotline stop's crew, or in last truck standing).
+  Remembered in `sloppy.slow` (this device only, not in SAVE_KEYS): next matches are built with three; one that runs at 45+ fps clears it. Only where the game picks the count (Play now, stories):
+  Battle Settings and the Tournament keep the player's number. match_end: `light` ('start' | 'fly' | 'play') and `rivals_end`. `?light` / `?nolight`. Rivals who leave are taken out of `g.fighters`: don't keep indexes into it.
 - Same picture, less work (2026-12-22). `fastloop.js` patches three and cannon with exact stand-ins: world matrices are
   rebuilt only when position/rotation/scale or the parent changed (`_wv` = version; if you write `matrix` by hand set
   `matrixAutoUpdate = false` and `matrixWorldNeedsUpdate = true`), solids are drawn grouped by shader with the ground last and the
@@ -304,7 +309,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `straight_in`, `title_press` {button}, `rotate_prompt`, `load_ms` on app_open; session_end last_screen 'boot' = left while loading.
 - Can the player drive yet (2026-12-26, a reviewer: "couldnt move in the first 15 seconds"; cause not proven, all of these were real). `keysLost` (app.js): when the page around the game or another
   window has the keyboard and no pad or finger is in use (`input.hears`), the match waits and `#hClick` says "Click to drive". Playwright fakes focus: turn it off with CDP
-  `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. Any driving or fire key, or a click, ends the fly-over
+  `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. The fly-over is 8.5 s the first time on a lot and its last 4 s after that (`sloppy.flown` = lot ids watched for 1.5 s+; Pat 2026-12-26). Any driving or fire key, or a click, ends the fly-over
   (12 s until you can move otherwise), also when pressed while the lot loads (`intro.skip`). A held key beats a pad axis (pedals resting at full brake); a touch newer than the last pad movement
   brings the on-screen kit back (`touch.at`, `padAt`). match_end: `go_secs` (load to BATTLE!), `first_gas` (BATTLE! to first gas), `keys_lost`.
 - Loading (2026-12-22, a reviewer's "long black screen"): never put an outside stylesheet or script in `index.html`'s head. The
@@ -321,7 +326,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `rMore` "Change it up", which opens `rList` (same match, pick lot and truck, title) and stops the clock; B / Esc closes it. Story and tournament keep `rAgain` / `rMenu`.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
   (`startAuto`/`tickAuto`/`stopAuto` in app.js), but only once points, unlock boxes and Loyalty Card have all been shown (`auto.tallied`; Pat 2026-12-25). Play now -> `playNow()`, quick match -> `nextLot()` with
-  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops it.
+  the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops the clock only: the
+  button's action lives in `nextGo` (reset in `endGame`), so it still works afterwards (it was lost with the clock until 2026-12-26).
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
