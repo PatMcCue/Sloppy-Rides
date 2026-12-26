@@ -13,6 +13,7 @@ export const touch = {
   // touch UI on: a phone/tablet, or someone just touched the screen
   on: forced || coarse.matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches),
   state: { steer: 0, throttle: 0, fire1: false, fire2: false, special: false, boost: false, brake: false, flip: false },
+  at: 0, // when a finger last landed
   tap: false, // a touch landed this frame (skips the intro)
   pauseHit: false,
   shown: false,
@@ -22,7 +23,7 @@ let tapped = false;
 
 function setMode(on) { touch.on = on; html.classList.toggle('touch', on); }
 setMode(touch.on);
-addEventListener('touchstart', () => { if (!touch.on) setMode(true); }, { passive: true, capture: true });
+addEventListener('touchstart', () => { touch.at = performance.now(); if (!touch.on) setMode(true); }, { passive: true, capture: true });
 // iOS plays Web Audio through the ringer switch unless told this is playback
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
 // iOS only counts touchend/click as a gesture that may start audio; app.js hooks those too

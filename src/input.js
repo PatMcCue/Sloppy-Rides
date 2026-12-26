@@ -14,12 +14,13 @@ function rawPads() {
 }
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
+let keyAt = 0, padAt = 0, blind = false; // when a key / a pad was last used; keys that arrive although the page says it has no focus
+addEventListener('keydown', e => { keys[e.code] = true; keyAt = performance.now(); if (!document.hasFocus()) blind = true; if (['Tab', 'Slash', 'Quote', 'Backslash'].includes(e.code)) e.preventDefault(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 let padName = '', prevBtn = [], lastPad = null;
-addEventListener('gamepadconnected', e => { padName = e.gamepad.id; });
+addEventListener('gamepadconnected', e => { padName = e.gamepad.id; padAt = performance.now(); });
 addEventListener('gamepaddisconnected', () => { padName = ''; });
 const dz = (v, d = .15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 /** Steering off a stick: gentle near the middle for lining up a shot, still full lock at the rim. */
@@ -54,9 +55,12 @@ function drive(p, kb) {
   const k = a => !!kb && (kb[a] || []).some(c => keys[c]);
   // Nintendo pads (Pat's layout): ZR gas, ZL brake, A boost, X weapon 1, Y weapon 2, B special, L handbrake, R flip over
   const N = nin(p);
+  // a held key beats the pad instead of adding to it: some wheels, pedals and adapters rest at full brake or full lock,
+  // which cancelled W out exactly and left the truck standing there
+  const gas = (k('up') ? 1 : 0) - (k('down') ? 1 : 0), turn = (k('left') ? 1 : 0) - (k('right') ? 1 : 0);
   return {
-    throttle: Math.max(-1, Math.min(1, val(B.RT) - val(B.LT) + (k('up') ? 1 : 0) - (k('down') ? 1 : 0))),
-    steer: Math.max(-1, Math.min(1, -easeSteer(dz(p?.axes[0] || 0)) + (k('left') ? 1 : 0) - (k('right') ? 1 : 0))),
+    throttle: gas || Math.max(-1, Math.min(1, val(B.RT) - val(B.LT))),
+    steer: turn || -easeSteer(dz(p?.axes[0] || 0)),
     camX: dz(p?.axes[2] || 0, .2), camY: dz(p?.axes[3] || 0, .2),
     brake: btn(N ? B.LB : B.A) || k('brake'),
     fire1: btn(N ? B.Y : B.RB) || k('fire1'),
@@ -70,10 +74,14 @@ function drive(p, kb) {
     note: btn(B.DOWN) || k('note'), // a note for Claude (notes.js)
   };
 }
-let prevAll = [], activePad = null;
+let prevAll = [], activePad = null, padSum = [];
 
 export const input = {
-  get padName() { return padName || (sw2.live ? sw2.pad.id : ''); },
+  // a finger on the screen after the pad was last touched: they're driving by touch. (Some phones list a fingerprint reader as a
+  // game controller, and that alone used to take the on-screen controls away.)
+  get padName() { return touch.at > padAt ? '' : padName || (sw2.live ? sw2.pad.id : ''); },
+  /** Can this player's keys reach the game? No when the page around it (or another window) has the keyboard and no pad is in use. */
+  get hears() { if (document.hasFocus()) { blind = false; return true; } return blind || touch.on || padAt > keyAt; },
   get usingPad() { return !!lastPad; },
   players: 1,   // set by the game for split-screen matches (2 to 4)
   get split() { return this.players > 1; }, set split(v) { this.players = v ? Math.max(2, this.players) : 1; },
@@ -91,6 +99,7 @@ export const input = {
       let next = short === 0 ? 1 : 0;
       for (let i = 1; i < n; i++) seat[i] = i === 1 && short >= 2 ? { pad: null, kb: KB_P2 } : { pad: pads[next++] || null, kb: null };
     }
+    pads.forEach((q, i) => { let s = 0; for (const b of q.buttons) s += b.value || +b.pressed; for (const a of q.axes) s += a; if (Math.abs(s - (padSum[i] ?? s)) > .2) padAt = performance.now(); if (padSum[i] == null || Math.abs(s - padSum[i]) > .2) padSum[i] = s; }); padSum.length = pads.length; // moved, not just resting off centre
     this.seats = seat; lastPad = seat.find(s => s.pad)?.pad || null;
     this.devs = seat.map(s => s.pad ? s.pad.id : s.kb === KB_P2 ? 'kb2' : s.kb ? 'kb' : 'none'); // what each player is holding, for the button labels
     this.ps = seat.map(s => drive(s.pad, s.kb));
