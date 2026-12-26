@@ -713,7 +713,9 @@ function nav(n) {
     const key = focused?.dataset?.key; if (key && (n.left || n.right)) return cycleRow(key, n.left ? -1 : 1);
   }
   if (focused?.step && (n.left || n.right)) return focused.step(n.left ? -1 : 1); // a volume slider
+  const wasTab = screen === 'card' && !!focused?.dataset.tab;
   if (n.left) move(-1, 0); if (n.right) move(1, 0); if (n.up) move(0, -1); if (n.down) move(0, 1);
+  if (screen === 'card' && focused?.dataset.tab && (n.left || n.right || n.up || n.down)) { if (wasTab) focused.click(); else setFocus($('cdSum').querySelector('.on')); } // the Loyalty Card's tabs turn the page as you step through them; coming back from a card lands on the open one
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
@@ -944,7 +946,8 @@ $('tControls').onclick = () => go('controls');
 // the Loyalty Card (card.js): what's stamped, what isn't and how to get it. From the title, or a paused match
 const statMode = () => st.story ? 'story' : st.tour ? 'tournament' : st.config.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo'; // the kind of match, for the play stats
 const cardStats = () => ({ stamps: STAMPS.filter(s => hasStamp(s.id)).length, card_pct: completion(inspectorUnlocked()).pct }); // rides along on both Loyalty Card events
-const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), LEVELS, inspectorUnlocked(), game?.stamps?.got.map(s => s.id)); go('card'); $('cdList').scrollTop = 0; if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+const cardData = () => ({ levels: LEVELS, drivers: [...ROSTER.filter(c => c.id !== 'inspector'), INSPECTOR], open: id => id === 'inspector' ? inspectorUnlocked() : PG.driverOpen(id), sealedArt, fresh: game?.stamps?.got.map(s => s.id) || [] });
+const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card'); if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
 $('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls

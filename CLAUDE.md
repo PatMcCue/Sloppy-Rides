@@ -382,7 +382,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `when` test), saved in `sloppy.stamps`; `completion()` = the game out of 100 (stamps 45, weapons 20, drivers 15, lots 10, finished stories 10, counting only what
   has to be earned). `Game.addScore` feeds smashes, `g.stampEvent(name, fighter|null, victim, data)` the rest (null = whichever player last hit
   the victim; rival stamps are off in Free drive). A prop renamed or without points breaks its stamp. Page = `card.js` (title card, pause menu);
-  unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
+  unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. The bars on the left are tabs (Pat 2026-12-26): `cardpages.js` `PAGES` lists each tab's groups and cards (weapons per driver + the special, drivers, lots, story stops), `card.js` draws them all alike, five to a row.
+  A new shared weapon needs a picture in `WPN` there; sealed drivers and lots stay "? ? ?". In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
 - `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
   train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
 - `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it

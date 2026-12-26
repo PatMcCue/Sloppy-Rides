@@ -183,6 +183,7 @@ const ICON = {
   news: P('M12 4h40v40H12z') + bar('M20 44v14M44 44v14M14 60h12M38 60h12', 5) + cut('M17 17h30v17H17z') + P('M20 20h24v11H20z') + holes(line('M23 23h18M23 27h12', 2)) + line('M18 10h28', 4) + dot(44, 39, 2),
   ducks: P('M4 30q12 2 19 0 5-2 4-9-2-13 10-13 10 0 11 9l9 3-9 4q-1 5-4 8 6 4 5 11-3 10-20 10Q8 53 4 30z') + dot(39, 16, 2) + line('M17 38q9 8 19-1', 3) + bar('M2 60q7-5 14 0t14 0 14 0 16 0', 3) + bar('M52 8l5-5M55 13h6', 3),
 };
+export const draw = { line, P, cut, C, dot, R, bar }; // the weapon pictures on the card use the same pen (cardpages.js)
 export const iconSVG = (id, done) => `<svg viewBox="0 0 64 64" class="${done ? 'done' : 'todo'}" fill="currentColor" aria-hidden="true">${ICON[id]}</svg>`;
 // the same picture for the in-game stamp (a 2D canvas needs an image)
 export function iconImage(id, ink, paper) {
