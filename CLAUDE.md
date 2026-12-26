@@ -214,6 +214,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   mud or layers change (cab view) and rejoin later; dents are copied in (`setGeometryAt`). Wear/outline shaders handle
   `USE_BATCHING`. Unique textures (liveries, decals) are still one draw each: an atlas would be the next step. match_end carries
   gpu/dpr/cores/cpu_ms/gpu_ms/draws/rung_end/rung_low for this.
+- Lighter matches on phones that can't keep up (`lighter.js`, Pat 2026-12-26; Android under 15 fps: 9 in 10 matches quit). Measured, never guessed: two 2.5 s stretches in a row under
+  16 fps (fly-over) or 20 (driving) with the ladder at its bottom. Then `game.light` = 800 particles, 40 bits of scrap, wrecks towed after 8 s, and `game.keepRivals` = 3: the extras are gone behind the fade before the
+  3-2-1 (`sendHome`), or found out later, one stays wrecked at its next wreck (`f.leaving`; never the bait, a story's named rival, the boss, the leading rival, a Hotline stop's crew, or in last truck standing).
+  Remembered in `sloppy.slow` (this device only, not in SAVE_KEYS): next matches are built with three; one that runs at 45+ fps clears it. Only where the game picks the count (Play now, stories):
+  Battle Settings and the Tournament keep the player's number. match_end: `light` ('start' | 'fly' | 'play') and `rivals_end`. `?light` / `?nolight`. Rivals who leave are taken out of `g.fighters`: don't keep indexes into it.
 - Same picture, less work (2026-12-22). `fastloop.js` patches three and cannon with exact stand-ins: world matrices are
   rebuilt only when position/rotation/scale or the parent changed (`_wv` = version; if you write `matrix` by hand set
   `matrixAutoUpdate = false` and `matrixWorldNeedsUpdate = true`), solids are drawn grouped by shader with the ground last and the

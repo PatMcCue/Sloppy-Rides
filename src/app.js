@@ -30,6 +30,7 @@ import { captureWaterEnv, tickWaterEnv, waterFallback } from './waterkit.js';
 import { input } from './input.js';
 import { touch, fitUI } from './touch.js';
 import { LOWMEM } from './lowmem.js';
+import { light, LIGHT_RIVALS } from './lighter.js';
 import { sw2 } from './switch2.js';
 import { rumble } from './rumble.js';
 import { ROSTER, BOSS, INSPECTOR } from './roster.js';
@@ -1351,6 +1352,7 @@ function clearMatch() {
   st.prevStats = inMatch() ? fightStats(game) : null; // a restart mid-match: matchStart below reports the old one as abandoned
   endGame();
 }
+const ownRivals = () => !!(st.quick || st.story); // the game picked how many rivals, not the player
 function buildMatch() {
   if (game || !LOWMEM) clearMatch();
   const c = st.config; crumb(crumbOf('build', c), true);
@@ -1358,7 +1360,9 @@ function buildMatch() {
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
-  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); drawn.scene = game.S; pops.reset();
+  // a phone known to struggle: three rivals and fewer extras (lighter.js). The named ones come first in a story's list; a Hotline stop has few enough and needs its callers
+  if (light.begin(c.players.length === 1 && !st.free) && ownRivals() && !rules.story?.dish) c.rivals = c.rivals.slice(0, LIGHT_RIVALS);
+  game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.light = light.on; drawn.scene = game.S; pops.reset();
   { const me = game; game.stamps = new StampWatch(game, (s, f) => { track('stamp', { stamp: s.id, level: s.lot, mode: statMode(), ...cardStats() }); pops.earned(s.name, iconImage(s.id, '#ffd23a', '#140d18'), f.human - 1); me.after(.05, () => { sfx.stamp(2); sfx.pickup('foil'); }); rumble.hit(f.human - 1, .4, .6, 160, 1); }); } coach = new Coach(SET.tips !== false && !st.free && !(st.story && !rules.starter)); coachHtml = ''; coachT = game.time; $('hCoach') && ($('hCoach').innerHTML = '');
   if (st.place) { game.placeTruck(game.player, st.place.pos, st.place.yaw); st.place = null; } // Free drive: back where you were (a reload) or at a note's spot
   $('hud').classList.toggle('free', !!st.free); game.wetScreen = wetScreen; lens.forEach(W => W.reset());
@@ -1412,6 +1416,8 @@ function buildMatch() {
   matchStart({ level: c.level.id, driver: c.players[0].char.id, weapons: c.players[0].loadoutIds.join(','), p2_driver: c.players[1]?.char.id, players: c.players.length, mode: statMode(), round: st.story ? st.story.stop + 1 : st.tour ? st.tour.round + 1 : undefined, rivals: c.rivals.length,
     time: rules.starter ? 2 : BATTLE.time, weather: game.storm ? 'storm' : 'calm', tod: game.atmo?.tod, win: rules.win, weapon_rule: BATTLE.weapons, diff: BATTLE.diff, starter: rules.starter ? 1 : undefined, straight: st.straight ? 1 : undefined });
 }
+// found out mid-match that this phone can't keep up: the extras go now, the extra rivals before the 3-2-1 or the next time they're wrecked
+function lighten_() { game.light = true; crumbLog('light'); if (ownRivals()) game.keepRivals = LIGHT_RIVALS; }
 function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
 $('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
@@ -1492,7 +1498,7 @@ function introCam(dt) {
     gameCam.position.y = Math.max(gameCam.position.y, game.heightAt(gameCam.position.x, gameCam.position.z) + 8);
     gameCam.lookAt(V(0, 0, 0).lerp(I.sp, e * .7));
     $('hFade').style.opacity = Math.max(0, 1 - I.t / .6, (I.t - (I.len - FADE)) / FADE);
-    if (I.t >= I.len) { if (I.saw >= FLOWN_SECS) lotFlown(st.config.level.id); I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
+    if (I.t >= I.len) { if (I.saw >= FLOWN_SECS) lotFlown(st.config.level.id); if (game.keepRivals) game.sendHome(); I.phase = 'count'; I.t = 0; $('hud').classList.remove('flying'); camStates = []; }
     return true;
   }
   // behind the driver: fade up, then the count
@@ -1678,7 +1684,7 @@ function hudFor(me, x, hs) {
 }
 function results() {
   const g = game, rows = g.standings();
-  sfx.fanfare(g.over.winner.isPlayer); music.stop(2); results.at = performance.now(); if (g.over.winner.isPlayer) cgHappy();
+  light.finish(); sfx.fanfare(g.over.winner.isPlayer); music.stop(2); results.at = performance.now(); if (g.over.winner.isPlayer) cgHappy();
   matchEnd(g.over.winner.isPlayer ? 'win' : 'loss', { kills: g.player.kills, deaths: g.player.deaths, score: g.player.score, place: rows.indexOf(g.player) + 1, winner: g.over.winner.char.id });
   const settled = !!g.awarded; // been here before with this match: nothing plays again
   if (!g.awarded) { // points for each human's driver; the card below plays them back
@@ -1883,7 +1889,7 @@ function frame(ts) {
   perf.gap = Math.max((perf.gap || 0) * .97, rawDt * 1000); tickAuto(Math.min(rawDt, .1));
   if (sw2Diag.on) sw2Diag(rawDt); else sw2Diag.el?.remove();
   rumble.live = !!game && screen === 'hud' && !still && !photo.freeze && !(intro && intro.phase === 'fly'); rumble.level = SET.rumble ?? 1; rumble.tick(); // last frame's shakes go out to the pads
-  if (game) game.fx.budget = Math.min(res.fx || 5200, res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
+  if (game) game.fx.budget = Math.min(res.fx || 5200, game.light ? 800 : res.rung >= res.rungs.length - 2 ? 1600 : res.pr < 1.2 && res.rung > baseRung() ? 3000 : 5200); // a struggling GPU gets fewer, not slower, particles
   touch.show(!!game && screen === 'hud' && !paused && intro?.phase !== 'fly' && !input.padName && game.players.length === 1);
   const inp = input.poll(); refreshGlyphs();
   if (touch.pauseHit) { touch.pauseHit = false; if (screen === 'hud' && !paused) pause(true); } if (screen === 'controls') { const t = sw2.status || (!sw2.live && input.pads.some(p => p.raw) ? 'Your Switch 2 controller is working through Chrome, which can\'t make it rumble. Click Switch 2: USB-C once for rumble.' : ''); if ($('sw2Status').textContent !== t) $('sw2Status').textContent = t; } if (screen === 'title') paintSw2Title(); if (screen === 'pause') $('pRumble').hidden = !(noRumble() && sw2.supported);
@@ -1901,6 +1907,7 @@ function frame(ts) {
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1 || inp.fire2 || inp.special || inp.boost || Math.abs(inp.throttle) > .5 || Math.abs(inp.steer) > .5)) { skipIntro(); /* W counts: someone trying to drive isn't watching the fly-over */ inp.nav = {}; }
     if (!still && screen !== 'results' && !photo.freeze) {
       if (!game.hold && game.moveAt == null && Math.abs(inp.throttle) > .3) game.moveAt = Math.round(game.live * 10) / 10;
+      if (!intro?.wait && !game.over && light.tick(rawDt, intro?.phase || 'play', res.rung >= res.rungs.length - 2 || perf.upd > rawDt * 600)) lighten_();
       statFrame(rawDt); audioOff(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
@@ -1962,7 +1969,7 @@ const perfAcc = { n: 0, cpu: 0, upd: 0, calls: 0, gpu: 0, gn: 0 };
 // carried no wrecks or deaths, so nobody could tell why players left a minute in). st.prevStats = the match a
 // restart just replaced, which newGame() has already torn down when matchStart reports it.
 const fightStats = g => { if (!g?.stat) return {}; const s = g.stat, p = g.player;
-  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, go_secs: g.goAt, first_gas: g.moveAt, /* pressing play to BATTLE!, and BATTLE! to the first gas */ keys_lost: g.lostKeys || undefined, starter: g.rules.starter ? 1 : undefined }; };
+  return { kills: p.kills, deaths: p.deaths, live_secs: Math.round(g.live), dealt: Math.round(s.dealt), taken: Math.round(s.taken), first_hit: s.hit1 ?? undefined, first_wreck: s.wreck1 ?? undefined, first_death: s.died1 ?? undefined, go_secs: g.goAt, first_gas: g.moveAt, /* pressing play to BATTLE!, and BATTLE! to the first gas */ keys_lost: g.lostKeys || undefined, starter: g.rules.starter ? 1 : undefined, light: light.from || undefined, rivals_end: light.from ? g.fighters.filter(f => !f.isPlayer).length : undefined }; };
 setPerfSource(() => {
   const fight = st.prevStats || fightStats(game); st.prevStats = null;
   const A = perfAcc, out = { gpu: GPU, dpr: Math.round(devicePixelRatio * 100) / 100, cores: navigator.hardwareConcurrency || undefined, rung_end: res.rungs[res.rung].step, rung_low: res.rungs[res.low].step, rungs: res.rungs[res.rungs.length - 1].step + 1, rich: baseRung() ? +!!res.rungs[res.rung].rich : undefined, scale_end: res.pr, // rungs are numbered from the plain top one, as before the extras
