@@ -326,6 +326,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (`startAuto`/`tickAuto`/`stopAuto` in app.js), but only once points, unlock boxes and Loyalty Card have all been shown (`auto.tallied`; Pat 2026-12-25). Play now -> `playNow()`, quick match -> `nextLot()` with
   the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops the clock only: the
   button's action lives in `nextGo` (reset in `endGame`), so it still works afterwards (it was lost with the clock until 2026-12-26).
+- Menu input (2026-12-26, Pat: "people will just quit"): `nav()` in app.js is the one place a press becomes an action. A press is ignored while the lot is loading, for .6 s after the results card and after an unlock card
+  (people are still mashing fire). If the selection sits on a button that's gone, it moves to the screen's `focusDefault` first: a screen that rebuilds its buttons must set the focus after, not before. Keys and sticks held from the last screen
+  don't count (`input.settle()`, `heldOn`); an axis that has never been near its middle (pedals) doesn't move menus. The mouse selects only when it really moves (Chrome fires mouseover for a pointer lying still under a new screen).
+  B on the results card opens the other choices, never leaves by itself. Start = confirm. New screens need a way out for controller, key, mouse and finger. Tests: project files `dev-tools/menus-2026-12-26/`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
