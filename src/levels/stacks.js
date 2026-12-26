@@ -1,11 +1,10 @@
-// The railyard's container stacks: a drive you climb instead of a wall you go round (Pat 2026-12-26: "more verticality").
-// West along the road and up a ramp onto the first tier, swing round, up a second ramp, over the gap between two high stacks
-// (the prize is on the far one) and off its end back into the yard. A guard rail leads you round the turn; every other edge is
-// open, so you can bail out anywhere (ledge.js tips off whoever gets hung up), and what's between the parts is either filled in or a proper truck's width.
+// The railyard's container stacks: a drive you climb instead of a wall you go round (Pat 2026-12-26: "more verticality", then
+// "make it more natural"). Somebody has leaned sheets of plywood on a stack two high and three wide, with a stack one high
+// and three wide under the sheets to hold them up. Up the plywood, over the gap to the next stack (the prize is there) and off its end back into
+// the yard. You drive on bare container roofs; every edge is open, so you can bail out anywhere (ledge.js tips off whoever gets hung up).
 //
-//      z 17.8  ############ ramp 2 >>>  [ A high ]  gap  [ B high + prize ] >>> off the end
-//              # first    # filled in
-//      z 44    #   tier   # <<< ramp 1 (from the road)
+//   plywood  /[ A 2 high ]  gap  [ B 2 high + prize ] >>> off the end
+//        /[1 high]
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { toon, paint, addOutline } from '../kit.js';
@@ -13,17 +12,17 @@ import { V, words, grime } from './lkit.js';
 import { ledges } from '../ledge.js';
 
 const L = 6.1, W = 2.4, H = 2.6; // one container
-const X0 = -87.6, Z0 = 17.8, GAP = 5.6;
-const X = i => X0 + i * L, Z = i => Z0 + i * W;
-const A1 = X(6), B0 = A1 + GAP, B1 = B0 + 2 * L, LANE = Z(1.5), RAMP = Z(9.4), TOP = Z(11); // the ramp is wide and its far side is the line to take: a truck needs a good 18 m to come about
+const A0 = -45, A1 = A0 + 2 * L, GAP = 4.9, B0 = A1 + GAP, B1 = B0 + 2 * L, Z0 = 20, Z1 = Z0 + 3 * W, LANE = Z0 + 1.5 * W;
+const PROP = 2.4, RUN = 2 * (PROP + L), FOOT = A0 - RUN; // the low stack stands a little off the high one, so sheets resting on both their edges lie at a slope trucks can climb
 export const STACKS = {
-  clear: { x0: X0 - 1, x1: B1 + 1, z0: Z0 - 1, z1: TOP + 1 }, // keep loose props out of here
-  prize: V(B0 + 8.4, 2 * H, LANE), lane: LANE, gap: [A1, B0], end: B1,
+  clear: { x0: FOOT - 14, x1: B1 + 14, z0: Z0 - 1, z1: Z1 + 1 }, // keep loose props out of here: the stacks, the run-up and where you land
+  prize: V(B0 + 8.4, 2 * H, LANE), lane: LANE, gap: [A1, B0], end: B1, foot: FOOT,
 };
 
+const _f = new CANNON.Vec3(), _n = new CANNON.Vec3();
 const LINES = [['#b3221f', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f8a50', 'EL JEFE IMPORTS'], ['#d3992a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO']];
-const S = 1024, RH = 160; // the sheet: a row per shipping line (long side, then doors), roofs and deck plate below
-const CELL = { side: k => [0, k * RH, 640, RH], door: k => [650, k * RH, 252, RH], roof: [0, 812, 500, 200], plate: [512, 812, 200, 200], chev: [724, 812, 200, 200], tape: [912, 0, 100, 800], steel: [936, 812, 80, 200] };
+const S = 1024, RH = 160; // the sheet: a row per shipping line (long side, then doors), roofs and sheets of plywood below
+const CELL = { side: k => [0, k * RH, 640, RH], door: k => [650, k * RH, 252, RH], roof: [0, 812, 500, 200], ply: k => [512 + (k % 2) * 254, 812 + (k >> 1) * 104, 250, 100], timber: [912, 0, 48, 800], dark: [970, 10, 40, 780] };
 function sheet() {
   return paint(S, S, c => {
     const wash = (x, y, w, h, n) => { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y);
@@ -42,11 +41,16 @@ function sheet() {
     });
     let [x, y, w, h] = CELL.roof; c.fillStyle = '#6f6a62'; c.fillRect(x, y, w, h); ribs(x, y, w, h, 22); // scuffed grey roofs: what colour there was went with the tyres
     for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(24,20,18,${.06 + Math.random() * .12})`; c.fillRect(x, y + Math.random() * h, w, 4 + Math.random() * 12); } wash(x, y, w, h, 50); castings(x, y, w, h);
-    const plate = (x, y, w, h, base) => { c.fillStyle = base; c.fillRect(x, y, w, h); for (let r = 0; r < 20; r++) for (let q = 0; q < 20; q++) { c.save(); c.translate(x + (q + .5) * w / 20, y + (r + .5) * h / 20); c.rotate((r + q) % 2 ? .8 : -.8); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(-3, -1.2, 6, 1.6); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(-3, .5, 6, 1.2); c.restore(); } };
-    [x, y, w, h] = CELL.plate; plate(x, y, w, h, '#77736c'); wash(x, y, w, h, 14);
-    [x, y, w, h] = CELL.chev; plate(x, y, w, h, '#5d5a56'); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.lineWidth = 26; c.strokeStyle = 'rgba(244,190,40,.92)'; for (const d of [60, 160]) { c.beginPath(); c.moveTo(x + 18, y + d + 44); c.lineTo(x + w / 2, y + d - 18); c.lineTo(x + w - 18, y + d + 44); c.stroke(); } c.restore(); wash(x, y, w, h, 10);
-    [x, y, w, h] = CELL.tape; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = '#f0b91e'; c.fillRect(x, y, w, h); c.fillStyle = '#1b1a1a'; for (let d = -100; d < h; d += 80) { c.beginPath(); c.moveTo(x, y + d); c.lineTo(x + w, y + d + 60); c.lineTo(x + w, y + d + 100); c.lineTo(x, y + d + 40); c.fill(); } c.restore();
-    [x, y, w, h] = CELL.steel; c.fillStyle = '#4c4a4a'; c.fillRect(x, y, w, h); wash(x, y, w, h, 8);
+    for (let k = 0; k < 4; k++) { // plywood that has been out in the weather: long wavy grain, knots and patches, a stamp, screw heads, tyre marks up the middle, edges gone grey
+      [x, y, w, h] = CELL.ply(k); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.fillStyle = ['#dcbd8a', '#cdb084', '#bba888', '#e2c592'][k]; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 34; i++) { const y0 = Math.random() * h, a = 1 + Math.random() * 5, f = Math.random() * 6; c.strokeStyle = `rgba(120,84,48,${.06 + Math.random() * .14})`; c.lineWidth = .6 + Math.random() * 1.6; c.beginPath(); for (let u = 0; u <= w; u += 14) c.lineTo(u, y0 + Math.sin(u * .022 + f) * a); c.stroke(); }
+      for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(74,40,18,.55)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 3, 2 + Math.random() * 1.5, 0, 0, 7); c.fill(); } c.fillStyle = 'rgba(214,172,112,.8)'; c.beginPath(); c.ellipse(40 + Math.random() * 160, 20 + Math.random() * 60, 10, 5, 0, 0, 7); c.fill();
+      if (k % 2) { c.globalAlpha = .5; words(c, 'CDX 3/4 EXT', w * .3, h * .3, 13, '#7a2018'); c.globalAlpha = 1; }
+      for (const m of [.28, .72]) { const g = c.createLinearGradient(0, h * (m - .16), 0, h * (m + .16)); g.addColorStop(0, 'rgba(30,22,16,0)'); g.addColorStop(.5, 'rgba(30,22,16,.3)'); g.addColorStop(1, 'rgba(30,22,16,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+      c.fillStyle = '#4a4540'; for (let u = 8; u < w; u += 47) for (const v of [6, h - 8]) c.fillRect(u, v, 2.4, 2.4); c.strokeStyle = 'rgba(60,44,32,.6)'; c.lineWidth = 4; c.strokeRect(0, 0, w, h); grime(c, w, h, 160, .18); c.restore();
+    }
+    [x, y, w, h] = CELL.timber; c.fillStyle = '#8a6a44'; c.fillRect(x, y, w, h); for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(48,28,14,${.08 + Math.random() * .2})`; c.fillRect(x + Math.random() * w, y, 1 + Math.random() * 2, h); }
+    [x, y, w, h] = CELL.dark; c.fillStyle = '#1a1512'; c.fillRect(x, y, w, h);
   });
 }
 
@@ -71,52 +75,54 @@ export function containerStacks(g) {
   // stopped a truck dead. Tyres are rays and don't use this
   const steel = new CANNON.Material('steel deck'); g.W.addContactMaterial(new CANNON.ContactMaterial(steel, g.mats.chassis, { friction: .006, restitution: .05 }));
   const wall = (x0, x1, z0, z1, h, y = 0) => g.solid(null, [[(x1 - x0) / 2, h / 2, (z1 - z0) / 2]], { pos: V((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2), quat: new THREE.Quaternion(), material: steel, userData: { mat: 'metal' } });
-  // a steel ramp along x from (x0, y0) up to (x1, y0 + h): plate with chevrons, taped edges, solid right down to what it stands on
-  const ramp = (x0, x1, z0, z1, y0, h, cells) => {
-    const up = Math.sign(x1 - x0), at = (t, z, o = 0) => V(x0 + (x1 - x0) * t, y0 + h * t + o, z), q = (p, cell, turn) => quad(up > 0 ? p : [p[1], p[0], p[3], p[2]], cell, turn);
-    cells.forEach((cell, i) => { const t0 = i / cells.length, t1 = (i + 1) / cells.length; q([at(t0, z1), at(t1, z1), at(t1, z0), at(t0, z0)], cell, up > 0 ? 3 : 1); });
-    for (const [z, s] of [[z0, 1], [z1, -1]]) { const w = .32 * s; q(s > 0 ? [at(0, z + w, .015), at(1, z + w, .015), at(1, z, .015), at(0, z, .015)] : [at(0, z, .015), at(1, z, .015), at(1, z + w, .015), at(0, z + w, .015)], CELL.tape, 1); }
-    const foot = z => V(x1, y0, z); q([at(0, z1), foot(z1), at(1, z1), at(1, z1)], CELL.steel); q([foot(z0), at(0, z0), at(0, z0), at(1, z0)], CELL.steel);
-    quad(up > 0 ? [foot(z1), foot(z0), at(1, z0), at(1, z1)] : [foot(z0), foot(z1), at(1, z1), at(1, z0)], CELL.steel);
-    const hl = Math.abs(x1 - x0) / 2, hw = (z1 - z0) / 2;
-    g.convex([[-hw, 0, -hl], [hw, 0, -hl], [hw, 0, hl], [-hw, 0, hl], [hw, h, hl], [-hw, h, hl]], [[0, 1, 2, 3], [3, 2, 4, 5], [0, 5, 4, 1], [0, 3, 5], [1, 4, 2]], V((x0 + x1) / 2, y0, (z0 + z1) / 2), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), up * Math.PI / 2), { ramp: true, mat: 'metal' }).material = steel;
+  const beam = (p, q, w, h) => { // a timber from p to q (its top middle line), lying in the x-y plane
+    const at = (e, k, y) => V(e.x, e.y + y, e.z + k * w / 2); if (p.x > q.x) [p, q] = [q, p];
+    quad([at(p, 1, -h), at(q, 1, -h), at(q, 1, 0), at(p, 1, 0)], CELL.timber, 1); quad([at(q, -1, -h), at(p, -1, -h), at(p, -1, 0), at(q, -1, 0)], CELL.timber, 1); quad([at(p, -1, -h), at(p, 1, -h), at(p, 1, 0), at(p, -1, 0)], CELL.timber); };
+  const R = (a, b) => a + Math.random() * (b - a);
+  // Sheets of plywood on timbers, sloping up along x from (x0, y0) to (x1, y1): three courses of 8 x 4 sheets side by side, each course's foot lying
+  // on the one below, none of them quite square. Solid right down to what it stands on; the dark underneath is set back from the edge
+  const plywood = (x0, x1, y0, y1) => {
+    const run = x1 - x0, rise = y1 - y0, len = Math.hypot(run, rise), ux = run / len, uy = rise / len, at = (d, z, o = 0) => V(x0 + ux * d - uy * o, y0 + uy * d + ux * o, z);
+    const rows = Math.max(1, Math.round(len / 2.3)), step = len / rows, cw = (Z1 - Z0) / 6;
+    for (let r = rows - 1; r >= 0; r--) for (let c = 0; c < 6; c++) {
+      const j = rows > 1 ? 1 : .3, d0 = r * step + (r ? R(-.16, .1) * j : 0), d1 = (r + 1) * step + R(.02, .16) * j, zc = Z0 + (c + .5) * cw, t = R(-.03, .03) * j, hz = cw / 2 - .012, lo = .055 + (r % 2) * .004, up = lo - .03 + R(0, .012), k = Math.floor(R(0, 4)), T = .03;
+      const p = [at(d0, zc + hz - t, lo), at(d1, zc + hz + t, up), at(d1, zc - hz + t, up), at(d0, zc - hz - t, lo)], q = p.map(v => V(v.x + uy * T, v.y - ux * T, v.z));
+      quad(p, CELL.ply(k), Math.random() < .5 ? 0 : 2); quad([q[0], q[1], p[1], p[0]], CELL.timber, 1); quad([q[2], q[3], p[3], p[2]], CELL.timber, 1); quad([q[3], q[0], p[0], p[3]], CELL.timber, 1); quad([q[1], q[2], p[2], p[1]], CELL.timber, 1);
+    }
+    for (let i = 0; i < 4; i++) { const z = Z0 + .12 + i * (Z1 - Z0 - .24) / 3; beam(at(.25, z), at(len - .02, z), .1, Math.min(.2, rise * .4)); }
+    for (const [z, f] of [[Z0 + .45, -1], [Z1 - .45, 1]]) { const p = [V(x0 + .4, y0, z), V(x1, y0, z), at(len, z, -.03), V(x0 + .4, y0 + rise * .4 / run, z)]; quad(f > 0 ? p : [p[1], p[0], p[3], p[2]], CELL.dark); }
+    quad([V(x1, y0, Z1 - .45), V(x1, y0, Z0 + .45), V(x1, y1 - .02, Z0 + .45), V(x1, y1 - .02, Z1 - .45)], CELL.dark);
+    const hl = run / 2, hw = (Z1 - Z0) / 2;
+    g.convex([[-hw, 0, -hl], [hw, 0, -hl], [hw, 0, hl], [-hw, 0, hl], [hw, rise, hl], [-hw, rise, hl]], [[0, 1, 2, 3], [3, 2, 4, 5], [0, 5, 4, 1], [0, 3, 5], [1, 4, 2]], V((x0 + x1) / 2, y0, LANE), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2), { ramp: true, mat: 'pine' }).material = steel;
   };
-  const tape = (x0, z0, x1, z1, y) => { // hazard tape flat on a deck; the strip runs along the longer side
-    const long = Math.abs(z1 - z0) > Math.abs(x1 - x0); quad([V(x0, y + .02, z1), V(x1, y + .02, z1), V(x1, y + .02, z0), V(x0, y + .02, z0)], CELL.tape, long ? 0 : 1); };
+  const pallets = (x, z, y, n) => { for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) beam(V(x - .6, y + .15 * (i + 1), z - .5 + k * .5), V(x + .6, y + .15 * (i + 1), z - .5 + k * .5), .16, .12); };
 
-  // first tier: the turning floor, the infill beside the ramp, the footing of the high lane
-  stack(X(0), X(3), Z(0), TOP); stack(X(3), X(5), Z(3), Z(5)); stack(X(3), X(6), Z(0), Z(3)); stack(B0, B1, Z(0), Z(3));
-  wall(X(0), X(3), Z(0), TOP, H); wall(X(3), X(5), Z(3), Z(5), H); wall(X(3), X(4), Z(0), Z(3), H);
-  ramp(X(5), X(3), Z(5), TOP, 0, H, [CELL.chev, CELL.chev]);
-  const kick = (x, len, h, y = 0) => { if (y) block(x, len, y); ramp(x, x + len, Z(0), Z(3), 2 * H + y, h, [CELL.chev]); }; // the lips you jump from: the first one steepens in two goes, so no nose digs in
-  const block = (x, len, y) => { wall(x, x + len, Z(0), Z(3), y, 2 * H); for (const [z, f] of [[Z(3), 1], [Z(0), -1]]) { const p = [V(x, 2 * H, z), V(x + len, 2 * H, z), V(x + len, 2 * H + y, z), V(x, 2 * H + y, z)]; quad(f > 0 ? p : [p[1], p[0], p[3], p[2]], CELL.steel); } quad([V(x + len, 2 * H, Z(3)), V(x + len, 2 * H, Z(0)), V(x + len, 2 * H + y, Z(0)), V(x + len, 2 * H + y, Z(3))], CELL.steel); };
-  // second tier: ramp 2, stack A with its kicker, stack B
-  stack(X(4), X(6), Z(0), Z(3), H); stack(B0, B1, Z(0), Z(3), H);
-  wall(X(4), A1, Z(0), Z(3), 2 * H); wall(B0, B1, Z(0), Z(3), 2 * H);
-  ramp(X(2), X(4), Z(0), Z(3), H, H, [CELL.chev, CELL.plate, CELL.plate, CELL.chev]);
-  kick(A1 - 5, 2.4, .3); kick(A1 - 2.6, 2.6, .65, .3); kick(B1 - 3, 3, .5);
-  // the guard rail round the outside of the turn: tall enough that a bumper slides along it (glance.js) and cut across the corner
-  const rail = (x0, z0, x1, z1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, nx = -uz * .14, nz = ux * .14, at = (d, s, y) => V(x0 + ux * d + nx * s, H + y, z0 + uz * d + nz * s);
-    const slab = (a, e, y0, y1, k, cell, turn) => { quad([at(a, k, y0), at(e, k, y0), at(e, k, y1), at(a, k, y1)], cell, turn); quad([at(e, -k, y0), at(a, -k, y0), at(a, -k, y1), at(e, -k, y1)], cell, turn); quad([at(a, k, y1), at(e, k, y1), at(e, -k, y1), at(a, -k, y1)], cell, turn); quad([at(e, k, y0), at(e, -k, y0), at(e, -k, y1), at(e, k, y1)], cell); quad([at(a, -k, y0), at(a, k, y0), at(a, k, y1), at(a, -k, y1)], cell); };
-    slab(0, len, .55, 1, 1, CELL.tape, 1); slab(0, len, 1.12, 1.3, .7, CELL.steel); for (let i = 0, n = Math.ceil(len / 2.4); i <= n; i++) { const d = Math.max(.1, Math.min(len - .1, len * i / n)); slab(d - .09, d + .09, 0, 1.3, .6, CELL.steel); }
-    g.solid(null, [[len / 2, .7, .14]], { pos: V((x0 + x1) / 2, H + .7, (z0 + z1) / 2), quat: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-uz, ux)), userData: { mat: 'metal' } });
-  };
-  rail(X(0) + .2, Z(9), X(0) + .2, Z(3)); rail(X(0) + .2, Z(3), X(1) + 1, Z(0) + .2); rail(X(1) + 1, Z(0) + .2, X(2) + 2, Z(0) + .2);
+  // the low stack that props the sheets up, the two high ones, and the plywood
+  stack(A0 - PROP - L, A0 - PROP, Z0, Z1); stack(A0, A1, Z0, Z1); stack(A0, A1, Z0, Z1, H); stack(B0, B1, Z0, Z1); stack(B0, B1, Z0, Z1, H);
+  wall(A0, A1, Z0, Z1, 2 * H); wall(B0, B1, Z0, Z1, 2 * H);
+  plywood(FOOT, A0, 0, 2 * H);
+  // the lips you jump from: more sheets, propped on pallets. The first one steepens in two goes, so no nose digs in
+  const T = 2 * H; plywood(A1 - 5, A1 - 2.6, T, T + .3); wall(A1 - 2.6, A1, Z0, Z1, .3, T); plywood(A1 - 2.6, A1, T + .3, T + .95); plywood(B1 - 3, B1, T, T + .5);
+  for (const z of [Z0 + .7, LANE, Z1 - .7]) { pallets(A1 - .62, z, T, 5); pallets(B1 - .62, z, T, 2); }
+  for (const [z, f] of [[Z0 + .45, -1], [Z1 - .45, 1]]) { const p = [V(A1 - 2.6, T, z), V(A1, T, z), V(A1, T + .3, z), V(A1 - 2.6, T + .3, z)]; quad(f > 0 ? p : [p[1], p[0], p[3], p[2]], CELL.dark); }
+  // timber cribs under the lower half of the sheets
+  for (const [x, n] of [[FOOT + 3.2, 5], [FOOT + 6.2, 11]]) for (const z of [Z0 + .5, Z1 - .5]) for (let i = 0; i < n; i++) beam(V(x - .5, .16 * (i + 1), z), V(x + .5, .16 * (i + 1), z), i % 2 ? .3 : .7, .15);
   ledges(g);
-  // tape along the drops you'd rather see coming
-  for (const [x0, x1] of [[X(4), A1 - 5], [B0, B1 - 3]]) for (const z of [Z(0), Z(3) - .32]) tape(x0, z, x1, z + .32, 2 * H);
-  tape(B0, Z(0) + .32, B0 + .32, Z(3) - .32, 2 * H); tape(X(0), TOP - .32, X(3), TOP, H);
+  // short of the gap: a truck stood on its nose between the two stacks is tipped out the open side instead of hanging there
+  // and in the air off a lip a slow truck's nose is held up, or it lands standing on its bumper
+  g.tickers.push(dt => { for (const t of g.trucks) { const b = t.body, p = b.position; if (t.dead || t.contacts || p.y < 2 || p.x < A1 - 2 || p.x > B1 + 9 || p.z < Z0 - 1 || p.z > Z1 + 1 || p.x > B0 && p.x < B1 - 2 || b.velocity.x < 5) continue;
+    b.quaternion.vmult(_n.set(0, 0, 1), _f); const lo = p.x < B0 ? .12 : -.08; if (_f.x < .5 || _f.y > lo) continue; const w = b.angularVelocity, k = Math.min(1, dt * 7); w.z += ((lo - _f.y) * 3.2 - w.z) * k; } });
+  g.tickers.push(dt => { for (const t of g.trucks) { const b = t.body, p = b.position; if (t.dead || p.x < A1 || p.x > B0 || p.z < Z0 || p.z > Z1 || b.velocity.length() > 3 || p.y < 1.5 && Math.abs(b.quaternion.vmult(_n.set(0, 0, 1), _f).x) < .6) { t.gapT = 0; continue; }
+    if ((t.gapT = (t.gapT || 0) + dt) < .5) continue; t.gapT = 0; b.wakeUp(); b.velocity.set(0, 1.5, p.z > LANE - 1.5 ? 9 : -9); } });
 
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
   const tex = sheet(); tex.anisotropy = 8; const m = new THREE.Mesh(geo, toon('#fff', { map: tex })); m.castShadow = m.receiveShadow = true; m.name = 'containers'; addOutline(m, .035); g.add(m);
 
-  // how rivals get about up here (bot.js): 0 ground, 1 first tier, 2 stack A and the ramp to it, 3 stack B. Coming down needs no
-  // route, they just drive off at whoever they're after. At the careful speed they keep on a route (11 m/s) every truck still clears the gap.
-  const inLane = p => p.z > Z(0) - .6 && p.z < Z(3) + .6;
-  g.floorOf = p => p.x < X(0) - 1 || p.x > B1 + 1 || p.z < Z(0) - 1 || p.z > TOP + 1 ? 0 : inLane(p) && p.y > 2 * H - .4 ? (p.x > A1 + 1 ? 3 : 2) : p.y > H + .1 && p.x < X(5) ? 1 : 0;
-  const up1 = [V(X(5) + 13, 0, RAMP), V(X(5) + 3, 0, RAMP), V(X(4), 1.7, RAMP), V(X(3) - 2, H, RAMP)], up2 = [V(-75.5, H, RAMP), V(-82.1, H, 37.4), V(-84.6, H, 31), V(-82, H, 24.6), V(X(2) - 1, H, LANE + .3), V(X(3), 1.5 * H, LANE), V(X(4) + 1, 2 * H, LANE)], over = [V(A1 - 3, 2 * H, LANE), V(B0 + 6, 2 * H, LANE)];
-  g.routeDrop = 1.3; // fallen off the ramp: go round to its foot again
-  g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '0>3': [...up1, ...up2, ...over], '1>2': up2, '1>3': [...up2, ...over], '2>3': over };
+  // how rivals get about up here (bot.js): 0 ground, 1 the plywood and stack A, 2 stack B. Coming down needs no route, they just
+  // drive off at whoever they're after. At the careful speed they keep on a route (11 m/s) every truck still clears the gap.
+  g.floorOf = p => p.z < Z0 - .6 || p.z > Z1 + .6 || p.y < T - .4 ? 0 : p.x > B0 - 1.5 && p.x < B1 + 1 ? 2 : p.x > A0 - 1 && p.x < A1 + 1 ? 1 : 0;
+  // `mid` = the run-up and the ramp: driven in order, never a place to join (they'd head for the foot straight through the stacks)
+  const mid = v => Object.assign(v, { mid: true }), up = [V(-73, 0, -1), V(-66, 0, 41), V(-78, 0, 42), V(-87, 0, 33), mid(V(FOOT - 13, 0, LANE)), mid(V(FOOT + 3, .9, LANE)), mid(V(A0 - 8, 2.8, LANE)), mid(V(A0 - 3, 4.3, LANE)), V(A0 + 3, T, LANE)], over = [V(A1 - 3, T, LANE), V(B0 + 6, T, LANE)];
+  g.routes = { '0>1': up, '0>2': [...up, ...over], '1>2': over };
   return m;
 }

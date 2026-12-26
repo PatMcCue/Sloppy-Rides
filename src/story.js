@@ -44,7 +44,7 @@ export const STORIES = [
     { lot: 'rally', secs: 210, rivals: 4, cast: ['bill'], line: 'That brisket has been loading since 1979. Force quit.', say: "Wreck Brisket Bill's twice", goals: [{ kind: 'wreck', id: 'bill', n: 2, label: 'Brisket Bill' }] },
     { lot: 'campus', secs: 180, rivals: 4, line: 'Three tickets open. I would like to close three tickets.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
     { lot: 'park', secs: 180, rivals: 2, callers: 2, line: 'That is only the backup. There is always a backup.', say: 'Smash the Complaint Hotline before it calls in more trucks', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }], dish: { near: [0, 10] } },
-    { lot: 'railyard', secs: 300, rivals: 1, callers: 2, boss: true, line: 'And that one is the original. Have you tried turning it off, Harold?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [0, 10] } },
+    { lot: 'railyard', secs: 300, rivals: 1, callers: 2, boss: true, line: 'And that one is the original. Have you tried turning it off, Harold?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [10, 24] } },
   ] },
 ];
 export const storyOf = id => STORIES.find(s => s.id === id);
