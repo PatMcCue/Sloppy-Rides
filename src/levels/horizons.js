@@ -231,7 +231,7 @@ function drivein(g) {
 function mall(g) {
   const B = backdrop(g, { seed: 14 }), F = floorOf(g), T = townKit(B); reach(g, 640, 300);
   // the pits: ovals cut in benches, low on the town side, the far wall standing up behind
-  const PITS = [{ x: 62, z: -418, rx: 158, rz: 104, k0: .4, floor: 1, lo: 7, hi: 104, n: 7, seed: 3, wet: true }, { x: 268, z: -372, rx: 92, rz: 58, k0: .3, floor: 16, lo: 22, hi: 104, n: 5, seed: 8 }];
+  const PITS = [{ x: 62, z: -418, rx: 158, rz: 104, k0: .4, floor: 1, lo: 40, hi: 112, n: 7, seed: 3, wet: true }, { x: 306, z: -372, rx: 88, rz: 58, k0: .3, floor: 16, lo: 44, hi: 112, n: 5, seed: 8 }];
   const kOf = (p, x, z) => Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) / (.93 + .14 * fbm(Math.atan2(z - p.z, x - p.x) * 1.3 + 9, p.seed, 2, p.seed));
   const rim = (p, z) => p.lo + (p.hi - p.lo) * smooth(p.rz * .75, -p.rz * .8, z - p.z);
   const step = (p, k) => { const q = Math.min(1, Math.max(0, (k - p.k0) / (1 - p.k0))) * p.n, f = Math.min(p.n - 1, Math.floor(q)); return (f + smooth(.55, .95, q - f)) / p.n; }; // tread, face, tread, face
@@ -242,8 +242,8 @@ function mall(g) {
     let h = Math.max(real(x, z), cone(x, z)); const r = Math.hypot(x, z);
     for (const p of PITS) {
       const k = kOf(p, x, z), away = Math.abs(bearing(x, z) - bearing(p.x, p.z)) / (Math.asin(p.rx / Math.hypot(p.x, p.z)) * 57.3);
-      if (z > p.z) h = Math.min(h, p.lo + 90 * smooth(.95, 1.5, away) + (r > Math.hypot(p.x, p.z) ? 90 : 0)); // nothing stands between the lot and the pit's near rim
-      if (k < 1.5) h = rim(p, z) + (h - rim(p, z)) * smooth(1, 1.5, k); if (k < 1) h = pitAt(p, x, z) - 14 * smooth(1, .9, k); // the pit's own mesh lies over this
+      if (z > p.z && r < Math.hypot(p.x, p.z)) { const w = smooth(1.5, 1, away); h += (p.lo * smooth(-185, p.z + p.rz * .98, z) - h) * w; } // the hill climbs through town to the pit's near rim, which hides its lower half from the lot
+      if (k < 1.5) h = rim(p, z) + (h - rim(p, z)) * smooth(1, 1.5, k); if (k < 1) h = pitAt(p, x, z) - 30 * smooth(1.01, .9, k); // the pit's own mesh lies over this
     }
     return h * smooth(20, 110, d);
   };
@@ -299,6 +299,10 @@ function mall(g) {
   high(-154, -340, 14, 14, 3, '#84544a', '#b0a08a'); high(-154, -340, 5, 5, 8, '#84544a', '#b0a08a', { roof: '#4a4a4e', rise: 5 }); // old City Hall and its clock tower
   const brick = { ...STYLES.western, tall: 1.5, tile: 0, halls: ['#8a6050', '#7c4e42'], walls: ['#87584a', '#785044', '#946854', '#6a4a40', '#a08068', '#c4b698', '#7e5a4c', '#8a7a6c'] };
   T.lots(cross, { style: brick, mix: { block: 8, apartments: .6 }, setback: [.5, 1.5], gap: [0, 1.5], w: 8, p: .97, lights: homes, max: 150 });
+  // the East Side: streets of brick and miners' houses on the slope below the pits, right up to the near rim
+  const below = [[-122, 250, -204], [-126, 270, -236], [-128, 290, -268], [-66, 300, -299]].map(([a, b, z]) => Array.from({ length: 7 }, (_, i) => [a + (b - a) * i / 6, z + 3 * Math.sin(i * 1.7 + z)])), up = [-62, 22, 104, 190].map(x => [[x, -202], [x + 2, -236], [x, -268], [x + 1, -298]]);
+  for (const p of [...below, ...up]) { T.roads.push(p); T.mark(p, 6); } B.roads([...below, ...up], { w: 6 });
+  for (const mix of [{ house: 7, block: 4, apartments: .8 }, { house: 1 }, { house: 1 }]) T.lots(below, { style: { ...brick, walls: [...brick.walls, '#d8d0bc', '#b8bcae', '#c4b088', '#a8b0b4'] }, mix, test: (x, z) => PITS.every(p => kOf(p, x, z) > 1.06), setback: [.5, 1.5], gap: [0, 2], scale: [.72, .85], w: 6, p: 1, trees: true, treeK: .1, lights: homes, max: 320 }); // more passes fill the gaps between
   for (const [b, r, y, s] of [[-43, 372, .7, .5], [-47.5, 352, .8, .42]]) { const [x, z] = spot(b, r); T.one('hall', x, z, y, { style: brick, scale: s }); } // the mining college under Big Butte
   // the headframes, each on its real bearing from the Flat: [bearing, distance, turn, scale]
   const frames = [[-41, 446, .3, 1.15], [-31, 466, -.3, 1.05], [-26, 470, -.3, 1.05], [-19.5, 482, .4, 1.3], [-16, 492, .1, 1.2], [-12, 470, -.6, 1.05], [-14.5, 372, .8, 1], [-60, 318, .5, .9], [-71, 400, -.4, .95], [-4, 520, .2, 1.05], [5, 530, -.5, 1.05], [-9.5, 430, 1, 1.1]]
@@ -308,8 +312,8 @@ function mall(g) {
   { // the letter on Big Butte, white stone facing the Flat, lit after dark
     // laid out as the eye sees it from the lot (degrees across, degrees up), then dropped onto the slope, so it reads straight
     const mid = bearing(...BB), on = (a, e) => { const t = (mid + a) * Math.PI / 180, sx = Math.sin(t), sz = -Math.cos(t), k = Math.tan(e * Math.PI / 180); for (let r = 240; r < 470; r += 1.5) if (hills(sx * r, sz * r, 999) > 5 + k * r) return [sx * r, sz * r]; return [sx * 462, sz * 462]; };
-    const M = [[-2.5, 7.6], [-2.1, 12], [0, 9.2], [2.1, 12], [2.5, 7.6]], path = M.slice(1).map((q, i) => Array.from({ length: 7 }, (_, k) => on(M[i][0] + (q[0] - M[i][0]) * k / 6, M[i][1] + (q[1] - M[i][1]) * k / 6)));
-    B.roads(path, { w: 5, color: '#f2eee2', step: 4, lift: 1.4 }); B.lights(path.flatMap(l => l.slice(0, 6).map(([x, z]) => [x, z, 2.5])), { color: '#fff4d8', size: 5 });
+    const M = [[-1.35, 9.5], [-1.1, 12], [0, 10.4], [1.1, 12], [1.35, 9.5]], path = M.slice(1).map((q, i) => Array.from({ length: 5 }, (_, k) => on(M[i][0] + (q[0] - M[i][0]) * k / 4, M[i][1] + (q[1] - M[i][1]) * k / 4)));
+    B.roads(path, { w: 2.8, color: '#f2eee2', step: 3, lift: 1.4 }); B.lights(path.flatMap(l => l.slice(0, 4).map(([x, z]) => [x, z, 2])), { color: '#fff4d8', size: 3 });
   }
   // miners' houses round uptown, neighbourhoods across the Flat
   const steep = (x, z) => Math.hypot(hills(x + 6, z, 999) - hills(x - 6, z, 999), hills(x, z + 6, 999) - hills(x, z - 6, 999)) / 12;
