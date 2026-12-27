@@ -48,10 +48,11 @@ export function arcText(g, text, cx, cy, rad, size, fill, stroke, start = -Math.
 export function menuBoard(g, x, y, w, h, o) {
   g.save(); g.fillStyle = o.bg; g.fillRect(x, y, w, h); g.strokeStyle = o.frame; g.lineWidth = o.frameW || 8; g.strokeRect(x, y, w, h);
   letter(g, o.title, x + w / 2, y + o.titleSize * .8, o.titleSize, o.titleColor, o.titleStroke);
-  const lh = (h - o.titleSize * 1.6) / o.items.length, fs = Math.min(lh * .55, o.itemSize || 28);
+  const lh = (h - o.titleSize * 1.6) / o.items.length, face = o.font || 'Rubik, Arial, sans-serif'; let fs = Math.min(lh * .55, o.itemSize || 28);
+  g.font = `700 ${fs}px ${face}`; const wide = Math.max(...o.items.map(([a, b]) => g.measureText(a).width + g.measureText(b).width)); fs *= Math.min(1, (w - 44) / wide); // a narrow board: smaller letters, or the prices print over the names
   o.items.forEach(([name, price], i) => {
     const yy = y + o.titleSize * 1.6 + lh * (i + .5);
-    g.font = `700 ${fs}px ${o.font || 'Rubik, Arial, sans-serif'}`; g.textBaseline = 'middle'; g.fillStyle = o.ink;
+    g.font = `700 ${fs}px ${face}`; g.textBaseline = 'middle'; g.fillStyle = o.ink;
     g.textAlign = 'left'; g.fillText(name, x + 18, yy); g.textAlign = 'right'; g.fillText(price, x + w - 18, yy);
     const nw = g.measureText(name).width, pw = g.measureText(price).width; g.fillStyle = o.dots || o.ink;
     for (let dx = x + 26 + nw; dx < x + w - 26 - pw; dx += 9) g.fillRect(dx, yy + fs * .3, 2.5, 2.5);

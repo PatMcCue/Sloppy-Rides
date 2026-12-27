@@ -69,12 +69,12 @@ function railyard(g) {
     return C('#7a6652').lerp(c, k);                                                                          // the yard's own dirt at the fence
   };
   B.land({ hole: holeOf(F, 2), R: 2000, hills, tint, cell: 12, grow: 1.06 });
-  // the rails carry on past the fence, a freight parked on the sidings
-  const rails = [-64, -52, -32, -20, -8].map(z => [[-1900, z], [1900, z]]);
+  // the main line carries on both ways to the horizon; out past the yard a passing siding leaves it, with freights waiting on it
+  const rails = [[[-1900, -8], [1900, -8]], ...[-1, 1].map(s => [[s * 135, -8], [s * 165, -20], [s * 1900, -20]])];
   B.roads(rails, { w: 3.2, color: '#4a3a34', lift: .08 });
-  B.roads(rails.flatMap(([[ax, z], [bx]]) => [[[ax, z - .75], [bx, z - .75]], [[ax, z + .75], [bx, z + .75]]]), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
-  for (const z of [-64, -52, -32, -20, -8]) T.mark([[-1900, z], [1900, z]], 6);
-  const cars = []; for (const z of [-52, -32, -8]) for (const s of [-1, 1]) { let x = 130 + B.rnd() * 60; const n = 6 + Math.floor(B.rnd() * 14); for (let k = 0; k < n; k++, x += 16) cars.push([s * x, z, 0, 1]); }
+  B.roads(rails.flatMap(r => [-.75, .75].map(o => r.map(([x, z]) => [x, z + o]))), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
+  for (const r of rails) T.mark(r, 6);
+  const cars = []; for (const z of [-20]) for (const s of [-1, 1]) for (let x = 185 + B.rnd() * 40, t = 0; t < 3; t++, x += 60) { const n = 6 + Math.floor(B.rnd() * 14); for (let k = 0; k < n; k++, x += 16) cars.push([s * x, z, 0, 1]); }
   B.place('boxcar', cars.filter((_, i) => i % 3), { variants: 4, sink: 0 }); B.place('tank', cars.filter((_, i) => !(i % 3)), { variants: 1, sink: 0 });
   // the industrial side north of the tracks: grain elevators, warehouses, the two stacks (their smoke is the level's)
   B.place('elevator', [[-150, -170, 0, 1], [-260, -230, .2, 1.1], [300, -260, -.3, .9]], { variants: 1, sink: 0 });
@@ -85,7 +85,7 @@ function railyard(g) {
   const hwy = [[-2000, -400], [-600, -380], [0, -360], [600, -380], [2000, -420]]; B.roads([hwy], { w: 12 }); B.traffic(hwy, { n: 18, speed: 30 }); T.roads.push(hwy); T.mark(hwy, 14);
   // the town: the gulch main street winding up toward the mountain, brick blocks along it, then houses on streets
   // that wander up the slopes, trees everywhere
-  const gulch = [[20, 96], [10, 150], [-30, 210], [-70, 260], [-120, 300], [-160, 350], [-220, 400]];
+  const gulch = [[6, 78], [6, 100], [8, 150], [-30, 210], [-70, 260], [-120, 300], [-160, 350], [-220, 400]];
   const avenue = [[-500, 120], [-250, 118], [0, 112], [250, 118], [520, 130], [800, 160]];
   for (const p of [gulch, avenue]) { T.roads.push(p); T.mark(p, 10); } B.roads([gulch, avenue], { w: 10 }); B.traffic(avenue, { n: 8, speed: 14 });
   const notYard = (x, z) => z > 100 || z < -120;

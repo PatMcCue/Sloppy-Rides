@@ -2,7 +2,9 @@
 // Everything is drivable with a controller; mouse and keyboard work too.
 import { parkedCar, CAR_TYPES } from './cars.js'; // test hook: __fh.parkedCar(game, x, z, yaw, color, { type })
 import { portraitURL, silhouetteURL } from './portraits.js';
-import { buildCourt, COURT_SPOTS } from './court.js';
+import { buildCourt } from './court.js';
+import { weld } from './weld.js';
+import { surf } from './levels/mats.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, setShapeQuality, memo } from './shape.js';
 import { lighten, enableShadowLayer, lodStats, tickLod, ShadowBatch, forgetShapes } from './lod.js';
@@ -372,6 +374,23 @@ function buildRungs(q) {
 }
 // wind streaks on a boost: thick on High, some on Medium, a few on Low and on a machine that's struggling
 const windN = () => { const n = { high: 420, medium: 170 }[SET.gfx] || 60; return res.rung >= res.rungs.length - 3 ? Math.min(n, 60) : n; };
+// The menus have a ladder of their own, and the match and the menus never see each other's rung. They stand almost still, so sharpness
+// is worth more than the last frames: they start at the full pixels the preset has any use for, step down only under ~38 fps, a small step at a
+// time, and stop at the screen's native size (then 3/4 for a machine that can't even do that). They used to share the match's rungs: a
+// hard fight, or the title's own loading stutter, left the first screen anyone sees blurred for minutes (Pat 2026-12-26).
+function buildMenuRungs(q) {
+  const top = Math.min(devicePixelRatio, LOWMEM ? 1.5 : { high: 2, medium: 1.5 }[SET.gfx] || 1.25), one = Math.min(top, 1), L = [], r = { shadow: q.shadow, bloom: q.bloom, msaa: 4, rich: !!q.rich && !LOWMEM };
+  for (let pr = top; pr > 1.01; pr = +(pr - .25).toFixed(2)) L.push({ ...r, pr });
+  L.push({ ...r, pr: one }, { ...r, pr: one * .75, bloom: false, msaa: 2, rich: false }); L.forEach((x, i) => { x.step = i; }); return L;
+}
+const LADDER = ['rungs', 'rung', 'low', 'capRung', 'capUntil', 'wait'], ladders = {};
+function ladder(kind) { // 'menu' | 'play': put this one's rungs in charge
+  if (res.kind === kind || !ladders[kind]) return;
+  const from = res.kind && (ladders[res.kind] = Object.fromEntries(LADDER.map(k => [k, res[k]])));
+  res.kind = kind; Object.assign(res, ladders[kind]); res.calm = res.slow = res.acc = res.n = res.at30 = res.tryUntil = 0; if (court) court.fresh = 3;
+  if (kind === 'play' && from.rung === from.rungs.length - 1 && from.rungs.length > 1) res.rung = Math.max(res.rung, res.rungs.findIndex(r => r.pr < 1)); // even the menu crawled: don't open the match at the top
+  applyRung(res.rung);
+}
 function setShadow(size) {
   const L = game?.sun; if (!L) return;
   L.castShadow = !!size;
@@ -380,7 +399,7 @@ function setShadow(size) {
 }
 function setExtras(on) { res.extras = on; if (!game) return; if (game.grass) game.grass.mesh.visible = on; if (game.detailOn) game.detailOn.value = on ? 1 : 0; }
 function setRich(on) { rich.value = on ? 1 : 0; softenSun(game?.sun, on); }
-const baseRung = () => Math.max(0, res.rungs.findIndex(r => !r.rich)); // where the plain picture starts, under the rungs with the extras
+const baseRung = () => Math.max(0, res.rungs.findIndex(r => !r.rich || r.pr < 1 && res.kind === 'menu')); // where the plain picture starts, under the rungs with the extras
 const startRung = () => Math.min(1, baseRung()); // one below the very top: retina 1.75 with the extras (fewer pixels to fill than the plain 2 it used to open on), else plain
 function applyRung(i) {
   i = Math.max(0, Math.min(res.rungs.length - 1, i)); if (i !== res.rung) crumbLog('rung ' + i); res.rung = i; res.low = Math.max(res.low, i); const r = res.rungs[i];
@@ -415,12 +434,12 @@ function adaptRes(rawDt) {
   // used to look CPU-bound and never stepped down (Windows laptops sat on the top rung at 7 fps for whole matches).
   const cpuBound = perf.upd > res.cpuGate && perf.upd > ms * .6 && GPUQ?.ms > 0 && GPUQ.ms < ms * .5;
   // drop after a second and a half of slow frames (one explosion shouldn't blur the screen), climb after 4 calm seconds
-  if (ms > 18.5 && res.rung < res.rungs.length - 1 && !cpuBound) {
+  if (ms > (res.kind === 'menu' ? 26 : 18.5) && res.rung < res.rungs.length - 1 && !cpuBound) {
     res.calm = 0;
     const trying = now < res.tryUntil;
     if (++res.slow >= (trying ? 2 : 3)) {
       res.slow = 0; if (trying) { res.tryFails++; res.tryUntil = 0; }
-      const n = ms > 60 ? 4 : ms > 30 ? 2 : 1, B = baseRung(), to = res.rung < B && n > 1 ? Math.max(res.rung + n + (B === 1 ? 1 : 0), B) : res.rung + n; // under ~16 fps: four rungs at once (a lone extras rung doesn't count as one)
+      const n = res.kind === 'menu' ? (ms > 60 ? 2 : 1) : ms > 60 ? 4 : ms > 30 ? 2 : 1, B = baseRung(), to = res.rung < B && n > 1 ? Math.max(res.rung + n + (B === 1 ? 1 : 0), B) : res.rung + n; // under ~16 fps: four rungs at once (a lone extras rung doesn't count as one)
       if (res.rung < B && to >= B) res.richFails = (res.richFails || 0) + 1;
       if (res.rung === res.capRung - 1 || res.rung < res.capRung) res.wait = Math.min(res.wait * 2, 160000); // just climbed back and failed again: wait longer next time
       res.capRung = res.rung; res.capUntil = now + (early && res.wait <= 20000 ? 5000 : res.wait); applyRung(to);
@@ -463,50 +482,82 @@ function renderControls() {
 
 // ---------- showroom: the garage the menus sit in ----------
 const show = new THREE.Scene(); show.background = new THREE.Color('#120b16'); show.fog = new THREE.Fog('#120b16', 22, 60); show.environment = envTex; show.environmentIntensity = .35;
-let showTrucks = [], turntable, showLights = {}, court = null, trucksIn = 'show';
-// the title screens play out in the food truck court; picking a driver and weapons happens in the garage. The trucks move between the two.
+let showTrucks = [], turntable, showLights = {}, court = null, trucksIn = '';
+// the title screens play out in the food truck court (its own welded copy of the trucks, court.js); picking a driver and weapons
+// happens in the garage. Coming back to the court: nothing rides on a truck's roof mounts, and its shadows are drawn afresh, once.
 function placeTrucks(where) {
   if (trucksIn === where) return; trucksIn = where;
-  showTrucks.forEach((s, i) => {
-    if (where === 'court') { clearMounts(s); const sp = COURT_SPOTS[i % COURT_SPOTS.length]; court.scene.add(s.m.root); s.m.root.visible = true; s.m.root.position.set(sp.pos.x, s.m.lift, sp.pos.z); s.m.root.rotation.set(0, sp.yaw, 0); }
-    else { show.add(s.m.root); s.m.root.visible = s === showTrucks[st.driver]; }
-  });
+  if (where === 'court') { showTrucks.forEach(clearMounts); court.fresh = 3; } else showTrucks.forEach(s => { s.m.root.visible = s === showTrucks[st.driver]; });
 }
 function buildShowroom() {
-  show.add(new THREE.HemisphereLight('#8a7ad8', '#2a1a10', .5));
-  const key = new THREE.SpotLight('#fff2dc', 95, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.setScalar(LOWMEM ? 1024 : 2048); key.shadow.bias = -.0004; show.add(key, key.target);
-  const rim = (showLights.rim = new THREE.SpotLight('#ffc928', 90, 40, .7, .6, 1.4)); rim.position.set(-6, 6, -8); show.add(rim, rim.target);
-  const fill = new THREE.PointLight('#ff6a4a', 18, 20); fill.position.set(-5, 2, 5); show.add(fill);
-  const front = new THREE.DirectionalLight('#ffe2c4', .7); front.position.set(2, 6, 14); show.add(front);
-  // concrete floor with oil stains
-  const conc = paint(512, 512, (g, w, h) => { g.fillStyle = '#3a3438'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const c = 45 + Math.random() * 30; g.fillStyle = `rgba(${c},${c - 3},${c},.5)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 6; i++) { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 50); gr.addColorStop(0, 'rgba(8,6,6,.55)'); gr.addColorStop(1, 'rgba(8,6,6,0)'); g.save(); g.translate(Math.random() * w, Math.random() * h); g.scale(1.5, 1); g.fillStyle = gr; g.fillRect(-80, -60, 160, 120); g.restore(); } g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * w / 4, 0); g.lineTo(i * w / 4, h); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); } });
-  conc.wrapS = conc.wrapT = THREE.RepeatWrapping; conc.repeat.set(10, 10);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: conc, roughness: .85 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; show.add(floor);
-  // the turntable: diamond plate with a painted ring
-  const plate = paint(1024, 1024, (g, w, h) => {
-    g.fillStyle = '#5a5e64'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 24) for (let x = (y / 24) % 2 * 12; x < w; x += 24) { g.save(); g.translate(x, y); g.rotate(.8); g.fillStyle = '#7a7e86'; g.fillRect(-7, -2, 14, 4); g.restore(); }
-    g.strokeStyle = '#ffc928'; g.lineWidth = 34; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 30, 0, 7); g.stroke();
-    g.strokeStyle = '#140d18'; g.lineWidth = 6; for (let a = 0; a < 7; a += .26) { g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * (w / 2 - 47), h / 2 + Math.sin(a) * (w / 2 - 47)); g.lineTo(w / 2 + Math.cos(a + .1) * (w / 2 - 13), h / 2 + Math.sin(a + .1) * (w / 2 - 13)); g.stroke(); }
+  show.add(new THREE.HemisphereLight('#9c94cc', '#4a3022', .8)); show.environmentIntensity = .36;
+  const key = new THREE.SpotLight('#fff2dc', 66, 40, .55, .5, 1.4); key.position.set(4, 11, 7); key.castShadow = true; key.shadow.mapSize.setScalar(LOWMEM ? 1024 : 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02; show.add(key, key.target);
+  const rim = (showLights.rim = new THREE.SpotLight('#ffc928', 80, 40, .7, .6, 1.4)); rim.position.set(-6, 6, -8); show.add(rim, rim.target);
+  const fill = new THREE.PointLight('#ff7a4a', 20, 20); fill.position.set(-5, 2, 5); show.add(fill);
+  const front = new THREE.DirectionalLight('#ffe2c4', .72); front.position.set(2, 6, 14); show.add(front);
+  const back = new THREE.PointLight('#ffb978', 26, 17, 1.5); back.position.set(4.5, 5.6, -7.5); show.add(back); // the workshop's own lamps: the far wall used to vanish into the dark
+  const R1 = (a, b) => a + Math.random() * (b - a), set = new THREE.Group(), at = (geo, mat, x, y, z, ink = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; if (ink) addOutline(m, ink); set.add(m); return m; };
+  // poured floor in 4 m bays: sawn joints, hairline cracks, oil, tyre marks. Shiny where it's been sealed
+  const conc = paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#625a63'; g.fillRect(0, 0, w, h); for (let i = 0; i < 22000; i++) { g.fillStyle = Math.random() < .5 ? `rgba(20,16,22,${R1(.05, .24)})` : `rgba(230,220,226,${R1(.03, .12)})`; const q = R1(1, 3); g.fillRect(R1(0, w), R1(0, h), q, q); }
+    for (let i = 0; i < 26; i++) { const x = R1(0, w), y = R1(0, h), r = R1(30, 130), dk = Math.random() < .6, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, dk ? `rgba(14,10,14,${R1(.08, .26)})` : 'rgba(214,200,206,.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.save(); g.translate(ox, oy); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); } }
+    g.strokeStyle = 'rgba(12,8,12,.55)'; g.lineWidth = 1.6; for (let i = 0; i < 9; i++) { let x = R1(0, w), y = R1(0, h), a = R1(0, 6); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 14; k++) { a += R1(-.6, .6); g.lineTo(x += Math.cos(a) * 18, y += Math.sin(a) * 18); } g.stroke(); }
+    for (let k = 0; k <= 2; k++) for (const v of [0, 1]) { const q = k * w / 2; g.fillStyle = 'rgba(8,5,8,.8)'; v ? g.fillRect(q - 3, 0, 6, h) : g.fillRect(0, q - 3, w, 6); g.fillStyle = 'rgba(255,240,240,.14)'; v ? g.fillRect(q + 3, 0, 2, h) : g.fillRect(0, q + 3, w, 2); }
   });
+  conc.wrapS = conc.wrapT = THREE.RepeatWrapping; conc.repeat.set(10, 10); conc.anisotropy = 16;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: conc, bumpMap: conc, bumpScale: 1.5, roughness: .52, metalness: .05 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; show.add(floor);
+  floor.renderOrder = 3; floor.material.userData.noWear = true; // last, so what stands on it is never shaded twice
+  // the turntable: checker plate, worn bright where the tyres sit, in a painted ring with a hazard edge
+  const plate = paint(2048, 2048, (g, w, h) => {
+    const c = w / 2, ring = c - 74; g.fillStyle = '#6b7078'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(20,22,28,.14)' : 'rgba(240,244,250,.09)'; g.fillRect(R1(0, w), R1(0, h), R1(2, 9), R1(1, 3)); }
+    for (let y = 0, r = 0; y < h; y += 26, r++) for (let x = 0, q = 0; x < w; x += 26, q++) { g.save(); g.translate(x + 13, y + 13); g.rotate((r + q) % 2 ? .785 : -.785); g.fillStyle = 'rgba(16,18,24,.55)'; g.beginPath(); g.ellipse(1.5, 2.5, 11, 3.6, 0, 0, 7); g.fill(); g.fillStyle = '#a9aeb7'; g.beginPath(); g.ellipse(0, 0, 11, 3.2, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-7, -1.8, 14, 1.2); g.restore(); }
+    for (const x of [-1, 1]) { const gr = g.createLinearGradient(c + x * 215 - 80, 0, c + x * 215 + 80, 0); gr.addColorStop(0, 'rgba(22,18,20,0)'); gr.addColorStop(.5, 'rgba(22,18,20,.42)'); gr.addColorStop(1, 'rgba(22,18,20,0)'); g.fillStyle = gr; g.fillRect(c + x * 215 - 80, 0, 160, h); } // rubber
+    g.strokeStyle = '#ffc928'; g.lineWidth = 118; g.beginPath(); g.arc(c, c, ring, 0, 7); g.stroke(); g.strokeStyle = '#1b1518'; g.lineWidth = 6; for (const q of [ring - 59, ring + 59]) { g.beginPath(); g.arc(c, c, q, 0, 7); g.stroke(); }
+    g.fillStyle = '#1b1518'; for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2, b = a + .087, s = .06; g.beginPath(); g.arc(c, c, ring + 57, a + s, b + s); g.arc(c, c, ring - 57, b, a, true); g.closePath(); g.fill(); }
+    for (let i = 0; i < 260; i++) { const a = R1(0, 6.283), q = ring + R1(-58, 58); g.strokeStyle = `rgba(96,92,96,${R1(.2, .7)})`; g.lineWidth = R1(1, 4); g.beginPath(); g.arc(c, c, q, a, a + R1(.01, .06)); g.stroke(); } // the paint's scuffed
+  });
+  plate.anisotropy = 16;
   turntable = new THREE.Group(); show.add(turntable);
-  const disc = new THREE.Mesh(new Cyl(4.6, 4.7, .2, 64), [new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: .6, roughness: .4 }), new THREE.MeshStandardMaterial({ map: plate, metalness: .7, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
-  disc.position.y = .1; disc.receiveShadow = true; turntable.add(disc);
-  // back wall: corrugated tin, a neon sign, a tool board, string lights
-  const tin = paint(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#2a2630'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2630'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,60,30,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 10 + Math.random() * 40); } });
-  tin.wrapS = tin.wrapT = THREE.RepeatWrapping; tin.repeat.set(12, 2);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 16), new THREE.MeshStandardMaterial({ map: tin, roughness: .6, metalness: .4 })); wall.position.set(0, 8, -12); show.add(wall);
-  const neon = paint(1024, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 24; g.font = '400 118px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 8; g.strokeText('SLOPPY RIDES', w * .5, h * .46); g.shadowColor = '#ffc928'; g.font = '700 46px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9); });
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(2.2, 2.2, 2.2), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(0, 7.2, -11.9); show.add(sign);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.7, .2, 128), [new THREE.MeshStandardMaterial({ color: '#4a4a52', metalness: .7, roughness: .35 }), new THREE.MeshStandardMaterial({ map: plate, bumpMap: plate, bumpScale: 1.2, metalness: .55, roughness: .42 }), new THREE.MeshStandardMaterial({ color: '#222' })]);
+  disc.position.y = .1; disc.receiveShadow = true; disc.renderOrder = 1; for (const m of disc.material) m.userData.noWear = true; turntable.add(disc);
+  { // shade right under the truck, turning with it
+    const sh = paint(64, 128, (g, w, h) => { const d = g.createImageData(w, h), f = (v, n) => { const e = Math.min(1, (.5 - Math.abs(v / (n - 1) - .5)) / .16); return e * e * (3 - 2 * e); }; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.data[(y * w + x) * 4 + 3] = 200 * f(x, w) * f(y, h); g.putImageData(d, 0, 0); });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 7.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false, color: '#000' })); m.position.y = .215; turntable.add(m);
+    const rimT = paint(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, w * .35, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.3, 'rgba(0,0,0,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: rimT, transparent: true, depthWrite: false })); sh2.position.y = .012; show.add(sh2);
+  }
+  // back wall: corrugated tin over a block footing
+  const tin = paint(512, 512, (g, w, h) => { for (let x = 0; x < w; x += 32) { const gr = g.createLinearGradient(x, 0, x + 32, 0); for (const [o, c] of [[0, '#4b4658'], [.3, '#928ca6'], [.5, '#7c7690'], [.8, '#3a3546'], [1, '#4b4658']]) gr.addColorStop(o, c); g.fillStyle = gr; g.fillRect(x, 0, 32, h); }
+    for (let i = 0; i < 60; i++) { const x = R1(0, w), y = R1(0, h), l = R1(30, 160), gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(150,78,36,${R1(.15, .5)})`); gr.addColorStop(1, 'rgba(150,78,36,0)'); g.fillStyle = gr; g.fillRect(x, y, R1(3, 14), l); }
+    for (const y of [6, h / 2 + 6]) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y, w, 5); for (let x = 10; x < w; x += 64) { g.fillStyle = '#c8c4d0'; g.beginPath(); g.arc(x, y + 16, 4, 0, 7); g.fill(); g.fillStyle = '#26222e'; g.fillRect(x - 3, y + 16, 6, 2); } } });
+  tin.wrapS = tin.wrapT = THREE.RepeatWrapping; tin.repeat.set(16, 4);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 16), new THREE.MeshStandardMaterial({ map: tin, bumpMap: tin, bumpScale: 2, roughness: .55, metalness: .35 })); wall.position.set(0, 8, -12); wall.receiveShadow = true; wall.renderOrder = 2; wall.material.userData.noWear = true; show.add(wall);
+  const neon = paint(1536, 384, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a3a'; g.shadowBlur = 30; g.font = '400 176px Bungee, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#ff6a5a'; g.lineWidth = 11; g.strokeText('SLOPPY RIDES', w * .5, h * .46, w - 60); g.shadowBlur = 0; g.strokeStyle = '#ffd8c8'; g.lineWidth = 3; g.strokeText('SLOPPY RIDES', w * .5, h * .46, w - 60); g.shadowColor = '#ffc928'; g.shadowBlur = 14; g.font = '700 66px Rubik, Arial'; g.fillStyle = '#ffd86a'; g.fillText('GARAGE · BODY WORK · NO QUESTIONS', w / 2, h * .9, w - 60); });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 2.6), new THREE.MeshBasicMaterial({ map: neon, color: new THREE.Color(1.7, 1.7, 1.7), blending: THREE.AdditiveBlending, transparent: true })); sign.position.set(1.4, 6.6, -11.6); show.add(sign);
   showLights.neon = sign;
-  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(3) }), bulbG = new Ball(.07, 8, 6);
-  for (let s = 0; s < 3; s++) for (let i = 0; i <= 18; i++) { const u = i / 18, x = -14 + s * 9.33 + u * 9.33, y = 10 - Math.sin(u * Math.PI) * 1.4; const b = new THREE.Mesh(bulbG, bulbM); b.position.set(x, y, -8 + s * 2); show.add(b); }
-  // shop clutter: oil drums, a tyre stack, a workbench
-  const drum = (x, z, c) => { const d = new THREE.Mesh(new Cyl(.45, .45, 1.3, 18), toon(c)); d.position.set(x, .65, z); d.castShadow = true; addOutline(d, .02); show.add(d); };
-  drum(-8, -6, '#c4161c'); drum(-7.1, -6.4, '#2f6fb0'); drum(-7.6, -5.4, '#c4161c'); drum(8.5, -7, '#e0a72a');
-  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 20).rotateX(Math.PI / 2), toon('#1c1c1c')); t.position.set(7, .2 + i * .38, -4.6); show.add(t); }
-  const bench = new THREE.Mesh(new Box(4, .15, 1.2), toon('#6a4628')); bench.position.set(-6, 1, -10.6); show.add(bench);
-  for (const x of [-7.8, -4.2]) { const l = new THREE.Mesh(new Box(.12, 1, 1), toon('#3a3a3a')); l.position.set(x, .5, -10.6); show.add(l); }
+  // the workshop: block footing, a roller door, shelves of paint, a pegboard over the bench, tyres, drums, a jack, lamps on chains
+  const steel = toon('#6d7078'), dark = toon('#2c2a33'), wood = surf('boards', 2, 1, '#b98a5c');
+  at(new THREE.BoxGeometry(60, 1.1, .3), surf('concrete', 14, 1, '#8a8296'), 0, .55, -11.9);
+  at(new Box(11, 2.9, .14), toon('#1d1722'), 1.4, 6.6, -11.74, .02); // the neon's dark backing board
+  { const slats = paint(256, 512, (g, w, h) => { for (let y = 0; y < h; y += 32) { const gr = g.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, '#f0a94c'); gr.addColorStop(.5, '#d2852c'); gr.addColorStop(1, '#7a4212'); g.fillStyle = gr; g.fillRect(0, y, w, 32); } for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(40,16,4,${R1(.05, .3)})`; g.fillRect(R1(0, w), R1(0, h), R1(2, 22), R1(1, 4)); } });
+    at(new THREE.BoxGeometry(5.4, 4.4, .12), toon('#ffffff', { map: slats }), 11, 2.2, -11.7); for (const x of [8.2, 13.8]) at(new Box(.22, 4.7, .3), dark, x, 2.35, -11.66); at(new Box(6, .5, .5), dark, 11, 4.65, -11.6); }
+  const tyre = new THREE.TorusGeometry(.42, .2, 12, 32).rotateX(Math.PI / 2), rub = toon('#38363c');
+  for (let i = 0; i < 5; i++) at(tyre, rub, 6.6 + R1(-.05, .05), .2 + i * .39, -8.6); for (let i = 0; i < 3; i++) at(tyre, rub, 7.8 + R1(-.05, .05), .2 + i * .39, -9.3);
+  const drum = (x, z, c) => { const m = toon(c), rim = toon('#d8d4dc'); at(new Cyl(.45, .45, 1.3, 32), m, x, .65, z, .012); for (const y of [.03, .45, .87, 1.28]) at(new Cyl(.47, .47, .05, 32), y === 1.28 || y === .03 ? rim : m, x, y, z); };
+  drum(-1.6, -10.2, '#d8342c'); drum(-.5, -10.5, '#3b82c4'); drum(9.4, -8.2, '#f0b430'); drum(-6.6, -7, '#d8342c');
+  { const S = (x, y, w) => at(new Box(w, .08, .7), wood, x, y, -11.3, .01), can = new Cyl(.16, .16, .34, 18), tints = ['#e8463a', '#2f8f83', '#f2b632', '#4a7ac8', '#f4efe6', '#d86aa0', '#6a9a3a'].map(c => toon(c)), lid = toon('#c9ccd2'); // two shelves of paint
+    for (const y of [1.5, 2.5, 3.5]) { S(3.2, y, 3.6); for (let i = 0; i < 9; i++) if (Math.random() < .86) { const x = 1.65 + i * .39; at(can, tints[(i * 3 + y * 2 | 0) % 7], x, y + .21, -11.25); at(new Cyl(.165, .165, .03, 18), lid, x, y + .39, -11.25); } } for (const x of [1.4, 5]) at(new Box(.1, 3.7, .1), steel, x, 1.85, -11.3); }
+  { const bx = -3.9; at(new Box(4, .14, 1.2), wood, bx, 1.02, -10.9, .012); for (const x of [-1.85, 1.85]) for (const z of [-.45, .45]) at(new Box(.12, 1, .12), steel, bx + x, .5, -10.9 + z); at(new Box(3.7, .08, 1), wood, bx, .35, -10.9); // the bench and what's on it
+    at(new Box(.9, .45, .45), toon('#c8342c'), bx - 1.1, 1.32, -10.8, .012); at(new Box(.92, .05, .47), steel, bx - 1.1, 1.38, -10.8); at(new Box(.3, .3, .5), toon('#3f7ab0'), bx + 1.2, 1.24, -10.7, .01);
+    const peg = paint(512, 256, (g, w, h) => { g.fillStyle = '#c79b66'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,34,14,.55)'; for (let y = 10; y < h; y += 16) for (let x = 10; x < w; x += 16) g.fillRect(x, y, 3, 3);
+      const tool = (x, d, c) => { g.save(); g.translate(x, 34); g.fillStyle = 'rgba(40,20,8,.4)'; g.translate(5, 5); d(); g.translate(-5, -5); g.fillStyle = c; d(); g.restore(); }, steelC = '#d4d8de';
+      const spanner = n => () => { g.fillRect(-n / 6, 14, n / 3, n * 5); for (const y of [8, n * 5 + 18]) { g.beginPath(); g.arc(0, y, n * .62, 0, 7); g.arc(0, y, n * .26, 0, 7, true); g.fill(); } };
+      [30, 26, 22, 18, 15].forEach((n, i) => tool(44 + i * 46, spanner(n), steelC)); tool(300, () => { g.fillRect(-6, 0, 12, 150); g.fillRect(-32, 0, 64, 26); }, '#b8763a'); tool(372, () => { g.fillRect(-8, 0, 16, 60); g.fillRect(-3, 60, 6, 90); }, '#e8463a'); tool(420, () => { g.fillRect(-8, 0, 16, 50); g.fillRect(-3, 50, 6, 76); }, '#f2b632'); tool(468, () => { g.beginPath(); g.moveTo(-8, 0); g.lineTo(-2, 90); g.lineTo(-16, 170); g.lineTo(0, 100); g.lineTo(16, 170); g.lineTo(2, 90); g.lineTo(8, 0); g.fill(); }, '#4a7ac8'); });
+    at(new Box(3.8, 1.9, .08), toon('#ffffff', { map: peg }), bx, 2.75, -11.75, .012); }
+  { const shade = new THREE.CylinderGeometry(.12, .55, .42, 32, 1, true), sm = toon('#2f8f83', { side: THREE.DoubleSide }), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd08a').multiplyScalar(2.6) }); for (const x of [-5.6, 8.4, 12]) { at(shade, sm, x, 5.35, -9.2); at(new Cyl(.015, .015, 5, 6), dark, x, 8, -9.2); at(new Ball(.15, 16, 12), hot, x, 5.2, -9.2).castShadow = false; } }
+  { const red = toon('#d8342c'); at(new Box(1.7, .16, .5), red, 8.6, .22, -5.6, .012).rotation.y = .5; at(new Cyl(.03, .03, 1.3, 8), steel, 9.4, .8, -6.1).rotation.z = -.5; at(new Cyl(.14, .14, .1, 16), steel, 8, .36, -5.3); }
+  show.add(weld([set])); // nothing on the set moves: one mesh per look
   // every truck, parked for the title lineup
   showTrucks = ROSTER.map(c => { const m = paintCached(c.build, () => c.build({ spots: false })); parkModel(m); show.add(m.root); return { c, m, mounts: [] }; });
 }
@@ -514,7 +565,7 @@ function buildShowroom() {
 function parkModel(m) {
   for (const w of m.wheels) { m.root.add(w.group); w.group.position.copy(w.pos).add(V(0, -.3, 0)); }
   m.lift = .55 + Math.max(...m.wheels.map(w => w.r || .47));
-  m.root.position.y = m.lift + .2;
+  m.root.userData.lift = m.lift; m.root.position.y = m.lift + .2;
 }
 
 // ---------- postcards for the level select ----------
@@ -1032,11 +1083,12 @@ setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
-  const steps = res.rung - startRung(); // how far from where the ladder starts
-  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.rungs = buildRungs(q); res.low = Math.min(res.low || 0, res.rungs.length - 1); /* a shorter ladder: a lowest rung that's gone made match_end lose all its numbers */ res.capRung = -1; res.wait = 20000;
+  const kind = game ? 'play' : 'menu', steps = res.kind === 'play' ? res.rung - startRung() : 0; // how far from where the ladder starts
+  res.max = Math.min(devicePixelRatio, q.pr); res.fx = q.fx; res.kind = kind; res.rungs = game ? buildRungs(q) : buildMenuRungs(q); if (!game) { const L = buildRungs(q), b = Math.max(0, L.findIndex(r => !r.rich)); ladders.play = { rungs: L, rung: Math.min(1, b), low: 0, capRung: -1, capUntil: 0, wait: 20000 }; } else ladders.menu = { rungs: buildMenuRungs(q), rung: 0, low: 0, capRung: -1, capUntil: 0, wait: 20000 };
+  res.low = Math.min(res.low || 0, res.rungs.length - 1); /* a shorter ladder: a lowest rung that's gone made match_end lose all its numbers */ res.capRung = -1; res.wait = 20000;
   rich.build = !!q.rich && !LOWMEM; // whether the next match's shaders carry the extras at all
   surfaceK.value = SET.gfx === 'low' ? 0 : .42;
-  applyRung(startRung() + (game ? steps : 0)); // a new preset starts one below its top rung; mid-match the ladder keeps its place
+  applyRung(game ? startRung() + steps : 0); // a new preset starts one below its top rung; mid-match the ladder keeps its place
   setVolume('music', SET.music); setVolume('sfx', SET.sfx); setVolume('engine', ENGINE_MIX * SET.sfx);
   persist('fryhard.settings', JSON.stringify(SET));
   setStatsEnabled(SET.stats); // anonymous play stats (metrics.js): off means nothing is sent and the install id is forgotten
@@ -1334,7 +1386,7 @@ function freeDrawn() {
 // uploads them again the next time the menus draw. Only what the match itself doesn't use. (First done for phones, then
 // everywhere: running out of graphics memory is what throws a computer back to the title.)
 function releaseMenus() {
-  if (!game) return;
+  if (!game) return; trucksIn = ''; // (whichever comes back next sets itself up again)
   const used = new Set(); game.S.traverse(o => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { used.add(m); texturesOf(m, used); } });
   const geo = new Set(), tex = new Set();
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.geometry && !used.has(o.geometry)) geo.add(o.geometry); for (const m of [].concat(o.material || [])) if (!used.has(m)) texturesOf(m, tex); });
@@ -1393,6 +1445,7 @@ function clearMatch() {
 const ownRivals = () => !!(st.quick || st.story); // the game picked how many rivals, not the player
 function buildMatch() {
   if (game || !LOWMEM) clearMatch();
+  ladder('play');
   const c = st.config; crumb(crumbOf('build', c), true);
   const rules = matchRules(BATTLE); // rolled fresh each match, so a randomized forecast changes on a rematch
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
@@ -1637,7 +1690,7 @@ function radar(who = game.player, x = '', cam = gameCam) {
   c.strokeStyle = '#f6ecd626'; c.lineWidth = 2; for (const r of [30, 60]) { c.beginPath(); c.arc(H, H, r * k, 0, 7); c.stroke(); }
   c.beginPath(); c.moveTo(H, 6); c.lineTo(H, W - 6); c.moveTo(6, H); c.lineTo(W - 6, H); c.stroke();
   for (const pool of g.radarRings || []) for (const q of pool) if (q.on) { const [x, y] = map(q.p.x, q.p.z); c.beginPath(); c.arc(x, y, Math.max(6, q.r * k), 0, 7); c.fillStyle = (g.time * 6 | 0) % 2 ? '#ff2a1477' : '#ff2a1433'; c.fill(); c.strokeStyle = '#ff4a2a'; c.lineWidth = 3; c.stroke(); }
-  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff', spare: '#7aff8a' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
+  for (const q of g.pickups.list) if (q.active) { const [x, y] = map(q.pos.x, q.pos.z); c.fillStyle = { oil: '#ffcf40', ammo: '#9ad8ff', java: '#e8883a', foil: '#f4f8ff', spare: '#7aff8a', special: '#ff6ad0' }[q.kind]; if (q.kind === 'ammo') c.fillRect(x - 5, y - 5, 10, 10); else if (q.kind === 'oil') { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); c.fill(); } }
   c.restore();
   if (g.story && who === g.player) for (const m of g.story.marks) { const at = m.at(); let [x, y] = map(at.x, at.z); const dx = x - H, dy = y - H, d = Math.hypot(dx, dy), lim = H - 14; if (d > lim) { x = H + dx / d * lim; y = H + dy / d * lim; } c.beginPath(); c.arc(x, y, 9 + 3 * Math.sin(g.time * 6), 0, 7); c.lineWidth = 4; c.strokeStyle = '#ff7a2a'; c.stroke(); } // the story's targets
   const tri = (x, y, a, col, s) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, s * .8); c.lineTo(0, s * .4); c.lineTo(-s * .75, s * .8); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#000'; c.stroke(); c.restore(); };
@@ -1969,6 +2022,7 @@ function frame(ts) {
     if ((hudT -= dt) <= 0 && !ended()) { hudT = .1; hud(); }
     if (screen === 'hud' && !intro) game.players.forEach((f, k) => radar(f, sfxOf(k), cams[k]));
   } else {
+    if (!loadCover.on) ladder('menu'); perf.upd = 0;
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);
     const sel = showTrucks[st.driver];
     if (screen === 'title' || screen === 'mode' || screen === 'battle' || screen === 'levels' || screen === 'controls' || screen === 'card') {
@@ -1978,13 +2032,14 @@ function frame(ts) {
       sel.m.root.position.set(0, sel.m.lift + .2, 0); sel.m.root.rotation.y = turntable.rotation.y;
       menuCam.position.set(-6.2, 4, 11.5); menuCam.lookAt(-2.9, 1.3, 0);
     }
-    showLights.neon.material.color.setScalar(2 + (Math.sin(menuT * 23) > .97 ? -1.5 : 0)); // the neon flickers
+    showLights.neon.material.color.setScalar(1.7 + (Math.sin(menuT * 23) > .97 ? -1.25 : 0)); // the neon flickers
   }
   if (game && rp.scene === game.S) fitSun();
   tickLens(game && rp.scene === game.S && !still ? rawDt : 0); if (!(game && rp.scene === game.S)) lensPass.forEach(p => p.enabled = false);
   const live = game && rp.scene === game.S; if (live) updateScene(game.S, game.cams || [gameCam]); // once for the whole frame: the culling, the batches and every view drawn below all read it
   if (live) { tickLod(game.S, game.cams || [gameCam]); tickCull(game.S, splitN > 1 ? game.cams : [gameCam]); game.goo?.flush(R); batchTick(rawDt); }
-  if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
+  if (!live && rp.scene === court?.scene) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = court.fresh-- > 0; } // nothing in the court moves
+  else if (res.shadowEvery > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = ++frame.n % res.shadowEvery === 0; } else R.shadowMap.autoUpdate = true;
   if (live) game.S.matrixWorldAutoUpdate = false;
   gpuBegin(); R.info.reset(); const r0 = performance.now(); if (game && intro?.wait && rp.scene === game.S) { /* shaders still compiling behind the title card: drawing now would block on them */ } else { if (live) leafOff(game.S); try { if (splitN > 1 && game) renderSplit(); else comp.render(); } finally { leafOn(); } } if (notes.want) notes.frameDrawn(R.domElement); perf.ren = perf.ren * .9 + (performance.now() - r0) * .1; perf.maxRen = Math.max(perf.maxRen * .995, performance.now() - r0);
   if (live) { game.S.matrixWorldAutoUpdate = true; slimShadow(R, game.sun); }
@@ -2059,7 +2114,7 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   await step(2, () => Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {})); // fonts are a nice-to-have
   await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
   await step(3, () => buildShowroom());
-  await step(1, () => { court = buildCourt(envTex); paintPostcards(); });
+  await step(1, () => { court = buildCourt(envTex, Object.fromEntries(showTrucks.map(s => [s.c.id, s.m.root])), { rich: closeUps(), low: LOWMEM }); paintPostcards(); });
   await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
   const first = firstVisit(); primeAudio(first ? null : 'menu');
