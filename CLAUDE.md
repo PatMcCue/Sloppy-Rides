@@ -48,7 +48,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
-  below the lawn; `g.isWater` = the stream (wading drag + spray). Bridges have culvert blocks under them. The capitol,
+  below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
+  (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`
+  (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
 - School (`levels/school.js`, redrawn 2026-12-26; Pat: "bigger", "more realistic", roofs you "can still just drive off"): one building round a courtyard, roofs at `L1` 5.6 (west wing, cafeteria), `L2` 9 (classrooms),
@@ -373,7 +375,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
 
 - Driving room (2026-12-22): gaps between solid things are truck-wide (6 m+) or shut, never in between; rally's solid
-  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's low bridges have stone spillways so a
+  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's stream bed rises to each bridge so a
   wading truck climbs over. Measure with eight wandering bots (no damage, truck-truck contact off) counting nudges/tows.
 - Low solid things (Pat 2026-12-23: "roll over them as a speed bump"): a static collider with its top .5-1.1 m up hangs trucks by the belly. Make
   it a `bump()` (lkit.js: only wheels feel it, h <= .5: desert rocks, rally logs) or give it a collider over 1.2 m so bumpers stop cleanly (planters,
