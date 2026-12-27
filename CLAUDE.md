@@ -57,6 +57,15 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
+- School (`levels/school.js`, redrawn 2026-12-26; Pat: "bigger", "more realistic", roofs you "can still just drive off"): one building round a courtyard, roofs at `L1` 5.6 (west wing, cafeteria), `L2` 9 (classrooms),
+  `L3` 11 (gym). Up: two grass banks (`bank(... soil, slip: true)`: slip = its flanks are slippery, else a bumper that digs in stops dead) and full-width sloped metal roofs between levels; no kerbs, no road paint.
+  Off: any edge. Roof edges are a 14 cm coping with no collider: keep it so. `levelOut(g, zones)` (lkit.js) levels a truck that drove off and pushes one that leans nose-down on a wall clear of it; `ledges(g)` (ledge.js) hops
+  one that hangs on an edge; `slick(g)` = material bodywork slides on. The gym's plywood kicker (`JUMP`) lands in the lot: keep x 66-78 clear out to z 42. Drive-through under the west wing at z -27..-13.
+  Courtyard (Pat: "too easy to get stuck in"): 12 m open to the lawn, 14 m under the west wing, corners cut by `slick` planters; keep its middle empty. Bus loop (`BUS`) and lot drive run out through shut gates (`boundsFence(..., gaps)`)
+  onto Maple Street in horizons.js, which rings the school and the town park (`townPark`, seen, never reached). The floor is 420 m wide, so roads out there need `clip: false`.
+  Behind the gym is the kids' hangout (`levels/hangout.js`): keep it harmless. Tuning a jump: `dev-tools/roof-2026-12-26/` (project files).
+- Rivals between floors (`g.floorOf`, `g.routes`, bot.js): a route can be a list of routes (nearest foot wins). They join at the furthest waypoint they can see at bumper height, steer onto a ramp's centre line, and rejoin
+  if they end up beside it. On a slope no step between waypoints may climb more than 2.4 m (the rival thinks it fell off and starts over). Put the last flat waypoint 13+ m before a ramp's foot, plus one off to each side. `mid: true` on a waypoint = part of a run-up, never a place to join (mall garage).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
