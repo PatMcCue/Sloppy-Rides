@@ -24,12 +24,12 @@ export const streamZ = x => 52 + 4.5 * Math.sin(x / 21) + 2 * Math.sin(x / 8.5 +
 export function landHeight(x, z) {
   let h = 0;
   if (z < -36) { // the bench under the wall
-    const len = smooth(-100, -56, x) * smooth(90, 46, x), crest = -57.5 + 1.6 * Math.sin(x / 9) - 3.5 * smooth(-46, -54, x), w = 5.5 + 10 * Math.min(1, tongue(x));
+    const len = smooth(-100, -56, x) * smooth(90, 46, x), crest = -57.5 + 1.6 * Math.sin(x / 9) - 3.5 * smooth(-46, -54, x), w = 5.5 + 10 * Math.min(1, tongue(x)) + 2.5 * smooth(13, 6, Math.abs(Math.abs(x - WASH.x) - WASH.rim - 2));
     const face = smooth(crest + w, crest - .5, z), a = Math.abs(x - WASH.x), s = Math.sign(x - WASH.x) || 1, d = a - WASH.rim;
     const calm = smooth(9, 26, d); // level by the wash, so every run at the jump is the same
     let t = TOP + calm * (fbm(x / 24, z / 24, 2, 5) - .45) * 2.4;
     if (d < 13) { const fade = smooth(-83, -77, z); // the rim: on the driver's right it's tilted up, on the left it's worn down (that's where you land)
-      const right = smooth(-2.6, 2.6, (WASH.mid - z) * s), up = Math.max(0, 1 - Math.max(0, d) / 11); t += fade * (right * 2.9 * up ** 1.5 - (1 - right) * 1.7 * Math.max(0, 1 - Math.max(0, d) / 8));
+      const side = (WASH.mid - z) * s, right = Math.exp(-(((side - 5) / 5) ** 4)), up = Math.max(0, 1 - Math.max(0, d) / 11); t += fade * (right * 2.9 * up ** 1.5 - (1 - right) * 1.7 * Math.max(0, 1 - Math.max(0, d) / 8));
     }
     h = t * len * face;
     // the wash: straight across the jump itself, wandering and opening out on its way into the lot and behind the arch
@@ -90,14 +90,18 @@ const smin = (a, b, k) => { const h = Math.max(0, 1 - Math.abs(a - b) / k); retu
 const slab = (x, y, z, f) => { const c = f.c ?? 1, s = f.s ?? 0, dx = x - f.x, dz = z - f.z, u = (dx * c + dz * s) / f.a, w = (-dx * s + dz * c) / f.b, v = Math.max(0, y) / f.h, q = Math.sqrt(Math.sqrt(u * u * u * u + v * v * v * v + w * w * w * w)); return (q - 1) * Math.min(f.a, f.b, f.h) * .9; };
 const rod = (x, y, z, p, q) => { const ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2], t = Math.max(0, Math.min(1, ((x - p[0]) * ax + (y - p[1]) * ay + (z - p[2]) * az) / (ax * ax + ay * ay + az * az))); return Math.hypot(x - p[0] - ax * t, y - p[1] - ay * t, (z - p[2] - az * t) * .8) - (p[3] + (q[3] - p[3]) * t); };
 // weathering: big soft swells, beds that stand proud or cut back, flutes down the faces
-const worn = (x, y, z, k = 1) => ((fbm(x / 9 + 7, z / 9 + y / 14, 2, 31) - .5) * 4.2 + (vnoise(y / 1.9 + fbm(x / 30, z / 30, 1, 3) * 3, 4.5, 8) - .5) * 1.3 + (vnoise(x / 3.4, z / 3.4 + y / 30, 12) - .5) * 1.5) * k;
+// the same noise as vnoise, out of a table: this one runs for every point in the rock, and sines were half a second of loading
+const TAB = new Float32Array(128 * 128); for (let i = 0; i < TAB.length; i++) { const v = Math.sin((i >> 7) * 127.1 + (i & 127) * 311.7) * 43758.5453; TAB[i] = v - Math.floor(v); }
+const tn = (x, z, s) => { x += s * 17; z += s * 5; const fi = Math.floor(x), fj = Math.floor(z), i = fi & 127, j = fj & 127, i1 = (fi + 1) & 127, j1 = (fj + 1) & 127; let u = x - fi, v = z - fj; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = TAB[i << 7 | j], b = TAB[i1 << 7 | j], c = TAB[i << 7 | j1], d = TAB[i1 << 7 | j1]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const tf = (x, z, s) => (tn(x, z, s) + .5 * tn(x * 2.03, z * 2.03, s + 13)) / 1.5;
+const worn = (x, y, z, k = 1) => ((tf(x / 9 + 7, z / 9 + y / 14, 31) - .5) * 4.2 + (tn(y / 1.9 + tn(x / 30, z / 30, 3) * 3, 4.5, 8) - .5) * 1.3 + (tn(x / 3.4, z / 3.4 + y / 30, 12) - .5) * 1.5) * k;
 function stone({ fins = [], arches = [], holes = [], rough = 1 }) {
   const rods = arches.map(A => { const P = []; for (let i = 0; i <= 12; i++) { const t = Math.PI * i / 12, c = Math.cos(t), s = Math.sin(t); P.push([A.x - c * A.a, A.y + s ** .8 * A.b, A.z + (A.dz || 0) * c, A.r * (1 + 1.1 * c * c * c * c)]); } return P; });
   return (x, y, z) => { let d = 1e9;
     for (const f of fins) if (Math.abs(x - f.x) < f.a + f.b + 7 && Math.abs(z - f.z) < f.a + f.b + 7) d = smin(d, slab(x, y, z, f), 5);
     for (const h of holes) { const q = Math.hypot((x - h.x) / h.a, (y - h.y) / h.b, (z - h.z) / (h.d || 99)); d = -smin(-d, (q - 1) * Math.min(h.a, h.b), 2); }
     for (const P of rods) for (let i = 1; i < P.length; i++) d = smin(d, rod(x, y, z, P[i - 1], P[i]), 3);
-    return d < 6 ? d + worn(x, y, z, rough) : d; };
+    return Math.abs(d) < 3.8 * rough ? d + worn(x, y, z, rough) : d; }; // further in or out than the wear reaches, the sign is all that counts
 }
 // surface nets: one point per cell the surface passes through, joined up. Rounder than cubes for the same count.
 function nets(f, [x0, y0, z0], [x1, y1, z1], s, skin) {
@@ -132,13 +136,13 @@ export function redrock(g) {
   // what you see: only where it rises. The flat stays the lot's own floor, whose dirt runs on up the slope (same picture, same tiling)
   const pos = [], uv = [], col = [], idx = [], id = new Int32Array(grid.length).fill(-1), put = (i, j) => { const k = i * nz1 + j; if (id[k] >= 0) return id[k]; const x = X0 + i * ES, z = Z0 + j * ES, h = grid[k]; id[k] = pos.length / 3;
     const n = fbm(x / 11, z / 11, 2, 3), slope = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs((grid[Math.max(0, Math.min(NX, i + a)) * nz1 + Math.max(0, Math.min(NZ, j + b))] ?? h) - h))) / ES, bare = smooth(.7, 2.2, h + (n - .5) * 3), c = lerp3([1, 1, 1], lerp3(lerp3(SLICK, PALE, smooth(.35, .7, n)), DEEP, smooth(.6, 1.6, slope) * .8), bare);
-    pos.push(x, h ? h + .03 : -.02, z); uv.push((x + 220) / 440, (220 - z) / 440); col.push(...c); return id[k]; };
+    pos.push(x, h ? h + .03 - .14 * smooth(.6, .1, h) : -.35, z); uv.push((x + 220) / 440, (220 - z) / 440); col.push(...c); return id[k]; };
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { if (!(G(i, j) || G(i + 1, j) || G(i, j + 1) || G(i + 1, j + 1))) continue; const a = put(i, j), b = put(i, j + 1), c = put(i + 1, j + 1), d = put(i + 1, j); idx.push(a, b, d, b, c, d); } // split the way cannon splits its cells
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   { const N = geo.attributes.normal; for (let k = 0; k < N.count; k++) if (pos[k * 3 + 1] < 0) N.setXYZ(k, 0, 1, 0); } // the rim is lit like the flat it runs into
   const mesh = new THREE.Mesh(geo, toon('#fff', { map: g.dirt, vc: true })); mesh.name = 'slickrock'; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.ground = true; mesh.material.userData.groundExtra = slick; g.add(mesh);
   // what you drive on. Flat ground belongs to the floor: there the field drops well below it, or a truck squeezed into the floor gets pushed out underneath.
-  const data = []; for (let i = 0; i <= NX; i++) { const c = []; for (let j = NZ; j >= 0; j--) { let near = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (grid[Math.max(0, Math.min(NX, i + a)) * nz1 + Math.max(0, Math.min(NZ, j + b))]) near = true; c.push(near ? G(i, j) : -3); } data.push(c); }
+  const data = []; for (let i = 0; i <= NX; i++) { const c = []; for (let j = NZ; j >= 0; j--) { let near = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (grid[Math.max(0, Math.min(NX, i + a)) * nz1 + Math.max(0, Math.min(NZ, j + b))]) near = true; c.push(near ? G(i, j) : -8); } data.push(c); }
   const rock = new CANNON.Material('slickrock'); g.W.addContactMaterial(new CANNON.ContactMaterial(rock, g.mats.chassis, { friction: .01, restitution: 0 })); // cannon caps friction 60 times too high (glance.js); tyres are raycasts and don't use it
   const hf = new CANNON.Heightfield(data, { elementSize: ES }), body = new CANNON.Body({ mass: 0, material: rock }); body.addShape(hf); body.quaternion.setFromEuler(-Math.PI / 2, 0, 0); body.position.set(X0, 0, Z1); body.collisionFilterGroup = 16; body.userData = { isFloor: true };
   g.W.addBody(body); g.heightAt = at; g.fx.heightAt = at; g.terrainBody = body; g.terrain = { grid, nx: NX, nz: NZ, es: ES, x0: X0, z0: Z0, z1: Z1, mesh, hf, body, at };
@@ -146,7 +150,7 @@ export function redrock(g) {
   // ---------- the wall and the arch ----------
   const f = stone({ fins: FINS, arches: [ARCH], holes: [{ x: -65, y: 11.5, z: -89, a: 4.6, b: 3.4 }, { x: 40, y: 8, z: -80, a: 9, b: 6.5, d: 5 }, { x: -88, y: 4, z: -81, a: 7, b: 5, d: 4 }] }); // a window, two alcoves
   const F = (x, y, z) => { let d = f(x, y, z); for (const [bx, bz, r] of BLOCKS) d = smin(d, Math.hypot((x - bx) / 1.25, (y - at(bx, bz) - r * .45) * 1.15, z - bz) - r + worn(x, y, z, .35), 1.5); return d; };
-  const geoW = nets(F, [-131, -1.5, -101], [130, 29, -53], 1.6, skin(at)), wall = new THREE.Mesh(geoW, sandstone()); wall.name = 'sandstone'; wall.castShadow = wall.receiveShadow = true; g.add(wall);
+  const geoW = nets(F, [-131, -1.5, -101], [130, 29, -53], 1.9, skin(at)), wall = new THREE.Mesh(geoW, sandstone()); wall.name = 'sandstone'; wall.castShadow = wall.receiveShadow = true; g.add(wall);
   // walls to hit: follow the stone's outline at bumper height and stand a slab behind every stretch of it
   const S = 1.25, ox = -128, oz = -99, mx = 204, mz = 38, W = new Float32Array((mx + 1) * (mz + 1)); for (let i = 0; i <= mx; i++) for (let j = 0; j <= mz; j++) { const x = ox + i * S, z = oz + j * S; W[i * (mz + 1) + j] = F(x, at(x, z) + 1.3, z); }
   const segs = []; for (let i = 0; i < mx; i++) for (let j = 0; j < mz; j++) { const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = c.map(([a, b]) => W[a * (mz + 1) + b]), P = [];
@@ -187,5 +191,5 @@ export function outcrop(k) { // k 0: a row of fins, 1: a fin with an arch at its
   const o = [{ fins: [[-14, 0, 14, 6, 14, .1], [8, 3, 12, 6, 20, -.15], [24, -2, 8, 5, 9, .2]] }, { fins: [[-18, 0, 11, 6, 20, 0], [15, 0, 7, 6, 15, 0]], arches: [{ x: -1.5, y: 2, z: 0, a: 13, b: 13, r: 2.2 }] },
     { fins: [[-10, 4, 9, 9, 8, .3], [6, -4, 11, 10, 11, 0], [18, 6, 7, 7, 6, .4]] }, { fins: [[0, 0, 16, 11, 30, .1], [0, 0, 27, 21, 9, .1], [17, 2, 5, 5, 23, 0]] }][k];
   const d = stone({ ...o, fins: o.fins.map(([x, z, a, b, h, yaw]) => ({ x, z, a, b, h, c: Math.cos(yaw), s: Math.sin(yaw) })), rough: 1.1 });
-  return nets((x, y, z) => d(x + k * 0, y, z), [-38, -3, -26], [38, 34, 26], 2.4, skin(() => -3));
+  return nets((x, y, z) => d(x + k * 0, y, z), [-38, -3, -26], [38, 34, 26], 3.5, skin(() => -3));
 }

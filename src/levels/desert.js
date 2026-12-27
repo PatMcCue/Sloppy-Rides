@@ -256,7 +256,7 @@ export const desert = {
     tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
     boundsFence(g, g.bounds, '#9a8a7a', [0]); // the south side is rock
 
-    g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(10, 0, -54), yaw: 0 },
+    g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(4, 0, -36), yaw: 0 },
       { pos: V(-90, 0, -10), yaw: Math.PI / 2 }, { pos: V(90, 0, -50), yaw: -Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI }, { pos: V(-40, 0, 72), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.pickupSpots = [{ kind: 'oil', pos: V(-28, 0, -8) }, { kind: 'oil', pos: V(34, 0, -16) }, { kind: 'oil', pos: V(16, 1.7, 52) }, { kind: 'oil', pos: V(-70, 0, -24) },

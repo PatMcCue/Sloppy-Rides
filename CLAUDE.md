@@ -452,11 +452,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
-- Canyon jump (Pat 2026-12-26: "yes to all 5" height ideas; `levels/mesa.js`): Hot Plate Mesa along the desert's back edge, two 7 m tables with a 13.5 m gap (`MESA`, `ROAD`, `KICK`, `LAND` hold every size).
-  A ramp up each outer end, boards kicker on the jumper's right, landing lane on the left, so it works both ways; the front edge is open to drive off, and the canyon floor drives through. Two draws, no lights.
-  A `ConvexPolyhedron` body must sit at its shape's own centroid (cannon decides inside or outside from the body's position, else trucks are fired across the map). The rock has its own near frictionless material,
-  and a ticker levels noses in the air over it: a nose-first landing used to stop a truck dead. Rivals: `g.floorOf` 0 ground, 1 west top, 2 east top, `g.routes`; a waypoint with `fast` = flat out, with boost (bot.js).
-  Every truck clears it unboosted from the ramp foot (17-21 m/s at the lip, needs about 14): recheck Bill and Dill, the slowest, after touching sizes or top speed. `g.onMesa(x, z, pad)` keeps scatter off it.
+- Canyon jump / red rock desert (Pat 2026-12-26: height ideas, "yes to all 5"; the first try, two block mesas, was "the most unnatural thing I've seen": like Arches National Park, part of the land, and everything
+  already in the lot stays). `levels/redrock.js`: `landHeight(x, z)` = slickrock bench (`TOP` 6.4 m) swelling out of the dirt along the south side, driveable tongues between the buildings, a wash cut through it (`WASH`, 12.5 m wide)
+  that climbs out under a natural arch, plus low stream banks and two whalebacks in the north. Never raise ground under a building. Both sides of the wash have the take-off on the driver's right and a worn-down landing on the left.
+  The rock wall and arch are a distance function (`FINS`, `ARCH`, `BLOCKS`) meshed by `nets()`; colliders are slabs that follow its outline at bumper height, so corners must stay smooth and concave (no thin gaps). `outcrop(k)` = the same rock for the far land (horizons.js).
+  Physics = one `Heightfield`, dropped to -8 where the ground is flat (the floor carries trucks there; closer up it pushed them out underneath and cost time). A ticker levels noses over the wash and shoves a truck hung on an edge.
+  Rivals: `g.floorOf` 0 ground, 1 west, 2 east, `g.routes`; a waypoint with `fast` = flat out, with boost (bot.js). `g.onRock(x, z, pad)` keeps scatter off it.
+  Every truck clears it unboosted from 45 m back (16-21 m/s at the lip; at 14 about half do): recheck Bill and Dill after touching sizes or top speed. Tests: project files `dev-tools/redrock-2026-12-26/` (drivers go in by name, 'jefe', not by number).
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
