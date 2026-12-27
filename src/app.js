@@ -1545,7 +1545,8 @@ function chaseCam(dt, inp, k = 0) {
   const L = game.players[k].loadout, busyNow = !t.dead && (!!game.aimOf(game.players[k]) || L?.slots.some(q => q.on || game.time - (q.firedT ?? -9) < 1.2));
   if (busyNow) s.busyT = game.time; const busy = !t.dead && game.time - (s.busyT ?? -9) < 2; // held 2 s, so a rival flicking in and out of the sights doesn't bob the camera
   s.aimK = (s.aimK || 0) + ((busy ? 1 : 0) - (s.aimK || 0)) * Math.min(1, dt * (busy ? 1.6 : .9));
-  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8 - rush * RUSH.closer, hgt = (t.dead ? 7 : 3.9 + s.aimK * 2.2 - rush * RUSH.lower * (1 - s.aimK)) - s.pitch * 2.5;
+  s.inK = (s.inK || 0) + ((!t.dead && game.indoors?.(p) ? 1 : 0) - (s.inK || 0)) * Math.min(1, dt * 2.5); const inK = s.inK; // under a low roof (the mall's garage): in close and lower
+  const a = s.yaw + s.look + Math.PI, dist = t.dead ? 13 : 9.5 - inK * 2.4 + Math.min(4, Math.abs(t.speed()) * .08) + s.aimK * .8 - rush * RUSH.closer, hgt = (t.dead ? 7 : 3.9 - inK * 1 + s.aimK * (2.2 - inK * 1.5) - rush * RUSH.lower * (1 - s.aimK)) - s.pitch * 2.5;
   const want = p.clone().add(V(Math.sin(a) * dist, hgt, Math.cos(a) * dist));
   s.pos.lerp(want, 1 - Math.exp(-dt * 6));
   // keep the camera out of hills, walls, shop interiors and scenery: walk the line from the truck to the camera (camguard.js)
