@@ -97,7 +97,7 @@ function heightFn(x, z) {
   let h = Y0;
   const d = streamDist(x, z); if (d < BANK) h = Y0 + fillAt(x, z) * (-1.05 * (1 - smooth(BED, BANK, d)) + .08 * Math.sin(x * .7) * Math.sin(z * .9) * (d < BED ? 1 : 0));
   const r = Math.abs(x - RX); if (r < 3.8 && z > GZ0 - 2) h = Math.max(h, Y0 + .34 * (1 - smooth(1.7, 3.8, r))); // the ballast bed
-  return Math.max(h, Y0 + skyBank(x, z));
+  const k = skyBank(x, z); return k > 0 ? Math.max(h, Y0 + k) : h; // (only where there is a bank: a plain max once filled the whole Mill Stream up to the lawn, 2026-12-26)
 }
 const isStream = (x, z) => streamDist(x, z) < 4.6 && fillAt(x, z) > .46; // where there's water
 

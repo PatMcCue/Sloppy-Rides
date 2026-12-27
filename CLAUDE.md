@@ -503,6 +503,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   many frames; set it if anything in there changes). Its floor light is a painted `lightMap`, the bulbs' reflections one instanced draw. Order matters for speed: trucks, then the block, floor, sky last (`renderOrder`). `menuBoard` shrinks its letters to fit a narrow board.
 
 ## Conventions
+- Lettering on `paint()` canvases is shrunk to fit by itself (`keepIn`, kit.js; Pat 2026-12-27: letters cut off signs in every lot); `c.bleed = true` turns that off. Slanted words aren't caught.
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.
 - Commit messages end with the session's Co-Authored-By / Claude-Session lines.
