@@ -16,7 +16,7 @@ import { sky } from './sky.js';
 import { groundPaint } from './groundpaint.js';
 import { serviceWall } from './servicewall.js';
 import { surf } from './mats.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bank, levelOut, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bank, levelOut, facade, groundPlane, decal, keyLight, followLight } from './lkit.js';
 import { building, windowRow } from './buildings.js';
 import { hangout } from './hangout.js';
 import { ledges } from '../ledge.js';
@@ -484,7 +484,7 @@ export const school = {
     for (let i = 0; i < 4; i++) P.crate(g, -28 + i * 1.2, 76, { kind: 'soda', size: 1 });
 
     // gaps where the bus loop and the lot's drive go out to the street, shut with pipe gates past the line trucks stop at
-    const gaps = [{ side: 0, at: 103, w: 12 }, { side: 0, at: 24.8, w: 15 }, { side: 1, at: 58, w: 11 }]; boundsFence(g, g.bounds, '#9aa', [], gaps);
+    const gaps = [{ side: 0, at: 103, w: 12 }, { side: 0, at: 24.8, w: 15 }, { side: 1, at: 58, w: 11 }]; g.edgeInfo = { gates: gaps }; // the wall and hedge between them: edges.js
     { const pipe = toon('#c8ccd0'), post = toon('#5a5e64'), sign = paint(256, 96, (c, w, h) => { c.fillStyle = '#f4f0e4'; c.fillRect(0, 0, w, h); c.strokeStyle = MAROON; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); words(c, 'BUSES ONLY', w / 2, h * .38, 32, MAROON); words(c, 'GATE CLOSED DURING FOOD FIGHTS', w / 2, h * .72, 12, '#333', null, 'Rubik, Arial', 800); });
       for (const { side, at, w } of gaps) { const z = (g.bounds.z + 4) * (side ? 1 : -1), hw = w / 2;
         for (const s of [-1, 1]) { const x = at + s * hw, p = new THREE.Mesh(new Cyl(.14, .14, 2.4, 8), post); p.position.set(x, 1.2, z); g.add(p);

@@ -14,7 +14,7 @@ import { cartStampede } from './setpieces.js';
 import { sky, precip } from './sky.js';
 import { groundPaint } from './groundpaint.js';
 import { roadClosed } from './wayout.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, bump, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bump, decal, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
 import { building } from './buildings.js';
 import { crushable } from '../dressing.js';
@@ -349,7 +349,6 @@ mallGuard(g, gc, bar); }
       block(g, 4, 16, 1, [toon('#3a3238'), toon('#3a3238'), toon('#3a3238'), toon('#3a3238'), pm, pm], 30, 0, 72, 0, { outline: .05 });
     }
 
-    boundsFence(g, g.bounds, '#666', [0], [2, 3].map(side => ({ side, at: 80, w: 12.6 })));
     precip(g, { n: 1800, speed: [22, 30], len: .55, color: '#9ab0d0', opacity: .35, wind: [-1.5, .8] });
 
     g.spawns = [{ pos: V(20, 0, 24), yaw: Math.PI }, { pos: V(80, 0, -20), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -20), yaw: Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI },

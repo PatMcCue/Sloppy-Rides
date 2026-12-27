@@ -9,7 +9,7 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { sky, precip } from './sky.js';
 import { roadClosed } from './wayout.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, bank as hump, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank as hump, decal, keyLight, followLight } from './lkit.js';
 import { building } from './buildings.js';
 import { waterMaterial } from '../waterkit.js';
 import { topple, picnicTable } from './school.js';
@@ -348,7 +348,7 @@ export const lake = {
     // ---------- pines all round; snow falling ----------
     for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.12, 1.6), x = Math.cos(a) * 118 * r * .85, z = Math.sin(a) * 92 * r * .85; if (z < -40 && Math.abs(x) < 90 && r < 1.25) continue; if (Math.abs(x) < g.bounds.x + 2 && Math.abs(z) < g.bounds.z + 2) continue; if (z < -80 && Math.abs(x - 62) < 14) continue; /* the road in */ g.add(pine(g, x, z, rnd(1.2, 2.4), .3)); } // all of them past the fence
     for (let i = 0; i < 7; i++) { const x = -96 + i * 32 + rnd(-6, 6), z = rnd(81, 84); const s = rnd(.9, 1.4), p = pine(g, x, z, s); g.add(p); g.solid(null, [[.22 * s, s, .22 * s, V(0, s, 0)]], { pos: p.position, quat: p.quaternion, userData: { mat: 'pine' } }); } // inside the fence: solid trunks
-    boundsFence(g, g.bounds, '#8a8a90', [1], [{ side: 0, at: PLOWED[0][2][0], w: 8 }]); roadClosed(g, PLOWED[0][2][0], -g.bounds.z - 4, 0, 7.4, ['ROAD CLOSED', 'ICE DERBY · PARK ON THE SHORE']);
+    roadClosed(g, PLOWED[0][2][0], -g.bounds.z - 4, 0, 7.4, ['ROAD CLOSED', 'ICE DERBY · PARK ON THE SHORE']);
     precip(g, { n: 1600, speed: [2.2, 3.6], color: '#ffffff', opacity: .9, wind: [1.2, .4], flutter: .8, flakes: true }); g._snow = g.noBake[g.noBake.length - 1];
 
     g.spawns = [{ pos: V(0, 0, -40), yaw: 0 }, { pos: V(-60, 0, 10), yaw: Math.PI / 2 }, { pos: V(60, 0, -4), yaw: -Math.PI / 2 }, { pos: V(0, 0, 56), yaw: Math.PI },

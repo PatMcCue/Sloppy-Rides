@@ -1,7 +1,7 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import { sandstone, outcrop } from './redrock.js';
-import { roadZ, HWY_W } from './highway.js';
+import { roadZ, HWY_W, HWY_Z } from './highway.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { backdrop, fbm, gridPlane, HEADFRAME } from './backdrop.js';
@@ -12,6 +12,7 @@ import { bedTexture } from '../waterkit.js';
 import { butteAt, bearing, spot } from './butte-land.js';
 import { creekX } from './rally.js';
 import { DRIVE_X } from './drivein.js';
+import { naturalEdge } from './edges.js';
 import { PLOWED } from './lake.js';
 import { AVE_X, AVE_Z } from './park.js';
 
@@ -54,6 +55,7 @@ const streetsOf = ({ x0, x1, z0, z1, sx = 120, sz = 100, test = null }) => {
 // The yard's tracks run on east and west to the horizon with freight parked on the sidings; the town's grain
 // elevators and warehouses crowd the north side, houses and a water tower to the south, wheat and farms beyond,
 // a highway with its evening traffic, low buttes far off in the purple haze.
+const STORAGE_Z = 78.5;
 function railyard(g) {
   // Sloppy Junction sits in a Montana valley town like Helena: the yard on the flat by the tracks, the town climbing
   // south toward a forested mountain with a pale limestone cliff near the top, a wooden fire lookout on a knoll over
@@ -80,6 +82,8 @@ function railyard(g) {
   B.land({ hole: holeOf(F, 2), R: 2000, hills, tint, cell: 12, grow: 1.06 });
   // the main line carries on both ways to the horizon; out past the yard a passing siding leaves it, with freights waiting on it
   const rails = [[[-1900, -8], [1900, -8]], ...[-1, 1].map(s => [[s * 135, -8], [s * 165, -20], [s * 1900, -20]])];
+  const yard = [-1, 1].map(e => { const p = []; for (const s of [-1, 1]) for (let i = 0; i <= 12; i++) { const q = s < 0 ? 1 - i / 12 : i / 12; p.push([s * (112 + q * 150), -8 + (e * STORAGE_Z + 8) * (1 - smooth(0, 1, q))]); } return p; }); // the storage tracks either side of the yard, bending in to the main line
+  B.roads(yard, { w: 4, color: '#5c5048', lift: .1, clip: false, step: 8 }); B.roads(yard.flatMap(r => [-.72, .72].map(o => r.map(([x, z]) => [x, z + o]))), { w: .12, color: '#a89e96', lift: .29, clip: false, step: 8 }); for (const r of yard) T.mark(r, 5);
   B.roads(rails, { w: 3.2, color: '#4a3a34', lift: .08 });
   B.roads(rails.flatMap(r => [-.75, .75].map(o => r.map(([x, z]) => [x, z + o]))), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
   for (const r of rails) T.mark(r, 6);
@@ -517,4 +521,7 @@ function campus(g) {
 }
 
 export const HORIZONS = { railyard, school, drivein, mall, lake, desert, rally, camp, park, campus };
-export function horizon(g) { const f = HORIZONS[g.level.id]; if (f) f(g, g.level); }
+export function horizon(g) {
+  const f = HORIZONS[g.level.id]; if (f) f(g, g.level);
+  g.edgeInfo = { creek: creekX, hwy: HWY_Z, plowed: PLOWED[0][2][0], drive: DRIVE_X, storage: STORAGE_Z, ...g.edgeInfo }; naturalEdge(g);
+}

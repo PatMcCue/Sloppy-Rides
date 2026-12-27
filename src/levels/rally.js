@@ -14,7 +14,7 @@ import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { surf, roofUV } from './mats.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -511,7 +511,6 @@ export const rally = {
       for (let i = 0; i < 11; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
     });
-    boundsFence(g, g.bounds, '#cbb');
     ferns(g); sunbeams(g);
     // the forest and hills past the fence: horizons.js
     cropDuster(g);

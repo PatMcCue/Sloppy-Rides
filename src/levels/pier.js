@@ -15,7 +15,7 @@ import { serviceWall } from './servicewall.js';
 import { bulbs } from './bulbs.js';
 import { sky } from './sky.js';
 import { roadClosed } from './wayout.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
 import { coasterTrain } from '../gags.js';
 import { backdrop, gridPlane, fbm } from './backdrop.js';
@@ -458,8 +458,7 @@ export const pier = {
       b.add(new THREE.Mesh(new THREE.CapsuleGeometry(.12, .4, 3, 6).rotateX(Math.PI / 2), gm), w1, w2); g.add(b);
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }
-    boundsFence(g, g.bounds, '#bbb', [1], [2, 3].map(side => ({ side, at: -21, w: 18.6 })));
-    pierBackdrop(g);
+    g.edgeInfo = { shore: SHORE - 1 }; pierBackdrop(g);
 
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },
       { pos: V(0, 0, -40), yaw: 0 }, { pos: V(85, 0, -40), yaw: Math.PI }, { pos: V(-90, 0, -40), yaw: 0 }, { pos: V(0, 0, 45), yaw: Math.PI }];

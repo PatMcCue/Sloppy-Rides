@@ -10,7 +10,7 @@ import { sfx } from '../fx.js';
 import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
 import { roadClosed } from './wayout.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { bulbs } from './bulbs.js';
 import { reel } from './reels.js';
@@ -186,7 +186,7 @@ export const drivein = {
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8); if (z > 0 && Math.abs(x - DRIVE_X) < 14) continue; // the way in
         g.add(PO(new THREE.Mesh(new Cyl(.3 * s, .4 * s, 4 * s, 6), trunk), x, 2 * s, z)); g.add(PO(new THREE.Mesh(pineTier(3 * s, 9 * s), crown), x, 7 * s, z)); }
       for (const [x, z] of [[-88, 40], [88, 40], [-88, -10], [88, -10], [-60, 55], [60, 55]]) P.lampPost(g, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 7);
-      boundsFence(g, g.bounds, '#777', [0, 2, 3], [{ side: 1, at: DRIVE_X, w: 13 }]); roadClosed(g, DRIVE_X, g.bounds.z + 4, 0, 12.4, ['LOT FULL', 'TWO SCREENS · ONE GRUDGE']);
+      roadClosed(g, DRIVE_X, g.bounds.z + 4, 0, 12.4, ['LOT FULL', 'TWO SCREENS · ONE GRUDGE']);
       for (let k = 0; k < 5; k++) P.cone(g, -6 + k * 3, 56);
       P.hydrant(g, 20, -18); P.hydrant(g, -70, 30);
       for (let i = 0; i < 3; i++) P.tireStack(g, 70 + i * 1.3, 50, 3);
