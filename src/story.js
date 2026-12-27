@@ -29,7 +29,7 @@ export const STORIES = [
     { lot: 'pier', secs: 180, rivals: 4, line: 'Yoli: I said left. Rafa: Left is the ocean.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
     { lot: 'rally', secs: 180, rivals: 4, line: 'Yoli: It is a shortcut. Rafa: It is a hill.', say: 'Land 3 jumps', goals: [{ kind: 'air', n: 3, label: 'Jumps' }] },
     { lot: 'desert', secs: 150, rivals: 4, line: 'Rafa: I will ask for directions. Yoli: You will not.', say: 'Blow up 3 gas pumps and wreck 2 trucks', goals: [{ kind: 'smash', names: ['Gas pump'], n: 3, label: 'Gas pumps' }, { kind: 'wrecks', n: 2, label: 'Wrecks' }] },
-    { lot: 'campus', secs: 180, rivals: 4, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish twice', goals: [{ kind: 'wreck', id: 'greekish', n: 2, label: 'Greekish' }] },
+    { lot: 'campus', secs: 210, rivals: 3, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish', goals: [{ kind: 'wreck', id: 'greekish', n: 1, label: 'Greekish' }] },
     { lot: 'drivein', secs: 240, rivals: 1, callers: 2, boss: true, line: 'Yoli: We are here! Rafa: Who invited the inspector?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [0, 10] } },
   ] },
   { id: 'sprinkles', name: 'Eight seconds', about: 'Grimsby filed a complaint about her chime song. Dolores is filing one back.', stops: [
