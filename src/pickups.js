@@ -34,7 +34,7 @@ function makeLooks() {
     g.font = '700 22px Rubik, Arial'; g.fillStyle = '#1c4aa8'; g.fillText('HEAVY DUTY · 75 SQ FT · ARMOR GRADE', w / 2, h * .86);
   });
   const tag = paint(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd2'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161c'; g.font = '900 44px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('SPARE', w / 2, 58); g.fillStyle = '#333'; g.font = '700 22px Rubik, Arial'; g.fillText('lug nuts incl.', w / 2, 100); });
-  return { label, crate, cup, foilBox, tag, beamSpare: beam('#7aff8a'), beamOil: beam('#ffcf40'), beamAmmo: beam('#ff5a3a'), beamJava: beam('#e8883a'), beamFoil: beam('#bcd8ff') };
+  return { label, crate, cup, foilBox, tag, beamSpare: beam('#7aff8a'), beamOil: beam('#ffcf40'), beamAmmo: beam('#ff5a3a'), beamJava: beam('#e8883a'), beamFoil: beam('#bcd8ff'), beamSpecial: beam('#ff6ad0') };
 }
 
 // The fry oil: a 35 L cube jug like the real ones behind every fryer. Thin milky HDPE you can see through, golden oil
@@ -129,6 +129,12 @@ export function foilShell(t) {
   }
   grp.userData.mat = m; return grp;
 }
+function cloche() { // the chef's special: a silver dome on a tray, for the hard-to-reach spots. Three specials in a row
+  const g = new THREE.Group(), silver = new THREE.MeshStandardMaterial({ color: '#f0ecdf', metalness: 1, roughness: .2 }), gold = new THREE.MeshStandardMaterial({ color: '#ffc83a', metalness: .9, roughness: .28 });
+  const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; addOutline(o, .02); g.add(o); };
+  add(new Cyl(.86, .7, .1, 28), gold, -.32); add(new Ball(.66, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), silver, -.26); add(new THREE.TorusGeometry(.67, .045, 8, 28).rotateX(Math.PI / 2), gold, -.24); add(new Ball(.1, 12, 10), gold, .5);
+  return g;
+}
 function restockCrate() {
   const g = new THREE.Group();
   const c = new THREE.Mesh(new Box(1, 1, 1), toon('#fff', { map: looks.crate })); c.castShadow = true; addOutline(c, .02); g.add(c);
@@ -144,14 +150,14 @@ export class Pickups {
     spots = spots.map(s => ({ ...s })); const am = spots.filter(s => s.kind === 'ammo' && !s.gift).sort(() => Math.random() - .5);
     if (am.length >= 3) { am[0].kind = 'java'; am[1].kind = 'foil'; }
     if (am.length >= 4) am[2].kind = 'spare'; // just the one, and it takes a while to come back
-    if (game.rules?.weapons === 'ram') for (const s of spots) if (s.kind === 'ammo') s.kind = 'oil'; // nothing to restock in a ramming match: fry oil instead
+    if (game.rules?.weapons === 'ram') for (const s of spots) if (s.kind === 'ammo') s.kind = 'oil'; else if (s.kind === 'special') s.kind = 'java'; // nothing to restock in a ramming match: fry oil instead
     for (const { kind, pos, gift } of spots) { // gift: not lying there from the start; something on the lot hands it out (the stadium's crowd)
       const root = new THREE.Group(); root.position.copy(pos); // y > 0 puts it on a roof
-      const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : restockCrate(); item.position.y = 1.2; root.add(item);
-      const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a' };
+      const item = kind === 'oil' ? oilJug() : kind === 'java' ? coffeeCup() : kind === 'foil' ? foilRoll() : kind === 'spare' ? spareTire() : kind === 'special' ? cloche() : restockCrate(); item.position.y = 1.2; root.add(item);
+      const RC = { oil: '#ffcf40', ammo: '#ff5a3a', java: '#e8883a', foil: '#bcd8ff', spare: '#7aff8a', special: '#ff6ad0' };
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(RC[kind]).multiplyScalar(2.5), transparent: true, opacity: .8 }));
       ring.position.y = .04; root.add(ring);
-      const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare })[kind]); beam.position.y = 7; root.add(beam);
+      const beam = new THREE.Mesh(new Cyl(.5, 1.1, 14, 16, 1, true), ({ oil: looks.beamOil, ammo: looks.beamAmmo, java: looks.beamJava, foil: looks.beamFoil, spare: looks.beamSpare, special: looks.beamSpecial })[kind]); beam.position.y = 7; root.add(beam);
       game.S.add(root);
       root.visible = !gift; this.list.push({ kind, pos: pos.clone(), root, item, ring, beam, gift, active: !gift, t: gift ? Infinity : 0, phase: Math.random() * 6 });
     }
@@ -166,10 +172,11 @@ export class Pickups {
         const t = f.truck; if (!t || t.dead) continue;
         const b = t.body.position, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
         if (dx * dx + dz * dz > 7 || b.y - p.pos.y > 4 || b.y < p.pos.y - .5) continue;
-        p.active = false; p.root.visible = false; p.t = p.gift ? Infinity : { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55 }[p.kind]; p.onTake?.(f);
+        p.active = false; p.root.visible = false; p.t = p.gift ? Infinity : { oil: 22, ammo: 15, java: 26, foil: 30, spare: 55, special: 40 }[p.kind]; p.onTake?.(f);
         if (p.kind === 'oil') { t.repair(35); if (f.isPlayer) g.say('Fry oil! Dents popped, parts tightened. +35', 2.2, undefined, 3); }
         else if (p.kind === 'java') { t.boost = Math.max(t.boost, 5); if (f.isPlayer) g.say('Quad espresso. You can hear colors. Boost is bottomless for 5 seconds.', 2.2, undefined, 3); else g.shout?.(t, 'Caffeinated!'); }
         else if (p.kind === 'spare') { const n = t.fitSpare(); if (f.isPlayer) g.say(n ? `Spare tire! ${n > 1 ? n + ' wheels' : 'Wheel'} back on, +20` : 'Spare tire: wheels tightened, +20', 2.2, undefined, 3); }
+        else if (p.kind === 'special') { f.loadout.refill(1); f.loadout.sigCd = 0; f.loadout.sigFree = 2; if (f.isPlayer) g.say(`${f.char.sig.name} ×3: three specials, no waiting.`, 2.6, undefined, 3); }
         else if (p.kind === 'foil') { t.wrapFoil(9, foilShell(t)); if (f.isPlayer) g.say('Wrapped in foil: three-quarters off all damage for 9 seconds.', 2.2, undefined, 3); }
         else { f.loadout.refill(1); f.loadout.sigCd = Math.min(f.loadout.sigCd, 2); if (f.isPlayer) g.say('Restocked. Every weapon topped up.', 2.2, undefined, 3); }
         for (let k = 0; k < 16; k++) g.fx.emit(p.kind === 'oil' || p.kind === 'java' ? 'fire' : 'spark', p.pos.clone().add(V(0, 1.2, 0)), { vel: V((Math.random() - .5) * 6, Math.random() * 5, (Math.random() - .5) * 6), size: .3, grow: .5, life: .5 });

@@ -1,9 +1,10 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import * as THREE from 'three';
-import { toon } from '../kit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { backdrop, fbm, gridPlane, HEADFRAME } from './backdrop.js';
 import { townKit, STYLES } from './townkit.js';
+import { paint, toon } from '../kit.js';
 import { WY as CAMP_WY } from './camp.js';
 import { bedTexture } from '../waterkit.js';
 import { butteAt, bearing, spot } from './butte-land.js';
@@ -69,12 +70,12 @@ function railyard(g) {
     return C('#7a6652').lerp(c, k);                                                                          // the yard's own dirt at the fence
   };
   B.land({ hole: holeOf(F, 2), R: 2000, hills, tint, cell: 12, grow: 1.06 });
-  // the rails carry on past the fence, a freight parked on the sidings
-  const rails = [-64, -52, -32, -20, -8].map(z => [[-1900, z], [1900, z]]);
+  // the main line carries on both ways to the horizon; out past the yard a passing siding leaves it, with freights waiting on it
+  const rails = [[[-1900, -8], [1900, -8]], ...[-1, 1].map(s => [[s * 135, -8], [s * 165, -20], [s * 1900, -20]])];
   B.roads(rails, { w: 3.2, color: '#4a3a34', lift: .08 });
-  B.roads(rails.flatMap(([[ax, z], [bx]]) => [[[ax, z - .75], [bx, z - .75]], [[ax, z + .75], [bx, z + .75]]]), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
-  for (const z of [-64, -52, -32, -20, -8]) T.mark([[-1900, z], [1900, z]], 6);
-  const cars = []; for (const z of [-52, -32, -8]) for (const s of [-1, 1]) { let x = 130 + B.rnd() * 60; const n = 6 + Math.floor(B.rnd() * 14); for (let k = 0; k < n; k++, x += 16) cars.push([s * x, z, 0, 1]); }
+  B.roads(rails.flatMap(r => [-.75, .75].map(o => r.map(([x, z]) => [x, z + o]))), { w: .25, color: '#b0a8a0', lift: .2, step: 60 });
+  for (const r of rails) T.mark(r, 6);
+  const cars = []; for (const z of [-20]) for (const s of [-1, 1]) for (let x = 185 + B.rnd() * 40, t = 0; t < 3; t++, x += 60) { const n = 6 + Math.floor(B.rnd() * 14); for (let k = 0; k < n; k++, x += 16) cars.push([s * x, z, 0, 1]); }
   B.place('boxcar', cars.filter((_, i) => i % 3), { variants: 4, sink: 0 }); B.place('tank', cars.filter((_, i) => !(i % 3)), { variants: 1, sink: 0 });
   // the industrial side north of the tracks: grain elevators, warehouses, the two stacks (their smoke is the level's)
   B.place('elevator', [[-150, -170, 0, 1], [-260, -230, .2, 1.1], [300, -260, -.3, .9]], { variants: 1, sink: 0 });
@@ -85,7 +86,7 @@ function railyard(g) {
   const hwy = [[-2000, -400], [-600, -380], [0, -360], [600, -380], [2000, -420]]; B.roads([hwy], { w: 12 }); B.traffic(hwy, { n: 18, speed: 30 }); T.roads.push(hwy); T.mark(hwy, 14);
   // the town: the gulch main street winding up toward the mountain, brick blocks along it, then houses on streets
   // that wander up the slopes, trees everywhere
-  const gulch = [[20, 96], [10, 150], [-30, 210], [-70, 260], [-120, 300], [-160, 350], [-220, 400]];
+  const gulch = [[6, 78], [6, 100], [8, 150], [-30, 210], [-70, 260], [-120, 300], [-160, 350], [-220, 400]];
   const avenue = [[-500, 120], [-250, 118], [0, 112], [250, 118], [520, 130], [800, 160]];
   for (const p of [gulch, avenue]) { T.roads.push(p); T.mark(p, 10); } B.roads([gulch, avenue], { w: 10 }); B.traffic(avenue, { n: 8, speed: 14 });
   const notYard = (x, z) => z > 100 || z < -120;
@@ -119,30 +120,75 @@ function railyard(g) {
   B.lights(farms.map(([x, z]) => [x + 10, z, 7]), { color: '#ffc070', size: 3 });
 }
 
+// Mudlick's town park, west of the school between the stadium fence and Maple Street: you can see it from the stands, you can't get to it.
+// A pond, a playground, a bandstand, benches and lamps along a winding path, big trees round the edge. One mesh, nothing solid.
+function townPark(B, T, lamps) {
+  const box = (w, h, d, c, x, y, z, ry = 0) => { const q = new THREE.BoxGeometry(w, h, d); q.rotateY(ry); q.translate(x, y + h / 2, z); return [q, c]; };
+  const rod = (ax, ay, az, bx, by, bz, r, c) => { const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz), q = new THREE.CylinderGeometry(r, r, a.distanceTo(b), 5); q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); const m = a.add(b).multiplyScalar(.5); q.translate(m.x, m.y, m.z); return [q, c]; };
+  const pad = (x, z, rx, rz, y, c, wob = 0) => { const q = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), p = q.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + wob * (Math.sin(a * 2 + 1) + .6 * Math.sin(a * 3)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } q.scale(rx, 1, rz); q.translate(x, y, z); return [q, c]; };
+  const path = pts => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(40).map(p => [p.x, p.z]);
+  const walks = [path([[-168, -109], [-160, -84], [-136, -66], [-128, -36], [-136, -8], [-130, 22], [-146, 52], [-160, 78], [-164, 104]]), path([[-229, 6], [-205, 2], [-182, 10], [-160, 4], [-136, -8]])];
+  B.roads(walks, { w: 3, color: '#a89c84', lift: .12, clip: false, step: 4 });
+  const near = (x, z) => walks.some(w => w.some(([a, b]) => Math.hypot(a - x, b - z) < 4));
+  B.placeCustom('mudlickpark', () => {
+    const P = [], wood = '#8a6238', steel = '#9aa4ae', red = '#c4402a', blue = '#2f6fb0', gold = '#e8b83a';
+    P.push(pad(-172, -44, 27, 19, .1, '#8f8a62', .09), pad(-172, -44, 25, 17, .14, '#35566e', .09), pad(-176, -48, 13, 8, .16, '#456a84', .1)); // the pond, with a pale patch where the sky's in it
+    for (const [x, z] of [[-160, -40], [-164, -36], [-181, -52]]) { P.push(box(.7, .3, .4, '#e8e4d8', x, .16, z, x)); P.push(box(.2, .4, .2, '#2f6a3a', x + .35 * Math.cos(x), .3, z - .35 * Math.sin(x))); } // ducks
+    P.push(box(2.4, .3, 9, wood, -150, .5, -50, 1.2)); // a fishing pier
+    // the playground: wood chips, a swing set, a slide off a little tower, a climbing dome, a seesaw
+    P.push(pad(-150, 30, 15, 13, .11, '#a08258', .05));
+    for (const x of [-159, -151]) for (const s of [-1, 1]) P.push(rod(x, 0, 38 + s * 1.5, x, 3.4, 38, .09, blue)); P.push(rod(-159, 3.4, 38, -151, 3.4, 38, .09, blue));
+    for (const x of [-157.4, -155, -152.6]) { for (const s of [-.3, .3]) P.push(rod(x + s, 3.4, 38, x + s, .7, 38.2, .03, steel)); P.push(box(.7, .08, .3, '#22242a', x, .62, 38.2)); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) P.push(rod(-144 + a, 0, 28 + b, -144 + a, 4, 28 + b, .1, red)); P.push(box(2.4, .15, 2.4, wood, -144, 2, 28)); { const q = new THREE.ConeGeometry(2.1, 1.4, 4); q.rotateY(Math.PI / 4); q.translate(-144, 4.7, 28); P.push([q, gold]); }
+    P.push(rod(-145.2, 2.1, 28, -149.4, .3, 28, .42, gold)); for (let k = 0; k < 5; k++) P.push(rod(-142.6, .3 + k * .4, 27.4, -142.6, .3 + k * .4, 28.6, .05, steel));
+    { const q = new THREE.IcosahedronGeometry(2.6, 1), e = q.attributes.position, seen = new Set(); for (let i = 0; i < e.count; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = [e.getX(i + a), e.getY(i + a), e.getZ(i + a)], v = [e.getX(i + b), e.getY(i + b), e.getZ(i + b)], k = [u, v].map(w => w.map(n => n.toFixed(1)).join()).sort().join('|'); if (seen.has(k) || u[1] < -.2 || v[1] < -.2) continue; seen.add(k); P.push(rod(-157 + u[0], u[1], 25 + u[2], -157 + v[0], v[1], 25 + v[2], .05, red)); } }
+    P.push(rod(-150, .5, 20.5, -146, 1.1, 21.5, .1, blue), rod(-148, 0, 21, -148, .8, 21, .16, steel));
+    // the bandstand
+    { const x = -190, z = 32, n = 8, c = new THREE.CylinderGeometry(5, 5.2, .7, n); c.translate(x, .35, z); P.push([c, '#b8b0a0']); const r = new THREE.ConeGeometry(6, 2.6, n); r.translate(x, 5.4, z); P.push([r, '#3a5a4a']); const cu = new THREE.CylinderGeometry(.9, .9, .9, n); cu.translate(x, 6.9, z); P.push([cu, '#e8e0d0']);
+      for (let k = 0; k < n; k++) { const a = (k + .5) / n * TAU, X = x + Math.sin(a) * 4.5, Z = z + Math.cos(a) * 4.5; P.push(rod(X, .7, Z, X, 4.2, Z, .11, '#e8e0d0')); if (k) { const a1 = (k - .5) / n * TAU; P.push(rod(X, 1.7, Z, x + Math.sin(a1) * 4.5, 1.7, z + Math.cos(a1) * 4.5, .06, '#e8e0d0')); } } }
+    // picnic shelter tables and benches along the path
+    for (const [x, z, y] of [[-134, -52, .4], [-130, -30, 1.3], [-139, 6, 1.8], [-134, 14, 1.4], [-178, 13, .2]]) { P.push(box(2, .1, .5, wood, x, .5, z, y), box(2, .5, .1, wood, x - Math.sin(y) * .3, .7, z - Math.cos(y) * .3, y), box(1.7, .5, .3, '#3a3a3e', x, 0, z, y)); }
+    for (const [x, z] of [[-196, -8], [-190, -14], [-203, -18]]) P.push(box(2.2, .1, 1, wood, x, .8, z), box(2.2, .1, .4, wood, x, .45, z - 1), box(2.2, .1, .4, wood, x, .45, z + 1), box(.2, .8, 1.6, '#5a4a3a', x, 0, z));
+    for (const w of walks) for (let i = 3; i < w.length; i += 8) { const [x, z] = w[i]; P.push(rod(x + 2.2, 0, z, x + 2.2, 4, z, .08, '#2a3a34'), box(.5, .6, .5, '#ffe7b0', x + 2.2, 4, z)); lamps.push([x + 2.2, z, 4.3]); }
+    return P;
+  }, [[0, 0, 0, 1]], 1);
+  // the park's name, turned to the stands
+  const sign = paint(512, 128, (c, w, h) => { c.fillStyle = '#4a3424'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8b868'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16); c.fillStyle = '#f0dca0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 46px Rubik, Arial'; c.fillText('MUDLICK PARK', w / 2, h * .4); c.font = '700 20px Rubik, Arial'; c.fillText('NO FOOD TRUCKS ON THE GRASS. WE MEAN IT.', w / 2, h * .76); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.75), new THREE.MeshLambertMaterial({ map: sign, side: THREE.DoubleSide })); m.position.set(-121, 1.9, 18); m.rotation.y = Math.PI / 2; B.addQuiet(m);
+  // trees round the edge and in clumps, never on the path, the pond or the playground
+  for (let k = 0, n = 0; k < 400 && n < 62; k++) { const x = -219 + B.rnd() * 98, z = -96 + B.rnd() * 188, edge = x < -200 || Math.abs(z) > 66; if (near(x, z) || Math.hypot((x + 172) / 32, (z + 44) / 24) < 1 || Math.hypot(x + 150, z - 30) < 19 || Math.hypot(x + 190, z - 32) < 11 || (x > -128 && z > 8 && z < 28) || (!edge && B.rnd() < .72) || T.trees.some(q => Math.hypot(q[0] - x, q[1] - z) < 6)) continue; T.trees.push([x, z, B.rnd() * TAU, .8 + B.rnd() * .5]); n++; }
+}
+
 // ---------- Fightin' Frycooks High: a small town on a Friday night ----------
 function school(g) {
   const B = backdrop(g, { seed: 12 }), F = floorOf(g); reach(g, 340, 90);
   const tint = (x, z, d) => mix('#fff', (Math.floor(x / 150) + Math.floor(z / 140)) & 1 ? '#a8b070' : '#7a9a60', smooth(250, 500, d)).multiplyScalar(.9 + fbm(x / 120, z / 120, 3, 3) * .2);
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(300, 1200, d) * 60 * fbm(x / 260, z / 260, 3, 5), tint });
-  // the neighbourhood all round the school, lit windows and street lamps, downtown to the north-east
-  const keep = (x, z) => !(Math.abs(x) < 130 && Math.abs(z) < 105);
-  // two arterials with traffic, a curving collector round the school, and the subdivisions' streets winding off them
-  const T = townKit(B), lamps = [];
-  const art1 = [], art2 = []; for (let t = -900; t <= 900; t += 45) { art1.push([t, 300 + Math.sin(t / 260) * 40]); art2.push([-300 + Math.sin(t / 300) * 50, t]); }
-  const loop = []; for (let a = 0; a <= TAU + .01; a += TAU / 40) loop.push([Math.cos(a) * 190 * (1 + .08 * Math.sin(a * 3)), Math.sin(a) * 160 * (1 + .08 * Math.cos(a * 2))]);
-  const main = [[200, -120], [260, -200], [300, -280], [330, -380], [350, -480]];
-  for (const p of [art1, art2, loop, main]) { T.roads.push(p); T.mark(p, 10); } B.roads([art1, art2, loop, main], { w: 10 });
-  T.lots([main], { style: 'suburb', mix: { block: 6, apartments: 1 }, setback: [1, 3], gap: [0, 3], w: 10, p: 1, test: keep, trees: true, treeK: .3, lights: lamps });
+  // The neighbourhood starts right across the fence (Pat 2026-12-26: "tighter to the school"): Maple Street runs round the school and the
+  // town park in one bending loop, the school's bus loop and lot drive open onto it (school.js), houses face it from the far side, and
+  // the back streets wander off it. The floor reaches 210 m out, so roads here lie on it: clip: false.
+  const ring = new THREE.CatmullRomCurve3([[-229, -88], [-190, -113], [-130, -108], [-60, -103], [24, -103], [104, -103], [131, -90], [134, -58], [128, -20], [127, 25], [132, 68], [123, 97], [98, 105], [58, 104], [0, 107], [-60, 104], [-130, 109], [-196, 101], [-223, 64], [-232, 10], [-226, -45]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getSpacedPoints(104).map(p => [p.x, p.z]);
+  const inside = (x, z) => { let k = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) k = !k; } return k; };
+  const keep = (x, z) => !inside(x, z), side = (path, o) => path.map(([x, z], i) => { const [ax, az] = path[Math.max(0, i - 1)], [bx, bz] = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; return [x - (bz - az) / l * o, z + (bx - ax) / l * o]; });
+  const T = townKit(B), lamps = [], art1 = [], art2 = [], flat = { clip: false, step: 10 }; for (let t = -900; t <= 900; t += 45) { art1.push([t, 300 + Math.sin(t / 260) * 40]); art2.push([-300 + Math.sin(t / 300) * 50, t]); }
+  const main = [[131, -92], [165, -106], [200, -122], [260, -200], [300, -280], [330, -380], [350, -480]];
+  for (const [p, w] of [[art1, 10], [art2, 10], [ring, 9], [main, 10]]) { T.roads.push(p); T.mark(p, w); }
+  townPark(B, T, lamps);
+  T.lots([main], { style: 'suburb', mix: { block: 6, apartments: 1 }, setback: [1, 3], gap: [0, 3], w: 10, p: 1, test: (x, z) => keep(x, z) && x > 190, trees: true, treeK: .3, lights: lamps });
   T.one('tower', 300, -330, .4, { style: 'city', scale: .8 }); T.one('tower', 360, -420, .3, { style: 'city', scale: .7 });
-  const seeds = []; for (const p of [loop, art1, art2]) for (let i = 2; i < p.length - 1; i += 2) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; const h = Math.atan2(bz - az, bx - ax); seeds.push([bx, bz, h + Math.PI / 2], [bx, bz, h - Math.PI / 2]); }
-  const inTown = (x, z) => keep(x, z) && Math.hypot(x, z) < 720 && Math.hypot(x, z * 1.15) > 175;
-  const streets = T.streets({ seeds, test: inTown, n: 150, step: 14, len: [100, 320], gap: 42, branch: .16, fill: 40, rect: [-720, -720, 720, 720] });
-  B.roads(streets, { w: 8 });
-  T.lots([...streets, art1, art2, loop], { style: 'suburb', mix: { house: 10, apartments: .4 }, test: inTown, p: .86, trees: true, treeK: .7, lights: lamps, max: 900 });
+  const seeds = []; for (const [p, d] of [[ring, 9], [art1, 2], [art2, 2]]) for (let i = 4; i < p.length - 1; i += d) { const [ax, az] = p[i - 1], [bx, bz] = p[i], h = Math.atan2(bz - az, bx - ax); for (const q of [-1, 1]) seeds.push([bx, bz, h + q * Math.PI / 2]); }
+  const inTown = (x, z) => keep(x, z) && Math.hypot(x, z) < 620;
+  const streets = T.streets({ seeds, test: inTown, n: 130, step: 14, len: [100, 320], gap: 46, turn: .3, branch: .16, fill: 30, rect: [-620, -620, 620, 620] });
+  T.lots([ring], { style: 'suburb', test: keep, p: 1, setback: [6, 10], gap: [3, 9], w: 9, trees: true, treeK: .55, lights: lamps });
+  T.lots([...streets, art1, art2], { style: 'suburb', mix: { house: 10, apartments: .4 }, test: inTown, p: .86, trees: true, treeK: .6, lights: lamps, max: 780 });
+  B.roads([side(ring, 6.2), side(ring, -6.2)], { w: 1.6, color: '#7d7a72', lift: .13, ...flat }); // sidewalks
+  { const [m, ...more] = [B.roads(streets, { w: 8, lift: .15, ...flat }), B.roads([ring], { w: 9, lift: .17, ...flat }), B.roads([art1, art2, main], { w: 10, lift: .19, ...flat })]; m.geometry = mergeGeometries([m, ...more].map(q => q.geometry)); for (const q of more) { q.removeFromParent(); q.geometry.dispose(); q.material.dispose(); } } // all the blacktop in one draw
+  const kerbside = []; for (let i = 2; i < ring.length - 1; i += 1 + Math.floor(B.rnd() * 7)) { const [ax, az] = ring[i], [bx, bz] = ring[i + 1], l = Math.hypot(bx - ax, bz - az), o = 3.4; kerbside.push([ax + (bz - az) / l * o, az - (bx - ax) / l * o, Math.atan2(-(bz - az), bx - ax), 1]); } // parked along the kerb
+  B.place('car', kerbside, { variants: 3, sink: 0, tint: .5 });
   T.done({ tree: ['autumn', 'oak', 'tree', 'autumn'], treeVariants: 3 });
-  B.place('autumn', B.spots(160, { rOut: 900, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 }); B.place('tree', B.spots(220, { rOut: 1000, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 });
+  B.place('autumn', B.spots(130, { rOut: 800, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 }); B.place('tree', B.spots(180, { rOut: 900, clear: 22, test: (x, z) => keep(x, z) && T.free(x, z, 4) }), { variants: 3 });
   B.lights(lamps, { color: '#ffd890', size: 3.2 });
-  B.traffic(art1, { n: 10, speed: 18 }); B.traffic(art2, { n: 8, speed: 18 });
+  B.traffic(art1, { n: 10, speed: 18 }); B.traffic(ring.concat([ring[0]]), { n: 4, speed: 8 });
   B.ridge({ r: B.sight(.8), h: 60, rough: .2, freq: 4, c: '#2a3a3a', top: '#3a4a4a', seed: 6 });
 }
 

@@ -7,6 +7,7 @@ import { pops } from './hitfx.js';
 export const AIR = {
   min: .45,     // seconds of flight worth mentioning (suspension hops and kerbs are under this)
   speed: 6,     // how fast you have to leave the ground, m/s
+  ramp: .3,     // a story's marked ramps count from here: that's cruising speed, no boost needed (story.js offRamp)
   clear: 1.65,  // truck centre this far off the ground = flying (it rests at about 1.25)
   tiers: [0, .75, 1.2, 1.8], // seconds where the messages (and the stamp) step up: hop, good, big, huge
   pay: 100, curve: 1.6,     // points = pay x seconds ^ curve: .6 s = 45, 1 s = 100, 1.5 s = 190, 2.3 s = 380
@@ -38,12 +39,13 @@ export function airTick(g, f, dt) {
   const s = f.air?.truck === t ? f.air : (f.air = { truck: t, wheelsT: -9, fly: null }), b = t.body, p = b.position, v = b.velocity;
   if (t.dead || g.hold || g.over) { s.fly = null; return; }
   if (t.contacts >= 2) s.wheelsT = g.time;
+  const run = f.human && g.story?.air ? g.story : null, ramp = run?.offRamp(t, s.fly); // a story stop that counts jumps: every try gets an answer, landed or not
   let a = s.fly;
   if (!a) {
-    if (t.contacts || g.time - s.wheelsT > .15 || t.ghost > 0 || t.righting || t.time - (t.lastKnockT ?? -9) < .6 || Math.hypot(v.x, v.z) < AIR.speed) return;
-    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued, from: { x: p.x, y: p.y, z: p.z } };
+    if (t.contacts || g.time - s.wheelsT > .15 || t.righting || !ramp && (t.ghost > 0 || t.time - (t.lastKnockT ?? -9) < .6 || Math.hypot(v.x, v.z) < AIR.speed)) return;
+    a = s.fly = { t: 0, down: 0, pitch: 0, roll: 0, yaw: 0, over: null, rescued: t.rescued, ghost: t.ghost, from: { x: p.x, y: p.y, z: p.z } };
   }
-  if (t.rescued !== a.rescued || (t.ghost > 0 && !t.righting)) { s.fly = null; return; } // towed or put back on the road: that wasn't a landing
+  if (t.rescued !== a.rescued || (t.ghost > (a.ghost || 0) && !t.righting)) { s.fly = null; if (ramp) run.missed('Towed', 'Never landed · go again'); return; } // towed or put back on the road: that wasn't a landing
   const high = !t.contacts && !t.righting && p.y - (g.groundAt(p.x, p.z, p.y) ?? 0) > AIR.clear && v.length() > 3;
   const up = t.up().y;
   if (!t.contacts && !a.down) { // turning, in the truck's own axes
@@ -56,7 +58,8 @@ export function airTick(g, f, dt) {
   }
   // still leaving the ramp, or down: give it a beat to settle before calling it
   a.down += dt; const flat = up > .6 && t.contacts >= 2;
-  if (a.t < AIR.min) { if (a.down > .3) s.fly = null; return; }
+  const min = ramp ? AIR.ramp : AIR.min;
+  if (a.t < min) { if (a.down > .3) { s.fly = null; if (run && (ramp || a.t > .25 && !(g.time - run.told < 3))) run.missed('Not enough air', `${a.t.toFixed(2)} of ${min.toFixed(2)} sec · hit it faster, or boost`); } return; }
   if (!flat && !t.righting && a.down < 1.2) return;
   if (flat && a.down < .12) return;
   s.fly = null; landed(g, f, a, flat);
@@ -74,7 +77,7 @@ function landed(g, f, a, flat) {
   }
   if (!f.human) { if (g.rules.win === 'points') f.score += pts; return; } // rivals only earn it where points decide the match, like props
   g.stampEvent('air', f, null, { t: a.t, flat, from: a.from, to: f.truck.body.position });
-  if (flat && g.story) g.story.jumps++;
+  if (g.story) { if (flat) g.story.jumps++; g.story.off = null; g.story.told = g.time; if (g.story.air) did.push(flat ? `Jump ${Math.min(g.story.jumps, g.story.air.n)} of ${g.story.air.n}` : "on the roof doesn't count"); }
   const free = g.rules.free; if (!free) f.score += pts; // flat: no combo multiplier, and it doesn't feed one
   pops.air(deal(kind), did.join(' · '), free ? 0 : pts, tier, f.human - 1);
   sfx.stamp?.(tier);

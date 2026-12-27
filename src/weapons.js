@@ -284,7 +284,7 @@ export class Loadout {
         s.ammo -= cost; s.cd = s.w.cd; this.use(s, i, dt);
       }
     });
-    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { const n0 = this.game.shots.length; this.game.focus(t, null, 'sig'); this.character.sig.fn(this); for (let k = n0; k < this.game.shots.length; k++) this.trail(this.game.shots[k], 'sig'); this.game.focus(t, null); this.sigCd = this.sigMax; t.feel?.(.5, .55, 280, 1.4); }
+    if (inp.special && !this.prev.special && this.sigCd <= 0 && !t.dead && !this.noSig) { const n0 = this.game.shots.length; this.game.focus(t, null, 'sig'); this.character.sig.fn(this); for (let k = n0; k < this.game.shots.length; k++) this.trail(this.game.shots[k], 'sig'); this.game.focus(t, null); this.sigCd = this.sigFree > 0 ? (this.sigFree--, 1) : this.sigMax; t.feel?.(.5, .55, 280, 1.4); }
     this.prev = { ...inp };
     // spinning saw blade animation
     this.sawTick(dt);
