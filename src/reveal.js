@@ -9,7 +9,8 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let busy = 0, skipFn = null, combo = 0, comboAt = 0;
 
-export const revealing = () => busy > 0;
+let doneAt = -1e9; // just after a card, and between two, a press still belongs to it: skipping one must not start the next match
+export const revealing = () => busy > 0 || performance.now() - doneAt < 600;
 export function revealSkip() { const f = skipFn; skipFn = null; f?.(); }
 
 const RIBS = (x0, x1, yTop, yBot, n, cls) => { let d = ''; for (let i = 1; i < n; i++) { const u = i / n; d += `M${(x0[0] + (x0[1] - x0[0]) * u).toFixed(1)},${yTop}L${(x1[0] + (x1[1] - x1[0]) * u).toFixed(1)},${yBot}`; } return `<path class="${cls}" d="${d}"/>`; };
@@ -110,5 +111,5 @@ export async function reveal(item, target) {
     if (target) { target.style.visibility = ''; target.animate([{ transform: 'scale(1.12)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 300, easing: 'ease-out' }); }
     sfx.clank();
     o.className = ''; for (const a of card.getAnimations()) a.cancel();
-  } finally { busy--; skipFn = null; }
+  } finally { busy--; doneAt = performance.now(); skipFn = null; }
 }

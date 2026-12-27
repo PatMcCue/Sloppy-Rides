@@ -681,10 +681,10 @@ const st = { level: 0, driver: 0, picks: [], players: 1, chosen: [], mode: 'quic
 function show_(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id || (id === 'pause' && s.id === 'hud')));
   if (id === 'title') $('tCard').innerHTML = cardChip(inspectorUnlocked());
-  screen = id; setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ ...crumbOf('menu'), screen: id }, true); } catch (e) { /* before settings load */ }
+  screen = id; input.settle(); setFocus(null); screenView(id); if (id !== 'hud') try { crumb({ ...crumbOf('menu'), screen: id }, true); } catch (e) { /* before settings load */ }
   const first = $(id)?.querySelector('[data-nav]:not([disabled])'); if (first && id !== 'hud') setFocus(focusDefault[id]?.() || first);
 }
-const focusDefault = { results: () => $(nextGo ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
+const focusDefault = { pause: () => $('pResume'), /* it was the first setting: confirm on the pause menu changed the graphics */ results: () => $(nextGo ? 'rNext' : 'rAgain'), story: () => $('sCards').querySelector('.scard:not(.slim) .play'), title: () => $('tPlay'), levels: () => $('levelCards').children[st.level], loadout: () => $('tickets').querySelector('.ticket.picked') || $('tickets').querySelector('.ticket'), drivers: () => $('rosterBar').children[st.driver] || $('dGo') };
 let focused = null;
 function setFocus(el) { focused?.classList.remove('focus'); focused = el; el?.classList.add('focus'); if (el) { el.scrollIntoView?.({ block: 'nearest' }); onFocus[screen]?.(el); } }
 const onFocus = { battle: () => paintBattle(), loadout: el => { if (el.classList.contains('mystery')) { const c = ROSTER[st.driver], need = PG.ptsForLevel(+el.dataset.at) - PG.driverPts(c.id); $('blurb').innerHTML = `<b>? ? ?</b> · opens at level ${el.dataset.at} with ${c.truck}<br>${need.toLocaleString()} more points. Every match with ${c.truck} counts, win or lose.`; return; } const w = weaponById(el.dataset.w); if (w) $('blurb').innerHTML = `<b>${w.name}</b> · ${w.kind === 'ammo' ? `ammo, starts with ${w.start}, max ${w.max}` : 'runs on a meter you refill with restock crates'} · bolts on the ${w.where}<br>${w.blurb}`; } };
@@ -696,18 +696,24 @@ function move(dx, dy) { // spatial navigation: the nearest focusable thing in th
     const along = dx ? ddx * dx : ddy * dy, across = dx ? Math.abs(ddy) : Math.abs(ddx); if (along <= 4) continue; const s = along + across * 2.2; if (s < bs) { bs = s; best = e; } }
   if (best) { setFocus(best); sfx.click(); }
 }
+const usable = e => !!e && !e.disabled && !!e.offsetParent && $(screen)?.contains(e); // still there to be pressed
 function nav(n) {
+  if (loadCover.pending) return; // the lot is on its way: a second press would change the menus behind the cover
+  if (screen === 'results' && (n.ok || n.back || n.start) && performance.now() - results.at < 600) return; // still mashing fire or boost when the card came up
+  // a screen that redrew itself can leave the selection on a button that's gone, and confirm then did nothing
+  if (screen !== 'hud' && !usable(focused)) { const d = focusDefault[screen]?.(); setFocus(usable(d) ? d : [...$(screen).querySelectorAll('[data-nav]')].find(usable) || null); }
   if (n.start && screen === 'hud') return pause(true);
   if (n.start && screen === 'pause') return pause(false);
   if (screen === 'hud') return;
+  if (n.start && /^(title|mode|story|levels|drivers|results)$/.test(screen)) n.ok = true; // Start is a yes here too
   // driver select: the roster is a grid, and every direction moves through it, picking as it goes; confirm goes to weapons
   if (screen === 'drivers') {
     if (n.left) return stepDriver(-1); if (n.right) return stepDriver(1);
     if (n.up || n.down) return rosterRow(n.down ? 1 : -1);
     if (n.ok && (!focused || focused.closest('#rosterBar') || focused.id === 'dPrev' || focused.id === 'dNext')) return $('dGo').onclick();
   }
-  if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); }
-  if (screen === 'title' && (n.ok || n.start) && !focused) return $('tPlay').onclick();
+  if (screen === 'loadout') { if (n.y) return surprise(); if (n.start && st.picks.length === 2) return startMatch(); if (n.ok && focused?.classList.contains('picked') && !$('lGo').disabled) { setFocus($('lGo')); return sfx.click(); } } // already bolted on: confirm moves along to the start button
+  if (n.y && cardReady()) return openCard();
   // battle settings: left/right change the highlighted rule, confirm steps it on, Start goes
   if (screen === 'battle') {
     if (n.start) return $('bGo').onclick();
@@ -720,12 +726,22 @@ function nav(n) {
   if (n.ok && focused) { focused.click(); }
   if (n.back) back();
 }
-function back() { if (screen === 'results' && $('rList').hidden === false) { sfx.click(); return moreList(false); } sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) show_('pause'); else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => pause(false) })[screen]?.(); }
+function back() {
+  if (screen === 'results') { sfx.click(); if (!$('rMore').hidden || !$('rList').hidden) return moreList($('rList').hidden); return setFocus($('rMenu')); } // the other choices, or the way out (one more press leaves)
+  sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: closeCard, pause: () => $('pList').hidden ? pause(false) : pauseMore(false) })[screen]?.();
+}
+// W A S D move through the menus like the arrows do
+const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' };
+let heldKey = '', heldOn = ''; // the last key that went down, and on which screen
 addEventListener('keydown', e => {
   if (e.code === 'F8') { toggleAudioPanel(); e.preventDefault(); return; } // sound diagnostics
   unlockAudio(e);
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts
+  if (!e.repeat) { heldKey = e.code; heldOn = screen; }
+  // a key still held from before (steering, firing) doesn't press anything on the screen that just came up
+  if (e.repeat && screen !== 'hud' && (heldKey !== e.code || heldOn !== screen || !MENU_KEYS[e.code])) { e.preventDefault(); return; }
   if (revealing()) { revealSkip(); e.preventDefault(); return; } // an unlock card is up: any key skips it
-  const k = e.code, n = { left: k === 'ArrowLeft', right: k === 'ArrowRight', up: k === 'ArrowUp', down: k === 'ArrowDown', ok: k === 'Enter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || screen === 'pause'), y: k === 'KeyR' && screen === 'loadout', select: k === 'Tab' };
+  const k = e.code, d = MENU_KEYS[k], n = { left: d === 'left', right: d === 'right', up: d === 'up', down: d === 'down', ok: k === 'Enter' || k === 'NumpadEnter' || (k === 'Space' && screen !== 'hud'), back: k === 'Escape' || k === 'Backspace', start: k === 'Escape' && (screen === 'hud' || (screen === 'pause' && $('pList').hidden)), y: k === 'KeyR' && (screen === 'loadout' || screen === 'results'), select: k === 'Tab' };
   if (k === 'Tab') e.preventDefault();
   if (screen === 'hud' && intro?.phase === 'fly' && (k === 'Enter' || k === 'Space')) { if (!e.repeat) skipIntro(); e.preventDefault(); return; }
   if (screen === 'hud' && !n.start && !n.select) return;
@@ -740,15 +756,23 @@ addEventListener('pointerdown', () => { if (screen === 'hud' && intro?.phase ===
 addEventListener('pointerdown', () => { try { if (!document.hasFocus()) window.focus(); } catch (e) { /* framed */ } });
 for (const id of ['mode', 'story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const p = $(id).querySelector('.plank'); p.classList.add('tback'); p.addEventListener('click', () => { if (touch.on && screen === id) back(); }); }
 // every menu says where its back button goes ("Back to Level Select"), in a corner button you can click and in the hint line
-const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => game ? 'Paused' : 'Title',
+const BACK_TO = { mode: () => 'Title', story: () => STORY_TEST ? 'Title' : 'Game Mode', battle: () => 'Game Mode', levels: () => st.free ? 'Title' : 'Battle Settings', loadout: () => 'Driver Select', controls: () => 'Title', card: () => cardFrom === 'results' ? 'Results' : game ? 'Paused' : 'Title',
   drivers: () => st.chosen.length ? `Player ${st.chosen.length}'s Driver` : st.tour ? 'Battle Settings' : 'Level Select' };
-for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout', 'card']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
+for (const id of ['story', 'battle', 'levels', 'drivers', 'loadout', 'card', 'controls']) { const b = document.createElement('button'); b.className = 'backbtn hit'; b.id = id + 'Back'; b.type = 'button'; b.addEventListener('click', () => { if (screen === id) back(); }); $(id).append(b); }
 function paintBack(id) {
   const to = BACK_TO[id]?.(); if (!to) return; const label = 'Back to ' + to;
-  const b = $(id + 'Back') || { mode: $('mBack'), controls: $('cBack') }[id]; if (b) b.innerHTML = id === 'mode' || id === 'controls' ? label : `<span class="ar">‹</span>${label}`;
+  const b = $(id + 'Back') || $('mBack'); b.innerHTML = id === 'mode' ? label : `<span class="ar">‹</span>${label}`; if (id === 'controls') $('cBack').textContent = label; // Controls has both: its own Back sits below the fold on small windows
   const h = [...$(id).querySelectorAll('.hints > span')].find(x => x.querySelector('.g-back')); if (h) h.lastChild.textContent = ' ' + label.toLowerCase();
 }
-document.addEventListener('mouseover', e => { const t = e.target.closest?.('[data-nav]'); if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t); });
+// the mouse picks what it points at, but only when it has really moved: the browser also reports a "mouseover" when a new screen
+// opens under a pointer that's just lying there, which took the selection away from a controller (and stopped the results countdown)
+let mouseX = -1, mouseY = -1, hovered = null;
+document.addEventListener('mousemove', e => {
+  const first = mouseX < 0, still = e.clientX === mouseX && e.clientY === mouseY; mouseX = e.clientX; mouseY = e.clientY; if (first || still) return;
+  const t = e.target.closest?.('[data-nav]') || null; if (t === hovered) return; hovered = t; // on arriving at a button, not for every twitch on it
+  if (t && $(screen)?.contains(t) && !t.disabled) setFocus(t);
+}, { passive: true });
+document.addEventListener('click', e => { if (e.detail > 0 && e.target.closest?.('.screen')) document.activeElement?.blur?.(); }); // a clicked button keeps the browser's focus, and Space or Enter would press it again
 
 // ---------- title ----------
 // title: one player or several, then quick match or tournament, then the battle settings, then Start
@@ -950,7 +974,21 @@ $('tControls').onclick = () => go('controls');
 const statMode = () => st.story ? 'story' : st.tour ? 'tournament' : st.config.players.length > 1 ? 'multiplayer' : st.quick ? 'play_now' : st.free ? 'free' : 'solo'; // the kind of match, for the play stats
 const cardStats = () => ({ stamps: STAMPS.filter(s => hasStamp(s.id)).length, card_pct: completion(inspectorUnlocked()).pct }); // rides along on both Loyalty Card events
 const cardData = () => ({ levels: LEVELS, drivers: [...ROSTER.filter(c => c.id !== 'inspector'), INSPECTOR], open: id => id === 'inspector' ? inspectorUnlocked() : PG.driverOpen(id), sealedArt, fresh: game?.stamps?.got.map(s => s.id) || [] });
-const openCard = () => { track('card_open', { from: game ? 'pause' : 'title', ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card'); if (game) { const i = LEVELS.indexOf(game.level), row = $('cdList').querySelectorAll('.crow')[i]; if (row) setFocus(row.firstElementChild); } };
+let cardFrom = 'title', cardBack = null; // which screen it was opened from, and what was picked there
+const ended = () => screen === 'results' || (screen === 'card' && cardFrom === 'results'); // the match is over and the world stands still
+const openCard = () => {
+  cardFrom = screen === 'results' ? 'results' : game ? 'pause' : 'title'; cardBack = focused;
+  track('card_open', { from: cardFrom, ...cardStats() }); paintCard($('card'), cardData(), inspectorUnlocked()); go('card');
+  if (game) { const row = $('cdList').querySelectorAll('.crow')[LEVELS.indexOf(game.level)]; if (row) { $('cdList').scrollTop = row.previousElementSibling.offsetTop - $('cdList').firstElementChild.offsetTop; setFocus(row.querySelector('.stampc:has(.new)') || row.firstElementChild); } } // this lot's row at the top, on the stamp you just got
+};
+function closeCard() {
+  if (cardFrom !== 'results') { if (game) { show_('pause'); pauseMore($('pList').contains($('pCard'))); } else go('title'); return setFocus($(game ? 'pCard' : 'tCard')); }
+  const b = cardBack; $('results').classList.add('kept'); show_('results'); if (b?.offsetParent) setFocus(b); // back on the button they left, so the countdown carries on
+}
+// the results screen's card and its "New stamp" line open the whole Loyalty Card once the stamping is done (Pat 2026-12-26)
+const cardReady = () => screen === 'results' && $('results').classList.contains('ready');
+for (const id of ['rCard', 'rStamps']) $(id).addEventListener('click', () => { if (cardReady()) openCard(); });
+const cardHint = () => padKind() === 'touch' ? 'Tap to see the whole card' : `<span class="g-y">${G('y')}</span> See the whole card`;
 $('tCard').onclick = openCard; $('pCard').onclick = openCard;
 $('cBack').onclick = () => go('title');
 // Switch 2 Pro Controller: one click the first time (browsers only open USB/Bluetooth from a click), from the title or Controls
@@ -1043,7 +1081,7 @@ function go(id) {
   sfx.click(); show_(id);
   const who = st.players > 1 ? `Player ${st.chosen.length + 1} of ${st.players} · ` : '';
   $('dStep').textContent = who + (st.tour ? `Tournament · ${TOUR.length} lots, one driver, no take-backs` : 'Step 2 of 3 · every driver brings their own truck');
-  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') buildLoadoutScreen(); if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); if (id === 'story') { renderStory(); setFocus(focusDefault.story()); } paintBack(id); }
+  $('loStep').textContent = who + (st.tour ? 'Tournament' : 'Step 3 of 3'); if (id === 'drivers') { paintRoster(); if (!PG.driverOpen(ROSTER[st.driver].id)) st.driver = 0; pickDriver(st.driver, true); } if (id === 'loadout') { buildLoadoutScreen(); setFocus(focusDefault.loadout()); } if (id === 'levels') paintLots(); if (id === 'battle') renderBattle(); if (id === 'mode') renderMode(); if (id === 'story') { renderStory(); setFocus(focusDefault.story()); } paintBack(id); }
 
 // ---------- level select ----------
 // Three rows of four. The bottom row starts sealed (PG.LOCKED_LOTS): a blacked-out postcard with a question mark
@@ -1418,8 +1456,11 @@ function buildMatch() {
 }
 // found out mid-match that this phone can't keep up: the extras go now, the extra rivals before the 3-2-1 or the next time they're wrecked
 function lighten_() { game.light = true; crumbLog('light'); if (ownRivals()) game.keepRivals = LIGHT_RIVALS; }
-function pause(on) { paused = on; if (on) { $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
-$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
+// the everyday three stay out front, the rest sits behind More, in the same row (Pat 2026-12-26: too crowded)
+function pauseMore(open) { $('pMain').hidden = open; $('pList').hidden = !open; setFocus($(open ? 'pCard' : 'pMore')); }
+$('pMore').onclick = () => { sfx.click(); pauseMore(true); }; $('pLess').onclick = () => { sfx.click(); pauseMore(false); };
+function pause(on) { paused = on; if (on) { pauseMore(false); $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
+$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) { $('pNotes').remove(); $('pMore').replaceWith($('pCard')); } // CrazyGames: one thing left behind More, so it takes that spot
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick = () => { stopAuto(); rAction.menu(); };
 // one-off matches: everything that isn't the next match sits behind one button (Pat 2026-12-25). Pressing it stops the clock
@@ -1713,7 +1754,7 @@ function results() {
     saveChamp(g.over.winner.char.id); $('rTitle').textContent = 'Tournament champion!'; $('rLine').textContent = `${TOUR.length} lots. Nobody left to fight. Read all about it.` + (unlockInspector() ? ' New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.' : '');
     $('rAgain').textContent = 'New tournament'; $('rMenu').textContent = 'Back to the title'; rAction = { again: () => { quit('title'); startTour(); }, menu: () => quit('title') };
   }
-  $('rStamps').innerHTML = ''; card = null; $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
+  $('rStamps').innerHTML = ''; card = null; $('results').classList.remove('kept', 'ready'); $('rCard').className = ''; $('results').classList.toggle('loy', settled && !!g.stamps?.got.length);
   $('rNext').hidden = true; auto = nextGo = null; $('rStory').hidden = true; $('rList').hidden = true;
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
@@ -1736,17 +1777,19 @@ function results() {
   const top = rows.filter((f, i) => i < 3 || f.isPlayer); // the top three and whoever is playing, like the board in the match (Pat 2026-12-25)
   $('results').classList.toggle('crowd', top.length > 5 || g.players.length > 1);
   $('rBody').innerHTML = top.map(f => `<tr><td style="font-weight:700;color:${f.char.color === '#f7a8c4' ? '#c43a6c' : f.char.color}">${f.isPlayer ? (g.player2 ? `P${f.human} ` : '▶ ') : ''}${f.char.truck}</td><td class="n">${f.kills}</td><td class="n">${f.score.toLocaleString()}</td></tr>`).join('');
-  if (g.stamps?.got.length) { const to = completion(inspectorUnlocked()).pct, n = g.stamps.got.length; card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: Math.max(0, to - Math.max(1, Math.round(n * 1.25))), to, settled, /* a stamp is worth 1.25 of the 100 */ paper: !!end }; layCard($('rCard'), card); } else $('rCard').innerHTML = '';
+  if (g.stamps?.got.length) { const to = completion(inspectorUnlocked()).pct, n = g.stamps.got.length; card = { lot: g.level.id, lotName: g.level.name, got: [...g.stamps.got], from: Math.max(0, to - Math.max(1, Math.round(n * 1.25))), to, settled, /* a stamp is worth 1.25 of the 100 */ paper: !!end }; layCard($('rCard'), card); if (settled) openable(); } else $('rCard').innerHTML = '';
   show_('results');
 }
 let card = null; // this match's new Loyalty Card stamps, for the tally below to play
 // after the points and the unlock boxes (Pat 2026-12-25): the card whooshes in from the right and gets its stamps. A newspaper ending has no room for it, so there it goes
 // over the paper, gets stamped and leaves, and a line on the results card says what it was
+function openable() { $('results').classList.add('ready'); $('rCard').insertAdjacentHTML('beforeend', `<p class="cs-open">${cardHint()}</p>`); }
 async function playCard(live) {
   const c = card; if (!c || c.settled) return; await wait(250); if (!live()) return;
   $('results').classList.add('loy'); sfx.whoosh(); await wait(850); // everything else steps left, the card flies in
-  if (!live()) return; await stampCard($('rCard'), c, live); if (!live() || !c.paper) return;
-  $('rCard').className = 'away'; $('rStamps').innerHTML = `<b>New stamp${c.got.length > 1 ? 's' : ''}:</b> ${c.got.map(s => s.name).join(', ')} · Loyalty Card ${c.to}%`;
+  if (!live()) return; await stampCard($('rCard'), c, live); if (!live()) return;
+  if (!c.paper) openable(); await wait(1100); if (!live() || !c.paper) return; // a moment to look at it before the countdown starts
+  $('rCard').className = 'away'; $('rStamps').innerHTML = `<b>New stamp${c.got.length > 1 ? 's' : ''}:</b> ${c.got.map(s => s.name).join(', ')} · Loyalty Card ${c.to}%<br><span class="cs-open">${cardHint()}</span>`; $('results').classList.add('ready');
 }
 
 // the last stop of the last unfinished story brings the Inspector in as well
@@ -1779,7 +1822,7 @@ let tallyRun = 0;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const lvFrac = p => { const lv = PG.levelOf(p), a = PG.ptsForLevel(lv), b = PG.ptsForLevel(lv + 1); return { lv, f: (p - a) / (b - a), into: p - a, span: b - a }; };
 async function tally(res) {
-  const run = ++tallyRun, live = () => run === tallyRun && screen === 'results', box = $('rProg'), un = $('rUnlocks');
+  const run = ++tallyRun, live = () => run === tallyRun && ended(), box = $('rProg'), un = $('rUnlocks');
   box.innerHTML = ''; un.innerHTML = ''; box.classList.toggle('many', res.players.length > 1);
   $('results').classList.toggle('unl', res.drivers.length > 0 || res.lots?.length > 0 || res.players.some(r => r.weapons.length)); // make room beside the card before the boxes arrive
   const cards = res.players.map(r => {
@@ -1878,11 +1921,11 @@ function frame(ts) {
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
   // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
-  if (audioReady() && !loadCover.pending && !(screen === 'results' && performance.now() - results.at < 3500)) { const want = game && (screen !== 'results' || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
+  if (audioReady() && !loadCover.pending && !(ended() && performance.now() - results.at < 3500)) { const want = game && (!ended() || LOWMEM) ? songOf() : 'menu'; if (music.name !== want || music.playing !== want) music.play(want); } // while a match loads, whatever is playing plays on
   if (!game && (screen === 'drivers' || screen === 'loadout')) music.warm(songOf()); // the lot is picked: its song is ready by the time it's needed
   soundAsk();
-  if (audioReady()) { const amb = game && screen !== 'results' ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
-  if (audioReady()) { const wx = game?.storm && screen !== 'results' ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
+  if (audioReady()) { const amb = game && !ended() ? LEVELS[st.level]?.id : undefined; if (ambience.name !== amb) amb ? ambience.play(amb) : ambience.stop(); }
+  if (audioReady()) { const wx = game?.storm && !ended() ? game.storm.kind : undefined; if (weatherAudio.kind !== wx) wx ? weatherAudio.start(wx) : weatherAudio.stop(); }
   keysLost.tick(); const still = paused || keysLost.on;
   cgPlaying(!!game && screen === 'hud' && !still && !game.over); // CrazyGames gameplay start/stop (no-op elsewhere)
   document.documentElement.classList.toggle('driving', !!game && screen === 'hud' && !still && !notes.open && !touch.shown); // no mouse pointer while you drive; menus, pause and the note card bring it back
@@ -1898,32 +1941,32 @@ function frame(ts) {
   if (game && screen === 'hud' && !paused) game.players.forEach((f, k) => { const q = input.ps[k], on = !!q?.honk; if (on && !HS[k].honk && f?.truck) sfx.honk(f.truck.center(), f.char?.id); HS[k].honk = on;
     const v = !!q?.view; if (v && !HS[k].view && !intro) { cabOn[k] = !cabOn[k]; if (k === 0) { SET.cab = cabOn[0]; persist('fryhard.settings', JSON.stringify(SET)); } } HS[k].view = v; }); // cab view / chase view
   if (NOTES_ON) { const on = !!inp.note; if (on && !frame.notePrev) { if (notes.open) notes.save(); else if (game && screen === 'hud' && !intro && !game.over) notes.request(); } frame.notePrev = on; }
-  const n = { ...inp.nav, select: inp.nav.select, y: false };
+  const n = { ...inp.nav };
   if (revealing()) { if (n.ok || n.back || n.start || n.select || inp.fire1) revealSkip(); for (const k in n) n[k] = false; } // an unlock card is up: buttons skip it, nothing reaches the results card behind
-  if (notes.open) { /* the note card has the controls */ } else if (screen !== 'hud' || n.start || n.select) { const p = input.pads[0]; if (p) { n.y = !!p.buttons[3]?.pressed && !frame.yPrev; frame.yPrev = !!p.buttons[3]?.pressed; } if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
+  if (notes.open) notes.pad(n); /* the note card has the controls */ else if (screen !== 'hud' || n.start || n.select) { if (Object.values(n).some(Boolean)) { unlockAudio(); nav(n); } }
   if (screen === 'controls') { const p = input.pads[0], y = p?.axes[1] || 0, x = p?.axes[0] || 0; $('stickRead').textContent = `${p ? `Left stick: ${Math.abs(y) < .3 && Math.abs(x) < .3 ? 'centred' : Math.abs(y) > Math.abs(x) ? (y < 0 ? 'up' : 'down') : (x < 0 ? 'left' : 'right')} (${x.toFixed(2)}, ${y.toFixed(2)}) · gas ${(p.buttons[7]?.value || 0).toFixed(1)} brake ${(p.buttons[6]?.value || 0).toFixed(1)} · ${p === sw2.pad ? SW2_HOW[sw2.how] || 'Switch 2 link' : p.raw ? 'raw view' : 'pad'}${p === sw2.pad ? ` · rumble ${sw2.rumbleErr ? 'refused' : sw2.rumbleOk ? 'ok' : 'idle'}` : ''} · ` : ''}build ${new Date(__BUILD__).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; }
   if (screen === 'controls') document.querySelectorAll('#ctlLive dt').forEach(e => { const a = e.dataset.a; e.classList.toggle('lit', !!({ gas: inp.throttle > .1, brake: inp.throttle < -.1, steer: Math.abs(inp.steer) > .1, look: Math.abs(inp.camX) + Math.abs(inp.camY) > .1, fire1: inp.fire1, fire2: inp.fire2, sig: inp.special, hand: inp.brake, flip: inp.flip, honk: inp.honk, view: inp.view, boost: inp.boost, report: inp.nav.select, pause: inp.nav.start })[a]); });
   if (game && rp.scene === game.S) {
     if (game._envJob && !intro?.wait) tickWaterEnv(game, R); else if (game._paintJob && !intro?.wait) tickPaintEnv(game, R); // the water's reflection snapshot, a face at a time, once shaders are built
     if (intro?.phase === 'fly' && (inp.nav.ok || inp.nav.start || inp.fire1 || inp.fire2 || inp.special || inp.boost || Math.abs(inp.throttle) > .5 || Math.abs(inp.steer) > .5)) { skipIntro(); /* W counts: someone trying to drive isn't watching the fly-over */ inp.nav = {}; }
-    if (!still && screen !== 'results' && !photo.freeze) {
+    if (!still && !ended() && !photo.freeze) {
       if (!game.hold && game.moveAt == null && Math.abs(inp.throttle) > .3) game.moveAt = Math.round(game.live * 10) / 10;
       if (!intro?.wait && !game.over && light.tick(rawDt, intro?.phase || 'play', res.rung >= res.rungs.length - 2 || perf.upd > rawDt * 600)) lighten_();
       statFrame(rawDt); audioOff(rawDt); crumb(() => crumbOf(intro?.wait ? 'warmup' : intro?.phase === 'fly' ? 'flyover' : 'play')); inp.substeps = sim.sub; const t0 = performance.now(); game.update(game.over?.pos && game.time - game.over.at < 1.2 ? dt * .3 : dt * game.timeK(rawDt), inp, input.ps); perf.upd = perf.upd * .9 + (performance.now() - t0) * .1; perf.maxUpd = Math.max(perf.maxUpd * .995, performance.now() - t0);
       if (game.flash > 0) game.flash -= dt;
       if (game.over && game.time - game.over.at > 3.5) results();
     }
-    const fin = !!game.over?.pos && screen !== 'results'; $('hud').classList.toggle('finale', fin);
+    const fin = !!game.over?.pos && !ended(); $('hud').classList.toggle('finale', fin);
     if (fin) finaleCam(Math.min(rawDt, .1));
-    else if (screen === 'results') { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
+    else if (ended()) { /* the world is frozen behind the results card: hold the camera where the finale left it */ }
     else if (photo.pos) { gameCam.position.copy(photo.pos); gameCam.lookAt(photo.look); } // test hook: a fixed camera for screenshots
     else if (!(intro && !paused && introCam(Math.min(rawDt, .1)))) { chaseCam(still ? 0 : dt, inp, 0); for (let k = 1; k < game.players.length; k++) chaseCam(still ? 0 : dt, input.ps[k] || {}, k); }
-    rushFrame(cams, dt, still || screen === 'results'); game.wind.tick(windN());
+    rushFrame(cams, dt, still || ended()); game.wind.tick(windN());
     cabFrame(); // a cab nobody looked out of this frame (finale, intro, death) is packed away
     const fc = window.__fh?.freeCam; if (fc) { gameCam.position.set(...fc.pos); gameCam.lookAt(...fc.look); } // test hook: park the camera anywhere
     const views = intro?.phase !== 'fly' && !fin ? game.players.length : 1; if (views !== splitN) layout(views);
     { const c = rp.camera; listen(c.position, new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0)); }
-    if ((hudT -= dt) <= 0 && screen !== 'results') { hudT = .1; hud(); }
+    if ((hudT -= dt) <= 0 && !ended()) { hudT = .1; hud(); }
     if (screen === 'hud' && !intro) game.players.forEach((f, k) => radar(f, sfxOf(k), cams[k]));
   } else {
     menuT += dt; turntable.rotation.y += dt * .35; tickDrops(dt);

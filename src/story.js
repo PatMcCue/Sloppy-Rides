@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { persist } from './cloudsave.js';
 import { pops } from './hitfx.js';
+import { sfx } from './audio.js';
 
 // goal kinds: wrecks (n), smash (names, n: whoever knocks them down), wreck (id, n: a rival by name), dish, boost (n boost rams),
 // air (n landed jumps), points (reach n). `cast` = rivals who must be there, the rest are drawn from the roster. `bait` = one rival has no weapons and 45% health, and drives at you all match (game.js).
@@ -27,9 +28,9 @@ export const STORIES = [
   ] },
   { id: 'habana', name: 'She said left', about: 'Rafa and Yoli are late to cater a party. He drives, she navigates.', stops: [
     { lot: 'pier', secs: 180, rivals: 4, line: 'Yoli: I said left. Rafa: Left is the ocean.', say: 'Wreck 3 trucks', goals: [{ kind: 'wrecks', n: 3, label: 'Wrecks' }] },
-    { lot: 'rally', secs: 180, rivals: 4, line: 'Yoli: It is a shortcut. Rafa: It is a hill.', say: 'Land 3 jumps', goals: [{ kind: 'air', n: 3, label: 'Jumps' }] },
+    { lot: 'rally', secs: 180, rivals: 4, line: 'Yoli: It is a shortcut. Rafa: It is a hill.', say: 'Land 3 jumps off the ramps, at full speed', goals: [{ kind: 'air', n: 3, label: 'Jumps' }] },
     { lot: 'desert', secs: 150, rivals: 4, line: 'Rafa: I will ask for directions. Yoli: You will not.', say: 'Blow up 3 gas pumps and wreck 2 trucks', goals: [{ kind: 'smash', names: ['Gas pump'], n: 3, label: 'Gas pumps' }, { kind: 'wrecks', n: 2, label: 'Wrecks' }] },
-    { lot: 'campus', secs: 180, rivals: 4, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish twice', goals: [{ kind: 'wreck', id: 'greekish', n: 2, label: 'Greekish' }] },
+    { lot: 'campus', secs: 210, rivals: 3, cast: ['greekish'], line: 'Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.', say: 'Wreck Greekish', goals: [{ kind: 'wreck', id: 'greekish', n: 1, label: 'Greekish' }] },
     { lot: 'drivein', secs: 240, rivals: 1, callers: 2, boss: true, line: 'Yoli: We are here! Rafa: Who invited the inspector?', say: 'Smash the Complaint Hotline and wreck Grimsby', goals: [{ kind: 'dish', n: 1, label: 'Hotline' }, { kind: 'wreck', id: 'inspector', n: 1, label: 'Grimsby' }], dish: { near: [0, 10] } },
   ] },
   { id: 'sprinkles', name: 'Eight seconds', about: 'Grimsby filed a complaint about her chime song. Dolores is filing one back.', stops: [
@@ -78,11 +79,23 @@ export class StoryRun {
   constructor(g, stop) {
     this.g = g; this.stop = stop; this.t = 0; this.wrecked = {}; this.wrecks = 0; this.rams = 0; this.jumps = 0; this.goals = stop.goals.map(o => ({ ...o, have: 0 }));
     for (const o of this.goals) if (o.kind === 'smash') o.props = g.breakables.filter(b => o.names.includes(b.name));
-    this.marks = [];
+    this.marks = []; this.air = this.goals.find(o => o.kind === 'air'); this.off = null;
   }
   // game.js reports these two as they happen
   dealt(victim, lost) { victim.mine = (victim.mine || 0) + lost; }
   onWreck(f, killer) { if (f.human) return; if (killer?.human || (f.truck?.mine || 0) >= ASSIST) { this.wrecks++; this.wrecked[f.char.id] = (this.wrecked[f.char.id] || 0) + 1; } }
+  // Jumps (airtime.js, every frame): is this truck in the middle of a try at a marked ramp? One that never leaves the ground gets its answer here
+  offRamp(t, flying) {
+    const g = this.g, p = t.body.position, v = t.body.velocity;
+    if (this.off && (this.off.t !== t || g.time - this.off.at > 6)) this.off = null;
+    if (!this.off && p.y - g.heightAt(p.x, p.z) > 1.9) for (const j of g.jumps || []) {
+      const x = p.x - j.x, z = p.z - j.z, along = x * j.dir.x + z * j.dir.z;
+      if (along > 1.5 && along < 5 && Math.abs(x * j.dir.z - z * j.dir.x) < 3.6 && v.x * j.dir.x + v.z * j.dir.z > 1 && !(j.tried > g.time - 2.5)) { j.tried = g.time; this.off = { t, at: g.time }; break; }
+    }
+    if (this.off && !flying && t.contacts >= 2 && g.time - this.off.at > .8) this.missed('Not enough air', 'Too slow · get a run-up, or boost');
+    return !!this.off;
+  }
+  missed(line, why) { this.off = null; this.told = this.g.time; pops.air(line, why, 0, 0, this.g.player.human - 1, true); sfx.thunk(null, .6); }
   count(o) {
     const g = this.g;
     if (o.kind === 'wrecks') return this.wrecks;

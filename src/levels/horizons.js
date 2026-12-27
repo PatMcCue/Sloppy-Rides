@@ -339,7 +339,7 @@ function campus(g) {
   B.land({ late: true, hole: [-698, -698, 698, 698], R: 2000, y: .9, tint: (x, z) => river(x, z) ? C('#4a6a86') : mix('#5f8a3a', '#7a9a4a', fbm(x / 200, z / 200, 3, 4)).multiplyScalar(1.15),
     hills: (x, z, d) => river(x, z) ? -.4 : (x < -900 ? smooth(-900, -1150, x) * 120 * fbm(x / 200, z / 200, 3, 2) : smooth(200, 1100, d) * 30 * fbm(x / 260, z / 260, 3, 4)) });
   // Salem's blocks fill the lawn round campus (clear of the capitol, the hospital and the streets the level lays)
-  const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 280) || Math.abs(z + 74) < 16 || Math.abs(z - 111) < 16 || (Math.abs(x + 130) < 14 && Math.abs(z) < 350) || (Math.abs(x - 62) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;
+  const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 280) || Math.abs(z + 80) < 16 || Math.abs(z - 119) < 16 || (Math.abs(x + 140) < 14 && Math.abs(z) < 350) || (Math.abs(x - 67) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;
   // downtown Salem keeps its grid close in (it really is one); past it the neighbourhoods' streets wander
   const T = townKit(B), segs = [], lamps = [];
   for (let x = -840; x <= 600; x += 120) for (let z = -600; z < 600; z += 100) if (!busy(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
