@@ -1,7 +1,7 @@
 // Anonymous play stats, so we can see which lots and trucks people play, where they give up, and how smooth it runs.
 //
 // What this does NOT do: no names, no accounts, no cookies, no IP kept (we ask PostHog to skip the GeoIP lookup and
-// the project is set to discard IPs), no fingerprinting (no GPU name, screen size or fonts), no third-party script.
+// the project is set to discard IPs; the country is only what CrazyGames' SDK tells the game), no fingerprinting (no GPU name, screen size or fonts), no third-party script.
 // The only thing stored is a random install id in localStorage, deleted when the player turns stats off.
 //
 // Cost to the game: events go into an array; the array is posted at most every 45 s, at the end of a match and when
@@ -9,6 +9,7 @@
 // until a project key is set in metrics-config.js, or when the player has Share stats off (Do Not Track / Global
 // Privacy Control start it off).
 import { METRICS } from './metrics-config.js';
+import { cloud } from './cloudsave.js';
 
 const ID_KEY = 'sloppy.stats.id';
 const MAX_PER_SESSION = 250, MAX_QUEUE = 60, FLUSH_MS = 45000;
@@ -35,6 +36,16 @@ function family() {
   return { os, browser };
 }
 
+// which languages would be worth translating to, and when each part of the world plays: sent once a visit, on app_open.
+// lang: the browser's first language ('es-MX'); tz: 'America/Denver'; country: CrazyGames only, 'US'
+function locale() {
+  const o = {};
+  try { const l = navigator.language; if (/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i.test(l)) o.lang = l; } catch (e) { /* leave it out */ }
+  try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (z) o.tz = z; } catch (e) { /* ditto */ }
+  if (/^[a-z]{2}$/i.test(cloud.country || '')) o.country = cloud.country.toUpperCase();
+  return o;
+}
+
 const kind = buildKind();
 const blocked = !METRICS.key || (METRICS.skip?.dev && kind === 'dev' && !/[?&]stats=dev/.test(location.search)) || (METRICS.skip?.webdriver && navigator.webdriver);
 const privacySignal = navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
@@ -54,7 +65,7 @@ export function setStatsEnabled(on) {
   if (!on) { queue.length = 0; store.set(ID_KEY, null); id = null; return; }
   id = store.get(ID_KEY);
   const fresh = !id; if (fresh) { id = rand(); store.set(ID_KEY, id); }
-  track('app_open', { first_run: fresh, returning_session: !fresh, load_ms: Math.round(performance.now()) });
+  track('app_open', { first_run: fresh, returning_session: !fresh, load_ms: Math.round(performance.now()), ...locale() });
   // the last visit ended without the page closing normally: a phone killing the tab for memory leaves exactly this
   if (lastCrumb) { track('unclean_exit', lastCrumb); lastCrumb = null; }
 }

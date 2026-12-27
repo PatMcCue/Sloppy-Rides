@@ -382,7 +382,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   a tone higher per reveal in a row), then shrinks into its small card in the stack. Any key/button skips.
 - `metrics.js` + `metrics-config.js`: anonymous play stats to PostHog (raw `/batch/` API, form-encoded so no CORS
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
-  webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
+  webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open (also `lang`, `tz`, and on CrazyGames `country`
+  from their SDK, `cloud.country`: what to translate first), screen (first
   visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end,
   stamp ({stamp, level, mode, stamps, card_pct}: a Loyalty Card stamp earned for the first time), card_open ({from: title | pause | results, stamps, card_pct}).
   `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
