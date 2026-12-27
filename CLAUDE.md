@@ -393,6 +393,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   out of the level), `B.traffic`, `B.lights` (night/dusk only). Everything is flagged `userData.backdrop` (no shadows,
   rays, wear, LOD, camera guard). Sky dome is now R = 1900 and the game cameras' far plane 2200; the dome's horizon
   blends into the fog colour. Keep each level's backdrop under ~150k triangles (count them: `__fh.game.S.getObjectByName('backdrop')`).
+- Roads that leave a lot (Pat 2026-12-27: no road may just stop past the fence; "none of this work should decrease drivability or getting stuck"): the level draws the road up to its edge, `horizons.js` (pier: `pier.js`) carries it on with
+  `B.roads(..., { clip: false })` until the haze has it. Shared numbers are exported by the level (`DRIVE_X`, `PLOWED`, `AVE_X` / `AVE_Z`, `creekX`): move a road there, not in one file. `roadClosed` (wayout.js) = barricades and a sign where it crosses the edge; like everything past `g.bounds`
+  it has no collider. `B.roads` `over: true` = lie on the land as its coarse triangles really are (use it on any slope, or hills poke through); `w` may be a function. `B.berms` = banks along a road. `B.place` `foot` = stand a wide trunk on the lowest ground under it.
+  Mudlick Hollow's creek leaves through a gap in the hills that opens only past |z| 86. Tests: project files `dev-tools/edges-2026-12-27/`.
+- Where a lot ends (`levels/edges.js`, Pat 2026-12-27: chain-link fences are "a little weird"): `LOOKS` = one natural edge per lot id (snowbanks, spoil banks and freight cars, split rail and logs, red ledges, planted bank, hedges and walls), drawn by `naturalEdge(g)` from `horizon()`.
+  Nothing there is solid and it all stands past `g.bounds` (which turns trucks back). It hangs in the backdrop group, one or two meshes a side: put into the level it would be welded into one that is always drawn. A road out needs an entry in `k.gaps`; a level passes numbers in `g.edgeInfo`.
+  Railyard: tracks and freight cars only along the main line, never across the yard's ends (Pat: "two tracks perpendicular doesn't make sense"). Chain-link is left only beside gates (railyard, desert highway) and in the campus and park.
 - Parked cars (`cars.js`, called through `props.junkCar(g, x, z, yaw, color, o)`): 11 real body styles (`CAR_TYPES`; Pat cut the bug, no fender pods;
   `o.type`, `o.mix` weights, `o.junk` = older mix + old dents). Body = one lofted, dentable mesh from the type's side
   profiles (`top`, `belt`, `yb`), painted once per type in white and tinted by colour (windows, seams, arches, grille);
@@ -450,6 +457,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   poplar spindle, pine plates...). A kind = one recipe in `SPECIES` + its colours in `COL`. Two or three shapes per kind and match, shared by every tree of it (`g.treeShapes`), all in three materials: a third less shape memory in the park than one shape per
   tree. Same trunk box for all kinds, crowns start about 2.3 m up so they don't hide the truck: keep both. In the park `GROVES` / `growsAt` say what grows where; the count and spacing are the old ones (Pat: no level may get harder to drive or easier to get stuck in).
   Tests: project files `dev-tools/trees-2026-12-27/` (line-up, camera under trees, cost against another build).
+- Plants that fit each place (`plants.js`, same day): `PLANTS` = small plants by kind (no colliders, trucks lay them flat). A level grows its own in `plants(g, P)`, called after the clutter: `P.drift` (patches), `P.edge` (along the lot's edge), `P.put`.
+  `planting()` = one draw per kind, and only what stands within 72 m of a camera is in the list (whole lots cost 130-210k triangles). `bed(g, pts, w)` = a flat ragged strip of sand or mulch. More tree kinds for these lots are in trees.js (palms, saguaro, Joshua, aspen, larch, cottonwood...);
+  `plantTree(..., o)` takes name, points, mass, box. Inside the lot only: past `g.bounds` is edges.js and horizons.js. Keep plants off the roads out (pier z -31..-11). School, lake and stadium have none on purpose.
 - `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
   train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
 - `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it

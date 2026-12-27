@@ -15,7 +15,8 @@ import { sfx } from '../fx.js';
 import { cartStampede } from './setpieces.js';
 import { sky, precip } from './sky.js';
 import { groundPaint } from './groundpaint.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, bump, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { roadClosed } from './wayout.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bump, decal, keyLight, followLight, wear } from './lkit.js';
 import { topple, dumpster } from './school.js';
 import { building } from './buildings.js';
 import { crushable } from '../dressing.js';
@@ -109,8 +110,8 @@ export const mall = {
 
     // ---------- ground: wet asphalt, painted stalls, a road along the south ----------
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#26262c'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, ['#30303a', '#1c1c22', '#3a3a44'], 2); for (let i = 0; i < 5; i++) { c.strokeStyle = 'rgba(10,10,12,.6)'; c.lineWidth = 1.5; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 6; k++) c.lineTo(x += rnd(-20, 20), y += rnd(-20, 20)); c.stroke(); } });
-    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(50, 50);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ map: asph, roughness: .55, metalness: .25, envMapIntensity: .8 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(240 / 8.4, 216 / 8.4); // the lot's own blacktop; past it, grass (horizons.js)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 216), new THREE.MeshStandardMaterial({ map: asph, roughness: .55, metalness: .25, envMapIntensity: .8 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
     wear(g, 226, 194, { dark: '#000', light: '#5a5a66', patches: 70, tracks: 22, stains: 60, cracks: 140, strength: 1.4 }); // oil under every space, frost heave cracks
     const ROWS = [-26, -6, 14, 34, 54];
     { // stalls: x -60..100, z -40..70
@@ -118,7 +119,8 @@ export const mall = {
       G.words('FIRE LANE · NO PARKING · NO DERBIES', 20, -36, 2, 0, '#e8604c', .6); for (const [x, z] of [[-40, 4], [60, 24], [20, 44]]) G.words('→', x, z, 4, 0, '#fff', .7); G.done();
     }
     const road = paint(1024, 128, (c, w, h) => { c.fillStyle = '#2a2a30'; c.fillRect(0, 0, w, h); speckle(c, w, h, 3000, ['#34343a', '#202024'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 24, 4); c.fillStyle = '#ddd'; c.fillRect(0, 4, w, 3); c.fillRect(0, h - 7, w, 3); });
-    decal(g, 220, 12, road, 0, 80, 0, .018);
+    decal(g, 220, 12, road, 0, 80, 0, .018); g.streetTex = road.clone(); g.streetTex.wrapS = THREE.RepeatWrapping; g.streetTex.needsUpdate = true; // runs on past both ends (horizons.js)
+    for (const s of [-1, 1]) roadClosed(g, s * (g.bounds.x + 4), 80, Math.PI / 2, 12);
 
     // ---------- the mall ----------
 
@@ -349,7 +351,6 @@ mallGuard(g, gc, bar); }
       block(g, 4, 16, 1, [toon('#3a3238'), toon('#3a3238'), toon('#3a3238'), toon('#3a3238'), pm, pm], 30, 0, 72, 0, { outline: .05 });
     }
 
-    boundsFence(g, g.bounds, '#666', [0]);
     // mulch along the east fence and across the road, and the county's street trees, bare for the winter
     bed(g, [[101.6, -34], [101.6, 42]], 3.6); bed(g, [[-60, 87], [-4, 87]], 2.6); bed(g, [[22, 87], [98, 87]], 2.6);
     for (const [x, z] of [[102.2, -28], [102.2, -13], [102.2, 3], [102.2, 19], [102.2, 35], [-52, 87.4], [-34, 87.4], [-14, 87.4], [32, 87.4], [52, 87.4], [72, 87.4]]) plantTree(g, 'bare', x, z, rnd(.9, 1.15), 0, { name: 'Street tree', points: 60, mass: 260, box: .25 });

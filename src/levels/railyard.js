@@ -532,15 +532,16 @@ export const railyard = {
     for (let i = 0; i < 6; i++) P.oilDrum(g, -10 + (i % 3) * .9, 7 + Math.floor(i / 3) * .9, { kind: 'fuel' });
     for (let i = 0; i < 5; i++) P.trashCan(g, ...spot(-70, 70, 20, 40));
 
-    // chain-link fence around the yard: a gate for the train at each end, and the street gate at the south (locked: it's after hours)
+    // no fence: storage tracks, cars and spoil banks close the yard in (edges.js). Chain-link only at the gates, one for the train at each end and the
+    // street's at the south (locked: it's after hours), with a short wing either side running into the banks
     const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
     fenceT.wrapS = THREE.RepeatWrapping;
     const B = g.bounds, FZ = B.z + 4, postM = toon('#777'), HOLE = 3.6;
     const run = (x0, z0, x1, z1) => { const w = Math.hypot(x1 - x0, z1 - z0), ry = z0 === z1 ? 0 : Math.PI / 2, t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
       const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set((x0 + x1) / 2, 1.6, (z0 + z1) / 2); f.rotation.y = ry; S.add(f);
       for (let k = 0, n = Math.ceil(w / 6); k <= n; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); p.position.set(x0 + (x1 - x0) * k / n, 1.8, z0 + (z1 - z0) * k / n); S.add(p); } };
-    run(-FENCE_X, -FZ, FENCE_X, -FZ); run(-FENCE_X, FZ, 6 - 4.2, FZ); run(6 + 4.2, FZ, FENCE_X, FZ);
-    for (const x of [-FENCE_X, FENCE_X]) { run(x, -FZ, x, EXPRESS_Z - HOLE); run(x, EXPRESS_Z + HOLE, x, FZ); }
+    run(-1, FZ, 6 - 4.2, FZ); run(6 + 4.2, FZ, 13, FZ);
+    for (const x of [-FENCE_X, FENCE_X]) { run(x, EXPRESS_Z - HOLE - 3.4, x, EXPRESS_Z - HOLE); run(x, EXPRESS_Z + HOLE, x, EXPRESS_Z + HOLE + 3.4); }
     setupExpress(g, fenceT);
     { const t = paint(64, 256, (c, w, h) => { c.fillStyle = '#7d6a54'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { const v = 90 + Math.random() * 60; c.fillStyle = `rgba(${v + 20},${v},${v - 20},.5)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = 'rgba(40,28,18,.4)'; for (const u of [.24, .42, .58, .76]) c.fillRect(w * u, 0, 3, h); }); // the same road going on to the street
       const r = new THREE.Mesh(new THREE.PlaneGeometry(7, 34), toon('#fff', { map: t })); r.rotation.x = -Math.PI / 2; r.position.set(6, .015, FZ + 13); r.receiveShadow = true; S.add(r); }

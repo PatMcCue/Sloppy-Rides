@@ -15,7 +15,7 @@ import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { surf, roofUV } from './mats.js';
 import { plantTree } from '../trees.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -32,9 +32,11 @@ const at = t => curve.getPointAt(((t % 1) + 1) % 1);
 const tangent = t => curve.getTangentAt(((t % 1) + 1) % 1);
 const CRESTS = [.12, .36, .55, .8].map(t => ({ p: at(t), h: 2.4 }));
 const PICNIC = V(-58, 0, 22), START = at(.02), FARM = V(40, 0, 20), CREEK_T = .29, CAMP = V(15, 0, -30); // CAMP: Pine Knot Campground (dressed in dress.js)
-const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-south through the east side
+export const creekX = z => 74 + Math.sin(z * .045) * 10; // the creek wanders north-south through the east side
 // the water stands a hand's depth over the bed all the way along (it used to be one flat level: dry in places, a deep hole in others)
-const creekY = z => Math.max(.02, heightFn(creekX(z), z)) + .42;
+const END = 148, inZ = z => Math.max(-END, Math.min(END, z)); // past the end of the terrain the bed runs on level (horizons.js bends the land to match)
+const creekY = z => Math.max(.02, heightFn(creekX(inZ(z)), inZ(z))) + .42;
+const bedAt = (x, z) => heightFn(x + creekX(inZ(z)) - creekX(z), inZ(z));
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // ---------- the ridge road ----------
 // A dirt track off the west road that climbs through the redwoods, runs along a ridge 7 m over the fight and comes down
@@ -95,7 +97,7 @@ function rawHeight(x, z) {
   // The terrain grid is 4 m, so anything narrower than ~12 m turns into a V that a truck's nose digs into.
   const cx = Math.abs(x - creekX(z)); h = THREE.MathUtils.lerp(1.4 + (h - 1.6) * .3, h, smooth(10, 26, cx)); h -= 1.05 * Math.exp(-((cx / 6.5) ** 2));
   h = ridgeHeight(x, z, h);
-  const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += edge * edge * .02 + edge * .5; // hills close in past the fence
+  const edge = Math.max(Math.abs(x) - 118, Math.abs(z) - 86, 0); h += (edge * edge * .02 + edge * .5) * (Math.abs(z) > 86 ? smooth(9, 40 + edge, Math.abs(x - creekX(z))) : 1); // hills close in past the fence, but for the gap the creek runs out through
   return h;
 }
 
@@ -399,8 +401,8 @@ export const rally = {
 
     // water in the creek, plus a wooden bridge to cut across
     // (waterkit.js: clear over the stones, flowing south to north, foam where it runs shallow over the bed)
-    const cDepth = bedTexture({ bed: heightFn, y: (x, z) => creekY(z), rect: [56, -162, 94, 162], res: 96, max: 2.5 });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(15, 320, 3, 80).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1e4a4a', shallow: '#6a8a6a', depth: cDepth, scale: 1.6, strength: 1.2, flow: [0, .9], foam: .3, alpha: [.2, .9], clarity: .9 }));
+    const cDepth = bedTexture({ bed: bedAt, y: (x, z) => creekY(z), rect: [56, -282, 94, 282], res: 96, max: 2.5 });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(15, 560, 3, 140).rotateX(-Math.PI / 2), waterMaterial({ deep: '#1e4a4a', shallow: '#6a8a6a', depth: cDepth, scale: 1.6, strength: 1.2, flow: [0, .9], foam: .3, alpha: [.2, .9], clarity: .9 }));
     { const p = water.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) + creekX(p.getZ(i))); p.setY(i, creekY(p.getZ(i))); } water.geometry.computeVertexNormals(); } water.renderOrder = 1; g.add(water);
     g.creek = { y: creekY }; g.waterFlow = [0, .9];
     g.addWater({ mesh: water, y: (x, z) => creekY(z), test: (x, z) => Math.abs(x - creekX(z)) < 7 && heightFn(x, z) < creekY(z), envAt: V(creekX(0), 2.5, 0) });
@@ -515,7 +517,6 @@ export const rally = {
       for (let i = 0; i < 11; i++) { const t = Math.random(), p = at(t), d = tangent(t), n = V(d.z, 0, -d.x), s = (Math.random() < .5 ? 1 : -1) * rnd(TRACK_W * .7, TRACK_W * 1.2); P.crate(g, p.x + n.x * s, p.z + n.z * s, { size: pick([.9, 1.1]), kind: pick(['plain', 'plain', 'sauce', 'soda']) }); }
       for (let i = 0; i < 5; i++) canopy(g, at(.02).x + rnd(-14, 14) + 18, at(.02).z + rnd(4, 16), rnd(0, 3), pick(['#c4161c', '#2f6fb0', '#1f9d55', '#e0a72a']), pick(['MUDLICK FEED & TIRE', 'TIMING', 'MARSHALS', 'FRY-COLA', 'MEDIC (MAYBE)']));
     });
-    boundsFence(g, g.bounds, '#cbb');
     ferns(g); sunbeams(g);
     // the forest and hills past the fence: horizons.js
     cropDuster(g);

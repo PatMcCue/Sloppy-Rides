@@ -13,7 +13,7 @@ import { sky } from './sky.js';
 import { tumbleweeds } from '../tumbleweed.js';
 import { crushable } from '../dressing.js';
 import { maybeScavenger } from '../critters.js';
-import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { shopFireworks } from '../gags.js';
 import { topple, picnicTable, dumpster } from './school.js';
@@ -183,7 +183,6 @@ export const desert = {
     }
     // (the far mesas are the backdrop's now: horizons.js desert)
     tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
-    boundsFence(g, g.bounds, '#9a8a7a', [0], [2, 3].map(side => ({ side, at: HWY_Z, w: 12.6 }))); // the south side is rock
 
     g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(4, 0, -36), yaw: 0 },
       { pos: V(-90, 0, -10), yaw: Math.PI / 2 }, { pos: V(90, 0, -50), yaw: -Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI }, { pos: V(-40, 0, 72), yaw: Math.PI }];
