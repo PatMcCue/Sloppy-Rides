@@ -19,7 +19,7 @@ import { movieGoers } from '../gags2.js';
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 // the two lots: each faces its own screen to the north
 const LOTS = [{ x: -40, screen: 'A' }, { x: 40, screen: 'B' }];
-const SCREEN_Z = -66, ROWS = [-44, -32, -20, -8, 4];
+const SCREEN_Z = -66, ROWS = [-44, -32, -20, -8, 4], HUMP = .3; // HUMP = height of a parking hump, m (Pat 2026-12-26: .6 was "just too bumpy")
 
 // ---------- the movies ----------
 // Both screens run the projector from reels.js: shuffled original B-movie features with title cards and a leader
@@ -107,9 +107,9 @@ export const drivein = {
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#5ac8c8'];
     const watching = []; // the cars with somebody in them
     for (const L of LOTS) for (const rz of ROWS) {
-      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, .6, null);   // up (heading north)
-      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, .6, null);         // and down
-      swell(g, L.x, rz, 0, { w: 33.4, d: 0, h: .6, front: 3.2, back: 3.2, ends: .5, soil: ground });
+      rampAt(g, L.x, 0, rz + 1.6, Math.PI, 3.2, 34, HUMP, null);   // up (heading north)
+      rampAt(g, L.x, 0, rz - 1.6, 0, 3.2, 34, HUMP, null);         // and down
+      swell(g, L.x, rz, 0, { w: 33.4, d: 0, h: HUMP, front: 3.2, back: 3.2, ends: .5, soil: ground });
       for (let k = 0; k < 8; k++) speaker(g, L.x - 15.4 + k * 4.4, rz + 3.6);
       for (let k = 0; k < 7; k++) if (Math.random() < .2) watching.push(P.junkCar(g, L.x - 13.2 + k * 4.4, rz + 1.2, Math.PI + rnd(-.08, .08), pick(cols)));
     }
