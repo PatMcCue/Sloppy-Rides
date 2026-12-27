@@ -404,11 +404,16 @@ function town(g) {
   const off = (m, k) => { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -k; return m; };
   const asph = M('townAsph', () => off(toon('#47484c'), 4)), walkM = M('townWalk', () => off(toon('#c4bfb4'), 2)), ballast = M('ballast', () => off(toon('#7a7268'), 6));
   const road = (x, z, w, d, m = asph) => strip(g, x, z, w, d, Y0 - (m === walkM ? .03 : .01), m);
-  for (const cx of [GX0 - 186, GX1 + 186]) { road(cx, STATE.z, 372, STATE.w); road(cx, STATE.z, 372, STATE.w + 6, walkM); } // State Street, both ways
-  road(0, MISSION, 900, 14); road(0, MISSION, 900, 20, walkM);                                // Mission Street
-  road(WINTER, 0, 12, 700); road(WINTER, 0, 18, 700, walkM);                              // Winter Street
-  road(TWELFTH.x, -180, TWELFTH.w, 190); road(TWELFTH.x, 300, TWELFTH.w, 400);       // 12th, north and south
-  road(RX, -300, 8.4, 400, ballast); road(RX, 400, 8.4, 600, ballast);
+  // every street runs to the edge of this grass, and `campus` in horizons.js carries it on out of sight from there (Pat 2026-12-27: no road just stops)
+  road(0, STATE.z, 1400, STATE.w); road(0, STATE.z, 1400, STATE.w + 6, walkM);                // State Street
+  road(0, MISSION, 1400, 14); road(0, MISSION, 1400, 20, walkM);                                // Mission Street
+  road(WINTER, 0, 12, 1400); road(WINTER, 0, 18, 1400, walkM);                              // Winter Street
+  road(TWELFTH.x, -395, TWELFTH.w, 610); road(TWELFTH.x, 400, TWELFTH.w, 600);       // 12th, north and south
+  road(RX, -400, 8.4, 600, ballast); road(RX, 400, 8.4, 600, ballast);
+  // the paint down the middle carries on too
+  const line = M('townLine', () => off(toon('#e8c040'), 8));
+  for (const s of [-1, 1]) for (const cx of [(GX0 - 700) / 2, (GX1 + 700) / 2]) road(cx, STATE.z + s * .23, 700 - Math.abs(cx * 2) + 700, .18, line);
+  for (const cz of [(GZ0 - 700) / 2, (GZ1 + 700) / 2]) road(TWELFTH.x, cz, .32, 1400 - Math.abs(cz * 2), line); road(0, MISSION, 1400, .3, line); road(WINTER, 0, .3, 1400, line);
   // old houses along Winter Street and 13th: porches, gables, a paint colour each
   const cols = ['#d8c8a0', '#8aa8b8', '#c8846a', '#e8e0cc', '#9ab48a', '#b8a0c0', '#e0b070'];
   const house = (x, z, yaw, col) => {
@@ -420,7 +425,7 @@ function town(g) {
     for (const [a, yy] of [[-w * .28, 1.6], [w * .28, 1.6], [-w * .28, 4.4], [w * .28, 4.4]]) put(grp, new THREE.PlaneGeometry(1.1, 1.5), glassPick(), a, yy, d / 2 + .02, { shadow: false });
   };
   for (let z = -60; z < 126; z += rnd(14, 18)) house(WINTER - 20 - rnd(0, 4), z, PI / 2, pick(cols));
-  for (let x = -150; x < 150; x += rnd(15, 19)) if (x < -85 || x > 60) house(x, MISSION + 21 + rnd(0, 3), PI, pick(cols)); // Mission Street, either side of the hospital
+  for (let x = -150; x < 150; x += rnd(15, 19)) if (x < -85 || x > 90) house(x, MISSION + 21 + rnd(0, 3), PI, pick(cols)); // Mission Street, either side of the hospital
   for (let z = -60; z < 100; z += rnd(14, 18)) house(150 + rnd(0, 6), z, -PI / 2, pick(cols)); // 13th Street, behind Kaneko
 }
 
@@ -500,10 +505,10 @@ function hospital(g) {
   const hT = paint(128, 128, (c, w, h) => { c.fillStyle = '#1e56a0'; c.fillRect(0, 0, w, h); words(c, 'H', w / 2, h / 2 + 4, 96, '#fff', null); });
   put(grp, bx(3, 3, .3), [T('#1e56a0'), T('#1e56a0'), T('#1e56a0'), T('#1e56a0'), toon('#fff', { map: hT }), T('#1e56a0')], -48, 9, 22.4, { ol: .03 });
   for (let k = 0; k < 2; k++) { const amb = new THREE.Group(); amb.position.set(18 + k * 6, 0, 30); grp.add(amb); put(amb, bx(2.4, 2.6, 6), T('#f4f2ec'), 0, 1.7, 0, { ol: .03 }); put(amb, bx(2.42, .4, 6.02), T('#e8a020'), 0, 1.4, 0); put(amb, bx(2.2, .3, .6), glowM('#ff3020', 3), 0, 3.15, 2); }
-  // the parking structure, open decks with a stripe of cars
+  // the parking structure (west of the tower: on the east side it stood on the railroad), open decks with a stripe of cars
   const deck = M('pdeck', () => toon('#c8c2b6'));
-  for (let f = 0; f < 4; f++) { put(grp, bx(36, .5, 30), deck, -76, f * 3.2 + .25, 4, { ol: .03 }); put(grp, bx(36.2, 1, .3), deck, -76, f * 3.2 + 1, 19, { shadow: false }); }
-  for (let k = 0; k < 6; k++) put(grp, bx(.8, 13, .8), deck, -92 + k * 6.4, 6.5, 18.6);
+  for (let f = 0; f < 4; f++) { put(grp, bx(36, .5, 30), deck, 72, f * 3.2 + .25, 4, { ol: .03 }); put(grp, bx(36.2, 1, .3), deck, 72, f * 3.2 + 1, 19, { shadow: false }); }
+  for (let k = 0; k < 6; k++) put(grp, bx(.8, 13, .8), deck, 56 + k * 6.4, 6.5, 18.6);
 }
 
 // ---------- Adam's Rib Smoke House, across State Street by the tracks ----------
@@ -585,12 +590,12 @@ function smoker(g, x, z, yaw) {
 
 // ---------- the railroad down 12th Street, its crossings, and the freight that comes through ----------
 function railroad(g) {
-  const z0 = -420, z1 = 420, top = Y0 + .34;
+  const z0 = -420, z1 = 420, top = Y0 + .34, far = 700; // the ties stop at 420 m, too fine to see from here; the rails go on
   const tie = new THREE.BoxGeometry(2.6, .18, .24), n = Math.floor((z1 - z0) / .62), ties = new THREE.InstancedMesh(tie, T('#4a3a2e'), n), m4 = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { m4.makeRotationY(rnd(-.03, .03)); m4.setPosition(RX + rnd(-.04, .04), top + .05, z0 + i * .62); ties.setMatrixAt(i, m4); }
   ties.receiveShadow = true; g.add(ties); (g.noBake || (g.noBake = [])).push(ties);
   const steel = M('rail', () => new THREE.MeshStandardMaterial({ color: '#8a8680', metalness: .8, roughness: .35 }));
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, .17, z1 - z0), steel); r.position.set(RX + s * .72, top + .23, 0); r.castShadow = true; g.add(r); const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, z1 - z0), steel); b.position.set(RX + s * .72, top + .16, 0); g.add(b); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, .17, far * 2), steel); r.position.set(RX + s * .72, top + .23, 0); r.castShadow = true; g.add(r); const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, far * 2), steel); b.position.set(RX + s * .72, top + .16, 0); g.add(b); }
   // crossing panels where State Street and the Sparks walk, and the way to Kaneko's courtyard, go over
   for (const [cz, len] of [[STATE.z, STATE.w], [20, 6]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(3.4, .12, len), CONC()); p.position.set(RX, top + .26, cz); p.receiveShadow = true; g.add(p); }
 }

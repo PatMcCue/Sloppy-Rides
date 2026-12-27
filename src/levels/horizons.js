@@ -456,13 +456,18 @@ function campus(g) {
   B.land({ late: true, hole: [-698, -698, 698, 698], R: 2000, y: .9, tint: (x, z) => river(x, z) ? C('#4a6a86') : mix('#5f8a3a', '#7a9a4a', fbm(x / 200, z / 200, 3, 4)).multiplyScalar(1.15),
     hills: (x, z, d) => river(x, z) ? -.4 : (x < -900 ? smooth(-900, -1150, x) * 120 * fbm(x / 200, z / 200, 3, 2) : smooth(200, 1100, d) * 30 * fbm(x / 260, z / 260, 3, 4)) });
   // Salem's blocks fill the lawn round campus (clear of the capitol, the hospital and the streets the level lays)
-  const busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 306) || Math.abs(z + 80) < 16 || Math.abs(z - 145) < 16 || (Math.abs(x + 175) < 14 && Math.abs(z) < 350) || (Math.abs(x - 67) < 18 && z > -280 && z < 700) || river(x, z) || x < -860;
+  const wet = (x, z) => river(x, z) || x < -860, busy = (x, z) => (Math.abs(x) < 240 && z > -320 && z < 306) || Math.abs(z + 80) < 24 || Math.abs(z - 145) < 18 || Math.abs(x + 175) < 16 || Math.abs(x - 67) < 18 || wet(x, z);
+  // the grid closes in a ring round campus and crosses the long streets instead of stopping short of them
+  const inner = (x, z) => Math.abs(x) < 239 && Math.abs(z) < 299, noNS = (x, z) => inner(x, z) || wet(x, z), noEW = (x, z) => inner(x, z) || Math.abs(z + 80) < 24 || wet(x, z);
   // downtown Salem keeps its grid close in (it really is one); past it the neighbourhoods' streets wander
   const T = townKit(B), segs = [], lamps = [];
-  for (let x = -840; x <= 600; x += 120) for (let z = -600; z < 600; z += 100) if (!busy(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
-  for (let z = -600; z <= 600; z += 100) for (let x = -840; x < 600; x += 120) if (!busy(x + 60, z)) segs.push([[x, z], [x + 120, z]]);
+  for (let x = -840; x <= 600; x += 120) for (let z = -600; z < 600; z += 100) if (!noNS(x, z + 50)) segs.push([[x, z], [x, z + 100]]);
+  for (let z = -600; z <= 600; z += 100) for (let x = -840; x < 600; x += 120) if (!noEW(x + 60, z)) segs.push([[x, z], [x + 120, z]]);
   for (const p of segs) { T.roads.push(p); T.mark(p, 10); }
   B.roads(segs, { w: 9, lift: .12, clip: false });
+  // State, Mission, Winter, 12th and the railroad, on from the edge of the level's own strips until the haze has them
+  const on = (a, b) => [-1, 1].map(s => [[a(s * 694), b(s * 694)], [a(s * 1500), b(s * 1500)]]), I = t => t, K = k => () => k, street = { color: '#47484c', lift: .12, clip: false };
+  for (const [w, paths, o] of [[15, on(I, K(-79.9)), {}], [14, on(I, K(145)), {}], [12, on(K(-175), I), {}], [10, on(K(74.5), I), {}], [8.4, on(K(60.5), I), { color: '#7a7268' }]]) B.roads(paths, { ...street, w, ...o });
   const near = (x, z) => !busy(x, z) && Math.max(Math.abs(x), Math.abs(z)) < 620;
   T.lots(segs, { style: 'western', mix: { house: 6, block: 2, apartments: 1.5 }, test: near, p: .85, w: 9, trees: true, treeK: .6, lights: lamps, max: 700 });
   T.scatter(260, { rect: [-840, -600, 600, 600], test: (x, z) => near(x, z) && !T.onRoad(x, z, 12), style: 'western', mix: { house: 6, apartments: 1 }, yaw: () => Math.round(B.rnd() * 4) * Math.PI / 2 }); // back lots and alleys
