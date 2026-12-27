@@ -49,7 +49,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
 - Rally's ridge road (Pat 2026-12-26: "more verticality"): `RIDGE` (path), `LIPS` (two jumps: campground, picnic lawn) and `ridgeHeight` in rally.js. It is only terrain height plus floor paint, so it draws nothing extra.
   Flanks stay under ~30 degrees and `heightFn` rounds their feet off, so trucks and rivals drive up anywhere and nothing digs its nose in. `offRidge(x, z)` keeps trees, logs and ferns off the road and the landing strips.
-  Rally's terrain has its own cannon material (chassis friction .02) so a belly slides off an edge; `update` levels a truck pitching over a lip. Trees that can fall are capped at 128 (each is its own draw).
+  Rally's terrain has its own cannon material (chassis friction .02) so a belly slides off an edge; `update` levels a truck pitching over a lip. Trees that can fall are capped at 122 (each is its own draw).
+  `OVERLOOK` = the flat pull-out at the top with a picnic table and a campfire on a `bump`.
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
   (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`

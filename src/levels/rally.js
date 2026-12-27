@@ -18,6 +18,7 @@ import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, faca
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { campfire } from '../dressing.js';
 import { beehives } from '../gags2.js';
 
 // ---------- the course ----------
@@ -46,6 +47,9 @@ const LIPS = [ // from (x, z) out to the edge; `kick` = how much it curls up the
   { x: -45, z: -25, to: [-25, -26.5], run: 30, kick: .9 }, // over the drop into Pine Knot Campground
   { x: -26, z: -8, to: [-35, 7], run: 24, kick: .3, soft: 5 },      // down onto the picnic lawn
 ].map(l => { const dx = l.to[0] - l.x, dz = l.to[1] - l.z, L = Math.hypot(dx, dz); return { ...l, dx: dx / L, dz: dz / L, L, yaw: Math.atan2(dx, dz) }; });
+const OVERLOOK = { x: -19, z: -12.5, r: 4.5 }; // a flat pull-out at the top, over the campground and the farm: one picnic table, one fire ring (Pat 2026-12-26)
+// metres outside it; it runs back to the run-up of the camp jump as one level shoulder, so there's no notch between the two to drop a wheel in
+const offOverlook = (x, z) => { const bx = -8, bz = -9, px = x - OVERLOOK.x, pz = z - OVERLOOK.z, t = THREE.MathUtils.clamp((px * bx + pz * bz) / (bx * bx + bz * bz), 0, 1); return Math.hypot(px - bx * t, pz - bz * t) - OVERLOOK.r; };
 const ridgeY = s => { const m = Math.min(s / 46, (RIDGE_LEN - s) / 38); return THREE.MathUtils.lerp(2.2, RIDGE_TOP, smooth(.06, 1, m)); };
 function ridgeDist(x, z) { let best = 1e9, bi = 0; for (let i = 0; i < RIDGE_PTS.length; i++) { const p = RIDGE_PTS[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } } return [Math.sqrt(best), bi / (RIDGE_PTS.length - 1) * RIDGE_LEN]; }
 const lipAt = (l, x, z) => { const px = x - l.x, pz = z - l.z; return [px * l.dx + pz * l.dz, Math.abs(px * l.dz - pz * l.dx)]; }; // [along, across]
@@ -54,15 +58,16 @@ function offRidge(x, z) {
   if (x > 14 || z > 60 || z < -60) return 99;
   let d = ridgeDist(x, z)[0] - RIDGE_W;
   for (const l of LIPS) { const [u, v] = lipAt(l, x, z); if (u > -2 && u < l.L + l.run) d = Math.min(d, v - 6.5); }
-  return Math.max(0, d);
+  return Math.max(0, Math.min(d, offOverlook(x, z)));
 }
-const topDist = (x, z) => Math.max(0, Math.min(ridgeDist(x, z)[0] - RIDGE_W, ...LIPS.map(l => { const [u, v] = lipAt(l, x, z); return u < 0 ? 99 : Math.hypot(Math.max(0, v - 4.5), Math.max(0, u - l.L + (l.soft || 0))); }))); // metres from the drivable top
+const topDist = (x, z) => Math.max(0, Math.min(ridgeDist(x, z)[0] - RIDGE_W, offOverlook(x, z) + 1.5, ...LIPS.map(l => { const [u, v] = lipAt(l, x, z); return u < 0 ? 99 : Math.hypot(Math.max(0, v - 4.5), Math.max(0, u - l.L + (l.soft || 0))); }))); // metres from the drivable top
 function ridgeHeight(x, z, h) {
   if (x > 24 || z > 74 || z < -64) return h;
   const [d, s] = ridgeDist(x, z), y = ridgeY(s), foot = (top, k) => 2 + Math.max(0, top - h) * k; // foot: how far out the flank runs
   // a rounded shoulder, then an even slope, then a soft foot
   const flank = t => { t = Math.min(1, Math.max(0, t)); return 1 - (t * .55 + smooth(0, 1, t) * .45); };
   let out = d < RIDGE_W ? y : THREE.MathUtils.lerp(h, y, flank((d - RIDGE_W) / foot(y, 1.9)));
+  out = Math.max(out, THREE.MathUtils.lerp(h, RIDGE_TOP, flank((offOverlook(x, z)) / foot(RIDGE_TOP, 1.9))));
   for (const l of LIPS) { const [u, v] = lipAt(l, x, z); if (u < 0) continue;
     const top = RIDGE_TOP + l.kick * smooth(l.L - 11, l.L, u) ** 1.5, e = Math.hypot(Math.max(0, v - 4.5) / foot(top, 1.7), Math.max(0, u - l.L) / 12);
     out = Math.max(out, THREE.MathUtils.lerp(h, top, flank(e))); }
@@ -129,6 +134,7 @@ function groundTex() {
       for (let i = 0; i < pts.length * 16; i++) { const p = pick(pts), o = rnd(-1, 1), a = rnd(0, 6.3), q = Math.sign(o) * Math.abs(o) ** .8 * 4.4; dab(X(p.x + Math.cos(a) * q), Z(p.z + Math.sin(a) * q), rnd(.7, 2) * ppm, pick(['154,122,82', '172,140,96', '138,106,70', '184,152,108']), rnd(.25, .55)); }
       c.lineWidth = .7 * ppm; c.strokeStyle = 'rgba(80,60,35,.45)'; for (const off of [-1.3, 1.3]) line(off);
     }
+    for (let i = 0; i < 170; i++) { const a = rnd(0, 6.3), q = Math.sqrt(Math.random()) * 4.6; dab(X(OVERLOOK.x - .8 + Math.cos(a) * q), Z(OVERLOOK.z + Math.sin(a) * q), rnd(.7, 1.8) * ppm, pick(['154,122,82', '138,106,70', '120,92,60', '172,140,96']), rnd(.25, .5)); } // the overlook, trodden bare
     // puddles on the road
     for (let i = 0; i < 14; i++) { const p = SAMPLES[(Math.random() * SAMPLES.length) | 0]; const x = X(p.x + rnd(-3, 3)), y = Z(p.z + rnd(-3, 3)); for (let k = 0; k < 5; k++) dab(x + rnd(-8, 8), y + rnd(-6, 6), rnd(5, 13), '64,50,36', .5); }
     // creek bed: wet mud and stones
@@ -409,6 +415,8 @@ export const rally = {
       pk('ammo', at(.2).x, at(.2).z), pk('ammo', -22, 4), pk('java', LIPS[0].to[0] - 9, LIPS[0].to[1] + .7), // up on the ridge: ammo at the top, espresso on the run-up to the big lip
       pk('ammo', 50, -20), pk('ammo', -90, 70)];
 
+    campfire(g, OVERLOOK.x + .4, OVERLOOK.z + 1.7, { stump: false }); // (finds its own height) the logs scatter, and the stones are a bump under the wheels:
+    bump(g, OVERLOOK.x + .4, OVERLOOK.z + 1.7, { r: 1.1, h: .22 }).position.y += g.heightAt(OVERLOOK.x + .4, OVERLOOK.z + 1.7);
     beehives(g, FARM.x + 12, FARM.z + 18, 0); // (finds its own height)
     onGround(g, () => {
       // ===== START / FINISH =====
@@ -431,6 +439,7 @@ export const rally = {
       // ===== THE RIDGE ROAD ===== (the ground is in heightFn; these are the signs at both ends and by the lips)
       for (const [x, z, yaw, n] of [[-97, -26, -1.9, 0], [-15, 34, .25, 1]]) ridgeSign(g, x, z, yaw, n);
       LIPS.forEach((l, i) => ridgeSign(g, l.to[0] - l.dx * 3 + l.dz * 4.6, l.to[1] - l.dz * 3 - l.dx * 4.6, l.yaw + Math.PI, 2 + i));
+      picnicTable(g, OVERLOOK.x + .2, OVERLOOK.z - 1.9, .15);
       // ===== PICNIC GROUND =====
       const pv = new THREE.Group(); pv.position.copy(PICNIC); g.add(pv); const woodM = toon('#7a5434'), roofM = surf('shakes', 4, 1.5, '#5f8496');
       for (let i = 0; i < 6; i++) { const px = -6 + (i % 3) * 6, pz = i < 3 ? -3.5 : 3.5; const post = new THREE.Mesh(new Box(.35, 3.2, .35), woodM); post.position.set(px, 1.6, pz); post.castShadow = true; pv.add(post); g.solid(null, [[.18, 1.6, .18]], { pos: V(PICNIC.x + px, 1.6, PICNIC.z + pz), quat: new THREE.Quaternion() }); }
@@ -484,12 +493,12 @@ export const rally = {
       for (let i = 0; i < 1400 && placed < 250; i++) {
         const x = rnd(-112, 112), z = rnd(-84, 84), [d] = trackDist(x, z);
         if (d < TRACK_W * .75 || Math.hypot(x - PICNIC.x, z - PICNIC.z) < 28 || Math.hypot(x - FARM.x, z - FARM.z) < 40 || Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.abs(x - creekX(z)) < 10 || Math.hypot(x - START.x, z - START.z) < 22) continue;
-        const rd = offRidge(x, z); if (rd < 4.5) continue;
+        const rd = offRidge(x, z); if (rd < 4.5 || Math.hypot(x - OVERLOOK.x - 4, z - OVERLOOK.z) < 13) continue; // (and a clear view from the overlook)
         const forest = (x > -20 && z < -10 && x < 60) || (x < -70 && z < 30 && z > -30) || (z > 70) || (x > 90 && z > -10); // where the woods are
         if (!forest && Math.random() > (rd < 26 ? .3 : .12)) continue; // a thicker belt of young trees below the ridge: up there you look over their tops
         const giant = forest && d > TRACK_W * 1.25 && rd > 6 && Math.random() < .8, falls = !giant && (rd < 20 || d < TRACK_W * 2.2 || placed % 2 === 0);
         if (!falls) { if (!room(x, z, 8.5)) continue; trunks.push([x, z]); }
-        else if (++loose > 128) continue; // each one that can fall is drawn and simulated by itself: no more of them than before the ridge
+        else if (++loose > 122) continue; // each one that can fall is drawn and simulated by itself: no more of them than before the ridge
         if (giant) redwood(g, x, z, rnd(.8, 1.25)); // the giants
         else pine(g, x, z, rnd(.8, 1.4), falls); // young redwoods: every one near the course falls, and half the rest
         placed++;
