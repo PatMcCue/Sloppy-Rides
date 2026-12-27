@@ -141,8 +141,8 @@ const DRESS = {
     for (const [x, z] of [[78, 30], [78.9, 30.4]]) D.woodBarrel(g, x, z, 'water');
     // a few tumbleweeds blowing through the yard on the evening wind
     tumbleweeds(g, 7, { x0: -88, x1: 88, z0: -60, z1: 68 }, { wind: [1, -.12] });
-    // scrub growing up through the gravel along the access road
-    for (let x = -70; x < 80; x += rnd(9, 16)) D.bush(g, x, 30 + rnd(-.8, .8), rnd(.7, 1), pick(['sage', 'autumn']));
+    // scrub where nobody drives: along the fence, between the sidings, by the buffer stops
+    for (const [x, z] of [[-70, 68], [-44, 70], [-22, 67], [26, 68], [44, 70], [-94, -30], [-92, -60], [-66, -40], [-40, -66], [10, -68], [52, -66], [80, -64], [90, -28], [70, -12], [-2, -26], [-30, -38], [58, -38], [-94, 20], [14, 40], [-24, 60]]) D.bush(g, x + rnd(-2, 2), z + rnd(-1.5, 1.5), rnd(.7, 1), pick(['sage', 'autumn']));
   },
   school(g) {
     gymGraffiti(g);
