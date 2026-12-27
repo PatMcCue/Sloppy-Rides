@@ -440,11 +440,11 @@ export function trashCan(g, x, z) {
       for (let i = 0; i < 6; i++) g.fx.chunk(grp.position.clone().add(V(0, .5, 0)), V(rnd(-4, 4), rnd(3, 7), rnd(-4, 4)));
     } });
 }
-export function cone(g, x, z) {
+export function cone(g, x, z, y = 0) {
   const grp = new THREE.Group(); const c = new THREE.Mesh(new Cone(.22, .7, 16), toon('#ff6a1a')); c.position.y = .05; addOutline(c, .015);
   const band = new THREE.Mesh(new Cyl(.12, .15, .12, 16), toon('#f4efe4')); band.position.y = .05; const base = new THREE.Mesh(new Box(.5, .06, .5), toon('#222')); base.position.y = -.3;
   grp.add(c, band, base); grp.traverse(m => m.isMesh && (m.castShadow = true));
-  const b = new CANNON.Body({ mass: 3, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.1, .24, .66, 8)); b.position.set(x, .34, z); b.allowSleep = true; g.dynamic(grp, b);
+  const b = new CANNON.Body({ mass: 3, material: g.mats.prop }); b.addShape(new CANNON.Cylinder(.1, .24, .66, 8)); b.position.set(x, y + .34, z); b.allowSleep = true; g.dynamic(grp, b);
 }
 export function tireStack(g, x, z, n = 3) {
   const tm = toon('#1c1c1c'), geo = new THREE.TorusGeometry(.34, .16, 8, 18).rotateX(Math.PI / 2);

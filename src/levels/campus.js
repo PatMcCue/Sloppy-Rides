@@ -335,6 +335,8 @@ function campusSheet() {
         const wet = f > .4; c.fillStyle = pick(wet ? ['#5c6054', '#4c5248', '#666a5c'] : ['#a39c8c', '#8f8878', '#b4ad9c', '#7f796b']); c.beginPath(); c.ellipse(X(x), Z(z), rnd(.28, .5) * ppm, rnd(.2, .36) * ppm, rnd(0, 3), 0, 7); c.fill(); c.strokeStyle = 'rgba(40,36,28,.4)'; c.lineWidth = 1; c.stroke(); } }
     for (let i = 3; i < SS.length - 3; i++) { const [x, z] = SS[i], a = fillAt(x, z), b = fillAt(...SS[i - 1]); if ((a - .44) * (b - .44) > 0) continue; // where the water meets the stone
       c.save(); c.translate(X(x), Z(z)); c.rotate(Math.atan2(SS[i + 1][1] - SS[i - 1][1], SS[i + 1][0] - SS[i - 1][0])); c.fillStyle = '#8f8878'; c.fillRect(-.95 * ppm, -1.9 * ppm, 1.9 * ppm, 3.8 * ppm); c.fillStyle = '#15171a'; c.fillRect(-.7 * ppm, -1.65 * ppm, 1.4 * ppm, 3.3 * ppm); c.fillStyle = '#5c5f62'; for (let k = -1.5; k < 1.6; k += .42) c.fillRect(-.7 * ppm, k * ppm, 1.4 * ppm, .13 * ppm); c.restore(); }
+    // the near edges of Winter Street's and Mission Street's sidewalks (town() lays the rest, past the edge of the terrain) and the capitol's walks
+    rect(GX0, GZ0, -131, GZ1, '#c4bfb4'); rect(GX0, 109, GX1, GZ1, '#c4bfb4'); rect(-31, GZ0, -25, STATE.z - 9, '#d0cabc'); rect(-103, -103.5, 47, -98.5, '#d0cabc');
     // State Street: sidewalks, kerbs, four lanes, the double yellow, crosswalks
     rect(GX0, STATE.z - STATE.w / 2 - 3, GX1, STATE.z + STATE.w / 2 + 3, '#c4bfb4');
     rect(GX0, STATE.z - STATE.w / 2, GX1, STATE.z + STATE.w / 2, '#45464a');
@@ -379,6 +381,13 @@ function campusSheet() {
     grime(c, W, H, 6000, .05);
   });
 }
+// A flat strip of street or walk round the campus, less whatever of it would lie under the terrain: there the ground's own sheet has it painted.
+// (A centimetre under the lawn it won far off and lost up close, so the sidewalks turned to grass ahead of the truck: Pat 2026-12-27.)
+function strip(g, x, z, w, d, y, m) {
+  const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, a = Math.max(x0, GX0), b = Math.min(x1, GX1), c = Math.max(z0, GZ0), e = Math.min(z1, GZ1);
+  const parts = a < b && c < e ? [[x0, z0, x1, c], [x0, e, x1, z1], [x0, c, a, e], [b, c, x1, e]] : [[x0, z0, x1, z1]];
+  for (const [p, q, r, s] of parts) if (r - p > .01 && s - q > .01) { const o = new THREE.Mesh(new THREE.PlaneGeometry(r - p, s - q), m); o.rotation.x = -PI / 2; o.position.set((p + r) / 2, y, (q + s) / 2); o.receiveShadow = true; o.userData.ground = true; g.add(o); }
+}
 // the town round the campus: grass, the streets carrying on past the edge, houses on Winter Street
 function town(g) {
   // a frame of grass round the terrain (not under it: the Mill Stream's channel dips below this level)
@@ -389,7 +398,7 @@ function town(g) {
   // is below depth precision and they flicker, so each layer gets its own polygon offset (road over walk over grass)
   const off = (m, k) => { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -k; return m; };
   const asph = M('townAsph', () => off(toon('#47484c'), 4)), walkM = M('townWalk', () => off(toon('#c4bfb4'), 2)), ballast = M('ballast', () => off(toon('#7a7268'), 6));
-  const road = (x, z, w, d, m = asph) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); r.rotation.x = -PI / 2; r.position.set(x, Y0 - (m === walkM ? .03 : .01), z); r.receiveShadow = true; r.userData.ground = true; g.add(r); };
+  const road = (x, z, w, d, m = asph) => strip(g, x, z, w, d, Y0 - (m === walkM ? .03 : .01), m);
   for (const s of [-1, 1]) { road(s * (GX1 + 186), STATE.z, 372, STATE.w); road(s * (GX1 + 186), STATE.z, 372, STATE.w + 6, walkM); } // State Street, both ways
   road(0, 119, 900, 14); road(0, 119, 900, 20, walkM);                                // Mission Street
   road(-140, 0, 12, 700); road(-140, 0, 18, 700, walkM);                              // Winter Street
@@ -453,7 +462,7 @@ function capitolGrounds(g) {
   // hedge behind the balustrade, a walk, then the cherry avenue up to the building (instanced: these are scenery)
   const hedge = new THREE.Mesh(new Box(L, 1.4, 1.6), M('hedge', () => toon('#2f5a26'))); hedge.position.set(cx, Y0 + .7, CAP_WALL - 2.2); hedge.castShadow = true; addOutline(hedge, .02); g.add(hedge);
   const walkM = M('capwalk', () => toon('#d0cabc'));
-  for (const [x, z, w, d] of [[-28, -140, 6, 100], [-28, -101, 150, 5]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), walkM); p.rotation.x = -PI / 2; p.position.set(x, Y0 - .01, z); p.receiveShadow = true; p.userData.ground = true; g.add(p); }
+  for (const [x, z, w, d] of [[-28, -140, 6, 100], [-28, -101, 150, 5]]) strip(g, x, z, w, d, Y0 - .01, walkM);
   const spots = []; for (let z = -104; z > -160; z -= 9) for (const s of [-1, 1]) for (const off of [8, 16]) spots.push([-28 + s * off, z]);
   for (let i = 0; i < 26; i++) { const x = rnd(-140, 40), z = rnd(-150, -100); if (Math.abs(x + 28) > 22) spots.push([x, z]); }
   const crown = new THREE.IcosahedronGeometry(2.6, 1), cp = crown.attributes.position, col = [];

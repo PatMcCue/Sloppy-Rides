@@ -118,6 +118,7 @@ function patchGrain(mat, strength) {
       .replace('#include <opaque_fragment>', `
       float wetHere = wetK, wPud = smoothstep(0.52, 0.64, gB); // how wet this bit is; the low spots where water stands
       ${glow ? 'if (rich > 0.5) wetHere = max(wetHere, uDamp * smoothstep(0.1, 0.5, gHard) * (0.7 + 0.25 * smoothstep(0.545, 0.59, gB + gBump.x * 0.02)));' : ''}
+      if (wetHere > 0.0 && vGrainY < siteDryTop - 0.5) { vec2 dIn = min(vGrainW - siteDry.xy, siteDry.zw - vGrainW); wetHere *= 1.0 - 0.9 * smoothstep(0.0, 3.0, min(dIn.x, dIn.y)); } // under a roof: only what blows in at the edges
       if (wetHere > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
@@ -127,7 +128,7 @@ function patchGrain(mat, strength) {
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grain4' + strength + glow + (X?.key || '') + (mat.userData.sheet ? 'sheet' : ''); mat.needsUpdate = true;
+  mat.customProgramCacheKey = () => 'grain5' + strength + glow + (X?.key || '') + (mat.userData.sheet ? 'sheet' : ''); mat.needsUpdate = true;
 }
 export function groundGrain(g, strength = .55) { // strength 0 (Low graphics): only notes which meshes are the ground, so they're drawn last (fastloop.js)
   g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
