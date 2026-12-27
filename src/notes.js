@@ -57,10 +57,11 @@ async function sendUp(rec, blob) {
   if (shot) { body.shot = shot.id; body.shotUrl = shot.url; }
   await cloud.db.collection('notes').doc(rec.id).set(body);
 }
+// anything kept on this computer goes up once there is an inbox: unsent notes, and ones written in a copy that had none
 async function syncLocal() {
   if (!cloud.db) return;
-  for (const r of await localAll()) { if (!r.unsent) continue; try { const { blob, ...rec } = r; delete rec.unsent; await sendUp(rec, blob); await localDel(r.id); } catch (e) { console.warn('note sync', e); return; } }
-  paint();
+  for (const r of await localAll()) { try { const { blob, ...rec } = r; delete rec.unsent; await sendUp(rec, blob); await localDel(r.id); } catch (e) { console.warn('note sync', e); return; } }
+  refreshLocal();
 }
 
 // ---------- the screenshot: grabbed straight after a frame is drawn (the WebGL canvas keeps nothing after that) ----------

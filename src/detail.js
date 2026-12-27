@@ -71,10 +71,19 @@ export function groundDetail() {
 }
 export const detailOn = { value: 1 }; // 0 on Low graphics
 
+// A picture of the whole lot (see-through where the floor's own tile shows), mixed over the floor's tile inside its shader:
+// `material.userData.sheet` = the texture, laid out on the mesh's own uv. Needs an aoMap at repeat 1 for that uv.
+function paintOver(sh, sheet) {
+  sh.uniforms.sheetMap = { value: sheet };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sheetMap; float sheetA = 0.0;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec4 sP = texture2D(sheetMap, vAoMapUv); sheetA = sP.a; diffuseColor.rgb = mix(diffuseColor.rgb, sP.rgb, sheetA); }')
+    .replace('#include <aomap_fragment>', 'vec3 sInd = reflectedLight.indirectDiffuse;\n#include <aomap_fragment>\nreflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, sInd, sheetA);'); // the lawn's light and shade stays off the paths
+}
 function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
   const X = mat.userData.groundExtra, t = grain(), glow = !!rich.build; // groundExtra: a level's own few lines for its floor (the lake's ice), { key, frag, frag2; pre + skip = lines before the detail and a test (' && ...') that leaves it out where frag paints over it anyway } // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
   mat.onBeforeCompile = sh => {
+    if (mat.userData.sheet) paintOver(sh, mat.userData.sheet);
     Object.assign(sh.uniforms, siteU, glowU); if (glow) Object.assign(sh.uniforms, wetLights.uniforms);
     sh.uniforms.grainMap = { value: t }; sh.uniforms.grainK = { value: strength }; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.detailMap = { value: groundDetail() }; sh.uniforms.detailOn = detailOn;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrainW; varying float vGrainY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainW = (modelMatrix * vec4(transformed, 1.0)).xz; vGrainY = (modelMatrix * vec4(transformed, 1.0)).y;' + (glow ? '\nvSrcW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
@@ -119,7 +128,7 @@ function patchGrain(mat, strength) {
       outgoingLight += vec3(0.9, 0.95, 1.0) * gSpark * 0.8;
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grain5' + strength + glow + (X?.key || ''); mat.needsUpdate = true;
+  mat.customProgramCacheKey = () => 'grain5' + strength + glow + (X?.key || '') + (mat.userData.sheet ? 'sheet' : ''); mat.needsUpdate = true;
 }
 export function groundGrain(g, strength = .55) { // strength 0 (Low graphics): only notes which meshes are the ground, so they're drawn last (fastloop.js)
   g.detailOn = detailOn; // test hook: 0 turns the per-surface detail off for A/B shots
@@ -131,7 +140,7 @@ export function groundGrain(g, strength = .55) { // strength 0 (Low graphics): o
     // the floor, fields and lots: anything big and flat, plus the terrain (whose hills past the fence made it too tall
     // for the flat test, so the rally and camp ground never got grain at all)
     const big = size.x > 40 && size.z > 40 && size.y < Math.max(size.x, size.z) * .25, lot = Math.min(size.x, size.z) > (rich.build ? 6 : 10) && size.y < .6; // High: narrow roads too, or they'd be the one dry thing in the rain
-    if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; if (strength > 0) patchGrain(m.material, strength); m.material.userData.floor = true; m.material.depthFunc = THREE.LessDepth; } // drawn smallest first; far off, where a road and the dirt under it are as good as level, what's there already stays
+    if (big || lot || m === g.terrain?.mesh || m.userData.ground) { if (m.material.onBeforeCompile && !m.material.userData.grain && String(m.material.onBeforeCompile).length > 30) return; if (strength > 0) patchGrain(m.material, strength); else if (m.material.userData.sheet) { const mat = m.material; mat.onBeforeCompile = sh => paintOver(sh, mat.userData.sheet); mat.customProgramCacheKey = () => 'sheet'; mat.needsUpdate = true; } m.material.userData.floor = true; m.material.depthFunc = THREE.LessDepth; } // drawn smallest first; far off, where a road and the dirt under it are as good as level, what's there already stays
   });
 }
 

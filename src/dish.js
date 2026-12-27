@@ -2,6 +2,7 @@
 // ram dents it and stops you, it takes about ten good hits), has its own health bar (story.js marks), rivals who guard it
 // (bot.js `guard`), and every CALL seconds it phones another rival in until it goes up.
 // It goes on open ground near `near` on any lot. Built with the level, before the scenery is welded (Game constructor).
+import { inside } from './bounds.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { toon, paint, chrome } from './kit.js';
@@ -18,7 +19,7 @@ function openSpot(g, [x0, z0]) {
   const start = g.spawns?.[0]?.pos || g.spawn.pos; let best = [x0, z0], bs = -Infinity;
   for (let r = 0; r <= 36; r += 3) for (let k = 0; k < 16; k++) {
     const a = k / 16 * Math.PI * 2, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
-    if (Math.abs(x) > g.bounds.x - 14 || Math.abs(z) > g.bounds.z - 14 || g.isWater?.(x, z) || g.danger?.(x, z)) continue;
+    if (!inside(g.bounds, x, z, 14) || g.isWater?.(x, z) || g.danger?.(x, z)) continue;
     const y = g.heightAt(x, z); let room = 14, tilt = 0;
     for (let q = 0; q < 8; q++) { const c = Math.cos(q * .785) * 5, s = Math.sin(q * .785) * 5; tilt = Math.max(tilt, Math.abs(g.heightAt(x + c, z + s) - y)); if (g.isWater?.(x + c, z + s)) tilt = 9; }
     for (const b of boxes) { if (b.upperBound.y < y + .2) continue; const dx = Math.max(b.lowerBound.x - x, 0, x - b.upperBound.x), dz = Math.max(b.lowerBound.z - z, 0, z - b.upperBound.z); room = Math.min(room, Math.hypot(dx, dz)); }

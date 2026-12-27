@@ -234,6 +234,27 @@ CANNON.Narrowphase.prototype.convexHeightfield = function (cs, hf, cp, hp, cq, h
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
   }
   const i0 = Math.max(0, Math.floor((x0 - GAP) / w)), i1 = Math.min(NX - 1, Math.floor((x1 + GAP) / w)), j0 = Math.max(0, Math.floor((y0 - GAP) / w)), j1 = Math.min(NY - 1, Math.floor((y1 + GAP) / w));
+  // dead level under the whole box (most of a campus lawn): the same few points of touch any flat lot's floor gives, instead of
+  // cutting the box against every triangle it stands on. On Willamette's fine grid that was a sixth of all game logic.
+  if (i1 >= i0 && j1 >= j0) {
+    const h = D[i0][j0]; let level = true;
+    for (let i = i0; level && i <= i1 + 1; i++) for (let j = j0; j <= j1 + 1; j++) if (D[i][j] !== h) { level = false; break; }
+    if (level) {
+      if (z0 > h) return false;
+      _hv.set(0, 0, h); hq.vmult(_hv, _hv); _hv.vadd(hp, _hv); const py = _hv.y;
+      if (cp.y > py - .5) { // (deeper than that it has gone through: the long way pushes it out)
+        let n = 0;
+        for (let i = 0; i < V.length; i++) {
+          cq.vmult(V[i], _hoff); _hoff.vadd(cp, _hoff); if (_hoff.y > py) continue; if (justTest) return true;
+          const r = this.createContactEquation(hb, cb, hf, cs, rsj, rsi);
+          r.ni.set(0, 1, 0); r.ri.set(_hoff.x - hb.position.x, py - hb.position.y, _hoff.z - hb.position.z); _hoff.vsub(cb.position, r.rj);
+          this.result.push(r); n++; if (!this.enableFrictionReduction) this.createFrictionEquationsFromContact(r, this.frictionResult);
+        }
+        if (this.enableFrictionReduction && n) this.createFrictionFromAverage(n);
+        return false;
+      }
+    }
+  }
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let up = 0; up < 2; up++) {
     const a = up ? D[i + 1][j + 1] : D[i][j], b = D[i + 1][j], c = D[i][j + 1]; if (Math.max(a, b, c) < z0 - GAP) continue; // it clears the top of this triangle
     hf.getConvexTrianglePillar(i, j, up === 1); CANNON.Transform.pointToWorldFrame(hp, hq, hf.pillarOffset, off);
