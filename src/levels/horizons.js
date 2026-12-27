@@ -1,6 +1,7 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import { sandstone, outcrop } from './redrock.js';
+import { roadZ, HWY_W } from './highway.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { backdrop, fbm, gridPlane, HEADFRAME } from './backdrop.js';
@@ -351,11 +352,10 @@ function desert(g) {
     const c = n > .55 ? mix('#d0907a', '#c07c66', m) : n > .4 ? mix('#e0b09a', '#d09a82', m) : mix('#f2dccb', '#e6c8b2', m); // red sand, orange, pale caliche
     return mix('#fff', c.getStyle(), smooth(20, 160, d)).multiplyScalar(1 + .2 * smooth(20, 160, d)); };
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(250, 900, d) * 45 * fbm(x / 220, z / 220, 3, 6), tint });
-  // the road: straight past the lot, then winding off between the rocks both ways, a double yellow line down the middle
-  const road = []; for (let x = -1900; x <= 1900; x += 30) { const a = Math.max(0, Math.abs(x) - 260); road.push([x, 4 + Math.sin(a / 140) * a * .18 + Math.sin(a / 61) * a * .03]); }
-  B.roads([road], { w: 9, color: '#3a3a40', lift: .05, step: 10 });
-  B.roads([road.map(([x, z]) => [x, z - .22]), road.map(([x, z]) => [x, z + .22])], { w: .16, color: '#e8c040', lift: .12, step: 10 });
-  B.traffic(road, { n: 6, speed: 26 });
+  // the highway carries on from the floor's edge, winding off between the rocks both ways (highway.js drives on it)
+  const road = []; for (let x = -1900; x <= 1900; x += 30) road.push([x, roadZ(x)]);
+  const run = s => { const p = []; for (let x = 219; x < 1900; x += 8) p.push([s * x, roadZ(s * x)]); return s < 0 ? p.reverse() : p; };
+  B.roads([run(-1), run(1)], { w: HWY_W, color: '#fff', map: g.hwyTex, per: 60, lift: .06, step: 8, clip: false }); g.landAt = B.at;
   const nearRoad = (x, z, r) => { for (const [px, pz] of road) if (Math.abs(px - x) < r + 30 && Math.hypot(px - x, pz - z) < r) return true; return false; };
   // a dirt road to the ranch
   B.roads([[[-60, 230], [-90, 420], [-60, 620], [-200, 900]]], { w: 6, color: '#c08860', lift: .05 });

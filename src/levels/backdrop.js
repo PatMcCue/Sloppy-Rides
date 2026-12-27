@@ -377,8 +377,8 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
   // All the paths in one call share one mesh.
-  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true } = {}) => {
-    const pos = [], idx = [];
+  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true, map = null, per = 60 } = {}) => { // map: a painted road, one copy every `per` metres
+    const pos = [], idx = [], uv = [];
     for (const path of paths) {
       const all = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let k = 0; k < n; k++) all.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
       all.push(path[path.length - 1]);
@@ -386,15 +386,16 @@ export function backdrop(g, { seed = 7 } = {}) {
       const [x0, z0, x1, z1] = hole, inside = ([x, z]) => clip && x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
       for (const p of all) { if (inside(p)) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
       for (const pts of runs) { if (pts.length < 2) continue;
-      const base = pos.length / 3;
+      const base = pos.length / 3; let run = 0;
       pts.forEach(([x, z], i) => {
         const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1, ox = -dz / l * w / 2, oz = dx / l * w / 2;
-        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); }
+        if (map) run += i ? Math.hypot(x - px, z - pz) : 0;
+        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); uv.push(run / per, s > 0 ? 1 : 0); }
         if (i) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = toon(color); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); if (map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = toon(color, { map }); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
     const mesh = quiet(new THREE.Mesh(geo, m)); mesh.renderOrder = -1; root.add(mesh); return mesh;
   };
 

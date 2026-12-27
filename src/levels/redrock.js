@@ -185,7 +185,7 @@ export function redrock(g) {
   // rivals: up the tongues of rock from the lot, flat out at the wash
   const M = WASH.mid, w = (x, z, fast) => Object.assign(V(x, at(x, z), z), fast ? { fast } : {}), L = d => WASH.x - rim - d, R = d => WASH.x + rim + d;
   g.floorOf = p => p.y > 4 && p.z < -52 && Math.abs(p.x - WASH.x) < 48 ? (p.x > WASH.x ? 2 : 1) : 0;
-  g.routes = { '0>1': [[w(-44, -30), w(-43, -44, 1), w(-42, -62, 1), w(L(22), M)], [w(-104, -48), w(-94, -66, 1), w(-74, -68, 1), w(-54, M), w(L(22), M)]], '0>2': [[w(17, -30), w(16, -44, 1), w(18, -62, 1), w(R(26), M)], [w(96, -48), w(86, -64, 1), w(66, -68, 1), w(46, M), w(R(26), M)]],
+  g.routes = { '0>1': [[w(-45, -29), w(-46, -40, 1), w(-43, -62, 1), w(L(22), M)], [w(-104, -48), w(-94, -66, 1), w(-74, -68, 1), w(-54, M), w(L(22), M)]], '0>2': [[w(17, -30), w(16, -44, 1), w(18, -62, 1), w(R(26), M)], [w(96, -48), w(86, -64, 1), w(66, -68, 1), w(46, M), w(R(26), M)]],
     '1>2': [w(L(24), M + WASH.lane, 1), w(L(5), M + WASH.lane, 1), w(R(10), M + WASH.lane, 1)], '2>1': [w(R(24), M - WASH.lane, 1), w(R(5), M - WASH.lane, 1), w(L(10), M - WASH.lane, 1)] };
   g.onRock = (x, z, pad = 2) => at(x, z) > .03 || at(x + pad, z) > .03 || at(x - pad, z) > .03 || at(x, z + pad) > .03 || at(x, z - pad) > .03;
   return { prizes: [{ kind: 'ammo', pos: w(L(19), M) }, { kind: 'oil', pos: w(R(19), M) }] };

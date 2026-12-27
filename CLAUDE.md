@@ -484,6 +484,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Physics = one `Heightfield`, dropped to -8 where the ground is flat (the floor carries trucks there; closer up it pushed them out underneath and cost time). A ticker levels noses over the wash and shoves a truck hung on an edge.
   Rivals: `g.floorOf` 0 ground, 1 west, 2 east, `g.routes`; a waypoint with `fast` = flat out, with boost (bot.js). `g.onRock(x, z, pad)` keeps scatter off it.
   The tongues rise at one even grade (`even`, about 24 degrees) and are wide on top, so a truck that stops halfway can pull away again: check with `standing.mjs` after any change.
+  Highway and traffic (Pat's notes 2026-12-27: road out of sight both ways, "the extra trucks and cars look blocky and AIish"): `levels/highway.js`. `roadZ(x)` = its centre line, straight past the lot, then winding off between the rocks; the same painted road runs on
+  over the far land (`B.roads` with `map`). The hauler, three passing cars (`parkedCar` with `rolling: true`: wheels are one instanced mesh that turns) and `roadGates` (gates in the fence that open for them). Cars brake for trucks and wrecks, honk, pull round, make way for the
+  hauler; hit one and it's an ordinary wreck that stays (never rebuilt mid-match). Traffic keeps right. Beyond the floor its height is `g.landAt`. `bigrig.js` = the semi (hauler and the parked one): vertex-coloured, 5-7 draws; thin parts use plain boxes, only the body casts a shadow.
+  Keep the way round behind the trading post open. Tests: `page/tr.mjs` (free / block / rigcar / ram / fight), `page/cost7.mjs` (draws and triangles over several seeds: scatter differs between builds, so one seed misleads).
   Every truck clears it unboosted from 45 m back (16-21 m/s at the lip; at 14 about half do): recheck Bill and Dill after touching sizes or top speed. Tests: project files `dev-tools/redrock-2026-12-26/` (drivers go in by name, 'jefe', not by number).
 
 - Railyard (Pat 2026-12-26: "like a real railyard"; no paved road through a fenced yard). `levels/rails.js`: `trackPath` (straights and bends) + `layTracks` (any number of tracks in three draws),
