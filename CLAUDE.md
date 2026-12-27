@@ -450,6 +450,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   the victim; rival stamps are off in Free drive). A prop renamed or without points breaks its stamp. Page = `card.js` (title card, pause menu);
   unearned stamps are silhouettes: the `ICON` details of class `d` are hidden. The bars on the left are tabs (Pat 2026-12-26): `cardpages.js` `PAGES` lists each tab's groups and cards (weapons per driver + the special, drivers, lots, story stops), `card.js` draws them all alike, five to a row.
   A new shared weapon needs a picture in `WPN` there; sealed drivers and lots stay "? ? ?". In-game ink stamp: `pops.earned`. Hooks: `__fh.stamps`, `__fh.openCard()`.
+- Trees by kind (`trees.js`, Pat 2026-12-27: "only have like 2 types of trees, just varying shades"): `plantTree(g, kind, x, z, s, y)`, 12 `KINDS` that differ in outline (elm vase, oak shelves, ginkgo spokes, birch stems, willow strands,
+  poplar spindle, pine plates...). A kind = one recipe in `SPECIES` + its colours in `COL`. Two or three shapes per kind and match, shared by every tree of it (`g.treeShapes`), all in three materials: a third less shape memory in the park than one shape per
+  tree. Same trunk box for all kinds, crowns start about 2.3 m up so they don't hide the truck: keep both. In the park `GROVES` / `growsAt` say what grows where; the count and spacing are the old ones (Pat: no level may get harder to drive or easier to get stuck in).
+  Tests: project files `dev-tools/trees-2026-12-27/` (line-up, camera under trees, cost against another build).
 - `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
   train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
 - `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it
