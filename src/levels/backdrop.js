@@ -305,7 +305,7 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
   // h: crest height, w: how far the slopes spread, rough: 0 smooth downs .. 1 jagged peaks, snow: height of the snow line
-  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false, strata = null, cliff = false }) => {
+  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false, strata = null, cliff = false, mesa = 0 }) => {
     // real: a mountain range with a tree line: dense dark forest up the lower slopes, bare grey rock above, snow on the
     // peaks reaching down the gullies; more rows across the slope so spurs and gullies break up the faces
     // cliff: a desert escarpment, a skirt of talus then sheer faces to a jagged crest; strata: [[height 0..1, colour], ...]
@@ -323,6 +323,7 @@ export function backdrop(g, { seed = 7 } = {}) {
       const nx = Math.cos(ph * TAU) * freq, nz = Math.sin(ph * TAU) * freq;
       let n = fbm(nx + 50, nz + 50, 5, s), rid = 1 - Math.abs(fbm(nx * 1.7 + 9, nz * 1.7 + 9, 4, s + 3) * 2 - 1);
       let k = (.35 + .65 * (n * (1 - rough) + rid * rough)) ** 1.3;
+      if (mesa) k = Math.max(.1 + .12 * n, smooth(mesa, mesa + .06, n) * (.78 + .22 * smooth(.35, .65, fbm(nx * .6, nz * .6, 2, s + 21)) + .05 * hash2(i, 1, s))); // flat-topped tables with gaps between, on low footslopes
       if (!full) k *= smooth(0, taper, u) * smooth(1, 1 - taper, u);
       crest.push([a, h * k, (fbm(nx * 2, nz * 2, 2, s + 7) - .5) * W * .5]);
     }

@@ -1,5 +1,6 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
+import { sandstone, outcrop } from './redrock.js';
 import * as THREE from 'three';
 import { backdrop, fbm, gridPlane } from './backdrop.js';
 import { townKit, STYLES } from './townkit.js';
@@ -224,7 +225,7 @@ function desert(g) {
   // great escarpment, grey talus below, red bands and pale cream cliffs above, jagged against the blue.
   const B = backdrop(g, { seed: 16 }), F = floorOf(g); reach(g, 470, 110);
   const tint = (x, z, d) => { const n = fbm(x / 160, z / 160, 3, 2), m = fbm(x / 40, z / 40, 2, 7);
-    const c = n > .55 ? mix('#d0704a', '#b85a38', m) : n > .4 ? mix('#d88a58', '#c8764a', m) : mix('#e0b890', '#d8a070', m); // red sand, orange, pale caliche
+    const c = n > .55 ? mix('#d0907a', '#c07c66', m) : n > .4 ? mix('#e0b09a', '#d09a82', m) : mix('#f2dccb', '#e6c8b2', m); // red sand, orange, pale caliche
     return mix('#fff', c.getStyle(), smooth(20, 160, d)).multiplyScalar(1 + .2 * smooth(20, 160, d)); };
   B.land({ hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(250, 900, d) * 45 * fbm(x / 220, z / 220, 3, 6), tint });
   // the road: straight past the lot, then winding off between the rocks both ways, a double yellow line down the middle
@@ -237,8 +238,12 @@ function desert(g) {
   B.roads([[[-60, 230], [-90, 420], [-60, 620], [-200, 900]]], { w: 6, color: '#c08860', lift: .05 });
   B.place('farmhouse', [[-200, 900, 1, 1]], { variants: 1 }); B.place('watertower', [[-240, 920, 0, 1]], { variants: 1, sink: 0 });
   // the sandstone: clusters of domes and fins, thickest in a band around the valley, a few standing alone
-  const rocks = B.spots(110, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42, scale: [1.2, 3.2] });
-  B.place('sandstone', rocks, { variants: 8, sink: 1.5, tint: .15 });
+  const rocks = B.spots(110, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42 && !(z < 0 && Math.abs(x + 6) < 30 - z * .12), /* sky through the arch */ scale: [1.2, 3.2] });
+  const land = (x, z) => B.at(x, z), stone = sandstone(), QU = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), MX = new THREE.Matrix4(), PV = new THREE.Vector3(), SV = new THREE.Vector3();
+  // close in, the wall's own neighbours: placed by hand so the lot sits in a bowl of the same rock. [kind, x, z, yaw, size]
+  const near = [[0, -150, -96, .2, 1.3], [2, -148, -38, 1.1, 1.2], [3, -196, -150, .5, 1.5], [0, 158, -92, -.3, 1.4], [2, 146, -34, 2, 1.1], [3, 214, -120, 1.2, 1.7], [1, 186, 74, 1.1, 1.5], [2, 150, 98, .4, 1.2], [0, 96, 138, .15, 1.2], [2, 30, 150, 1.9, 1.1], [1, -62, 156, -.1, 1.4], [3, -150, 150, .8, 1.3], [2, -158, 60, .3, 1.2], [0, -78, -152, .1, 1.7], [3, 70, -176, 2.2, 1.5]];
+  const all = [...near, ...rocks.map(([x, z, yaw, sc], i) => [i % 7 === 3 ? 3 : i % 4 === 1 ? 1 : i % 2 ? 0 : 2, x, z, yaw, sc * .9])];
+  for (let k = 0; k < 4; k++) { const L = all.filter(o => o[0] === k), im = new THREE.InstancedMesh(outcrop(k), stone, L.length); L.forEach(([, x, z, yaw, sc], i) => im.setMatrixAt(i, MX.compose(PV.set(x, land(x, z) - .4 * sc, z), QU.setFromAxisAngle(UP, yaw), SV.setScalar(sc)))); im.computeBoundingSphere(); B.addQuiet(im); }
   B.place('redrock', B.spots(160, { rIn: 140, rOut: 900, clear: 30, test: (x, z) => !nearRoad(x, z, 10), scale: [.5, 1.8] }), { variants: 3, sink: .8 });
   // plants: creosote and scrub everywhere, yucca and Joshua trees in stands
   B.place('scrub', B.spots(700, { rIn: 115, rOut: 900, clear: 14, test: (x, z) => !nearRoad(x, z, 7) }), { variants: 4, sink: 0 });
@@ -246,9 +251,10 @@ function desert(g) {
   B.place('joshua', B.spots(140, { rIn: 130, rOut: 800, clear: 20, test: (x, z) => !nearRoad(x, z, 8) && fbm(x / 120, z / 120, 2, 14) > .5 }), { variants: 5, sink: 0, scale: [.9, 1.5] });
   // buttes out on the flats, and the escarpment closing the horizon: talus, red bands, cream cliffs, jagged crest
   B.place('butte', [[480, -420, 1, 1.6], [-560, 300, .7, 1.8], [300, 600, .2, 1.6]], { variants: 2, sink: 0 });
-  const strata = [[0, '#9a8c80'], [.3, '#b0705a'], [.4, '#c8583a'], [.48, '#e8d4b4'], [.62, '#d8a878'], [.7, '#f0e0c4'], [.84, '#c8704a'], [.9, '#ecd8b8']];
-  B.ridge({ r: B.sight(.85), h: 210, w: 520, rough: .4, freq: 3.2, a0: Math.PI * 1.05, a1: Math.PI * 1.95, strata, cliff: true, seed: 8, seg: 240 });
-  B.ridge({ r: B.sight(.95), h: 130, w: 400, rough: .35, freq: 3, a0: Math.PI * .02, a1: Math.PI * 1.1, strata: [[0, '#a08878'], [.4, '#b87a60'], [.7, '#c89a80']], cliff: true, seed: 9, seg: 180 });
+  // tables of red rock on skirts of their own rubble, near ones and far ones, with sky between them
+  const strata = [[0, '#b07a5e'], [.2, '#a86c52'], [.3, '#8e4c38'], [.34, '#a55c44'], [.6, '#b0664a'], [.78, '#a25a44'], [.88, '#c08a68'], [.95, '#cfa27e']];
+  B.ridge({ r: B.sight(.62), h: 118, w: 210, rough: .12, freq: 2.6, a0: Math.PI * 1.02, a1: Math.PI * 1.98, strata, cliff: true, mesa: .5, seed: 8, seg: 260 });
+  B.ridge({ r: B.sight(.9), h: 170, w: 330, rough: .12, freq: 3.4, strata: strata.map(([t, c]) => [t, mix(c, '#b88a78', .25).getStyle()]), cliff: true, mesa: .49, seed: 21, seg: 280 });
 }
 
 // ---------- Mudlick Hollow: forested hills at sunset ----------

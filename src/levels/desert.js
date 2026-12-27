@@ -1,6 +1,6 @@
 // FRY GULCH: a two-lane-highway truck stop in the desert at high noon. Gas pumps under a canopy (they
 // go up like you'd hope), Mom's Skillet diner, the Sleep-Eezy Motor Court, the World's Largest Corn Dog,
-// a dry wash with banks to jump, a red rock mesa with a canyon to jump (mesa.js), saguaros that topple, tumbleweeds that roll, dust devils that shove.
+// a dry wash with banks to jump, red rock country growing out of the south side with an arch and a gap to jump (redrock.js), saguaros that topple, tumbleweeds that roll, dust devils that shove.
 import * as THREE from 'three';
 import { Box, Cyl, Ball } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -17,7 +17,7 @@ import { V, rnd, pick, words, grime, speckle, block, rampAt, bank, bump, decal, 
 import { building } from './buildings.js';
 import { shopFireworks } from '../gags.js';
 import { topple, picnicTable, dumpster } from './school.js';
-import { mesa, mesaSign } from './mesa.js';
+import { redrock, DIRT, streamZ } from './redrock.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const HWY_Z = 4; // the highway runs east-west through the middle
@@ -112,7 +112,7 @@ export const desert = {
   blurb: 'High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash and the canyon, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.',
   build(g) {
     const S = g.S; g.tumbleweeds = []; g.devils = [];
-    S.background = new THREE.Color('#9ac8f0'); S.fog = new THREE.Fog('#f0d8b0', 90, 330);
+    S.background = new THREE.Color('#9ac8f0'); S.fog = new THREE.Fog('#ecd6bc', 90, 330);
     sky(g, { top: '#2a6ad0', top2: '#4a8ae0', mid: '#9ac8f0', bot: '#f0dcb8', ground: '#f0d8b0', dir: V(.25, 1, .3), body: 'sun', bodySize: 40, bodyColor: '#fff8e0',
       clouds: { n: 10, lit: '#ffffff', shade: '#d8e0f0', rim: null, el: [.2, .6], drift: .002 }, birds: 'crows' });
     g.add(new THREE.HemisphereLight('#cfe4ff', '#c08a5a', 1.3));
@@ -120,16 +120,17 @@ export const desert = {
     g.bounds = { x: 110, z: 88 };
 
     // ---------- sand, the highway, the lot, the wash ----------
-    const sand = paint(512, 512, (c, w, h) => { c.fillStyle = '#d3aa76'; c.fillRect(0, 0, w, h);
+    const sand = paint(512, 512, (c, w, h) => { c.fillStyle = DIRT; c.fillRect(0, 0, w, h);
       const wrap = f => { for (const x of [-w, 0, w]) for (const y of [-h, 0, h]) { c.save(); c.translate(x, y); f(); c.restore(); } };
-      for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(50, 130), col = pick(['196,138,88', '232,204,150', '204,150,98', '224,186,130']); wrap(() => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},.4)`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+      for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(50, 130), col = pick(['168,110,80', '214,172,140', '182,122,90', '206,158,124']); wrap(() => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},.4)`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
       // wind ripples: short curved crests, lit on one side, only where the sand lies deep
       for (let p = 0; p < 7; p++) { const px = rnd(0, w), py = rnd(0, h); for (let k = 0; k < 9; k++) { const y = py + (k - 4) * 11, l = rnd(30, 70) * Math.sin((k + 1) / 10 * 3.14), x = px + rnd(-10, 10), b = rnd(-8, 8); wrap(() => { for (const [o, col] of [[0, 'rgba(120,76,40,.16)'], [3, 'rgba(255,238,200,.2)']]) { c.strokeStyle = col; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - l, y + o); c.quadraticCurveTo(x, y + o + b, x + l, y + o); c.stroke(); } }); } }
-      speckle(c, w, h, 12000, ['#e4c08a', '#c09464', '#d2a872', '#b0804f', '#ecd0a0'], 2); });
+      speckle(c, w, h, 12000, ['#d0a688', '#ac7a5a', '#c09070', '#9a6a4c', '#d8b698'], 2); });
     sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(30, 30);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), toon('#fff', { map: sand })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
-    wear(g, 240, 196, { dark: '#8a6440', light: '#fff2d8', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9, extra(c, W, H, ppm) { // the wash's gravel bed: a wandering damp stripe, not a painted strip
-      for (let x = 0; x < W; x += ppm * 1.4) { const y = H / 2 + (52 + Math.sin(x / ppm * .09) * 1.1) * ppm, r = ppm * rnd(2.2, 3.6), q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(0,0,0,.34)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.dirt = sand; const land = redrock(g); // the slickrock, the wall, the arch, the stream's banks
+    wear(g, 240, 196, { dark: '#804a30', light: '#ffe4cc', patches: 70, tracks: 30, stains: 10, drifts: 70, strength: 1.9, extra(c, W, H, ppm) { // the wash's gravel bed: a wandering damp stripe, not a painted strip
+      for (let x = 0; x < W; x += ppm * 1.4) { const y = H / 2 + streamZ((x - W / 2) / ppm) * ppm, r = ppm * rnd(2.2, 3.6), q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(0,0,0,.34)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
     } }); // hardpan, wind drifts, ruts from the big rigs
     const hwy = paint(1024, 128, (c, w, h) => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#46423e', '#2e2a28', '#504a44'], 2); c.fillStyle = '#e8b020'; for (let x = 0; x < w; x += 48) { c.fillRect(x, h / 2 - 5, 30, 3); c.fillRect(x, h / 2 + 2, 30, 3); } c.fillStyle = '#ddd'; c.fillRect(0, 8, w, 3); c.fillRect(0, h - 11, w, 3);
       for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(20,16,14,.5)'; c.fillRect(rnd(0, w), rnd(20, h - 20), rnd(30, 120), rnd(2, 5)); } }); // tar snakes
@@ -138,22 +139,11 @@ export const desert = {
     decal(g, 110, 46, lotT, -10, -24, 0, .015);
     // the dry wash: a sunken sandy channel north of the road, with banks you launch off
     const washZ = 52;
-    // The banks come in short lengths with lanes between them, lined up so a lane runs straight through both rows.
-    // Each length is one solid hump: a 5 m launch face outside, a 3 m flat top, a 4 m slope down into the wash and
-    // sloped ends. A truck that lands in the channel, comes at a bank slowly or from the side, can always drive out.
-    // (They used to be 26 m wide wedges 2 m apart, hollow underneath, with a 1.6 m wall facing the wash.)
-    for (const x of [-96, -74, -52, -30, -8, 40, 62, 84]) for (const s of [-1, 1]) bank(g, x, washZ + s * 7.5, s < 0 ? 0 : Math.PI, { w: 10, d: 3, h: 1.6, front: 5, back: 4, ends: 3.5, soil: ground });
+    // (its banks are part of the land: redrock.js landHeight)
     // where the old road crosses the wash: a concrete causeway with sloped edges all round, so a truck that comes at
     // it from the channel climbs on instead of jamming against a slab (it was a slab on stilts with a slot under it)
     bank(g, 16, washZ, 0, { w: 10, d: 14, h: 1.7, front: 6, back: 6, ends: 3, mat: surf('concrete', 1, 1, '#d2c6b4'), sideMat: surf('concrete', 1, 1, '#a89c8c') });
     for (const s of [-1, 1]) for (const z of [-6, 6]) { const p = PO(new THREE.Mesh(new Cyl(.08, .08, 1.1, 6), toon('#e8e0cc')), 16 + s * 5.2, 2.25, washZ + z); p.castShadow = true; g.add(p); g.add(PO(new THREE.Mesh(new Box(.18, .12, .04), toon('#ff6a2a')), 16 + s * 5.2, 2.7, washZ + z)); } // reflector posts at the corners
-
-    // ---------- Hot Plate Mesa along the south side, and a board at the foot of each ramp ----------
-    const table = mesa(g), board = toon('#fff', { map: mesaSign() });
-    for (const [x, s] of table.feet) { const grp = new THREE.Group(); grp.position.set(x, 0, -57.5); grp.rotation.y = -s * .6;
-      for (const px of [-1.9, 1.9]) grp.add(PO(new THREE.Mesh(new Cyl(.1, .12, 4.2, 8), toon('#6a5040')), px, 2.1, 0));
-      const wood = toon('#6a5040'), face = PO(new THREE.Mesh(new Box(5, 2.5, .14), [wood, wood, wood, wood, board, board]), 0, 3.4, .1); addOutline(face, .02); grp.add(face); grp.traverse(o => o.isMesh && (o.castShadow = true));
-      topple(g, grp, 2, 2.3, .15, { name: 'Mesa sign', points: 60, release: { mass: 60 } }); }
 
     // ---------- the gas station: canopy, four pumps (explosive), the store ----------
     {
@@ -250,12 +240,12 @@ export const desert = {
       for (let i = 0; i < 6; i++) P.tireStack(g, 92 + (i % 3) * 1.3, 30 + Math.floor(i / 3) * 1.3, 3);
     }
     // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
-    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9 || g.onMesa(x, z, 9)) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
+    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9 || g.onRock(x, z, 4)) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
     // rocks: low and flat enough to roll over like a speed bump, with a crunch and a puff of dust (Pat 2026-12-23: the
     // old knee-high solid ones caught trucks by the belly). None on the highway or in the wash and its banks.
     for (let i = 0; i < 42; i++) {
-      const rr = rnd(.5, 1.6), h = .2 + rr * .18, x = rnd(-104, 104), z = rnd(20, 84); if (Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 15) continue;
-      const r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a8704a', '#8a5a3a', '#b88a5a']))), x, 0, z); r.rotation.y = rnd(0, 6.3); r.scale.set(1.1, h / rr / .93, 1.1); r.castShadow = true; g.add(r);
+      const rr = rnd(.5, 1.6), h = .2 + rr * .18, x = rnd(-104, 104), z = rnd(20, 84); if (Math.abs(z - HWY_Z) < 10 || Math.abs(z - washZ) < 9 || g.onRock(x, z, 3)) continue;
+      const r = PO(new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), toon(pick(['#a86e52', '#935c46', '#ba8868']))), x, 0, z); r.rotation.y = rnd(0, 6.3); r.scale.set(1.1, h / rr / .93, 1.1); r.castShadow = true; g.add(r);
       bump(g, x, z, { r: rr * 1.25, h });
       crushable(g, x, z, rr * .8, (t, sp) => {
         const at = V(x, h, z); for (let k = 0; k < 8; k++) g.fx.emit('dust', at.clone(), { vel: V(rnd(-2, 2), rnd(.5, 2), rnd(-2, 2)), size: .6, grow: 1.8, life: 1, tint: '#c8a070' });
@@ -264,13 +254,14 @@ export const desert = {
     }
     // (the far mesas are the backdrop's now: horizons.js desert)
     tumbleweeds(g, 14, { x0: -104, x1: 104, z0: -82, z1: 82 }, { wind: [1, .22] }); // tumbleweed.js: twig tangles on a gusty westerly
-    boundsFence(g, g.bounds, '#9a8a7a');
+    boundsFence(g, g.bounds, '#9a8a7a', [0]); // the south side is rock
 
     g.spawns = [{ pos: V(0, 0, 14), yaw: Math.PI }, { pos: V(-60, 0, 30), yaw: Math.PI / 2 }, { pos: V(70, 0, 20), yaw: -Math.PI / 2 }, { pos: V(10, 0, -54), yaw: 0 },
       { pos: V(-90, 0, -10), yaw: Math.PI / 2 }, { pos: V(90, 0, -50), yaw: -Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI }, { pos: V(-40, 0, 72), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
     g.pickupSpots = [{ kind: 'oil', pos: V(-28, 0, -8) }, { kind: 'oil', pos: V(34, 0, -16) }, { kind: 'oil', pos: V(16, 1.7, 52) }, { kind: 'oil', pos: V(-70, 0, -24) },
-      { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }, ...table.prizes];
+      { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }, ...land.prizes];
+    for (const p of g.pickupSpots) p.pos.y = Math.max(p.pos.y, g.heightAt(p.pos.x, p.pos.z));
     g.nextDevil = 8;
   },
   update(g, dt) {
