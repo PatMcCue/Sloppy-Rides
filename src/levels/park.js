@@ -24,6 +24,7 @@ import { vendorCart } from '../vendor.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { dressTower, dressBlock } from '../architecture.js';
 import { pinata } from '../gags2.js';
+import { plantTree } from '../trees.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const shadows = o => { o.traverse(m => m.isMesh && (m.castShadow = true)); return o; };
@@ -359,6 +360,14 @@ export function tree(g, x, z, s = 1, leaf = pick(LEAF)) {
   shadows(grp);
   return topple(g, grp, .35 * s, 2.2 * s, .35 * s, { name: 'Park tree', mat: 'wood', points: 60, release: { mass: 380 * s },
     onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 22; i++) g.fx.emit('dust', grp.position.clone().add(V(rnd(-2, 2), (hT + 1) * 1, rnd(-2, 2))), { vel: V(rnd(-3, 3), rnd(-1, 2), rnd(-3, 3)), size: .35, grow: .5, life: 2.2, tint: leaf }); } });
+}
+// Which kind grows where in the park. Groves have a middle and a reach; near one, most trees are its kind, and the lawns between are mixed.
+const GROVES = [['elm', -8, 72, 26], ['willow', 0, 34, 30], ['crab', 0, -14, 30], ['birch', -34, -46, 20], ['spruce', -96, -82, 34], ['pine', -20, -84, 26], ['jmaple', -70, 25, 34], ['ginkgo', 92, 40, 30], ['oak', 60, 40, 26], ['poplar', 100, -36, 22], ['maple', 34, -58, 28], ['birch', 66, 80, 20]];
+function growsAt(x, z) {
+  const near = GROVES.map(([k, gx, gz, r]) => [k, 1 - Math.hypot(x - gx, z - gz) / r]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1])[0];
+  if (near && Math.random() < .45 + near[1] * .5) return near[0];
+  if (Math.abs(x) > 88 || Math.abs(z) > 74) return pick(['plane', 'plane', 'ginkgo', 'spruce', 'poplar', 'pine']); // tall ones along the wall
+  return pick(['maple', 'oak', 'elm', 'plane', 'maple', 'oak', 'birch', 'pine', 'ginkgo', 'willow']);
 }
 // bushes: no collider at all. A truck flattens them (leaves fly, they stay squashed) instead of being stopped
 function bushGeos() {
@@ -1051,12 +1060,13 @@ export const park = {
 
     pinata(g, 24, -76, 0); taken.push([24, -76, 9]); // the birthday party's (the bounce house is just west of here)
 
-    // ---------- trees: everywhere there is lawn ----------
+    // ---------- trees: everywhere there is lawn, each kind where a park's gardeners would have put it ----------
+    // The number of trees and the room round each are what they were when every tree was the same kind: change what grows, not how tight it is.
     let n = 0;
     for (let tries = 0; n < 66 && tries < 2000; tries++) {
       const x = rnd(-100, 100), z = rnd(-85, 85), s = rnd(.85, 1.25);
       if (!clear(x, z, 2.4 * s)) continue;
-      tree(g, x, z, s); taken.push([x, z, 3.2 * s]); n++;
+      plantTree(g, growsAt(x, z), x, z, s); taken.push([x, z, 3.2 * s]); n++;
     }
 
     g.spawns = [{ pos: V(-24, 0, -58), yaw: Math.PI / 2 }, { pos: V(24, 0, -60), yaw: -Math.PI / 2 }, { pos: V(36, 0, -16), yaw: -Math.PI / 2 }, { pos: V(-36, 0, -16), yaw: Math.PI / 2 },
