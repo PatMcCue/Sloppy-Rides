@@ -421,6 +421,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   each miss in a row quietly eases the next go (`heatOf(id, tries)`). A named rival comes looking for you (`bot.wanted`). `StoryRun.onWreck` is called from `Game.wrecked`:
   that call once sat behind a comment for a day and no named rival could be beaten, so play a `wreck` stop after touching it.
   El Jefe's railyard (2026-12-25, 0 of 7 won by players) was a race to 3 that rivals won by wrecking each other: now `starter` + a goal of 2 wrecks, assists count, 3 min, and it eases on a miss like the rest. Glaze Daze's school stop was the same race and got the same goal. Both carry `bait: true`: the weak, unarmed rival stays weak every time it comes back.
+  Jumps (Pat 2026-12-27: "no feedback for if I was just not quite high enough"): in a stop with an `air` goal every try at a marked ramp gets an answer on the landing stamp: "Jump 1 of 3", or a red `StoryRun.missed`
+  (too slow / 0.22 of 0.30 sec / on the roof / towed). `offRamp` follows a try from the lip; marked ramps count from `AIR.ramp` = .3 s (cruising, ~16-18 m/s), other hops still need `AIR.min` = .45 s. Other matches are unchanged.
   Same day Pat had all ten stops of the first two stories eased: smaller goals, more time, gentler `HEAT`, except the lake's 6 ice shacks (Pat: "easy to hit").
   An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; the last stop has to be won. After it the results card counts 15 s to
   "Open the next story": the menu, where `openStory` brings the next card out of the takeout box with Start focused. The menu lays one card open (`storyCard`), the rest are slim.
