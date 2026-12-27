@@ -455,7 +455,7 @@ export const school = {
     P.hydrant(g, 9.4, -31);
     hangout(g, 96, -30, -13); // behind the gym
     // bus loop in front (south)
-    for (const [x, z, y, n] of [[45, -72.6, 0, 12], [56.2, -72.2, .03, 7], [67.6, -72.5, 0, 31]]) schoolBus(g, x, z, -Math.PI / 2 + y, n); // nose to tail at the doors, headed out
+    for (const [x, z, y, n] of [[45, -80.9, 0, 12], [56.2, -80.6, .03, 7], [67.6, -80.9, 0, 31]]) schoolBus(g, x, z, -Math.PI / 2 + y, n); // nose to tail along the outer kerb, so the lane past the doors stays wide open
     marquee(g, 30, -70, Math.PI); P.hydrant(g, 105, -76);
     for (let k = 0; k < 5; k++) P.lampPost(g, 40 + k * 14, -68.6, Math.PI);
 
