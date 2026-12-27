@@ -324,7 +324,7 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
   // h: crest height, w: how far the slopes spread, rough: 0 smooth downs .. 1 jagged peaks, snow: height of the snow line
-  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false, strata = null, cliff = false }) => {
+  kit.ridge = ({ r = 700, rz = null, h = 80, w = null, a0 = 0, a1 = TAU, seg = 180, seed: s = 1, rough = .5, freq = 7, c = '#5a7a4a', top = '#8a9a7a', snow = null, snowC = '#f2f6fa', cx = 0, cz = 0, y0 = -6, taper = .12, tree = null, rock = '#6c6e72', real = false, strata = null, cliff = false, mesa = 0 }) => {
     // real: a mountain range with a tree line: dense dark forest up the lower slopes, bare grey rock above, snow on the
     // peaks reaching down the gullies; more rows across the slope so spurs and gullies break up the faces
     // cliff: a desert escarpment, a skirt of talus then sheer faces to a jagged crest; strata: [[height 0..1, colour], ...]
@@ -342,6 +342,7 @@ export function backdrop(g, { seed = 7 } = {}) {
       const nx = Math.cos(ph * TAU) * freq, nz = Math.sin(ph * TAU) * freq;
       let n = fbm(nx + 50, nz + 50, 5, s), rid = 1 - Math.abs(fbm(nx * 1.7 + 9, nz * 1.7 + 9, 4, s + 3) * 2 - 1);
       let k = (.35 + .65 * (n * (1 - rough) + rid * rough)) ** 1.3;
+      if (mesa) k = Math.max(.1 + .12 * n, smooth(mesa, mesa + .06, n) * (.78 + .22 * smooth(.35, .65, fbm(nx * .6, nz * .6, 2, s + 21)) + .05 * hash2(i, 1, s))); // flat-topped tables with gaps between, on low footslopes
       if (!full) k *= smooth(0, taper, u) * smooth(1, 1 - taper, u);
       crest.push([a, h * k, (fbm(nx * 2, nz * 2, 2, s + 7) - .5) * W * .5]);
     }
@@ -376,8 +377,8 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
   // All the paths in one call share one mesh.
-  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true } = {}) => {
-    const pos = [], idx = [];
+  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true, map = null, per = 60 } = {}) => { // map: a painted road, one copy every `per` metres
+    const pos = [], idx = [], uv = [];
     for (const path of paths) {
       const all = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let k = 0; k < n; k++) all.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
       all.push(path[path.length - 1]);
@@ -385,15 +386,16 @@ export function backdrop(g, { seed = 7 } = {}) {
       const [x0, z0, x1, z1] = hole, inside = ([x, z]) => clip && x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
       for (const p of all) { if (inside(p)) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
       for (const pts of runs) { if (pts.length < 2) continue;
-      const base = pos.length / 3;
+      const base = pos.length / 3; let run = 0;
       pts.forEach(([x, z], i) => {
         const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1, ox = -dz / l * w / 2, oz = dx / l * w / 2;
-        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); }
+        if (map) run += i ? Math.hypot(x - px, z - pz) : 0;
+        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); uv.push(run / per, s > 0 ? 1 : 0); }
         if (i) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = toon(color); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); if (map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = toon(color, { map }); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
     const mesh = quiet(new THREE.Mesh(geo, m)); mesh.renderOrder = -1; root.add(mesh); return mesh;
   };
 

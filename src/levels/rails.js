@@ -57,14 +57,14 @@ export function switchStand(g, x, z) {
 }
 
 // A pair of chain-link leaves across the track. They stand open while `due()` says so. Trucks are kept in by the lot's edge, not by these
-export function trainGate(g, x, z, tex, due, half = 3.6) {
+export function trainGate(g, x, z, tex, due, half = 3.6, signs = ['TRAINS', 'ONLY']) {
   const frame = toon('#8a8a8e'), out = Math.sign(x), leaves = [];
   for (const s of [-1, 1]) {
     const post = new THREE.Mesh(new Cyl(.12, .12, 4, 8), frame); post.position.set(x, 2, z + s * half); post.castShadow = true; g.add(post);
     const leaf = new THREE.Group(); leaf.position.set(x, 0, z + s * half);
     const t = tex.clone(); t.repeat.set(half / 3, 1); t.needsUpdate = true; const net = new THREE.Mesh(new THREE.PlaneGeometry(half, 3).rotateY(Math.PI / 2), fenceMat(t, '#bbb')); net.position.set(0, 1.75, -s * half / 2); leaf.add(net);
     for (const y of [.25, 3.25]) { const b = new THREE.Mesh(new Box(.08, .08, half - .1), frame); b.position.set(0, y, -s * half / 2); leaf.add(b); } const e = new THREE.Mesh(new Box(.08, 3, .08), frame); e.position.set(0, 1.75, -s * (half - .1)); leaf.add(e);
-    const sign = new THREE.Mesh(new Box(.05, .7, 1.1), toon('#fff', { map: paint(128, 80, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#fff'; c.font = '900 30px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s < 0 ? 'TRAINS' : 'ONLY', w / 2, h / 2 + 2); }) })); sign.position.set(0, 1.9, -s * half / 2); leaf.add(sign);
+    const sign = new THREE.Mesh(new Box(.05, .7, 1.1), toon('#fff', { map: paint(128, 80, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#fff'; c.font = '900 30px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(signs[s * out < 0 ? 0 : 1], w / 2, h / 2 + 2, w - 18); }) })); sign.position.set(0, 1.9, -s * half / 2); leaf.add(sign);
     g.add(leaf); leaves.push([leaf, s]);
   }
   (g.noBake ||= []).push(...leaves.map(l => l[0])); let k = 0;

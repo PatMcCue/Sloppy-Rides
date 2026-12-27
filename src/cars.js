@@ -337,7 +337,9 @@ export function parkedCar(g, x, z, yaw = 0, color, o = {}) {
   const bx = (w, h, d, r = Math.min(.04, Math.min(w, h, d) * .3)) => new Box(w, h, d, 1, 1, 1, { r });
   const HALF = Math.PI / 2;
   const wx = W - T.tw / 2 + .02, wheelStyle = T.whitewall ? 'white' : pick(['alloy', 'alloy', 'cap', 'steel']);
+  const D0 = D.length, C0 = CH.length;
   for (const wz of T.wheels) for (const s of [-1, 1]) {
+    if (o.rolling && (s < 0 || wz !== T.wheels[0])) continue; // one is enough, below
     part(tyreGeometry(T.R, T.tw, 28), RUBBER, s * wx, T.R, wz);
     const ox = s * (wx + T.tw / 2 - .015);
     if (wheelStyle === 'white') { part(new Cyl(T.R * .8, T.R * .8, .012, 24), '#f0ece0', ox + s * .004, T.R, wz, 0, 0, HALF); shiny(new Cyl(T.R * .55, T.R * .55, .02, 20), ox + s * .01, T.R, wz, 0, 0, HALF); }
@@ -347,6 +349,11 @@ export function parkedCar(g, x, z, yaw = 0, color, o = {}) {
       if (wheelStyle === 'alloy') { part(new Cyl(T.R * .5, T.R * .5, .012, 18), '#202020', ox + s * .008, T.R, wz, 0, 0, HALF); for (let k = 0; k < 5; k++) shiny(bx(.012, T.R * .95, .035, 0), ox + s * .016, T.R, wz, k / 5 * Math.PI); }
       shiny(new Cyl(T.R * .14, T.R * .14, .03, 10), ox + s * .02, T.R, wz, 0, 0, HALF);
     }
+  }
+  if (o.rolling) { // a car that drives: one wheel, drawn four times, so it can turn (levels/highway.js)
+    const w = mergeGeometries([...D.splice(D0), ...CH.splice(C0).map(q => colorize(q, '#c9ced3'))].map(q => q.translate(-wx, Y0 - T.R, hz - T.wheels[0])), false);
+    const at = T.wheels.flatMap(wz => [-1, 1].map(s => [s * wx, T.R - Y0, wz - hz])), m = new THREE.InstancedMesh(w, detailMat(), 4); m.castShadow = true; m.userData.noBake = true; grp.add(m); grp.userData.wheels = { mesh: m, at, r: T.R, half: hz };
+    for (let i = 0; i < 4; i++) m.setMatrixAt(i, new THREE.Matrix4().makeRotationY(at[i][0] < 0 ? Math.PI : 0).setPosition(...at[i])); m.computeBoundingSphere();
   }
   // headlights
   const tF = P(T.top, L - .1), wF = planW(T, L), zF = L - .03, yb = P(T.yb, L);

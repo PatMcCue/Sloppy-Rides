@@ -135,7 +135,8 @@ export class Bot {
       if (Math.abs(ang) > 2.3 && dist < 18 && mode === 'hunt') { o.throttle = -.8; o.steer = -Math.sign(ang); } // target behind: back round
       if (goal.mid && !goal.r && Math.abs(loc.x) * 14 > dist * dist && Math.abs(sp) < 9 && t.time - (this.lastBack ?? -9) > 2.2) { this.lastBack = t.time; this.reverse = 1.1; this.revSteer = Math.sign(ang) || 1; } // a ramp's mouth inside the turning circle: back up and line up again
       if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
-      if (mode === 'route') { const slow = goal.mid && goal.y < me.y || route2?.mid && dist < 14; o.throttle = sp > (slow ? 6.5 : Math.abs(ang) > .5 && !lined ? 7 : 11) ? 0 : Math.abs(ang) > .5 ? .7 : .85; if (slow && sp > 9) o.brake = true; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; } // ramps and roofs: careful
+      if (mode === 'route') { const slow = goal.mid && goal.y < me.y || route2?.mid && dist < 14; o.throttle = sp > (slow ? 6.5 : Math.abs(ang) > .5 && !lined ? 7 : 11) ? 0 : Math.abs(ang) > .5 ? .7 : .85; if (slow && sp > 9) o.brake = true; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; // ramps and roofs: careful
+        if (goal.fast && Math.abs(ang) < .5) { o.throttle = 1; o.brake = false; o.boost = Math.abs(ang) < .15 && t.nitro > 15; } } // a waypoint marked `fast` is a jump: it takes a run-up
       if (Math.abs(sp) < 1.2 && o.throttle > 0) { if ((this.stuck += dt) > 1.1) { this.reverse = 1 + Math.random() * .6; this.revSteer = (Math.sign(ang) || 1) * (this.stucks % 2 ? -1 : 1); this.stuck = 0; this.stucks = (t.time - this.lastStuck < 7 ? this.stucks : 0) + 1; this.lastStuck = t.time; if (this.stucks >= 2) { this.escape = this.openest(me, t); this.escapeT = 3.5; this.stucks = 0; if (mode === 'route') this.routeKey = null; } } } else this.stuck = Math.max(0, this.stuck - dt);
     }
     if (hazard) {
