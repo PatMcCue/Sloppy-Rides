@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:single": "vite build --config vite.single.config.mjs && python3 scripts/inline-single.py dist-single/parts \"dist-single/Sloppy Rides.html\"",
+    "build:online": "vite build --config vite.online.config.mjs && python3 scripts/inline-single.py dist-online/parts \"dist-online/Sloppy Rides - online ramming test.html\"",
     "build:crazygames": "vite build --mode crazygames && cd dist-crazygames && rm -f ../sloppy-rides-crazygames.zip && zip -qr ../sloppy-rides-crazygames.zip ."
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-single
+dist-online
 dist-crazygames
 src/sfx-local
 sloppy-rides-crazygames.zip
