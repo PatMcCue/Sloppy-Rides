@@ -483,6 +483,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   An `air` goal makes rally build four extra kickers (`g.jumps`). One retry, then the road moves on; the last stop has to be won. After it the results card counts 15 s to
   "Open the next story": the menu, where `openStory` brings the next card out of the takeout box with Start focused. The menu lays one card open (`storyCard`), the rest are slim.
   First story done opens Curry Up!, the second Last Brunch (if still sealed; `PRIZES`), all five the Inspector (`storyPrize`); each pays its driver `BONUS` points.
+  The challenge itself (`storyJob`, `.job` ticket; Pat 2026-12-27: "not clear enough"): on the loading card, in the middle of the fly-over (`#hGoal`), then as a slim banner over the 3-2-1, so skipping the fly-over never hides it. Keep `say` short: it's set in big capitals.
   `StoryRun` polls the goals, `pops.marks` + the radar point at what's left. `dish.js` = Grimsby's Complaint Hotline (10ish hits, bot `guard`s, calls a
   rival in every 28 s; `f.away` = a rival who isn't here yet), placed on open ground of any lot by `openSpot`.
   `window.SLOPPY_STORY_TEST = 1` before app.js = test copy: Story on the title, every stop of an open story open, a button that opens every story, no auto-start.

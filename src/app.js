@@ -916,6 +916,8 @@ function startStory(id, stop = storyAt(id).stop) {
 }
 function endStory() { if (!st.storySaved) return false; Object.assign(BATTLE, st.storySaved); st.storySaved = null; st.story = null; return true; }
 const storyStop = () => st.story && storyOf(st.story.id).stops[st.story.stop];
+// the stop's challenge as a ticket: on the loading card, then in the middle of the fly-over and over the 3-2-1 (Pat 2026-12-27: "not clear enough")
+const storyJob = o => { const s = o.secs + heatOf(st.story.id, st.story.tries).secs; return `<small>Your challenge</small><b>${o.say}</b><i>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} on the clock</i>`; };
 // who's in the lot: the stop's own cast first (guards before the ones the Hotline calls), then whoever's around
 function storyRivals(o, me) {
   const cast = (o.cast || []).map(id => ROSTER.find(c => c.id === id)), n = o.rivals + (o.callers || 0) - cast.length;
@@ -1414,7 +1416,7 @@ const loadCover = { on: false, pending: false,
   text(place, name, blurb, html) { $('mlPlace').textContent = place; $('mlName').textContent = name; if (html) $('mlBlurb').innerHTML = html; else $('mlBlurb').textContent = blurb; },
   show() {
     const el = $('mload'), L = st.config.level; clearTimeout(this.timer); this.at = performance.now(); this.on = this.pending = true; this.ready = 0;
-    const o = storyStop(); this.text(o ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length}` : L.place || '', L.name, L.blurb || '', o && `<q>${o.line}</q><em>${o.say}.</em>`); el.classList.remove('out'); el.hidden = false;
+    const o = storyStop(); this.text(o ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length}` : L.place || '', L.name, L.blurb || '', o && `<q>${o.line}</q><span class="job">${storyJob(o)}</span>`); el.classList.toggle('story', !!o); el.classList.remove('out'); el.hidden = false;
     this.to(0, 0); void el.offsetWidth; this.to(55, 5000);
   },
   tick() { // every frame, after the draw
@@ -1495,7 +1497,7 @@ function buildMatch() {
   const me = game, warmed = R.compileAsync ? R.compileAsync(game.S, gameCam) : (R.compile(game.S, gameCam), Promise.resolve());
   R.setRenderTarget(null); comps.slice(0, c.players.length).forEach(x => x.finish.warm(R));
   game.S.remove(warm); if (game.warmups) { warm.remove(...game.warmups); game.warmups = null; }
-  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
+  show_('hud'); HS.forEach(h => { h.seen = 0; h.ping = 0; }); hudStatic(); beginIntro(); if (!st.story) loadCover.text($('iPlace').textContent, $('iName').textContent, '', $('iBlurb').innerHTML);
   intro.wait = true; const go_ = () => { if (game === me && intro?.wait) { intro.wait = false; intro.t = 0; if (intro.skip) skipIntro(); } };
   warmed.then(() => { if (game === me) try { waterFallback(me, R); } catch (e) { /* keep going */ } }, () => {});
   try { releaseMenus(); } catch (e) { console.warn('release menus', e); }
@@ -1561,7 +1563,7 @@ function beginIntro() {
   const L = st.config.level, B = game.bounds || { x: 90, z: 80 }, sp = game.player.truck.center();
   game.hold = true;
   const stop = storyStop();
-  $('iPlace').textContent = (stop ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length} · ` : st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || '') + forecast(); $('iName').textContent = L.name; $('iBlurb').innerHTML = stop ? `<q>${stop.line}</q><em>${stop.say}.</em>` : ''; if (!stop) $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
+  $('iPlace').textContent = (stop ? `${storyOf(st.story.id).name} · Stop ${st.story.stop + 1} of ${storyOf(st.story.id).stops.length} · ` : st.tour ? `Tournament · Round ${st.tour.round + 1} of ${TOUR.length} · ` : '') + (L.place || '') + forecast(); $('iName').textContent = L.name; $('iBlurb').textContent = ''; $('hGoal').innerHTML = stop ? storyJob(stop) : ''; $('hGoal').hidden = !stop; $('hIntro').classList.toggle('story', !!stop); if (!stop) $('iBlurb').textContent = game.fighters.some(f => f.char.boss) ? 'FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.' : (L.blurb || '');
   $('hCount').innerHTML = ''; $('hFade').style.opacity = 1; $('hud').classList.add('flying');
   // the sweep starts on the far side from the player and comes around to end looking toward them
   const a1 = Math.atan2(sp.x, sp.z), a0 = a1 + (Math.random() < .5 ? 1 : -1) * 2.1;
@@ -1606,6 +1608,7 @@ function introCam(dt) {
     $('hCount').className = 'count' + (go ? ' bang' : ''); $('hCount').innerHTML = `<i>${go ? 'BATTLE!' : 3 - beat}</i>`;
     sfx.countdown(go); if (go) { if (noRumble()) game.say('No rumble yet. Pause and click "Turn on rumble".', 7, '#ffc23a'); if (st.story) game.say(`${storyStop().say}.`, 6, '#ffc23a', 3); game.hold = false; game.goAt = Math.round((performance.now() - loadCover.at) / 100) / 10; game.players.forEach((_, k) => rumble.hit(k, .5, .7, 280, .8)); }
   }
+  if (beat >= 3) $('hGoal').hidden = true; // the feed and the clock have it from here
   if (beat > 3) { $('hCount').innerHTML = ''; intro = null; }
   return false;
 }
