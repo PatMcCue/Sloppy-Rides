@@ -6,7 +6,7 @@
 // ink outlines are untouched.
 import * as THREE from 'three';
 import { grain, wetK, wetSky } from './detail.js';
-import { glowU, GLOW_PARS } from './sitemap.js';
+import { siteU, glowU, GLOW_PARS } from './sitemap.js';
 import { gooU, GOO_VERT, GOO_FRAG } from './goo.js';
 import { paintUniforms, PAINT_VERT, PAINT_VIEW, PAINT_PARS, PAINT_COLOR, PAINT_LIGHT, LITE_PARS, LITE_COLOR, CHAR } from './paint.js';
 
@@ -59,12 +59,12 @@ export function wear(mat) {
   const goo = mat.userData.goo; if (goo) mat.userData.gooU = { value: 0 }; const slot = mat.userData.gooU; // goo: this one belongs to a truck, so food can stick to it (goo.js)
   const mudU = mat.userData.mudU = { value: new THREE.Vector3() }, mudT = mat.userData.mudT; // mudT: a truck batch on a lot with mud: each piece's truck is in its colour's alpha, 16 a truck (mud.js)
   mat.onBeforeCompile = sh => {
-    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; if (mudT) sh.uniforms.mudT = mudT; Object.assign(sh.uniforms, glowU); if (P) paintUniforms(sh);
+    sh.uniforms.wearMap = { value: t }; sh.uniforms.wearK = surfaceK; sh.uniforms.dirtK = dirtK; sh.uniforms.wetK = wetK; sh.uniforms.wetSky = wetSky; sh.uniforms.mudU = mudU; if (mudT) sh.uniforms.mudT = mudT; Object.assign(sh.uniforms, glowU); sh.uniforms.siteDry = siteU.siteDry; sh.uniforms.siteDryTop = siteU.siteDryTop; if (P) paintUniforms(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ;' + (mudT ? `uniform vec3 mudT[${mudT.value.length}]; flat varying vec3 vMud;${mat.vertexColors ? ' flat varying vec3 vMudI;' : ''}` : '') + (T ? PAINT_VERT : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (mudT ? `vMud = vec3(0.0);${mat.vertexColors ? ' vMudI = vec3(1.0);' : ''}\n#ifdef USE_BATCHING_COLOR\n{ float mS = floor((vColor.a - 0.5) / 16.0); vMud = mudT[int(mS + 0.5)];${mat.vertexColors ? ' vMudI = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;' : ''} vColor.a = ${goo ? 'vColor.a - mS * 16.0' : '1.0'}; }\n#endif\n` : '') + (T ? 'vDentK = dentK;\n' : '') + '#ifdef USE_BATCHING\nmat4 wearM = modelMatrix * batchingMatrix;\n#else\nmat4 wearM = modelMatrix;\n#endif\nvWearP = transformed; vWearN = objectNormal; vec3 wearW = (wearM * vec4(transformed, 1.0)).xyz; vWearY = wearW.y; vWearXZ = wearW.xz; vWearUp = abs(normalize(mat3(wearM) * objectNormal).y);' + (T ? '\n' + PAINT_VIEW : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWearP; varying vec3 vWearN; varying float vWearY; varying float vWearUp; varying vec2 vWearXZ; uniform sampler2D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec3 wetSky; ${mudT ? `flat varying vec3 vMud;${mat.vertexColors ? ' flat varying vec3 vMudI;\n#define MUD_INK vMudI' : '\n#define MUD_INK vColor.rgb'}\n#define mudU vMud\n` : 'uniform vec3 mudU;'} ${P ? PAINT_PARS : T ? LITE_PARS : ''}
-      ${GLOW_PARS}
+      ${GLOW_PARS}uniform vec4 siteDry; uniform float siteDryTop;
       vec3 wearX, wearD; // how fast vWearP changes across the screen (wearD: down it)
       ${WEAR_TRI}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -89,7 +89,8 @@ export function wear(mat) {
       if (wetK > 0.0) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own)
         vec3 wUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float wU = clamp(dot(normal, wUp), 0.0, 1.0);
         float wF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        outgoingLight = outgoingLight * (1.0 - 0.3 * wetK * wU) + wetSky * wetK * wU * (0.05 + 0.8 * wF) * 0.6; }
+        float wK = wetK; if (vWearY < siteDryTop - 0.5) { vec2 dIn = min(vWearXZ - siteDry.xy, siteDry.zw - vWearXZ); wK *= 1.0 - 0.9 * smoothstep(0.0, 3.0, min(dIn.x, dIn.y)); } // under a roof (g.dryRect)
+        outgoingLight = outgoingLight * (1.0 - 0.3 * wK * wU) + wetSky * wK * wU * (0.05 + 0.8 * wF) * 0.6; }
       #include <opaque_fragment>`);
     if (T) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + CHAR);
     if (goo) {

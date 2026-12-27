@@ -86,7 +86,7 @@ export class Bot {
             route.forEach((w, i) => { const d = Math.hypot(w.x - me.x, w.z - me.z); if (!low(w) || (w.mid && !route[0].mid)) return; /* mid: part of a run-up or on a ramp, never a place to join */ if (d < bd) { bd = d; bi = i; } if (!lined && (fresh || i > this.routeI) && this.sees(me, w)) far = i; });
             if (far >= 0) this.routeI = far; else if (fresh) this.routeI = bi;
           }
-          const near = w => Math.hypot(w.x - me.x, w.z - me.z) < (w.mid ? 3.2 : lined ? 3.8 : 5) && Math.abs(w.y + .9 - me.y) < 2.5;
+          const near = w => Math.hypot(w.x - me.x, w.z - me.z) < (w.r || (w.mid ? 3.2 : lined ? 3.8 : 5)) && Math.abs(w.y + .9 - me.y) < 2.5;
           while (this.routeI < route.length - 1 && near(route[this.routeI])) { this.routeI++; this.routeT = t.time; }
           goal = route[this.routeI]; route2 = route[this.routeI + 1]; mode = 'route';
           const q = route[this.routeI - 1]; if (q && !goal.mid && goal.y > q.y + 1) { // up a ramp: get onto its centre line first, then along it, instead of cutting the corner into its side
@@ -133,7 +133,7 @@ export class Bot {
     else {
       o.throttle = 1; o.steer = Math.max(-1, Math.min(1, ang * (mode === 'route' ? 1.4 : 2.2) + (mode === 'route' ? this.avoid * .5 : this.avoid) * 1.6));
       if (Math.abs(ang) > 2.3 && dist < 18 && mode === 'hunt') { o.throttle = -.8; o.steer = -Math.sign(ang); } // target behind: back round
-      if (goal.mid && Math.abs(loc.x) * 14 > dist * dist && Math.abs(sp) < 9 && t.time - (this.lastBack ?? -9) > 2.2) { this.lastBack = t.time; this.reverse = 1.1; this.revSteer = Math.sign(ang) || 1; } // a ramp's mouth inside the turning circle: back up and line up again
+      if (goal.mid && !goal.r && Math.abs(loc.x) * 14 > dist * dist && Math.abs(sp) < 9 && t.time - (this.lastBack ?? -9) > 2.2) { this.lastBack = t.time; this.reverse = 1.1; this.revSteer = Math.sign(ang) || 1; } // a ramp's mouth inside the turning circle: back up and line up again
       if (Math.abs(ang) > 1 && Math.abs(sp) > 14) o.brake = true;                                                // slow for corners
       if (mode === 'route') { const slow = goal.mid && goal.y < me.y || route2?.mid && dist < 14; o.throttle = sp > (slow ? 6.5 : Math.abs(ang) > .5 && !lined ? 7 : 11) ? 0 : Math.abs(ang) > .5 ? .7 : .85; if (slow && sp > 9) o.brake = true; if (Math.abs(ang) > 1.2 && sp > 5) o.brake = true; // ramps and roofs: careful
         if (goal.fast && Math.abs(ang) < .5) { o.throttle = 1; o.brake = false; o.boost = Math.abs(ang) < .15 && t.nitro > 15; } } // a waypoint marked `fast` is a jump: it takes a run-up
