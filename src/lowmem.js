@@ -7,7 +7,7 @@ const q = location.search, ua = navigator.userAgent;
 const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const phone = ios || /Android|Mobi/.test(ua) || matchMedia('(pointer: coarse)').matches;
 export const LOWMEM = /[?&]lowmem\b/.test(q) || (!/[?&]nolowmem\b/.test(q) && (phone || (navigator.deviceMemory || 8) <= 4));
-export const IOS = ios;
+export const IOS = ios, PHONE = phone;
 // Textures painted in code (signs, liveries, wallpaper, painted lot markings) over 512 px are kept at half size on
 // these devices (a quarter of the memory): 2048 -> 1024, 1024 -> 512. A phone screen never shows them bigger.
 export const texSide = m => LOWMEM && m > 512 ? Math.max(512, m >> 1) : m;
