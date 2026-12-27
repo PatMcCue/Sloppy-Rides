@@ -1,4 +1,5 @@
 // One match on one level: scene, physics, props, every truck in it, weapons, pickups, explosions, score.
+import { edges, inside } from './bounds.js';
 import { leafy } from './surface.js';
 import { LOWMEM } from './lowmem.js';
 import * as THREE from 'three';
@@ -292,7 +293,7 @@ export class Game {
     let px = x, pz = z, ph = this.heightAt(x, z);
     for (let d = step; d <= max; d += step) {
       const qx = x + dx * d, qz = z + dz * d, qh = this.heightAt(qx, qz);
-      if (Math.abs(qx) > B.x - 2 || Math.abs(qz) > B.z - 2) return d - step;
+      if (!inside(B, qx, qz, 2)) return d - step;
       if (qh - ph > step * .55) return d - step; // a bank too steep to drive up
       if (wet && wet(qx, qz)) return d - step;
       from.set(px, ph + 1.1, pz); to.set(qx, qh + 1.1, qz); r.reset();
@@ -325,7 +326,7 @@ export class Game {
       if (pick.clear < want || this.elbowRoom(sp.pos.x, sp.pos.z) < 3.5) { // try stepping back and to the sides
         for (const [ox, oz] of [[0, -5], [4, -4], [-4, -4], [5, 0], [-5, 0], [0, -9], [7, -7], [-7, -7], [0, 5]]) {
           const c = Math.cos(y0), s = Math.sin(y0), x = sp.pos.x + ox * c + oz * s, z = sp.pos.z - ox * s + oz * c;
-          if (Math.abs(x) > this.bounds.x - 4 || Math.abs(z) > this.bounds.z - 4 || (wet && wet(x, z)) || this.elbowRoom(x, z) < 3.5) continue;
+          if (!inside(this.bounds, x, z, 4) || (wet && wet(x, z)) || this.elbowRoom(x, z) < 3.5) continue;
           const b = best(x, z, y0); if (b.score > pick.score + 3) pick = { ...b, x, z };
         }
       }
@@ -360,7 +361,7 @@ export class Game {
     let best = null, bn = -1;
     for (const sp of list) for (const off of [9, -9, 18, -18]) {
       const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw), x = sp.pos.x + off * c, z = sp.pos.z - off * s;
-      if (Math.abs(x) > this.bounds.x - 4 || Math.abs(z) > this.bounds.z - 4 || this.elbowRoom(x, z) < 3) continue;
+      if (!inside(this.bounds, x, z, 4) || this.elbowRoom(x, z) < 3) continue;
       let n = Infinity; for (const t of live) n = Math.min(n, Math.hypot(t.body.position.x - x, t.body.position.z - z));
       for (const q of taken) n = Math.min(n, Math.hypot(q.pos.x - x, q.pos.z - z));
       if (n > bn) { bn = n; best = { pos: new THREE.Vector3(x, sp.pos.y, z), yaw: sp.yaw }; }
@@ -686,12 +687,12 @@ export class Game {
   // eased round to run along the edge (leaning a little inward), so you keep your speed and steer away on your own.
   boundary(f, dt = 1 / 60) {
     const t = f.truck; if (t.dead) return;
-    const b = t.body, B = this.bounds, p = b.position, v = b.velocity;
-    const nx = p.x > B.x ? -1 : p.x < -B.x ? 1 : 0, nz = p.z > B.z ? -1 : p.z < -B.z ? 1 : 0; // inward normal
+    const b = t.body, B = edges(this.bounds), p = b.position, v = b.velocity;
+    const nx = p.x > B.e ? -1 : p.x < B.w ? 1 : 0, nz = p.z > B.s ? -1 : p.z < B.n ? 1 : 0; // inward normal
     if (!nx && !nz) return;
     const nl = Math.hypot(nx, nz), Nx = nx / nl, Nz = nz / nl;
     // no further out than a couple of metres past the line
-    p.x = Math.max(-B.x - 2, Math.min(B.x + 2, p.x)); p.z = Math.max(-B.z - 2, Math.min(B.z + 2, p.z));
+    p.x = Math.max(B.w - 2, Math.min(B.e + 2, p.x)); p.z = Math.max(B.n - 2, Math.min(B.s + 2, p.z));
     // the outward part of your speed turns into a small bounce back in; the rest you keep
     // the edge-run direction: whichever way along the edge you were heading (head-on: toward the middle of the map)
     const fw = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), fx = fw.x, fz = fw.z;

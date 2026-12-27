@@ -1,5 +1,6 @@
 // Rival drivers. Not clever, but stubborn: pick a target, drive at it, shoot what fits the range,
 // go get fry oil when hurt, back up and turn when stuck, and never drive off the map.
+import { inside } from './bounds.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 
@@ -98,7 +99,7 @@ export class Bot {
     // escaping: after getting stuck twice in a row, drive somewhere else for a bit
     if (this.escapeT > 0 && mode !== 'route') { this.escapeT -= dt; goal = this.escape; mode = 'escape'; } else if (mode === 'route') this.escapeT = 0;
     // stay off the edge of the map
-    const B = g.bounds; if (mode !== 'route' && (Math.abs(me.x) > B.x - 8 || Math.abs(me.z) > B.z - 8)) goal = V(0, 0, 0); // (a ramp's foot can be close to it)
+    const B = g.bounds; if (mode !== 'route' && !inside(B, me.x, me.z, 8)) goal = V(0, 0, 0); // (a ramp's foot can be close to it)
     const loc = t.m.root.worldToLocal(goal.clone().setY(me.y)), ang = Math.atan2(loc.x, loc.z), dist = Math.hypot(loc.x, loc.z);
     const sp = t.speed();
     // whiskers: two short rays ahead; walls and buildings push the steering away

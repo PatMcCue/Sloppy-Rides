@@ -1,6 +1,7 @@
 // Nothing starts a match standing inside something else. Levels place their props by hand and by dice, and some ended up sunk into
 // a platform, a hump or the next prop along. Once the level is built every loose or breakable thing that overlaps a neighbour is
 // lifted onto it (a low step) or slid out sideways. What can't be freed within a couple of metres stays where it was put.
+import { inside } from './bounds.js';
 import * as CANNON from 'cannon-es';
 
 const MEANT = /tent|corral|counter|rack|shelf|bed$|display/i; // things that hold other things, or are built into a wall
@@ -48,7 +49,7 @@ export function vetProps(g) {
     if (top != null && top > foot && top - foot < 1.2) { place(b, x, y + top - foot + .02, z); const n = worst(b); ok = !n || n.slope && n.d < .4; if (!ok) { place(b, x, y, z); w = worst(b); } }
     for (let i = 0; !ok && w && i < 6; i++) {
       const l = Math.hypot(w.x, w.z); if (!l) break; const k = (l + .06) / l, nx = b.position.x + w.x * k, nz = b.position.z + w.z * k;
-      if (Math.hypot(nx - x, nz - z) > FAR || Math.abs(nx) > g.bounds.x || Math.abs(nz) > g.bounds.z) break;
+      if (Math.hypot(nx - x, nz - z) > FAR || !inside(g.bounds, nx, nz)) break;
       const dy = g.heightAt(nx, nz) - g.heightAt(b.position.x, b.position.z); place(b, nx, b.position.y + dy, nz); w = worst(b); ok = !w;
     }
     if (!ok) { place(b, x, y, z); continue; }
