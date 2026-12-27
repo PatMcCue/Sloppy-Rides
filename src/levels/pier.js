@@ -14,6 +14,7 @@ import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { serviceWall } from './servicewall.js';
 import { bulbs } from './bulbs.js';
 import { sky } from './sky.js';
+import { roadClosed } from './wayout.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, boundsFence, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
 import { coasterTrain } from '../gags.js';
@@ -150,17 +151,20 @@ function pierBackdrop(g) {
   // ---- roads: the coast road behind the arena, along the waterfront and round the bay ----
   const coast = [[-760, 300], [-660, 150], [-580, 40], [-500, -30], [-400, -70], [-290, -95], [-170, -113], [170, -113], [290, -100]];
   for (let x = 380; x <= 1150; x += 55) coast.push([x, beachZ(x) - 150]);
-  const front = [[-470, 2], [-300, 4], [-140, 6]];                    // the waterfront street by the marina lots
+  const front = [[-470, 2], [-300, 4], [-262, 4]];                    // the waterfront street by the marina lots
+  // the street behind the shops runs on out of the lot: west to the marina, east to the beach road
+  const west = [[-109, -21], [-170, -21], [-215, -18], [-245, -8], [-262, 4]];
   const main = [[-262, 4], [-268, -50], [-280, -113], [-300, -190], [-330, -260]], main2 = [[-400, 0], [-420, -60], [-440, -100]];
-  const beachRd = []; for (let x = 140; x <= 1100; x += 40) beachRd.push([x, beachZ(x) - 112]);
-  for (const p of [coast, front, main, main2, beachRd]) { T.roads.push(p); T.mark(p, 10); }
-  B.roads([coast, main, main2], { w: 10 }); B.roads([front, beachRd], { w: 8, color: '#55525a' });
-  B.traffic(coast, { n: 18, speed: 18 }); B.traffic(beachRd, { n: 6, speed: 14 });
+  const beachRd = [[109, -21], [124, -23], [138, -31], [152, -43], [166, -55], [184, -64]]; for (let x = 220; x <= 1100; x += 40) beachRd.push([x, beachZ(x) - 112]);
+  for (const p of [coast, front, west, main, main2, beachRd]) { T.roads.push(p); T.mark(p, p === west ? 20 : 10); }
+  B.roads([coast, main, main2], { w: 10 }); B.roads([front], { w: 8, color: '#55525a' });
+  B.roads([west, beachRd], { w: (x, z) => 18 - 9.5 * smooth(116, 200, Math.abs(x)), color: '#fff', map: g.streetTex, per: 220, step: 6, clip: false, lift: .07 });
+  B.traffic(coast, { n: 18, speed: 18 }); B.traffic(beachRd.slice(5), { n: 6, speed: 14 });
 
   // ---- the waterfront: marina parking, hotels and shops between the harbour and the coast road ----
-  T.lot(-330, 17, 150, 22, 0, { fill: .8 }); T.lot(-200, 17, 70, 22, 0, { fill: .6 }); T.lot(-215, -60, 60, 50, 0, { fill: .75 });
+  T.lot(-330, 17, 150, 22, 0, { fill: .8 }); T.lot(-200, 17, 70, 22, 0, { fill: .6 }); T.lot(-215, -64, 60, 50, 0, { fill: .75 });
   T.one('garage', -330, -55, 0, { style: 'coastal' });
-  T.lots([front, main, main2], { style: 'coastal', mix: { block: 5, hotel: 1.2, apartments: 1 }, setback: [1, 4], gap: [1, 4], w: 10, p: .95, trees: true, treeK: .35, test: (x, z) => coastY(x, z) > -.3 && z < 4 && !(x > -140 && z > -125) });
+  T.lots([front, west, main, main2], { style: 'coastal', mix: { block: 5, hotel: 1.2, apartments: 1 }, setback: [1, 4], gap: [1, 4], w: 10, p: .95, trees: true, treeK: .35, test: (x, z) => coastY(x, z) > -.3 && z < 4 && !(x > -140 && z > -125) });
   // the big tile-roofed hotels on the beach east of the boardwalk, facing the water
   T.one('hotel', 205, -50, 0, { style: 'coastal', scale: 1.1 }); T.one('hotel', 300, -30, -.12, { style: 'coastal' }); T.one('villa', 160, -6, 0, { style: 'coastal', scale: 1.2 });
   T.lot(250, -85, 80, 24, 0, { fill: .6 });
@@ -269,8 +273,9 @@ export const pier = {
     planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
     const bw = planks.clone(); bw.repeat.set(220 / 8, 22 / 8); bw.needsUpdate = true; decal(g, 220, 22, bw, 0, SHORE - 11, 0, .02);
     // the street behind the shops, with a crosswalk at the plaza
-    const street = paint(1024, 128, (c, w, h) => { c.fillStyle = '#4b494c'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#585659', '#3e3c40', '#646164'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 22, 4); c.fillStyle = '#eee'; for (let k = 0; k < 8; k++) c.fillRect(w / 2 - 50 + k * 13, 8, 7, h - 16); });
-    decal(g, 220, 18, street, 0, -21, 0, .02);
+    const streetT = walk => paint(1024, 128, (c, w, h) => { c.fillStyle = '#4b494c'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#585659', '#3e3c40', '#646164'], 2); c.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 40) c.fillRect(x, h / 2 - 2, 22, 4); if (!walk) return; c.fillStyle = '#eee'; for (let k = 0; k < 8; k++) c.fillRect(w / 2 - 50 + k * 13, 8, 7, h - 16); });
+    decal(g, 220, 18, streetT(true), 0, -21, 0, .02); g.streetTex = streetT(false); g.streetTex.wrapS = THREE.RepeatWrapping; // it goes on past both ends (pierBackdrop)
+    for (const s of [-1, 1]) roadClosed(g, s * (g.bounds.x + 4), -21, Math.PI / 2, 18);
     // the water: a big sheet that heaves on a slow swell, wavelets on top, the sunset in it, and foam slapping the
     // seawall and wrapping round every piling (waterkit.js)
     const pilings = []; for (let z = SHORE + 2; z <= 70; z += 5) pilings.push([-8.6, z], [8.6, z], [0, z]); for (let x = -23.5; x <= 23.5; x += 4.7) pilings.push([x, 70.6], [x, 83.6], [x, 77]);
@@ -453,7 +458,7 @@ export const pier = {
       b.add(new THREE.Mesh(new THREE.CapsuleGeometry(.12, .4, 3, 6).rotateX(Math.PI / 2), gm), w1, w2); g.add(b);
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }
-    boundsFence(g, g.bounds, '#bbb', [1]);
+    boundsFence(g, g.bounds, '#bbb', [1], [2, 3].map(side => ({ side, at: -21, w: 18.6 })));
     pierBackdrop(g);
 
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },

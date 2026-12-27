@@ -281,7 +281,7 @@ export function backdrop(g, { seed = 7 } = {}) {
   const root = new THREE.Group(); root.name = 'backdrop'; g.add(root); (g.noBake || (g.noBake = [])).push(root);
   const glows = [], pts = [], night = { done: false };
   const R = rng(seed);
-  let landAt = () => 0, hole = [-1e9, -1e9, -1e9, -1e9];
+  let landAt = () => 0, meshAt = () => 0, hole = [-1e9, -1e9, -1e9, -1e9];
   const kit = { root, rnd: R, at: (x, z) => landAt(x, z) };
   // how far the haze lets you see (after the palette pass stretches the fog, app.js): place hills at a fraction of it
   kit.addQuiet = m => { quiet(m); root.add(m); return m; };
@@ -319,7 +319,13 @@ export function backdrop(g, { seed = 7 } = {}) {
     let m2 = mat;
     if (!m2) { m2 = plane ? plane.material.clone() : toon('#fff', { map: grain() }); m2.vertexColors = true; if (plane) { m2.stencilWrite = false; m2.stencilFunc = THREE.AlwaysStencilFunc; } }
     m2.depthFunc = THREE.LessDepth; const m = quiet(new THREE.Mesh(geo, m2)); m.renderOrder = late ? 45 : -2; root.add(m); // late: after everything that stands on it, before the sky. Pays where walls hide most of it (mall, campus: 8-13% of a frame); elsewhere it's better first, as it hides the buried feet of hills and woods. On a tie with a road or the lot's own floor, they stay
-    landAt = (x, z) => y + hAt(x, z); kit.landMesh = m; return m;
+    landAt = (x, z) => y + hAt(x, z); kit.landMesh = m;
+    const cellOf = (a, v) => { let lo = 0, hi = a.length - 2; while (lo < hi) { const q = (lo + hi + 1) >> 1; if (a[q] <= v) lo = q; else hi = q - 1; } return lo; };
+    meshAt = (x, z) => { // the same land, but the height its triangles really have
+      const i = cellOf(xs, x), j = cellOf(zs, z), u = Math.min(1, Math.max(0, (x - xs[i]) / (xs[i + 1] - xs[i]))), v = Math.min(1, Math.max(0, (z - zs[j]) / (zs[j + 1] - zs[j]))), h = (a, b) => pos[((i + a) * nz + j + b) * 3 + 1];
+      return u + v < 1 ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(0, 1) - h(0, 0)) : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - v) * (h(1, 0) - h(1, 1));
+    };
+    return m;
   };
 
   // a ring (or an arc a0..a1, radians, 0 = +x, turning toward +z) of hills or mountains, centred on cx, cz.
@@ -377,26 +383,38 @@ export function backdrop(g, { seed = 7 } = {}) {
 
   // roads: ribbons laid over the land along polylines [[x, z], ...], resampled every `step` m so they follow the hills.
   // All the paths in one call share one mesh.
-  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true, map = null, per = 60 } = {}) => { // map: a painted road, one copy every `per` metres
-    const pos = [], idx = [], uv = [];
+  kit.roads = (paths, { w = 8, color = '#4a464c', step = 18, lift = .2, clip = true, map = null, per = 60, over = false } = {}) => { // map: a painted road, one copy every `per` metres; w: metres, or (x, z) => metres; over: lie on the land as it's drawn (its cells are coarse), so a road on a slope never dips under it
+    const pos = [], idx = [], uv = [], wide = typeof w === 'function' ? w : () => w, W = typeof w === 'function' ? 10 : w;
     for (const path of paths) {
       const all = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let k = 0; k < n; k++) all.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
       all.push(path[path.length - 1]);
       // never across the level itself: the path is cut into runs that stay outside the hole
-      const [x0, z0, x1, z1] = hole, inside = ([x, z]) => clip && x > x0 - w && x < x1 + w && z > z0 - w && z < z1 + w, runs = [[]];
+      const [x0, z0, x1, z1] = hole, inside = ([x, z]) => clip && x > x0 - W && x < x1 + W && z > z0 - W && z < z1 + W, runs = [[]];
       for (const p of all) { if (inside(p)) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
       for (const pts of runs) { if (pts.length < 2) continue;
       const base = pos.length / 3; let run = 0;
       pts.forEach(([x, z], i) => {
-        const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1, ox = -dz / l * w / 2, oz = dx / l * w / 2;
+        const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz) || 1, ww = wide(x, z), ox = -dz / l * ww / 2, oz = dx / l * ww / 2;
         if (map) run += i ? Math.hypot(x - px, z - pz) : 0;
-        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; pos.push(X, landAt(X, Z) + lift, Z); uv.push(run / per, s > 0 ? 1 : 0); }
+        for (const s of [-1, 1]) { const X = x + ox * s, Z = z + oz * s; let y = landAt(X, Z); if (over) { y = -1e9; for (const o of [0, .5, 1]) for (const e of [-.5, -.25, 0, .25, .5]) y = Math.max(y, meshAt(x + ox * s * o + dx / l * step * e, z + oz * s * o + dz / l * step * e)); } pos.push(X, y + lift, Z); uv.push(run / per, s > 0 ? 1 : 0); }
         if (i) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); if (map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const m = toon(color, { map }); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
     const mesh = quiet(new THREE.Mesh(geo, m)); mesh.renderOrder = -1; root.add(mesh); return mesh;
+  };
+
+  // low banks along both sides of a road: snow a plow threw up, a ditch's spoil. at: metres from the middle to the inner foot
+  kit.berms = (paths, { at = 4, w = 2.5, h = .8, color = '#eef3f9', step = 6 } = {}) => {
+    const pos = [], idx = [];
+    for (const path of paths) for (const s of [-1, 1]) { const pts = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / step); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } pts.push(path[path.length - 1]);
+      const base = pos.length / 3;
+      pts.forEach(([x, z], i) => { const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1, ox = -(nz - pz) / l * s, oz = (nx - px) / l * s, H = h * (i && i < pts.length - 1 ? .7 + .6 * R() : 0), W = w * (.85 + .3 * R());
+        for (const [o, y] of [[at, -.1], [at + W * .4, H], [at + W, -.1]]) { const X = x + ox * o, Z = z + oz * o; pos.push(X, landAt(X, Z) + .06 + y, Z); }
+        if (i) for (const q of [0, 1]) { const a = base + (i - 1) * 3 + q; s > 0 ? idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3) : idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } });
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = toon(color); m.side = THREE.DoubleSide; const mesh = quiet(new THREE.Mesh(geo, m)); root.add(mesh); return mesh;
   };
 
   // a single hill or island: a lumpy dome of radius r, peak h, at x, z (sits on the land, or rises out of the sea)

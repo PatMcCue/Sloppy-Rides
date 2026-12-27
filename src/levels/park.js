@@ -141,6 +141,7 @@ function parkSheet() {
     grime(c, W, H, 5000, .05);
   });
 }
+export const AVE_X = WALL_X + 14, AVE_Z = WALL_Z + 14, AVE_LEN = 780; // the four avenues' centre lines; they run on to the end of the ground, and the far city's streets carry them on
 // the city outside: sidewalk, kerb and a four-lane avenue on every side
 function cityGround(g) {
   const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#58565a'; c.fillRect(0, 0, w, h); speckle(c, w, h, 7000, ['#646266', '#4a484c', '#706d70'], 2); for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(15,15,18,.55)'; c.lineWidth = 2; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x += rnd(-30, 30), y += rnd(-30, 30)); c.stroke(); } });
@@ -150,16 +151,16 @@ function cityGround(g) {
   walk.wrapS = walk.wrapT = THREE.RepeatWrapping;
   const road = paint(128, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f2c230'; c.fillRect(w / 2 - 5, 0, 3, h); c.fillRect(w / 2 + 2, 0, 3, h); c.fillStyle = 'rgba(240,240,235,.8)'; for (let y = 0; y < h; y += 64) { c.fillRect(w * .25, y, 3, 34); c.fillRect(w * .75, y, 3, 34); } });
   road.wrapS = road.wrapT = THREE.RepeatWrapping;
-  for (const [hor, s] of [[1, -1], [1, 1], [0, -1], [0, 1]]) {
-    const L = hor ? WALL_X * 2 + 60 : WALL_Z * 2 + 60;
-    const wt = walk.clone(); wt.repeat.set(L / 3, 2); wt.needsUpdate = true;
-    const wm = new THREE.Mesh(new THREE.PlaneGeometry(hor ? L : 6, hor ? 6 : L), toon('#fff', { map: wt })); wm.rotation.x = -Math.PI / 2;
-    wm.position.set(hor ? 0 : s * (WALL_X + 3), .015, hor ? s * (WALL_Z + 3) : 0); wm.receiveShadow = true; g.add(wm);
-    const ws = wm.clone(); ws.position.set(hor ? 0 : s * (WALL_X + 25), .015, hor ? s * (WALL_Z + 25) : 0); g.add(ws);
-    const rt = road.clone(); rt.repeat.set(1, L / 24); rt.needsUpdate = true;
-    const rm = new THREE.Mesh(new THREE.PlaneGeometry(16, L), new THREE.MeshToonMaterial({ map: rt, transparent: true, depthWrite: false })); rm.rotation.set(-Math.PI / 2, 0, hor ? Math.PI / 2 : 0);
-    rm.position.set(hor ? 0 : s * (WALL_X + 14), .02, hor ? s * (WALL_Z + 14) : 0); g.add(rm);
+  // pavements and lane lines stop at the kerb of a street they meet; one mesh of each for the whole neighbourhood
+  const flat = (mat, y, order) => { const pos = [], uv = [], idx = []; return { quad(x0, z0, x1, z1, u) { const b = pos.length / 3; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { pos.push(x, y, z); uv.push(...u(x, z)); } idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); },
+    done() { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.renderOrder = order; m.userData.ground = true; g.add(m); } }; };
+  const W = flat(toon('#fff', { map: walk }), .015, 0), R = flat(new THREE.MeshToonMaterial({ map: road, transparent: true, depthWrite: false }), .02, 0), E = AVE_LEN / 2;
+  for (const [a, b, hor] of [[AVE_X, AVE_Z, 1], [AVE_Z, AVE_X, 0]]) for (const s of [-1, 1]) for (const [p, q] of [[-E, -a - 8], [-a + 8, a - 8], [a + 8, E]]) {
+    const put = (F, c, h, u) => hor ? F.quad(p, c - h, q, c + h, u) : F.quad(c - h, p, c + h, q, u);
+    for (const o of [-11, 11]) put(W, s * (b + o), 3, (x, z) => [x / 3, z / 3]);
+    put(R, s * b, 8, (x, z) => hor ? [(z - s * b) / 16 + .5, x / 24] : [(x - s * b) / 16 + .5, z / 24]);
   }
+  W.done(); R.done();
 }
 // iron railings on a low granite wall, with gaps and pillars at the four gates
 function parkWall(g) {
@@ -238,7 +239,8 @@ function skyline(g) {
     const a = i / 46 * Math.PI * 2 + rnd(-.04, .04), sx = Math.cos(a), sz = Math.sin(a);
     // push each one out to just past the avenue, then a random way further, so the ring has depth
     const kx = (WALL_X + 52) / Math.max(.01, Math.abs(sx)), kz = (WALL_Z + 52) / Math.max(.01, Math.abs(sz)), k = Math.min(kx, kz) + rnd(0, 120);
-    const x = sx * k, z = sz * k, h = rnd(36, 120) * (k > 220 ? 1.25 : 1), w = rnd(18, 32), d = rnd(18, 30);
+    const w = rnd(18, 32), d = rnd(18, 30), clear = (v, a, q) => { const o = Math.abs(v) - a, r = 13.5 + q / 2; return Math.abs(o) < r ? Math.sign(v) * (a + (o < 0 ? -r : r)) : v; };
+    const x = clear(sx * k, WALL_X + 14, w), z = clear(sz * k, WALL_Z + 14, d), h = rnd(36, 120) * (k > 220 ? 1.25 : 1); // never on an avenue: from the park's corners you look straight down them
     const big = i % 7 === 3;
     tower(g, x, z, w, d, big ? h * 1.4 : h, pick(kinds), { setback: big || Math.random() < .25, spire: big ? rnd(14, 30) : 0, tank: !big && Math.random() < .3, sign: Math.random() < .2 && si < signs.length ? signs[si++] : null, yaw: rnd(-.06, .06) });
   }
