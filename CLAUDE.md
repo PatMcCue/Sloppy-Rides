@@ -448,6 +448,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
+- Menu pictures (Pat 2026-12-26: truck menu and title "blurry", "should look reallly really good, first thing people will see"). Causes: the title drew nine to fourteen whole trucks piece by piece (3,600 draw calls, ten
+  times a match), which walked the quality ladder down, and the menus shared the match's rung, so a hard fight left the title at half resolution. Now: `buildMenuRungs` / `ladder('menu' | 'play')` in app.js = two
+  ladders that never see each other's rung (menus start at the full pixels: 2 on High, 1.5 on Medium and phones, 1.25 on Low; step down only under ~38 fps). `weld.js` `weld(roots)` copies things that never move into one mesh per look (colour in
+  the vertices; originals untouched): the court (`court.js`, the nine starter trucks by driver id in `COURT_SPOTS`, never a sealed one) and the garage's workshop set are welded: the title is ~225 draws. The court's shadows are drawn once (`court.fresh` = redraw for that
+  many frames; set it if anything in there changes). Its floor light is a painted `lightMap`, the bulbs' reflections one instanced draw. Order matters for speed: trucks, then the block, floor, sky last (`renderOrder`). `menuBoard` shrinks its letters to fit a narrow board.
+
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.
