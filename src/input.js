@@ -75,6 +75,13 @@ function drive(p, kb) {
   };
 }
 let prevAll = [], activePad = null, padSum = [];
+// Menu directions repeat while held: one step, a pause, then a steady run
+const REPEAT = { first: 380, next: 140 };
+const held = { dir: '', at: 0, wait: false };
+// pedals, wheels and adapters can list an axis that rests at one end, which would scroll every menu for ever: an axis only
+// moves menus once it has been seen near its middle
+const rested = new Map();
+function menuAxis(q, i) { const v = q.axes[i] || 0, k = `${q.index}:${q.id}:${i}`; if (Math.abs(v) < .3) rested.set(k, true); return rested.has(k) ? v : 0; }
 
 export const input = {
   // a finger on the screen after the pad was last touched: they're driving by touch. (Some phones list a fingerprint reader as a
@@ -89,6 +96,8 @@ export const input = {
   get p2() { return this.ps[1] || null; },
   // the Switch 2 Pro Controller over USB-C comes from switch2.js; while it's live, hide the browser's raw view of the same pad
   get pads() { const n = rawPads(); return sw2.live ? [sw2.pad, ...n.filter(q => !isSw2(q))] : n.map(standardise); },
+  /** A new screen is up: a stick or d-pad still held from the last one (steering, say) counts for nothing until it's let go. */
+  settle() { held.wait = true; },
   // read once per frame
   poll() {
     const pads = this.pads;
@@ -114,11 +123,14 @@ export const input = {
     const edge = i => pads.some((q, n) => q.buttons[i]?.pressed && !prevAll[n]?.[i]);
     // Nintendo pads confirm with A (the right face button, index 1) and back out with B (the bottom one, index 0)
     const edgeFor = (i, j) => pads.some((q, n) => { const k = nin(q) ? j : i; return q.buttons[k]?.pressed && !prevAll[n]?.[k]; });
-    const ax = pads.reduce((a, q) => Math.abs(q.axes[0] || 0) > Math.abs(a) ? q.axes[0] : a, 0), ay = pads.reduce((a, q) => Math.abs(q.axes[1] || 0) > Math.abs(a) ? q.axes[1] : a, 0);
-    this._stickT = (this._stickT || 0) - 1;
-    let sx = 0, sy = 0; if (this._stickT <= 0 && (Math.abs(ax) > .6 || Math.abs(ay) > .6)) { sx = Math.abs(ax) > .6 ? Math.sign(ax) : 0; sy = Math.abs(ay) > .6 ? Math.sign(ay) : 0; this._stickT = 14; }
-    if (Math.abs(ax) < .3 && Math.abs(ay) < .3) this._stickT = 0;
-    out.nav = { left: edge(B.LEFT) || sx < 0, right: edge(B.RIGHT) || sx > 0, up: edge(B.UP) || sy < 0, down: edge(B.DOWN) || sy > 0, ok: edgeFor(B.A, B.B), back: edgeFor(B.B, B.A), start: edge(B.START), select: edge(B.BACK) };
+    const far = i => pads.reduce((a, q) => { const v = menuAxis(q, i); return Math.abs(v) > Math.abs(a) ? v : a; }, 0), on = i => pads.some(q => q.buttons[i]?.pressed);
+    const ax = far(0), ay = far(1), now = performance.now(), slack = held.dir ? .4 : .6; // a held stick may sag a little before it counts as let go
+    const x = on(B.LEFT) ? -1 : on(B.RIGHT) ? 1 : 0, y = on(B.UP) ? -1 : on(B.DOWN) ? 1 : 0;
+    const dir = y ? (y < 0 ? 'up' : 'down') : x ? (x < 0 ? 'left' : 'right') : Math.max(Math.abs(ax), Math.abs(ay)) < slack ? '' : Math.abs(ay) >= Math.abs(ax) ? (ay < 0 ? 'up' : 'down') : ax < 0 ? 'left' : 'right';
+    let step = '';
+    if (!dir) { held.dir = ''; held.wait = false; } else if (held.wait) held.dir = dir;
+    else if (dir !== held.dir) { step = held.dir = dir; held.at = now + REPEAT.first; } else if (now >= held.at) { step = dir; held.at = now + REPEAT.next; }
+    out.nav = { left: step === 'left', right: step === 'right', up: step === 'up', down: step === 'down', ok: edgeFor(B.A, B.B), back: edgeFor(B.B, B.A), start: edge(B.START), select: edge(B.BACK), y: edge(B.Y) };
     prevAll = pads.map(q => q.buttons.map(b => b.pressed)); prevBtn = p ? p.buttons.map(b => b.pressed) : [];
     return out;
   },

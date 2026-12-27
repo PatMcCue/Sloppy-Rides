@@ -48,7 +48,7 @@ export const pops = {
   },
   stamp(text, sub, truck, k, color = '#ffd23a') { this.list = this.list.filter(q => !(q.kind === 'dmg' && q.truck === truck && q.k === k)); this.list.push({ kind: 'stamp', text, sub, truck, at: truck.center().clone(), k, color, age: 0, life: 2 }); },
   // a landed jump: what you did, how long, what it paid (0 = no score kept). tier 0..3 sizes and colours it
-  air(line, did, pts, tier, k) { this.list = this.list.filter(q => !(q.kind === 'air' && q.k === k)); this.list.push({ kind: 'air', line, did, pts, tier, k, age: 0, life: 1.7 + tier * .15, rot: (Math.random() < .5 ? -1 : 1) * (.04 + Math.random() * .03) }); },
+  air(line, did, pts, tier, k, miss) { this.list = this.list.filter(q => !(q.kind === 'air' && q.k === k)); this.list.push({ kind: 'air', line, did, pts, tier, k, miss, age: 0, life: miss ? 2.4 : 1.7 + tier * .15, rot: (Math.random() < .5 ? -1 : 1) * (.04 + Math.random() * .03) }); },
   // a stamp for the Loyalty Card: inked on in the upper half, clear of the truck and the road
   earned(name, img, k) { const p = { kind: 'card', name, img, k, age: 0, life: 3.4, rot: -.09 }; const up = this.list.filter(q => q.kind === 'card' && q.k === k); if (up.length) p.age = -Math.max(...up.map(q => q.life - q.age)); this.list.push(p); }, // two at once take turns
   bubble(truck, who, line, color) {
@@ -156,7 +156,7 @@ export const pops = {
   // a rubber stamp: worn double border, tilted, thumped down over your own back bumper: clear of the road ahead, the clock and the
   // small notes that show at 85% of the height ("Back in it" comes up after every roof landing)
   airStamp(c, p, x, y, u) {
-    const t = p.age, a = Math.min(1, (p.life - t) / .35, t * 14) * .94, slam = t < .11 ? 1.55 - t / .11 * .55 : 1 + Math.max(0, .04 - (t - .11) * .5), col = AIR_INK[p.tier];
+    const t = p.age, a = Math.min(1, (p.life - t) / .35, t * 14) * .94, slam = t < .11 ? 1.55 - t / .11 * .55 : 1 + Math.max(0, .04 - (t - .11) * .5), col = p.miss ? '#ff8f7a' : AIR_INK[p.tier];
     const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = p.line.toUpperCase(), pts = p.pts ? `+${p.pts}` : '';
     c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.lineJoin = 'round'; c.textBaseline = 'middle'; c.textAlign = 'left';
     const f1 = `400 ${fs}px Bungee, sans-serif`, f2 = `700 ${ss}px Rubik, sans-serif`; c.font = f1; const wl = c.measureText(line).width, wp = pts ? c.measureText(pts).width + fs * .7 : 0; c.font = f2; const wd = c.measureText(p.did).width;
