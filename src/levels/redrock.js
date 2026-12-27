@@ -19,13 +19,15 @@ export const WASH = { x: -6, rim: 6.25, mid: -67.5, lane: 5 }; // where the wash
 const ES = 2.5, X0 = WASH.x - WASH.rim - ES * 48, NX = 104, Z0 = -142.5, NZ = 102; // the rim falls exactly on grid points
 const TOP = 6.4;
 // how far the slickrock runs out toward the lot: long tongues you can drive up in the gaps between the buildings, steeper between
-const tongue = x => bell(x, -43, 8) + bell(x, 16, 10) + bell(x, 62, 18); // never under a building: motel x < -49, trading post -38..-18, diner 22..46
+const tongue = x => 1.6 * bell(x, -43.5, 7) + 1.3 * bell(x, 16, 10) + bell(x, 62, 18); // never under a building: motel x < -49, trading post -38..-18, diner 22..46
 export const streamZ = x => 52 + 4.5 * Math.sin(x / 21) + 2 * Math.sin(x / 8.5 + 1);
+// a slope that's the same steepness most of the way: a truck that stops halfway up one can still pull away
+const even = u => u <= 0 ? 0 : u >= 1 ? 1 : u < .2 ? u * u / .32 : u > .8 ? 1 - (1 - u) ** 2 / .32 : (u - .1) / .8;
 export function landHeight(x, z) {
   let h = 0;
   if (z < -36) { // the bench under the wall
-    const len = smooth(-100, -56, x) * smooth(90, 46, x), crest = -57.5 + 1.6 * Math.sin(x / 9) - 3.5 * smooth(-46, -54, x), w = 5.5 + 10 * Math.min(1, tongue(x)) + 2.5 * smooth(13, 6, Math.abs(Math.abs(x - WASH.x) - WASH.rim - 2));
-    const face = smooth(crest + w, crest - .5, z), a = Math.abs(x - WASH.x), s = Math.sign(x - WASH.x) || 1, d = a - WASH.rim;
+    const len = smooth(-100, -56, x) * smooth(90, 46, x), crest = -57.5 + 1.6 * Math.sin(x / 9) - 3.5 * smooth(-46, -54, x), tg = Math.min(1, tongue(x)), w = 5.5 + 12 * tg + 2.5 * smooth(13, 6, Math.abs(Math.abs(x - WASH.x) - WASH.rim - 2));
+    const fs = smooth(crest + w, crest - .5, z), face = fs + (even((crest + w - z) / (w + .5)) - fs) * tg, a = Math.abs(x - WASH.x), s = Math.sign(x - WASH.x) || 1, d = a - WASH.rim;
     const calm = smooth(9, 26, d); // level by the wash, so every run at the jump is the same
     let t = TOP + calm * (fbm(x / 24, z / 24, 2, 5) - .45) * 2.4;
     if (d < 13) { const fade = smooth(-83, -77, z); // the rim: on the driver's right it's tilted up, on the left it's worn down (that's where you land)
@@ -178,7 +180,7 @@ export function redrock(g) {
   // rivals: up the tongues of rock from the lot, flat out at the wash
   const M = WASH.mid, w = (x, z, fast) => Object.assign(V(x, at(x, z), z), fast ? { fast } : {}), L = d => WASH.x - rim - d, R = d => WASH.x + rim + d;
   g.floorOf = p => p.y > 4 && p.z < -52 && Math.abs(p.x - WASH.x) < 48 ? (p.x > WASH.x ? 2 : 1) : 0;
-  g.routes = { '0>1': [w(-44, -30), w(-43, -46), w(-42, -62), w(L(22), M)], '0>2': [w(17, -30), w(17, -46), w(20, -62), w(R(26), M)],
+  g.routes = { '0>1': [[w(-44, -30), w(-43, -44, 1), w(-42, -62, 1), w(L(22), M)], [w(-104, -48), w(-94, -66, 1), w(-74, -68, 1), w(-54, M), w(L(22), M)]], '0>2': [[w(17, -30), w(16, -44, 1), w(18, -62, 1), w(R(26), M)], [w(96, -48), w(86, -64, 1), w(66, -68, 1), w(46, M), w(R(26), M)]],
     '1>2': [w(L(24), M + WASH.lane, 1), w(L(5), M + WASH.lane, 1), w(R(10), M + WASH.lane, 1)], '2>1': [w(R(24), M - WASH.lane, 1), w(R(5), M - WASH.lane, 1), w(L(10), M - WASH.lane, 1)] };
   g.onRock = (x, z, pad = 2) => at(x, z) > .03 || at(x + pad, z) > .03 || at(x - pad, z) > .03 || at(x, z + pad) > .03 || at(x, z - pad) > .03;
   return { prizes: [{ kind: 'ammo', pos: w(L(19), M) }, { kind: 'oil', pos: w(R(19), M) }] };
