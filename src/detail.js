@@ -81,7 +81,7 @@ function paintOver(sh, sheet) {
 }
 function patchGrain(mat, strength) {
   if (mat.userData.grain) return; mat.userData.grain = true;
-  const X = mat.userData.groundExtra, t = grain(), glow = !!rich.build; // groundExtra: a level's own few lines for its floor (the lake's ice), { key, frag, frag2 } // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
+  const X = mat.userData.groundExtra, t = grain(), glow = !!rich.build; // groundExtra: a level's own few lines for its floor (the lake's ice), { key, frag, frag2; pre + skip = lines before the detail and a test (' && ...') that leaves it out where frag paints over it anyway } // High only: signs and headlights on the wet ground (wetlights.js); other presets never compile it
   mat.onBeforeCompile = sh => {
     if (mat.userData.sheet) paintOver(sh, mat.userData.sheet);
     Object.assign(sh.uniforms, siteU, glowU); if (glow) Object.assign(sh.uniforms, wetLights.uniforms);
@@ -93,7 +93,7 @@ function patchGrain(mat, strength) {
         float gUp = smoothstep(0.55, 0.85, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
         float gA = texture2D(grainMap, vGrainW * 0.31).r, gB = texture2D(grainMap, vGrainW * 0.047 + 0.37).r, gDist = length(vViewPosition), gC = gDist < 60.0 ? mix(texture2D(grainMap, vGrainW * 1.7).r, 0.5, smoothstep(40.0, 60.0, gDist)) : 0.5;
         diffuseColor.rgb *= 1.0 + gUp * grainK * ((gA - 0.5) * 0.85 + (gB - 0.5) * 0.7 + (gC - 0.5) * 0.55);
-        if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0) { // far ground is a few pixels a metre: nothing to add there
+        ${X?.pre || ''}if (detailOn > 0.5 && gUp > 0.0 && gDist < 140.0${X?.skip || ''}) { // far ground is a few pixels a metre: nothing to add there
           // what kind of ground this pixel is, from the colour the level painted (linear rgb)
           vec3 gc = diffuseColor.rgb; float gMx = max(max(gc.r, gc.g), gc.b), gMn = min(min(gc.r, gc.g), gc.b), gSat = (gMx - gMn) / (gMx + 1e-4);
           float wSnow = smoothstep(0.38, 0.6, gMx) * (1.0 - smoothstep(0.1, 0.22, gSat));
