@@ -47,10 +47,12 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
-- Mall garage (Pat, 2026-12-26: a floor more, each a bit taller): `FLOOR` = 6.2 m; ground, level 2, open roof. Outside ramp north into level 2's south-east corner, inside ramp south along the
-  west wall up through a hole in the roof (hole longer than the ramp, or its edge squeezes the chase camera). East-wall gaps stay open to drive off; no lamp or cars where trucks land. `g.openAbove` =
-  footprints the solid map treats as open above a height (it can't describe rooms). `g.routes` waypoints with `mid: true` (run-ups, ramps) are never joined halfway, and rivals slow, back up and line up for them.
-  A ramp needs 20 m or so of clear run-in at its foot: with 13 m rivals missed it again and again. Tests: project files `dev-tools/garage-test/`.
+- Mall garage (Pat, 2026-12-26: a floor more, each a bit taller; then "not extending out from the whole structure", no yellow): `FLOOR` = 6.2 m; ground, level 2, open roof. Ramp 1 goes up inside along the south side
+  heading west, ramp 2 along the north side heading east; quarter-round concrete walls (`turn()`, 1.25 m) lead trucks round the corners. All other edges are `edge()`: a .5 m kerb only wheels feel (`bump` with `y`), so
+  trucks drive off anywhere. Ticket booth (`topple`) and gate arm (`snapOff`) at the foot of ramp 1. Each ramp lies in a slot in the floor above, ramp 2's longer than the ramp (or its edge squeezes the chase camera).
+  `g.indoors(p)` = under a low roof: `chaseCam` tucks in closer and lower (`s.inK`). `g.openAbove` = footprints the solid map treats as open above a height (number or `(x, z) => y`; the map can't describe rooms).
+  `g.routes` waypoints with `mid: true` (run-ups, ramps) are never joined halfway, and rivals slow, back up and line up for them; `r` = passing that close will do (a swing round to a ramp's foot). A ramp needs
+  20 m or so of clear run-in: with 13 m rivals missed it again and again, so nothing is parked east of the booth. Tests: project files `dev-tools/garage-test/`.
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
   (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`
