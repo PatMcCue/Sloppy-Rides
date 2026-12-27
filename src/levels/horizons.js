@@ -286,15 +286,25 @@ function desert(g) {
   B.place('farmhouse', [[-200, 900, 1, 1]], { variants: 1 }); B.place('watertower', [[-240, 920, 0, 1]], { variants: 1, sink: 0 });
   // the sandstone: clusters of domes and fins, thickest in a band around the valley, a few standing alone
   const rocks = B.spots(110, { rIn: 170, rOut: 800, clear: 40, test: (x, z) => !nearRoad(x, z, 22) && fbm(x / 160, z / 160, 2, 11) > .42 && !(z < 0 && Math.abs(x + 6) < 30 - z * .12), /* sky through the arch */ scale: [1.2, 3.2] });
-  const land = (x, z) => B.at(x, z), stone = sandstone(), QU = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), MX = new THREE.Matrix4(), PV = new THREE.Vector3(), SV = new THREE.Vector3();
+  const land = (x, z) => B.at(x, z), stone = sandstone(true), QU = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), MX = new THREE.Matrix4(), PV = new THREE.Vector3(), SV = new THREE.Vector3();
   // close in, the wall's own neighbours: placed by hand so the lot sits in a bowl of the same rock. [kind, x, z, yaw, size]
   const near = [[0, -150, -96, .2, 1.3], [2, -148, -38, 1.1, 1.2], [3, -196, -150, .5, 1.5], [0, 158, -92, -.3, 1.4], [2, 146, -34, 2, 1.1], [3, 214, -120, 1.2, 1.7], [1, 186, 74, 1.1, 1.5], [2, 150, 98, .4, 1.2], [0, 96, 138, .15, 1.2], [2, 30, 150, 1.9, 1.1], [1, -62, 156, -.1, 1.4], [3, -150, 150, .8, 1.3], [2, -158, 60, .3, 1.2], [0, -78, -152, .1, 1.7], [3, 70, -176, 2.2, 1.5]];
   const all = [...near, ...rocks.map(([x, z, yaw, sc], i) => [i % 7 === 3 ? 3 : i % 4 === 1 ? 1 : i % 2 ? 0 : 2, x, z, yaw, sc * .9])];
-  for (let k = 0; k < 4; k++) { const L = all.filter(o => o[0] === k), im = new THREE.InstancedMesh(outcrop(k), stone, L.length); L.forEach(([, x, z, yaw, sc], i) => im.setMatrixAt(i, MX.compose(PV.set(x, land(x, z) - .4 * sc, z), QU.setFromAxisAngle(UP, yaw), SV.setScalar(sc)))); im.computeBoundingSphere(); B.addQuiet(im); }
+  // One mesh per sixth of the compass, the far ones coarser, drawn after the lot that hides most of them, and without the sides nobody can ever see: facing away from every spot a camera can be, or in the ground.
+  const shapes = [0, 1, 2, 3].map(k => outcrop(k)), rough = [0, 1, 2, 3].map(k => outcrop(k, 5.2)), cams = []; for (const x of [-150, 150]) for (const y of [-1, 90]) for (const z of [-150, 150]) cams.push([x, y, z]);
+  const parts = Array.from({ length: 6 }, () => ({ pos: [], nor: [], col: [], idx: [] })), NM = new THREE.Matrix3(), TV = new THREE.Vector3();
+  for (const [k, x, z, yaw, sc] of all) { const o = (Math.hypot(x, z) > 320 ? rough : shapes)[k], a = o.attributes, I = o.index.array, W = new Float32Array(a.position.count * 3), at = new Int32Array(a.position.count).fill(-1), P = parts[Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * 6 + .5) % 6];
+    MX.compose(PV.set(x, land(x, z) - .4 * sc, z), QU.setFromAxisAngle(UP, yaw), SV.setScalar(sc)); NM.getNormalMatrix(MX); for (let i = 0; i < a.position.count; i++) TV.fromBufferAttribute(a.position, i).applyMatrix4(MX).toArray(W, i * 3);
+    for (let i = 0; i < I.length; i += 3) { const [A, B2, C2] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], ax = W[A], ay = W[A + 1], az = W[A + 2], ux = W[B2] - ax, uy = W[B2 + 1] - ay, uz = W[B2 + 2] - az, vx = W[C2] - ax, vy = W[C2 + 1] - ay, vz = W[C2 + 2] - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (!cams.some(c => nx * (c[0] - ax) + ny * (c[1] - ay) + nz * (c[2] - az) > 0) || [A, B2, C2].every(q => W[q + 1] < land(W[q], W[q + 2]) - .8)) continue;
+      for (const v of [I[i], I[i + 1], I[i + 2]]) { if (at[v] < 0) { at[v] = P.pos.length / 3; P.pos.push(W[v * 3], W[v * 3 + 1], W[v * 3 + 2]); TV.fromBufferAttribute(a.normal, v).applyMatrix3(NM).normalize(); P.nor.push(TV.x, TV.y, TV.z); P.col.push(a.color.getX(v), a.color.getY(v), a.color.getZ(v)); } P.idx.push(at[v]); } } }
+  for (const o of [...shapes, ...rough]) o.dispose();
+  for (const P of parts) { if (!P.idx.length) continue; const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); o.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(P.nor, v => Math.round(v * 127)), 3, true)); o.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3)); o.setIndex(P.idx); o.computeBoundingSphere(); B.addQuiet(new THREE.Mesh(o, stone)).renderOrder = 44; }
   B.place('redrock', B.spots(160, { rIn: 140, rOut: 900, clear: 30, test: (x, z) => !nearRoad(x, z, 10), scale: [.5, 1.8] }), { variants: 3, sink: .8 });
   // plants: creosote and scrub everywhere, yucca and Joshua trees in stands
-  B.place('scrub', B.spots(700, { rIn: 115, rOut: 900, clear: 14, test: (x, z) => !nearRoad(x, z, 7) }), { variants: 4, sink: 0 });
-  B.place('yucca', B.spots(380, { rIn: 115, rOut: 700, clear: 14, test: (x, z) => !nearRoad(x, z, 7) && fbm(x / 90, z / 90, 2, 13) > .45 }), { variants: 4, sink: 0 });
+  const within = R => ([x, z]) => Math.hypot(x, z) < R; // further out a bush is less than a pixel
+  B.place('scrub', B.spots(700, { rIn: 115, rOut: 900, clear: 14, test: (x, z) => !nearRoad(x, z, 7) }).filter(within(560)), { variants: 4, sink: 0 });
+  B.place('yucca', B.spots(380, { rIn: 115, rOut: 700, clear: 14, test: (x, z) => !nearRoad(x, z, 7) && fbm(x / 90, z / 90, 2, 13) > .45 }).filter(within(500)), { variants: 4, sink: 0 });
   B.place('joshua', B.spots(140, { rIn: 130, rOut: 800, clear: 20, test: (x, z) => !nearRoad(x, z, 8) && fbm(x / 120, z / 120, 2, 14) > .5 }), { variants: 5, sink: 0, scale: [.9, 1.5] });
   // buttes out on the flats, and the escarpment closing the horizon: talus, red bands, cream cliffs, jagged crest
   B.place('butte', [[480, -420, 1, 1.6], [-560, 300, .7, 1.8], [300, 600, .2, 1.6]], { variants: 2, sink: 0 });

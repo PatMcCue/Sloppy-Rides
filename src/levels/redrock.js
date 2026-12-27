@@ -62,16 +62,17 @@ const BEDS = (P, Y, up) => `
           float sV = texture2D(NOISE, vec2((${P}.x * 0.8 + ${P}.y * 0.6) * 0.045, ${Y} * 0.004)).r - 0.5;
           vec3 sC = mix(vec3(1.0), vec3(1.13, 1.2, 1.26), smoothstep(0.02, 0.12, sB)) * (1.0 + sF * 0.55) * (1.0 + sW * 0.35);
           sC *= 1.0 - (1.0 - ${up}) * smoothstep(0.03, 0.16, sV) * vec3(0.3, 0.36, 0.36);`;
-const slick = (() => { const c = new THREE.Color(DIRT); return { key: 'slickrock', frag: `
-        { float rN = texture2D(grainMap, vGrainW * 0.03).r - 0.5, rK = max(smoothstep(0.7, 1.5, vGrainY + rN * 3.0), 1.0 - gUp); // bare rock on the rises, dirt in the hollows
+const slick = (() => { const c = new THREE.Color(DIRT); return { key: 'slickrock', pre: `float rN = texture2D(grainMap, vGrainW * 0.03).r - 0.5, rK = max(smoothstep(0.7, 1.5, vGrainY + rN * 3.0), 1.0 - gUp);
+        `, skip: ' && rK < 0.999', frag: ` // rK: bare rock on the rises, dirt in the hollows
+        {
           if (rK > 0.01) {${BEDS('vGrainW', 'vGrainY', 'gUp').replaceAll('NOISE', 'grainMap')}
-          float rJ = 1.0 - smoothstep(0.0, 0.05, abs(texture2D(grainMap, vGrainW * vec2(0.012, 0.02) + 0.2).r - 0.52)); // joints
+          float rJ = gDist < 90.0 ? 1.0 - smoothstep(0.0, 0.05, abs(texture2D(grainMap, vGrainW * vec2(0.012, 0.02) + 0.2).r - 0.52)) : 0.0; // joints
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * sC * (1.0 - rJ * 0.07) * (1.0 + (gA - 0.5) * 0.35), rK); } }` }; })();
 let _noise = null;
 const noise = () => { if (_noise) return _noise; const S = 128, d = new Uint8Array(S * S), f = (x, y, q) => { const w = (a, b) => vnoise(((a % q) + q) % q, ((b % q) + q) % q, q), i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, k = t => t * t * (3 - 2 * t); return (w(i, j) * (1 - k(u)) + w(i + 1, j) * k(u)) * (1 - k(v)) + (w(i, j + 1) * (1 - k(u)) + w(i + 1, j + 1) * k(u)) * k(v); };
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { let t = 0, a = .5; for (const q of [4, 8, 16, 32]) { t += a * f(i / S * q, j / S * q, q); a *= .55; } d[j * S + i] = Math.max(0, Math.min(255, (t / 1.02 - .5) * 1.5 * 255 + 128)); }
   const t = new THREE.DataTexture(d, S, S, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return (_noise = t); };
-export function sandstone() { // for the wall, the boulders and the far outcrops
+export function sandstone(far = false) { // for the wall and the boulders; far = the outcrops past the fence, without what only shows close up
   const m = toon(DIRT, { vc: true }); Object.assign(m.userData, { noWear: true, noRelief: true, noBake: true });
   m.onBeforeCompile = sh => { sh.uniforms.stoneMap = { value: noise() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStone; varying float vUp;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -82,9 +83,9 @@ export function sandstone() { // for the wall, the boulders and the far outcrops
       vStone = (modelMatrix * stW).xyz; vUp = normalize(stN).y;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStone; varying float vUp; uniform sampler2D stoneMap;').replace('#include <color_fragment>', `#include <color_fragment>
       { float stU = smoothstep(0.45, 0.85, vUp);${BEDS('vStone.xz', 'vStone.y', 'stU').replaceAll('NOISE', 'stoneMap')}
-        float sG = texture2D(stoneMap, vec2((vStone.x + vStone.z) * 0.11, vStone.y * 0.16)).r - 0.5; float sD = length(vViewPosition); if (sD < 70.0) { float sK = 1.0 - smoothstep(30.0, 70.0, sD), sL = texture2D(stoneMap, vec2((vStone.x + vStone.z) * 0.02, vStone.y * 0.42 + sW * 0.4)).r - 0.5, sP = texture2D(stoneMap, vec2((vStone.x - vStone.z) * 0.33, vStone.y * 0.4 + vStone.z * 0.2)).r - 0.5; sC *= 1.0 + sK * ((1.0 - stU * 0.6) * sL * 0.55 + sP * 0.3); }
+${far ? 'float sG = 0.0;' : `float sG = texture2D(stoneMap, vec2((vStone.x + vStone.z) * 0.11, vStone.y * 0.16)).r - 0.5; float sD = length(vViewPosition); if (sD < 70.0) { float sK = 1.0 - smoothstep(30.0, 70.0, sD), sL = texture2D(stoneMap, vec2((vStone.x + vStone.z) * 0.02, vStone.y * 0.42 + sW * 0.4)).r - 0.5, sP = texture2D(stoneMap, vec2((vStone.x - vStone.z) * 0.33, vStone.y * 0.4 + vStone.z * 0.2)).r - 0.5; sC *= 1.0 + sK * ((1.0 - stU * 0.6) * sL * 0.55 + sP * 0.3); }`}
         diffuseColor.rgb *= sC * (1.0 + sG * 0.3); }`); };
-  m.customProgramCacheKey = () => 'sandstone'; return m;
+  m.customProgramCacheKey = () => far ? 'sandstone-far' : 'sandstone'; return m;
 }
 
 // ---------- a lump of stone from a distance function ----------
@@ -152,7 +153,11 @@ export function redrock(g) {
   // ---------- the wall and the arch ----------
   const f = stone({ fins: FINS, arches: [ARCH], holes: [{ x: -65, y: 11.5, z: -89, a: 4.6, b: 3.4 }, { x: 40, y: 8, z: -80, a: 9, b: 6.5, d: 5 }, { x: -88, y: 4, z: -81, a: 7, b: 5, d: 4 }] }); // a window, two alcoves
   const F = (x, y, z) => { let d = f(x, y, z); for (const [bx, bz, r] of BLOCKS) d = smin(d, Math.hypot((x - bx) / 1.25, (y - at(bx, bz) - r * .45) * 1.15, z - bz) - r + worn(x, y, z, .35), 1.5); return d; };
-  const geoW = nets(F, [-131, -1.5, -101], [130, 29, -53], 1.9, skin(at)), wall = new THREE.Mesh(geoW, sandstone()); wall.name = 'sandstone'; wall.castShadow = wall.receiveShadow = true; g.add(wall);
+  const geoW = nets(F, [-131, -1.5, -101], [130, 29, -53], 1.9, skin(at)), rockM = sandstone(), GP = geoW.attributes.position;
+  // in three lengths, so the part behind you isn't drawn
+  for (let k = 0; k < 3; k++) { const o = new THREE.BufferGeometry(), I = geoW.index.array, at = new Map(), src = [], J = []; for (let i = 0; i < I.length; i += 3) { const x = (GP.getX(I[i]) + GP.getX(I[i + 1]) + GP.getX(I[i + 2])) / 3; if ((x < -42 ? 0 : x < 40 ? 1 : 2) !== k) continue; for (let c = 0; c < 3; c++) { const v = I[i + c]; if (!at.has(v)) { at.set(v, src.length); src.push(v); } J.push(at.get(v)); } }
+    for (const n of ['position', 'normal', 'color']) { const A = geoW.attributes[n].array, B = new Float32Array(src.length * 3); src.forEach((v, i) => { B[i * 3] = A[v * 3]; B[i * 3 + 1] = A[v * 3 + 1]; B[i * 3 + 2] = A[v * 3 + 2]; }); o.setAttribute(n, new THREE.BufferAttribute(B, 3)); }
+    o.setIndex(J); const wall = new THREE.Mesh(o, rockM); wall.name = 'sandstone'; wall.castShadow = wall.receiveShadow = true; g.add(wall); }
   // walls to hit: follow the stone's outline at bumper height and stand a slab behind every stretch of it
   const S = 1.25, ox = -128, oz = -99, mx = 204, mz = 38, W = new Float32Array((mx + 1) * (mz + 1)); for (let i = 0; i <= mx; i++) for (let j = 0; j <= mz; j++) { const x = ox + i * S, z = oz + j * S; W[i * (mz + 1) + j] = F(x, at(x, z) + 1.3, z); }
   const segs = []; for (let i = 0; i < mx; i++) for (let j = 0; j < mz; j++) { const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = c.map(([a, b]) => W[a * (mz + 1) + b]), P = [];
@@ -189,9 +194,9 @@ export function redrock(g) {
 const BLOCKS = [[-60, -78.5, 2.4], [-33, -78, 1.8], [33, -78.5, 2.2], [58, -79, 2.8], [76, -78, 1.7], [-14, -92.5, 4], [-6.5, -93.5, 4.4], [1.5, -92.5, 4], [-10, -89.8, 2]];
 
 // ---------- the same stone, further out ----------
-export function outcrop(k) { // k 0: a row of fins, 1: a fin with an arch at its end, 2: a cluster of domes, 3: a tall butte
+export function outcrop(k, step = 3.5) { // k 0: a row of fins, 1: a fin with an arch at its end, 2: a cluster of domes, 3: a tall butte
   const o = [{ fins: [[-14, 0, 14, 6, 14, .1], [8, 3, 12, 6, 20, -.15], [24, -2, 8, 5, 9, .2]] }, { fins: [[-18, 0, 11, 6, 20, 0], [15, 0, 7, 6, 15, 0]], arches: [{ x: -1.5, y: 2, z: 0, a: 13, b: 13, r: 2.2 }] },
     { fins: [[-10, 4, 9, 9, 8, .3], [6, -4, 11, 10, 11, 0], [18, 6, 7, 7, 6, .4]] }, { fins: [[0, 0, 16, 11, 30, .1], [0, 0, 27, 21, 9, .1], [17, 2, 5, 5, 23, 0]] }][k];
   const d = stone({ ...o, fins: o.fins.map(([x, z, a, b, h, yaw]) => ({ x, z, a, b, h, c: Math.cos(yaw), s: Math.sin(yaw) })), rough: 1.1 });
-  return nets((x, y, z) => d(x + k * 0, y, z), [-38, -3, -26], [38, 34, 26], 3.5, skin(() => -3));
+  return nets((x, y, z) => d(x + k * 0, y, z), [-38, -3, -26], [38, 34, 26], step, skin(() => -3));
 }
