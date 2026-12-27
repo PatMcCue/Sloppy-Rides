@@ -191,7 +191,7 @@ const TYPES = {
     } };
   },
   hall(r, st) { // a big institution: brick, three or four storeys, central bay with a hip-roofed tower, wings
-    const fl = 3 + Math.floor(r() * 2), fh = 3.8, H = fl * fh, w = 50 + r() * 20, d = 16, wall = C(pick(r, ['#a85a40', '#9a4e3a', '#b8664a', '#c8b490'])), roofC = C(pick(r, st.roofs));
+    const fl = 3 + Math.floor(r() * 2), fh = 3.8, H = fl * fh, w = 50 + r() * 20, d = 16, wall = C(pick(r, st.halls || ['#a85a40', '#9a4e3a', '#b8664a', '#c8b490'])), roofC = C(pick(r, st.roofs));
     return { w: w + 2, d: d + 10, draw(S, y0) {
       S.box(0, y0, 0, w, H - y0, d, wall); S.roof('hip', 0, H, 0, w, d, 3.5, .6, roofC); S.windows(0, 0, w, d, 0, fl, fh, r, { per: 10, pw: 1.2, ph: 2 });
       S.box(0, y0, d / 2 + 2, 14, H + 2 - y0, 6, wall.clone().multiplyScalar(1.05)); S.roof('hip', 0, H + 2, d / 2 + 2, 14, 6, 2.5, .5, roofC); S.windows(0, d / 2 + 2, 14, 6, 0, fl, fh, r, { per: 3, pw: 1.2, ph: 2, sides: [0] });

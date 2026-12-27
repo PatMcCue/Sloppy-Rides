@@ -53,6 +53,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `g.indoors(p)` = under a low roof: `chaseCam` tucks in closer and lower (`s.inK`). `g.openAbove` = footprints the solid map treats as open above a height (number or `(x, z) => y`; the map can't describe rooms).
   `g.routes` waypoints with `mid: true` (run-ups, ramps) are never joined halfway, and rivals slow, back up and line up for them; `r` = passing that close will do (a swing round to a ramp's foot). A ramp needs
   20 m or so of clear run-in: with 13 m rivals missed it again and again, so nothing is parked east of the booth. Tests: project files `dev-tools/garage-test/`.
+- Mall surroundings = Butte, Montana (Pat 2026-12-26: "not vaguely, accurately"; `mall()` in horizons.js). `butte-land.js` = real USGS heights round the Flat baked to a 180 x 42 table (`butteAt`, `bearing`, `spot(deg, r)`; distance squeezed,
+  height exaggerated, everything on its real compass side; baker in project files `dev-tools/butte-2026-12-27/`). `PITS` = Berkeley (rust-red lake) and Continental, drawn ring by ring over a hole in the hills, haul trucks on the benches; uptown on the hill, 12 headframes
+  lit red, the M on Big Butte laid out as the eye sees it from the lot. No statue on the ridge, no spires (content rule). Fog starts at 300 here or the town goes pale.
+- Roofs keep rain off: a level sets `g.dry(x, y, z)` (drops, splashes, lens water, goo rinse) and `g.dryRect = [x0, z0, x1, z1, roofY]` (floors and walls lose the wet shine there; `siteDry` in sitemap.js, one rectangle per lot).
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
   (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`

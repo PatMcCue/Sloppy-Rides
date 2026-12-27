@@ -286,6 +286,9 @@ mallGuard(g, gc, bar); }
       // themselves still stop them. Under a roof the chase camera tucks in close and low (g.indoors, app.js)
       g.openAbove = [{ x0, x1, z0, z1, y: (x, z) => x > R1.x0 && z > R1.z0 ? Math.max(0, L2 * (x1 - x) / LEN) : L2 }];
       g.indoors = p => p.x > x0 && p.x < x1 + 1 && p.z > z0 && p.z < z1 && p.y < ROOF - 1.5;
+      // where the rain can't reach (weather.js, sky.js): everywhere under the roof but the slot over ramp 2, open down to the ramp
+      g.dry = (x, y, z) => x > x0 && x < x1 && z > z0 && z < z1 && y < (z > R2.z0 && z < R2.z1 && x > R2.x0 && x < R2.x1 ? L2 + Math.max(0, x - R2.x1 + LEN) * FLOOR / LEN : ROOF);
+      g.dryRect = [x0, z0, x1, z1, ROOF];
       // how rivals get between floors: 0 ground, 1 level 2, 2 roof, 3 on ramp 2, 4 on ramp 1, 5 the ground south of the building
       // (ramp 1 is in the way there). Down is the quick way, off the east side. mid = part of a run-up or a ramp: not a place to join at
       const mid = (x, y, z) => Object.assign(V(x, y, z), { mid: true });

@@ -1,10 +1,12 @@
 // What each level looks like past its fence, built with the backdrop kit (backdrop.js) once the level is up.
 // Vinegar Pier builds its own (its coastline also shapes the sea floor), and the Tater Dome is indoors.
 import * as THREE from 'three';
-import { backdrop, fbm, gridPlane } from './backdrop.js';
+import { toon } from '../kit.js';
+import { backdrop, fbm, gridPlane, HEADFRAME } from './backdrop.js';
 import { townKit, STYLES } from './townkit.js';
 import { WY as CAMP_WY } from './camp.js';
 import { bedTexture } from '../waterkit.js';
+import { butteAt, bearing, spot } from './butte-land.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const C = c => new THREE.Color(c);
@@ -174,32 +176,103 @@ function drivein(g) {
   B.ridge({ r: B.sight(.75), h: 55, rough: .25, freq: 5, c: '#1e2a3a', top: '#2a3648', seed: 2 });
 }
 
-// ---------- Crinkle Cut Commons: suburban sprawl at night ----------
+// ---------- Crinkle Cut Commons: Butte, Montana ----------
+// Pat, 2026-12-27: "accurately": the Berkeley Pit, the mountains on each side of town, the headframes, uptown. The mall stands where Butte's
+// does, on the Flat, and the hills come from real ground heights (butte-land.js). Going round from the north-west: Big Butte with
+// its letter, uptown climbing the hill with the headframes over it (each on its own bearing, red lights at night), the pit due
+// north, the working pit at the foot of the East Ridge, the granite ridge itself, the Highlands with snow on them to the south.
+// (No statue on the ridge and no steeples: Pat's rule, no religious symbols.)
 function mall(g) {
-  const B = backdrop(g, { seed: 14 }), F = floorOf(g); reach(g, 320, 80);
-  const tint = (x, z, d) => d < 60 ? C('#fff') : mix('#a0a8a0', '#6a7a5a', fbm(x / 100, z / 100, 3, 4)).multiplyScalar(.7);
-  B.land({ late: true, hole: holeOf(F, 2), plane: F, R: 2000, hills: (x, z, d) => smooth(400, 1300, d) * 70 * fbm(x / 280, z / 280, 3, 8), tint });
-  // the parking lot runs on into the neighbours' lots: big boxes, a few cars left overnight, lamp standards
-  const keep = (x, z) => !(Math.abs(x) < 125 && Math.abs(z) < 105);
-  B.place('store', [[-260, -160, 0, 1], [-140, -260, 0, 1], [40, -280, 0, 1.1], [240, -230, 0, 1], [320, -60, -Math.PI / 2, 1], [-320, 40, Math.PI / 2, 1], [300, 160, -Math.PI / 2, .9]], { variants: 4 });
-  B.place('car', B.spots(70, { rOut: 360, clear: 14, test: keep, yaw: () => (B.rnd() < .5 ? 0 : Math.PI) }), { variants: 4, sink: 0 });
-  const lamps = []; for (let x = -330; x <= 330; x += 60) for (let z = -300; z <= 300; z += 60) if (keep(x, z) && Math.hypot(x, z) < 360 && B.rnd() < .6) lamps.push([x + 6, z + 6, 9]);
+  const B = backdrop(g, { seed: 14 }), F = floorOf(g), T = townKit(B); reach(g, 640, 300);
+  // the pits: ovals cut in benches, low on the town side, the far wall standing up behind
+  const PITS = [{ x: 62, z: -418, rx: 158, rz: 104, k0: .4, floor: 1, lo: 7, hi: 104, n: 7, seed: 3, wet: true }, { x: 268, z: -372, rx: 92, rz: 58, k0: .3, floor: 16, lo: 22, hi: 104, n: 5, seed: 8 }];
+  const kOf = (p, x, z) => Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) / (.93 + .14 * fbm(Math.atan2(z - p.z, x - p.x) * 1.3 + 9, p.seed, 2, p.seed));
+  const rim = (p, z) => p.lo + (p.hi - p.lo) * smooth(p.rz * .75, -p.rz * .8, z - p.z);
+  const step = (p, k) => { const q = Math.min(1, Math.max(0, (k - p.k0) / (1 - p.k0))) * p.n, f = Math.min(p.n - 1, Math.floor(q)); return (f + smooth(.55, .95, q - f)) / p.n; }; // tread, face, tread, face
+  const pitAt = (p, x, z) => p.floor + (rim(p, z) - p.floor) * step(p, kOf(p, x, z));
+  const BB = spot(-52, 462), cone = (x, z) => 118 * Math.pow(Math.max(0, 1 - Math.hypot(x - BB[0], z - BB[1]) / 190), 1.05) * (.94 + .12 * fbm(x / 50, z / 50, 3, 5));
+  const real = (x, z) => butteAt(x, z) * (.94 + .12 * fbm(x / 60, z / 60, 3, 2)) + 3 * fbm(x / 30, z / 30, 2, 4);
+  const hills = (x, z, d) => {
+    let h = Math.max(real(x, z), cone(x, z)); const r = Math.hypot(x, z);
+    for (const p of PITS) {
+      const k = kOf(p, x, z), away = Math.abs(bearing(x, z) - bearing(p.x, p.z)) / (Math.asin(p.rx / Math.hypot(p.x, p.z)) * 57.3);
+      if (z > p.z) h = Math.min(h, p.lo + 90 * smooth(.95, 1.5, away) + (r > Math.hypot(p.x, p.z) ? 90 : 0)); // nothing stands between the lot and the pit's near rim
+      if (k < 1.5) h = rim(p, z) + (h - rim(p, z)) * smooth(1, 1.5, k); if (k < 1) h = pitAt(p, x, z) - 14 * smooth(1, .9, k); // the pit's own mesh lies over this
+    }
+    return h * smooth(20, 110, d);
+  };
+  const forest = (x, z, y) => { const b = bearing(x, z), east = b > 14 && b < 140, high = Math.abs(b) > 142; return (east ? y > 48 : high ? y > 58 : b < -100 ? y > 96 : false) && fbm(b / 3.4 + 40, y / 17, 3, 4) > (east ? .4 : .36) + (y > 128 ? .09 : 0); }; // measured across the face of the slope, not on the map: a steep side would smear into stripes
+  const tint = (x, z, d) => {
+    const y = hills(x, z, d), n = fbm(x / 70, z / 70, 3, 4), b = bearing(x, z), far = Math.hypot(x, z); let c;
+    if (Math.abs(b) > 142 && y > 92 + 24 * n) c = mix('#e8eef4', '#c8d0da', n);                                   // the Highlands: snow down to the trees
+    else if (forest(x, z, y)) c = mix('#22301f', '#36452c', n);                                                 // lodgepole and fir
+    else if (b > 14 && b < 140 && y > 62) c = mix('#a39a8c', '#8a8274', n);                                      // the East Ridge's pale granite
+    else c = mix('#b49a62', '#8c8052', smooth(.35, .65, n));                                                    // bunchgrass and sage
+    if (b > -48 && b < -8 && y > 40 && far < 560 && fbm(x / 40, z / 40, 3, 9) > .58) c = mix('#8e6c4e', '#a68a68', n);  // old mine yards on the hill
+    for (const p of PITS) { const k = kOf(p, x, z); if (k < 1.3) c = c.lerp(C('#a89880'), smooth(1.3, 1, k)); }
+    return C('#48484c').lerp(c, smooth(8, 45, d));
+  };
+  B.land({ late: true, hole: holeOf(F, 2), R: 2000, hills, tint, cell: 13, grow: 1.034, mat: B.rockyVC() });
+  for (const p of PITS) { // each pit drawn ring by ring, so the benches have edges
+    const pos = [], cols = [], idx = [], N = 84, ks = []; for (let i = 0; i < p.n; i++) for (const f of [0, .55, .95]) ks.push(p.k0 + (1 - p.k0) * (i + f) / p.n); ks.unshift(.05); ks.push(1.06, 1.12);
+    const wall = ['#8e8a84', '#a89880', '#b49a74', '#9a8a78', '#a8805c', '#b8a88c', '#98948c'];
+    const ring = (k, drop, face, i) => { for (let a = 0; a <= N; a++) { const t = a / N * TAU, w = .93 + .14 * fbm((t > Math.PI ? t - TAU : t) * 1.3 + 9, p.seed, 2, p.seed), x = p.x + Math.cos(t) * p.rx * k * w, z = p.z + Math.sin(t) * p.rz * k * w, n = fbm(Math.cos(t) * 5 + i, Math.sin(t) * 5, 3, p.seed);
+      pos.push(x, (k >= 1 ? rim(p, z) : pitAt(p, x, z)) - drop, z); const c = mix(wall[i % 7], n > .5 ? (p.wet ? '#a07a5a' : '#96785e') : '#7e7a76', smooth(.06, .22, Math.abs(n - .5))).multiplyScalar(face ? .78 : 1.16); cols.push(c.r, c.g, c.b); } };
+    // every strip has its own two rows of points, so a tread and the face above it don't blur into each other
+    for (let q = 0; q < ks.length - 1; q++) { const face = q > 0 && (q - 1) % 3 === 1, i = Math.floor(Math.max(0, q - 1) / 3), base = pos.length / 3; ring(ks[q], 0, face, i); ring(ks[q + 1], q === ks.length - 2 ? 12 : 0, face, i); for (let a = 0; a < N; a++) { const A = base + a, D = A + N + 1; idx.push(A, A + 1, D, A + 1, D + 1, D); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, B.rockyVC()); m.material.side = THREE.DoubleSide; B.addQuiet(m);
+    if (p.wet) { const w = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), toon('#74472f')); w.scale.set(p.rx * p.k0 * 1.12, 1, p.rz * p.k0 * 1.12); w.position.set(p.x, p.floor + 1.2, p.z); B.addQuiet(w); } // the lake in it, the colour of rust
+    // haul trucks going round the benches of the far wall, shovels and parked trucks working the faces
+    const on = (i, deg) => { const t = deg * Math.PI / 180, k = p.k0 + (1 - p.k0) * (i + .3) / p.n, w = .93 + .14 * fbm(t * 1.3 + 9, p.seed, 2, p.seed); return [p.x + Math.cos(t) * p.rx * k * w, p.z + Math.sin(t) * p.rz * k * w]; };
+    const flat = (x, z) => pitAt(p, x, z);
+    for (const i of p.wet ? [3, 5] : [2, 3]) B.traffic(Array.from({ length: 15 }, (_, q) => on(i, -165 + q * 10.7)), { n: p.wet ? 3 : 4, speed: 7, h: .3, kind: 'haultruck', scale: 1.15, at: flat });
+    for (const [i, d, kind] of p.wet ? [[4, -60, 'shovel'], [2, -120, 'shovel'], [4, -70, 'haultruck']] : [[1, -80, 'shovel'], [2, -50, 'shovel'], [1, -92, 'haultruck'], [3, -115, 'shovel']]) { const [x, z] = on(i, d); B.place(kind, [[x, z, kind === 'shovel' ? 1.2 : .1, 1.3, flat(x, z)]], { variants: 1, absY: true, sink: 0 }); }
+  }
+  // the Flat: big boxes with their lots, Harrison Avenue, the interstate
+  const keep = (x, z) => !(Math.abs(x) < 125 && Math.abs(z) < 105), noPit = (x, z) => PITS.every(p => kOf(p, x, z) > 1.2);
+  const boxes = [[-215, -80, Math.PI / 2, 1], [235, -75, -Math.PI / 2, 1], [300, 60, -Math.PI / 2, 1], [-250, 60, Math.PI / 2, 1], [250, 190, -Math.PI / 2, .9], [-200, 200, Math.PI / 2, .9]];
+  B.place('store', boxes, { variants: 4 }); for (const [x, z] of boxes) T.keepOut(x, z, 40);
+  B.place('car', B.spots(60, { rOut: 330, clear: 14, test: (x, z) => z > -110 && T.free(x, z, 4), yaw: () => (B.rnd() < .5 ? 0 : Math.PI) }), { variants: 4, sink: 0 });
+  const lamps = []; for (let x = -330; x <= 330; x += 60) for (let z = -90; z <= 300; z += 60) if (keep(x, z) && Math.hypot(x, z) < 350 && B.rnd() < .6) lamps.push([x + 6, z + 6, 9]);
   B.lights(lamps, { color: '#ffd8a0', size: 4 });
-  // the interstate on a raised bed, both ways busy, then houses, the office park and the city's towers
-  const hwy = [[-2000, 430], [-500, 420], [0, 415], [500, 420], [2000, 440]]; B.roads([hwy], { w: 22, color: '#3a3a40' }); B.traffic(hwy, { n: 34, speed: 34 });
-  const ramp = [[0, 415], [60, 300], [80, 140]]; B.roads([ramp], { w: 9 });
-  const T = townKit(B), homeLamps = []; T.roads.push(hwy); T.mark(hwy, 26);
-  const inSub = (x, z) => Math.hypot(x, z) > 440 && Math.hypot(x, z) < 860 && Math.abs(z - 420) > 30 && !(z < -600);
-  const seeds = []; for (let a = 0; a < TAU; a += TAU / 16) seeds.push([Math.cos(a) * 470, Math.sin(a) * 470, a + (B.rnd() - .5) * .6]);
-  const streets = T.streets({ seeds, test: inSub, n: 120, len: [100, 300], gap: 42, branch: .16, fill: 30, rect: [-860, -860, 860, 860] });
-  B.roads(streets, { w: 8 }); T.lots(streets, { style: 'suburb', mix: { house: 10, apartments: .6 }, test: inSub, p: .8, trees: true, treeK: .6, lights: homeLamps, max: 700 });
-  // the office park and the city: every tower its own, setbacks and rooftop gear, a grid of avenues downtown
-  for (const [x, z] of B.spots(8, { rect: [-600, -560, -400, -440], clear: 10 })) T.one('tower', x, z, 0, { style: 'city', scale: .8 });
-  const city = []; for (let x = -200; x <= 520; x += 62) for (let z = -900; z <= -650; z += 62) if (B.rnd() < .8) { city.push([x, z]); T.one('tower', x + (B.rnd() - .5) * 8, z + (B.rnd() - .5) * 8, 0, { style: 'city', scale: 1.1 + B.rnd() * .9 }); }
-  T.done({ tree: ['tree', 'oak'] }); B.lights(homeLamps, { color: '#ffd890', size: 3 });
-  B.place('tree', B.spots(200, { rIn: 380, rOut: 1000, clear: 30, test: (x, z) => T.free(x, z, 4) }), { variants: 3 });
-  B.lights(city.map(([x, z]) => [x, z, 110]), { color: '#ff4030', size: 4 }); // aircraft warning lights on top
-  B.ridge({ r: B.sight(.8), h: 70, rough: .25, freq: 4, c: '#1a2028', top: '#283038', seed: 9, a0: -.5, a1: 3.8 });
+  const hwy = [[-560, -60], [-430, -90], [-300, -135], [-170, -165], [0, -172], [170, -160], [270, -128], [312, -60], [318, 60], [290, 200], [262, 330], [255, 420]]; B.roads([hwy], { w: 14, color: '#4a4a4e' }); B.traffic(hwy, { n: 22, speed: 34 }); // I-90 runs between the Flat and the hill
+  const harrison = [[-146, 205], [-146, 0], [-150, -120], [-165, -200], [-184, -260], [-186, -300], [-186, -345], [-186, -390], [-188, -430], [-196, -470]]; // Harrison, then Main Street up the hill
+  B.roads([harrison], { w: 10 }); B.traffic(harrison, { n: 10, speed: 14 }); for (const [p, w] of [[hwy, 24], [harrison, 11]]) { T.roads.push(p); T.mark(p, w); }
+  // uptown: brick blocks shoulder to shoulder on the streets that cross the hill, and the buildings that make its skyline
+  const homes = [], cross = [-292, -326, -360, -394, -428].map((z, i) => [[-296 - i * 6, z + 6], [-240, z + 2], [-186, z], [-120, z - 2], [-72 + i * 3, z - 4]]);
+  for (const p of cross) { T.roads.push(p); T.mark(p, 8); } B.roads(cross, { w: 8 });
+  const S = T.S, high = (x, z, w, d, fl, wall, base, { roof = null, rise = 5, trim = '#d8ccb4', top = 1 } = {}) => { // a tall one: stone base, brick shaft, a heavy cornice
+    const y = B.at(x, z), H = fl * 3.7; for (const q of [S, S.glow]) q.at(x, y, z, 0, 1); S.box(0, -14, 0, w + .5, 14 + 7.4, d + .5, base); S.box(0, 7.4, 0, w, H - 7.4, d, wall); S.windows(0, 0, w, d, 0, fl, 3.7, B.rnd, { per: Math.round(w / 3.4), pw: 1.3, ph: 1.9, lit: .5 });
+    S.box(0, H - 3.9, 0, w + .5, .5, d + .5, trim); S.box(0, H, 0, w + 1.6, 1.1, d + 1.6, trim); if (roof) S.roof('hip', 0, H + 1.1, 0, w - 1, d - 1, rise, 0, roof, wall); else S.box(w * .2, H + 1.1, 0, 4, 2.6, 4, wall); T.keepOut(x, z, Math.hypot(w, d) / 2); T.buildings++; };
+  high(-201, -340, 17, 17, 8, '#8a6050', '#a8a49c');                                                            // the Metals Bank, Park and Main
+  high(-171, -374, 11, 16, 8, '#7c4e42', '#c8b490');                                                            // the Hirbour, tall and thin
+  high(-134, -374, 20, 16, 9, '#b08a68', '#cbbfa8', { roof: '#5f8a76', rise: 6 });                                // the Finlen, its copper roof gone green
+  high(-212, -408, 34, 18, 6, '#96705a', '#b8a88c');                                                            // the Hennessy
+  high(-262, -408, 34, 20, 4, '#d8c8a4', '#c8bca4', { trim: '#e8dcc4' });                                        // the county courthouse, pale brick and stone
+  high(-154, -340, 14, 14, 3, '#84544a', '#b0a08a'); high(-154, -340, 5, 5, 8, '#84544a', '#b0a08a', { roof: '#4a4a4e', rise: 5 }); // old City Hall and its clock tower
+  const brick = { ...STYLES.western, tall: 1.5, tile: 0, halls: ['#8a6050', '#7c4e42'], walls: ['#87584a', '#785044', '#946854', '#6a4a40', '#a08068', '#c4b698', '#7e5a4c', '#8a7a6c'] };
+  T.lots(cross, { style: brick, mix: { block: 8, apartments: .6 }, setback: [.5, 1.5], gap: [0, 1.5], w: 8, p: .97, lights: homes, max: 150 });
+  for (const [b, r, y, s] of [[-43, 372, .7, .5], [-47.5, 352, .8, .42]]) { const [x, z] = spot(b, r); T.one('hall', x, z, y, { style: brick, scale: s }); } // the mining college under Big Butte
+  // the headframes, each on its real bearing from the Flat: [bearing, distance, turn, scale]
+  const frames = [[-41, 446, .3, 1.15], [-31, 466, -.3, 1.05], [-26, 470, -.3, 1.05], [-19.5, 482, .4, 1.3], [-16, 492, .1, 1.2], [-12, 470, -.6, 1.05], [-14.5, 372, .8, 1], [-60, 318, .5, .9], [-71, 400, -.4, .95], [-4, 520, .2, 1.05], [5, 530, -.5, 1.05], [-9.5, 430, 1, 1.1]]
+    .map(([b, r, y, s]) => [...spot(b, r), y, s]); // Anselmo, Original, Steward, Mountain Con, Bell Diamond, Lexington, Belmont, Travona, Orphan Girl, Badger State, Granite Mountain, Kelley
+  B.place('headframe', frames, { variants: 3, sink: 0, tint: .06 }); for (const [x, z] of frames) T.keepOut(x, z, 14);
+  B.lights(frames.flatMap(([x, z, y, s]) => HEADFRAME.map(([a, h, b]) => { const X = x + (a * Math.cos(y) + b * Math.sin(y)) * s, Z = z + (b * Math.cos(y) - a * Math.sin(y)) * s; return [X, Z, h * s + B.at(x, z) - B.at(X, Z)]; })), { color: '#ff2a18', size: 5 });
+  { // the letter on Big Butte, white stone facing the Flat, lit after dark
+    // laid out as the eye sees it from the lot (degrees across, degrees up), then dropped onto the slope, so it reads straight
+    const mid = bearing(...BB), on = (a, e) => { const t = (mid + a) * Math.PI / 180, sx = Math.sin(t), sz = -Math.cos(t), k = Math.tan(e * Math.PI / 180); for (let r = 240; r < 470; r += 1.5) if (hills(sx * r, sz * r, 999) > 5 + k * r) return [sx * r, sz * r]; return [sx * 462, sz * 462]; };
+    const M = [[-2.5, 7.6], [-2.1, 12], [0, 9.2], [2.1, 12], [2.5, 7.6]], path = M.slice(1).map((q, i) => Array.from({ length: 7 }, (_, k) => on(M[i][0] + (q[0] - M[i][0]) * k / 6, M[i][1] + (q[1] - M[i][1]) * k / 6)));
+    B.roads(path, { w: 5, color: '#f2eee2', step: 4, lift: 1.4 }); B.lights(path.flatMap(l => l.slice(0, 6).map(([x, z]) => [x, z, 2.5])), { color: '#fff4d8', size: 5 });
+  }
+  // miners' houses round uptown, neighbourhoods across the Flat
+  const steep = (x, z) => Math.hypot(hills(x + 6, z, 999) - hills(x - 6, z, 999), hills(x, z + 6, 999) - hills(x, z - 6, 999)) / 12;
+  const inSub = (x, z) => { const r = Math.hypot(x, z), b = bearing(x, z); return keep(x, z) && noPit(x, z) && r < 640 && steep(x, z) < .75 && (z > -120 ? r > 300 && hills(x, z, 999) < 30 : z < -195 && b > -62 && b < -6 && r < 480 && cone(x, z) < 12); };
+  const seeds = []; for (let a = -.3; a < Math.PI + .3; a += TAU / 16) seeds.push([Math.cos(a) * 350, Math.sin(a) * 350, a + (B.rnd() - .5) * .6]); for (const [b, r] of [[-46, 320], [-40, 300], [-24, 275], [-15, 330], [-12, 420], [-20, 440], [-50, 360], [-36, 290], [-30, 262], [-43, 425], [-33, 480], [-8, 330], [-22, 470]]) seeds.push([...spot(b, r), B.rnd() * TAU]);
+  const streets = T.streets({ seeds, test: inSub, n: 130, len: [80, 280], gap: 38, branch: .18, fill: 50, rect: [-600, -460, 640, 640] });
+  B.roads(streets, { w: 7 }); T.lots(streets, { style: 'western', mix: { house: 10, apartments: .4, block: .3 }, test: inSub, p: .85, trees: true, treeK: .2, lights: homes, max: 620 });
+  T.done({ tree: ['autumn', 'oak'] }); B.lights(homes, { color: '#ffc880', size: 3 });
+  B.place('ponderosa', B.spots(620, { rIn: 330, rOut: 760, clear: 30, test: (x, z) => noPit(x, z) && T.free(x, z, 4) && forest(x, z, hills(x, z, 999)), scale: [.7, 1.1] }), { variants: 3 });
 }
 
 // ---------- Lake Schmaltz: the north woods in winter ----------
