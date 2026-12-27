@@ -91,6 +91,7 @@ export const notes = {
   },
   showList() { if (!this.open) { where = hooks.where?.() || {}; this.open = true; build(); el.hidden = false; hooks.paused?.(true); } view = 'list'; refreshLocal(); paint(); },
   close() { if (!this.open) return; this.open = false; el.hidden = true; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = ''; shot = null; draft = false; ui.text?.blur(); window.dispatchEvent(new Event('blur')); hooks.paused?.(false); }, // the blur lets go of every held key
+  pad(n) { if (n.back || n.start) this.close(); else if (n.ok) view === 'write' ? this.save() : this.close(); }, // from a controller: confirm saves (or leaves the list), back leaves. It used to have no way out
   async save() {
     const text = ui.text.value.trim(); if (!text) { this.close(); return; }
     const now = new Date(), id = 'n-' + now.toISOString().replace(/[-:T]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6);

@@ -25,7 +25,7 @@ export const STAMPS = [
   { id: 'spuddy', lot: 'school', name: 'Mascot down', how: 'Knock over Spuddy, the giant french fry out front.', smash: ['Spuddy the mascot'] },
   { id: 'sprinklers', lot: 'school', name: 'Slip and slide', how: 'Wreck a rival while the field sprinklers are running.', on: 'wreck', when: g => g.sprinklers?.state === 'on' },
   { id: 'principal', lot: 'school', name: 'Go to the principal', how: 'Wreck the principal’s car. The seniors parked it on the school roof.', smash: ['The principal\'s car'] },
-  { id: 'skylights', lot: 'school', name: 'Drop in for lunch', how: 'Take the ramps up to the school roof and smash three skylights in one match.', smash: ['Skylight'], n: 3 },
+  { id: 'skylights', lot: 'school', name: 'Drop in for lunch', how: 'Drive up the grass banks to the school roof and smash three skylights in one match.', smash: ['Skylight'], n: 3 },
   { id: 'windmill', lot: 'rally', name: 'Wind down', how: 'Bring down the farm windmill.', smash: ['Windmill'] },
   { id: 'cows', lot: 'rally', name: 'Tip your server', how: 'Tip three cows in one match.', smash: ['Cow tipped'], n: 3 },
   { id: 'bees', lot: 'rally', name: 'Bee gone', how: 'Get chased by the farm’s bees, then lose them in the creek.', on: 'bees' },
