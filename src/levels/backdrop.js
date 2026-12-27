@@ -208,6 +208,25 @@ kind('firetower', (r) => { const parts = [], H = 22, wood = '#6a4a30';
   parts.push(P(new THREE.ConeGeometry(3.4, 2.2, 4).rotateY(Math.PI / 4), '#4a3a30', 0, H + 4.5, 0), cyl(.08, .08, 1.6, '#8a8a8a', 0, H + 5.6, 0, 4));
   return { body: merge(parts) }; });
 kind('watertower', (r) => ({ body: merge([...[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => cyl(.35, .45, 22, '#8a9098', x, 0, z, 6)), cyl(6.5, 6.5, 7, '#c8ccd4', 0, 22, 0, 14), cone(6.8, 3, '#9aa0a8', 0, 29, 0, 14), cyl(.3, .3, 22, '#7a8088', 0, 0, 0, 6)]) }));
+// a mine headframe, like the ones that stand over Butte: a tall steel tower on four leaning legs, two long back legs braced toward
+// the engine house, and the big sheave wheels on top. HEADFRAME = points along its steel, for the red lights they carry at night
+const HF = { H: 40, legs: [[-3.4, -3.4, -1.6, -1.6], [3.4, -3.4, 1.6, -1.6], [-3.4, 3.4, -1.6, 1.6], [3.4, 3.4, 1.6, 1.6]], back: [[-5, 22, -1.8, 1.6], [5, 22, 1.8, 1.6]] };
+export const HEADFRAME = [...HF.legs, ...HF.back].flatMap(([x0, z0, x1, z1], i) => Array.from({ length: i > 3 ? 7 : 5 }, (_, k, u = (k + .6) / (i > 3 ? 7 : 5)) => [x0 + (x1 - x0) * u, HF.H * u * (i > 3 ? .92 : 1), z0 + (z1 - z0) * u]));
+kind('headframe', (r) => {
+  const { H, legs, back } = HF, iron = ['#2e2c30', '#3a3234', '#34302c'][Math.floor(r() * 3)], parts = [], up = new THREE.Vector3(0, 1, 0);
+  const beam = (a, b, w) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), g = new THREE.BoxGeometry(w, l, w); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); parts.push(paintGeo(g, iron)); };
+  for (const [x0, z0, x1, z1] of legs) beam([x0, -1, z0], [x1, H, z1], .75);
+  for (const [x0, z0, x1, z1] of back) beam([x0, -1, z0], [x1, H * .92, z1], .95);
+  const at = u => 3.4 - 1.8 * u; for (let k = 0; k < 6; k++) { const u = k / 6, v = (k + 1) / 6, a = at(u), b = at(v), y = H * u, Y = H * v; for (const s of [-1, 1]) { beam([-b, Y, s * b], [b, Y, s * b], .4); beam([s * b, Y, -b], [s * b, Y, b], .4); beam([(k % 2 ? 1 : -1) * a, y, s * a], [(k % 2 ? -1 : 1) * b, Y, s * b], .35); } }
+  for (const u of [.3, .62]) beam([-5 + 3.2 * u, H * .92 * u, 22 - 20.4 * u], [5 - 3.2 * u, H * .92 * u, 22 - 20.4 * u], .45);
+  parts.push(box(6, .5, 6, iron, 0, H, 0)); for (const x of [-1.2, 1.2]) { const g = new THREE.TorusGeometry(2.5, .28, 4, 14); g.rotateY(Math.PI / 2); g.translate(x, H + 2.6, 0); parts.push(paintGeo(g, '#4a4440')); for (const a of [0, Math.PI / 3, -Math.PI / 3]) beam([x, H + 2.6 - 2.4 * Math.cos(a), -2.4 * Math.sin(a)], [x, H + 2.6 + 2.4 * Math.cos(a), 2.4 * Math.sin(a)], .16); }
+  parts.push(box(13, 7, 9, '#86685a', 0, 0, 31), gable(14, 10, 3, '#4a4448', 7, 0, 31), box(7, 5, 6, '#7a7470', -8, 0, -2)); // the engine house and a shed
+  return { body: merge(parts) }; });
+// the open pit's machines, big enough to read from town: a haul truck (nose +x) and an electric shovel
+kind('haultruck', () => { const y = '#e0a020', k = '#2a2a2e', parts = [box(9, 1.4, 5, k, 0, 1.8, 0), box(3, 2.6, 6, y, 4, 2.6, 0), box(2, 1.6, 2.4, '#3a4450', 4.2, 5.2, -1.6), box(8.4, .6, 6.6, y, -1.6, 4, 0), box(7.4, 2.4, .5, y, -1.6, 4.4, 3.1), box(7.4, 2.4, .5, y, -1.6, 4.4, -3.1), box(3.4, .5, 6.4, y, 4, 6.9, 0), box(6.6, 2, 5.6, '#8a7a66', -1.8, 4.6, 0)];
+  for (const x of [3.6, -3]) for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(1.7, 1.7, 1.5, 9); g.rotateX(Math.PI / 2); g.translate(x, 1.7, s * 2.6); parts.push(paintGeo(g, '#1c1c1e')); } return { body: merge(parts) }; });
+kind('shovel', () => { const parts = [box(8, 1.8, 7, '#2a2a2e'), box(10, 6, 7.4, '#a8a294', -1, 2, 0), box(3, 2.4, 2.4, '#e8e0d0', 3, 8, 2)]; const arm = (len, a, x, y, w, c) => { const g = new THREE.BoxGeometry(len, w, w); g.translate(len / 2, 0, 0); g.rotateZ(a); g.translate(x, y, 0); parts.push(paintGeo(g, c)); };
+  arm(17, .8, 3, 4, 1.1, '#c8482c'); arm(9, -.25, 7, 8.5, .8, '#3a3a40'); parts.push(box(3.2, 3, 3.6, '#3a3a40', 16.4, 4.6, 0)); return { body: merge(parts) }; });
 // a city block tower: a plinth, a shaft of floors and something on the roof
 kind('tower', (r) => {
   const w = 14 + r() * 10, d = 14 + r() * 10, floors = 6 + Math.floor(r() * 12), h = floors * 3.6, c = ['#b8b0a4', '#8a96a6', '#c4b8a0', '#9aa0a8', '#a88a70', '#7a8a9a'][Math.floor(r() * 6)];
@@ -266,7 +285,7 @@ export function backdrop(g, { seed = 7 } = {}) {
   const kit = { root, rnd: R, at: (x, z) => landAt(x, z) };
   // how far the haze lets you see (after the palette pass stretches the fog, app.js): place hills at a fraction of it
   kit.addQuiet = m => { quiet(m); root.add(m); return m; };
-  kit.toonVC = () => farToon();
+  kit.toonVC = () => farToon(); kit.rockyVC = () => rocky(farToon());
   kit.glowMat = () => { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); glows.push(gm); return gm; };
   kit.sight = (k = .8) => (g.S.fog ? g.S.fog.far * 1.6 : 1200) * k;
 
@@ -444,20 +463,20 @@ export function backdrop(g, { seed = 7 } = {}) {
   };
 
   // cars on a far road: pairs of headlights one way, tail lights the other. path: [[x, z], ...]; at day they're dots of colour
-  kit.traffic = (path, { n = 10, speed = 24, h = 1 } = {}) => {
+  kit.traffic = (path, { n = 10, speed = 24, h = 1, kind: what = 'car', scale = 1, at = (x, z) => landAt(x, z) } = {}) => {
     const segs = []; let L = 0; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], l = Math.hypot(bx - ax, bz - az); segs.push([ax, az, (bx - ax) / l, (bz - az) / l, l, L]); L += l; }
     const cars = []; for (let i = 0; i < n; i++) cars.push({ d: R() * L, dir: i % 2 ? 1 : -1, v: speed * (.8 + R() * .4) });
     const mk = (dir, color, size) => { const k = cars.filter(c => c.dir === dir).length; return k ? kit.lights(Array.from({ length: k * 2 }, () => [0, 0, 0]), { color, size, day: true }) : null; };
     const head = mk(1, '#fff4dc', 2.6), tail = mk(-1, '#ff3a2a', 2);
     for (const o of [head, tail]) if (o) { o.frustumCulled = false; o.userData.day = false; }
-    const body = new THREE.InstancedMesh(KINDS.car(R).body, farToon(), n); quiet(body); body.frustumCulled = false; root.add(body);
-    for (let i = 0; i < n; i++) body.setColorAt(i, new THREE.Color().setHSL(R(), .2 + R() * .5, .35 + R() * .4));
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), Pp = new THREE.Vector3();
+    const body = new THREE.InstancedMesh(KINDS[what](R).body, farToon(), n); quiet(body); body.frustumCulled = false; root.add(body);
+    for (let i = 0; i < n; i++) body.setColorAt(i, what === 'car' ? new THREE.Color().setHSL(R(), .2 + R() * .5, .35 + R() * .4) : new THREE.Color('#fff'));
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(scale, scale, scale), Pp = new THREE.Vector3();
     (g.tickers || (g.tickers = [])).push(dt => {
       let hi = 0, ti = 0; const hp = head?.geometry.attributes.position, tp = tail?.geometry.attributes.position;
       for (const c of cars) {
         c.d = ((c.d + c.v * c.dir * dt) % L + L) % L; let s = segs[0]; for (const q of segs) if (c.d >= q[5]) s = q;
-        const u = c.d - s[5], side = c.dir * 3.2, px = s[0] + s[2] * u - s[3] * side, pz = s[1] + s[3] * u + s[2] * side, y = landAt(px, pz) + h;
+        const u = c.d - s[5], side = c.dir * 3.2, px = s[0] + s[2] * u - s[3] * side, pz = s[1] + s[3] * u + s[2] * side, y = at(px, pz) + h;
         const arr = c.dir > 0 ? hp : tp, k = c.dir > 0 ? hi++ : ti++;
         const fx = px + s[2] * c.dir * 2.3, fz = pz + s[3] * c.dir * 2.3; // lights at the nose (head) or the tail
         if (arr) { arr.setXYZ(k * 2, fx - s[3] * .75, y, fz + s[2] * .75); arr.setXYZ(k * 2 + 1, fx + s[3] * .75, y, fz - s[2] * .75); }

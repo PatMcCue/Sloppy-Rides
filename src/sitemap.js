@@ -17,11 +17,12 @@ export const siteU = {
   siteRect: { value: new THREE.Vector4(0, 0, 0, 0) }, // x0, z0, 1/width, 1/depth
   siteDark: { value: new THREE.Color() }, siteLight: { value: new THREE.Color() },
   siteTop: { value: 1e6 }, // flat lots: nothing above about this height is ground (roofs share the ground's shader)
+  siteDry: { value: new THREE.Vector4(1, 1, 0, 0) }, siteDryTop: { value: 0 }, // x0, z0, x1, z1 of ground under a roof (g.dryRect), and the roof's height
 };
 const GLOW_MAX = 3; // the brightest the 8-bit map can say; stored as a square root so dim light keeps its steps
 export const glowU = { glowMap: { value: null }, glowRect: siteU.siteRect, glowK: { value: 0 } };
 export const GLOW_PARS = 'uniform sampler2D glowMap; uniform vec4 glowRect; uniform float glowK;\n#define SITE_GLOW(p) (pow(texture2D(glowMap, ((p) - glowRect.xy) * glowRect.zw).rgb, vec3(2.0)) * glowK)\n';
-export const SITE_PARS = 'uniform sampler2D siteMap; uniform vec4 siteRect; uniform vec3 siteDark; uniform vec3 siteLight; uniform float siteTop; varying float vGrainY;';
+export const SITE_PARS = 'uniform sampler2D siteMap; uniform vec4 siteRect; uniform vec3 siteDark; uniform vec3 siteLight; uniform float siteTop; uniform vec4 siteDry; uniform float siteDryTop; varying float vGrainY;';
 export const SITE_FRAG = `
         if (siteRect.z > 0.0) {
           vec2 sM = texture2D(siteMap, (vGrainW - siteRect.xy) * siteRect.zw).rg; float sLow = 1.0 - smoothstep(siteTop, siteTop + 1.0, vGrainY), sW = (sM.g * 2.0 - 1.0) * sLow * gUp;
@@ -101,8 +102,9 @@ export function buildSiteMap(g) {
   }
   const t = new THREE.DataTexture(out, w, h, THREE.RGFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   siteU.siteMap.value?.dispose(); siteU.siteMap.value = t; siteU.siteRect.value.set(-ex, -ez, .5 / ex, .5 / ez); siteU.siteTop.value = g.terrain ? 1e6 : 1.2;
+  if (g.dryRect) { siteU.siteDry.value.set(...g.dryRect.slice(0, 4)); siteU.siteDryTop.value = g.dryRect[4]; }
   siteU.siteDark.value.set(o.dark || '#000').lerp(new THREE.Color('#7a7470'), .45); siteU.siteLight.value.set(o.light || '#b8b2a4');
-  (g.cleanups || (g.cleanups = [])).push(() => { siteU.siteRect.value.set(0, 0, 0, 0); if (siteU.siteMap.value === t) siteU.siteMap.value = null; t.dispose(); });
+  (g.cleanups || (g.cleanups = [])).push(() => { siteU.siteDry.value.set(1, 1, 0, 0); siteU.siteDryTop.value = 0; siteU.siteRect.value.set(0, 0, 0, 0); if (siteU.siteMap.value === t) siteU.siteMap.value = null; t.dispose(); });
 }
 
 const _p = new THREE.Vector3();

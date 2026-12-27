@@ -207,7 +207,7 @@ function rainField(g, W, cam, color, n, flakes = false) {
       if (y < 0) { y += 30; x = rnd(-38, 38); z = rnd(-38, 38); } if (y > 30) y -= 30;
       if (x > 38) x -= 76; else if (x < -38) x += 76; if (z > 38) z -= 76; else if (z < -38) z += 76;
       drops[o] = x; drops[o + 1] = y; drops[o + 2] = z;
-      const X = c.x + x, Y = c.y - 12 + y, Z = c.z + z;
+      const X = c.x + x, Z = c.z + z; let Y = c.y - 12 + y; if (g.dry?.(X, Y, Z)) Y = -500; // a level's roofs keep it off (g.dry)
       if (flakes) { pos[i * 3] = X; pos[i * 3 + 1] = Y; pos[i * 3 + 2] = Z; }
       else { const k = i * 6, sl = .045; pos[k] = X; pos[k + 1] = Y; pos[k + 2] = Z; pos[k + 3] = X - wx * sl; pos[k + 4] = Y + .95; pos[k + 5] = Z - wz * sl; }
     }
@@ -221,7 +221,7 @@ function splashes(g, cam, n) {
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; g.add(obj); (g.noBake || (g.noBake = [])).push(obj);
   return { tick(dt) {
     const c = cam.position;
-    for (let i = 0; i < n; i++) { if ((life[i] -= dt) > 0) continue; life[i] = rnd(.05, .14); const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 26, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; pos[i * 3] = x; pos[i * 3 + 1] = g.heightAt(x, z) + .05; pos[i * 3 + 2] = z; }
+    for (let i = 0; i < n; i++) { if ((life[i] -= dt) > 0) continue; life[i] = rnd(.05, .14); const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 26, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; pos[i * 3] = x; const y = g.heightAt(x, z) + .05; pos[i * 3 + 1] = g.dry?.(x, y, z) ? -500 : y; pos[i * 3 + 2] = z; }
     geo.attributes.position.needsUpdate = true;
   } };
 }
@@ -301,5 +301,5 @@ function tickStorm(g, W, dt) {
   if (W.kind !== 'indoor' && !g.underwater?.()) { g.S.background.copy(W.bg).lerp(new THREE.Color('#c8d2ff'), Math.min(.8, f * .55)); if (W.fog0) g.S.fog.color.copy(W.fog0).lerp(new THREE.Color('#9aa8d0'), Math.min(.6, f * .4)); }
   if (W.wetSky0) wetSky.value.copy(W.wetSky0).lerp(new THREE.Color('#c8d0e8'), Math.min(.5, f * .5));
   // rain on the lens, now and then, while the camera's out in it
-  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 22); /* driving into it: more drops hit the glass, but it mustn't cover the view */ for (const cam of g.cams || [g.cam]) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
+  if (W.kind === 'rain' && g.wetScreen && !g.underwater?.()) { if ((W.lens -= dt) <= 0) { W.lens = rnd(.35, .9) / RAIN / (1 + Math.max(0, g.truck?.speed?.() || 0) / 22); /* driving into it: more drops hit the glass, but it mustn't cover the view */ for (const cam of g.cams || [g.cam]) if (!g.dry?.(cam.position.x, cam.position.y, cam.position.z)) g.wetScreen(cam.position.clone(), rnd(.14, .3)); } }
 }

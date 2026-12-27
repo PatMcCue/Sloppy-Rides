@@ -45,7 +45,7 @@ export const STAMPS = [
   { id: 'snowman', lot: 'mall', name: 'Let the air out', how: 'Pop the giant inflatable snowman.', smash: ['Inflatable snowman'] },
   { id: 'ticket', lot: 'mall', name: 'License and registration', how: 'Speed around the parking lot until the security cart gives you a ticket.', on: 'ticket' },
   { id: 'doorbuster', lot: 'mall', name: 'Doorbuster', how: 'Get hit by two runaway shopping carts in one match. Wait by the mall doors for the sale.', on: 'doorbuster', n: 2 },
-  { id: 'garage', lot: 'mall', name: 'No jumping', how: 'Drive off the side of the parking garage roof and land on your wheels.', on: 'air', when: (g, d) => d.flat && d.from.y > 5.2 && d.from.x < -50 && d.to.y < 3 },
+  { id: 'garage', lot: 'mall', name: 'No jumping', how: 'Drive off the side of the parking garage roof and land on your wheels.', on: 'air', when: (g, d) => d.flat && d.from.y > 5.2 && d.from.x < -42 && d.to.y < 3 },
   { id: 'shacks', lot: 'lake', name: 'Gone fishing', how: 'Flatten five ice shacks in one match.', smash: ['Ice shack'], n: 5 },
   { id: 'icebath', lot: 'lake', name: 'Ice bath', how: 'Put a rival through the ice.', on: 'wreck', when: rival('Went through the ice') },
   { id: 'icemachine', lot: 'lake', name: 'Off the ice', how: 'Knock over the ice machine that’s lapping the rink.', smash: ['Ice machine'] },
