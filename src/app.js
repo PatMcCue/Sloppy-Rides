@@ -727,7 +727,7 @@ function nav(n) {
 }
 function back() {
   if (screen === 'results') { sfx.click(); if (!$('rMore').hidden || !$('rList').hidden) return moreList($('rList').hidden); return setFocus($('rMenu')); } // the other choices, or the way out (one more press leaves)
-  sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) { show_('pause'); pauseMore(true); } else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => $('pList').hidden ? pause(false) : pauseMore(false) })[screen]?.();
+  sfx.click(); ({ mode: () => go('title'), story: () => go(STORY_TEST ? 'title' : 'mode'), battle: () => go('mode'), levels: () => { if (endFree()) return go('title'); go('battle'); }, drivers: () => { if (st.chosen.length) { st.driver = st.chosen.pop().driver; return go('drivers'); } if (st.tour) { st.tour = null; return go('battle'); } go('levels'); }, loadout: () => go('drivers'), controls: () => go('title'), card: () => { if (game) { show_('pause'); pauseMore($('pList').contains($('pCard'))); } else go('title'); setFocus($(game ? 'pCard' : 'tCard')); }, pause: () => $('pList').hidden ? pause(false) : pauseMore(false) })[screen]?.();
 }
 // W A S D move through the menus like the arrows do
 const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' };
@@ -1441,11 +1441,11 @@ function buildMatch() {
 }
 // found out mid-match that this phone can't keep up: the extras go now, the extra rivals before the 3-2-1 or the next time they're wrecked
 function lighten_() { game.light = true; crumbLog('light'); if (ownRivals()) game.keepRivals = LIGHT_RIVALS; }
-// the everyday two stay out front, the rest sits behind More, in the same row (Pat 2026-12-26: too crowded)
-function pauseMore(open) { $('pMain').hidden = open; $('pList').hidden = !open; setFocus($(open ? 'pRestart' : 'pMore')); }
+// the everyday three stay out front, the rest sits behind More, in the same row (Pat 2026-12-26: too crowded)
+function pauseMore(open) { $('pMain').hidden = open; $('pList').hidden = !open; setFocus($(open ? 'pCard' : 'pMore')); }
 $('pMore').onclick = () => { sfx.click(); pauseMore(true); }; $('pLess').onclick = () => { sfx.click(); pauseMore(false); };
 function pause(on) { paused = on; if (on) { pauseMore(false); $('pQuit').textContent = quitLabel(); show_('pause'); } else { show_('hud'); } }
-$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) $('pNotes').remove();
+$('pNotes').onclick = () => notes.showList(); if (!NOTES_ON) { $('pNotes').remove(); $('pMore').replaceWith($('pCard')); } // CrazyGames: one thing left behind More, so it takes that spot
 $('pResume').onclick = () => pause(false); $('pRestart').onclick = () => newGame(); $('pQuit').onclick = () => quit();
 $('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick = () => { stopAuto(); rAction.menu(); };
 // one-off matches: everything that isn't the next match sits behind one button (Pat 2026-12-25). Pressing it stops the clock
