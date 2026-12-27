@@ -322,6 +322,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Loyalty Card on the results screen (`cardstamp.js`, Pat 2026-12-25: its own thing, never points): last of all, after the points and the unlock boxes, a match that earned stamps whooshes the card in to the right of the
   results card (class `loy`; unlocks keep the left, class `unl`; widths `--bw --cw --uw` in index.html share 1000 px) and a rubber
   stamp slams each new one down with a thud (`stampCard`). Newspaper endings: the card lies over the paper and leaves. No new stamp = no card.
+  Once stamped (`#results.ready`), a tap / click on it, or R / Y, opens the whole Loyalty Card on this lot's row (Pat 2026-12-26): `openCard` remembers `cardFrom`, `closeCard` goes back to the same
+  button. `ended()` = the results card or the Loyalty Card opened from it: the world and the countdown stand still on both, so new code in `frame()` asks that, not `screen === 'results'`.
 - Results card (Pat 2026-12-25): the scoreboard is the top three plus the players, wrecks and score only. After a one-off match the buttons are `rNext`, the story offer (the clear second choice: story visits last far longer) and
   `rMore` "Change it up", which opens `rList` (same match, pick lot and truck, title) and stops the clock; B / Esc closes it. Story and tournament keep `rAgain` / `rMenu`.
 - Next match countdown (Pat 2026-12-21): the results card's big `rNext` button counts `AUTO_SECS` = 8 down
@@ -347,7 +349,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   preflight from itch/file://). Off until `METRICS.key` is set; never sends from localhost (add `?stats=dev`) or
   webdriver. `Share stats` setting (`SET.stats`) opts out and deletes the install id. Events: app_open, screen (first
   visit per session), match_start, match_end (outcome win/loss/quit/abandoned, secs, fps, slow_pct), session_end,
-  stamp ({stamp, level, mode, stamps, card_pct}: a Loyalty Card stamp earned for the first time), card_open ({from: title | pause, stamps, card_pct}).
+  stamp ({stamp, level, mode, stamps, card_pct}: a Loyalty Card stamp earned for the first time), card_open ({from: title | pause | results, stamps, card_pct}).
   `__fh.metrics` exposes the queue. Player-facing wording: `PRIVACY.md`.
 - Past the fence (`levels/backdrop.js` kit + `levels/horizons.js`, one function per level, called from `Game` right after
   `level.build`; the pier builds its own in `pier.js` because its coastline also shapes the sea floor): land to the
