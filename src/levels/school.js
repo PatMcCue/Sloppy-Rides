@@ -1,6 +1,7 @@
 // FIGHTIN' FRYCOOKS HIGH: Friday night, homecoming's been cancelled, the stadium lights are on anyway.
-// A football field ringed by a running track, bleachers you can drive up, a three-level school
-// (cafeteria roof, then the main roof by the loading ramps), a courtyard, the student lot, and the auto shop.
+// A football field ringed by a running track, bleachers you can drive up, the student lot, the auto shop, and one big school round a
+// courtyard (Pat 2026-12-26): low wings at 5.6 m, the classroom wing at 9, the gym at 11. The way up is the ground itself (two grass
+// banks) and the sloped metal roofs between levels; the way off is any edge you like: the roofs have no walls.
 import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
@@ -15,11 +16,17 @@ import { sky } from './sky.js';
 import { groundPaint } from './groundpaint.js';
 import { serviceWall } from './servicewall.js';
 import { surf } from './mats.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
-import { building } from './buildings.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bank, levelOut, facade, boundsFence, groundPlane, decal, keyLight, followLight } from './lkit.js';
+import { building, windowRow } from './buildings.js';
+import { hangout } from './hangout.js';
+import { ledges } from '../ledge.js';
 import { fieldGoals } from '../gags.js';
 
 const MAROON = '#7a1d2e', GOLD = '#f2b632', CREAM = '#f4ecd8';
+const L1 = 5.6, L2 = 9, L3 = 11; // the three roofs: low wings, classrooms, gym
+const JUMP = { x: 72, z: -8 };   // where the seniors put their ramp: the gym's north edge, over the lawn and into the lot
+
+const BUS = [[104, -103], [102.5, -92], [94, -81], [80, -76.5], [60, -76], [40, -76.5], [29, -82], [24.5, -92], [23.5, -103]];
 
 // ---------- the stadium floor: grass, track, field, all painted on one sheet ----------
 const ST = { x0: -104, x1: 4, z0: -36, z1: 16, cx: -50, cz: -10, half: 28, rin: 17, rout: 24 };
@@ -262,8 +269,8 @@ function portable(g, x, z, yaw, n) {
 }
 
 export const school = {
-  id: 'school', puddles: { n: 16, rects: [[12, 8, 104, 80], [10, -82, 106, -70], [30, -50, 100, -36]] }, name: "Fightin' Frycooks High", place: 'High school', surface: 'asphalt',
-  blurb: "Friday night lights, no game. Drive the running track, launch off the bleachers, climb the cafeteria roof to the main roof, and knock Spuddy the mascot off his pedestal. When the field sprinklers kick on, the turf turns into a slip-n-slide.",
+  id: 'school', puddles: { n: 16, rects: [[12, 26, 104, 80], [10, -82, 106, -70], [40, -40, 60, -4]] }, name: "Fightin' Frycooks High", place: 'High school', surface: 'asphalt',
+  blurb: "Friday night lights, no game. Drive the running track, launch off the bleachers, drive up the grass banks onto the roof, jump off the gym, and knock Spuddy the mascot off his pedestal. When the field sprinklers kick on, the turf turns into a slip-n-slide.",
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#101a34'); S.fog = new THREE.Fog('#1a2444', 80, 280);
@@ -274,27 +281,39 @@ export const school = {
     const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff8e0').multiplyScalar(1.6), fog: false })); moon.position.set(140, 150, -250); moon.lookAt(0, 0, 0); g.add(moon);
 
     // ground: mown grass everywhere, asphalt for the lot, the bus loop and the kitchen yard
-    groundPlane(g, 420, paint(512, 512, (c, w, h) => { c.fillStyle = '#41662c'; c.fillRect(0, 0, w, h); // a school lawn: mown one way, clover and bare spots, never one flat green
+    const lawn = groundPlane(g, 420, paint(512, 512, (c, w, h) => { c.fillStyle = '#41662c'; c.fillRect(0, 0, w, h); // a school lawn: mown one way, clover and bare spots, never one flat green
       for (let i = 0; i < 40; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(30, 120), col = pick(['104,128,52', '36,66,26', '132,130,70', '64,104,44']); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q); gr.addColorStop(0, `rgba(${col},.4)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x + dx - q, y + dy - q, q * 2, q * 2); } }
       for (let i = 0; i < 16000; i++) { c.fillStyle = pick(['rgba(94,134,60,.55)', 'rgba(40,68,28,.55)', 'rgba(122,146,72,.45)', 'rgba(56,90,38,.6)']); c.fillRect(rnd(0, w), rnd(0, h), 1.4, rnd(2, 6)); } }), 42);
     g.siteWear = { dark: '#20240f', light: '#8c8a5c', patches: 130, tracks: 26, stains: 26, cracks: 40, strength: 1.15 }; // Medium and High only (sitemap.js)
     const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#2f2f35'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#3a3a40', '#26262b', '#44444a'], 2); for (let i = 0; i < 6; i++) { c.strokeStyle = 'rgba(15,15,18,.7)'; c.lineWidth = 1.5; c.beginPath(); let x = rnd(0, w), y = rnd(0, h); c.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rnd(-20, 20); y += rnd(-20, 20); c.lineTo(x, y); } c.stroke(); } });
-    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(12, 10);
-    const lot = new THREE.Mesh(new THREE.PlaneGeometry(96, 76), toon('#fff', { map: asph })); lot.rotation.x = -Math.PI / 2; lot.position.set(58, .012, 44); lot.receiveShadow = true; g.add(lot);
-    { // stalls and lettering on the student lot (x 10..106, z 6..82)
-      const G = groundPaint(g), X = x => 10 + x, Z = z => 6 + z;
-      for (const row of [12, 30, 48, 66]) { for (let k = 0; k <= 30; k++) { const x = X(4 + k * 2.9); G.line(x, Z(row - 6), x, Z(row - .5)); G.line(x, Z(row + .5), x, Z(row + 6)); } G.line(X(4), Z(row), X(91), Z(row)); }
-      for (let k = 0; k < 12; k++) G.line(X(10 + k * 7), Z(76), X(13.5 + k * 7), Z(76), .25, '#f2c230');
-      G.words('STUDENT PARKING · SPEED LIMIT 5', X(48), Z(39), 2.2, Math.PI / 2, '#fff', .75).words('SENIORS', X(20), Z(3), 2, 0, '#f2c230', .9).words('FACULTY ONLY', X(80), Z(3), 2, 0, '#f2c230', .9).done();
+    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; 
+    // flat sheets of one paving: the tiling is laid into the geometry, so they share a material and are drawn in one go
+    const sheets = (mat, list, tile, y) => { for (const [w, d, x, z] of list) { const q = new THREE.PlaneGeometry(w, d), u = q.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * w / tile, u.getY(k) * d / tile); const m = new THREE.Mesh(q, mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; g.add(m); } };
+    asph.repeat.set(1, 1); const blacktop = toon('#fff', { map: asph });
+    sheets(blacktop, [[69, 58, 71.5, 53], [26.5, 50, 23.75, 57]], 8, .012); // the student lot; the lawn's bank takes its corner
+    { // stalls and lettering on the student lot (x 10..106, z 24..82): thin white paint, nothing shouting
+      const G = groundPaint(g), W = '#e8e4d8';
+      for (const row of [36, 54, 72]) { const n = row === 72 ? 18 : 30; for (let k = 0; k <= n; k++) { const x = 14 + k * 2.9; if (row === 36 && x < 37) continue; G.line(x, row - 6, x, row - .5, .12, W, .6); G.line(x, row + .5, x, row + 6, .12, W, .6); } G.line(row === 36 ? 37.2 : 14, row, 14 + n * 2.9, row, .12, W, .6); }
+      G.words('STUDENT PARKING', 58, 45, 1.8, 0, W, .5).words('FACULTY ONLY', 90, 27, 1.4, 0, W, .5).done();
     }
-    for (const [w, d, x, z] of [[100, 16, 58, -76], [30, 40, 26, -60], [10, 60, 4, 20], [54, 10, -32, 36]]) { const t = asph.clone(); t.repeat.set(w / 8, d / 8); t.needsUpdate = true; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), toon('#fff', { map: t })); m.rotation.x = -Math.PI / 2; m.position.set(x, .011, z); m.receiveShadow = true; g.add(m); }
+    sheets(blacktop, [[12, 60, 4, 20], [54, 10, -32, 36], [20, 21, 94, 11]], 8, .011);
+
+    // the bus loop: in off Maple Street, past the front doors, back out to Maple Street. The gates are shut, so a truck stops at the fence;
+    // the street itself is horizons.js's. A curved strip of blacktop with a pale kerb line under it.
+    const strip = (pts, w, m, y) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z)), false, 'catmullrom', .5), L = c.getLength(), n = Math.ceil(L / 1.6), pos = [], uv = [], idx = [];
+      for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n); for (const q of [-1, 1]) { pos.push(p.x - t.z * q * w / 2, 0, p.z + t.x * q * w / 2); uv.push(q * w / 16 + .5, i / n * L / 8); } if (i) { const a = i * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const q = new THREE.Mesh(geo, m); q.position.y = y; q.receiveShadow = true; g.add(q); };
+    { const road = blacktop, kerb = toon('#8c877c');
+      for (const [w, m, y] of [[14.8, kerb, .007], [14, road, .012]]) strip(BUS, w, m, y);
+      for (const [w, m, y] of [[10.8, kerb, .007], [10, road, .013]]) strip([[58, 80], [58, 90], [59, 104]], w, m, y); }
 
     g.bounds = { x: 108, z: 84 };
-    g.spawns = [{ pos: V(-50, 0, 10), yaw: Math.PI / 2 }, { pos: V(58, 0, 40), yaw: -Math.PI / 2 }, { pos: V(-50, 0, -30), yaw: -Math.PI / 2 }, { pos: V(30, 0, -60), yaw: Math.PI },
-      { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(84, 0, 60), yaw: Math.PI }, { pos: V(52, 0, -24), yaw: 0 }, { pos: V(4, 0, 10), yaw: Math.PI }];
+    g.spawns = [{ pos: V(-50, 0, 10), yaw: Math.PI / 2 }, { pos: V(58, 0, 45), yaw: -Math.PI / 2 }, { pos: V(-50, 0, -30), yaw: -Math.PI / 2 }, { pos: V(20, 0, -77), yaw: Math.PI / 2 },
+      { pos: V(-60, 0, 55), yaw: Math.PI / 2 }, { pos: V(84, 0, 63), yaw: Math.PI }, { pos: V(50, 0, -20), yaw: -Math.PI / 2 }, { pos: V(4, 0, 10), yaw: Math.PI }];
     g.spawn = { pos: g.spawns[0].pos.clone().setY(1.4), yaw: g.spawns[0].yaw };
-    g.pickupSpots = [{ kind: 'oil', pos: V(-50, 0, -10) }, { kind: 'oil', pos: V(60, 9, -50) }, { kind: 'oil', pos: V(80, 0, 26) }, { kind: 'oil', pos: V(-40, 0, 60) },
-      { kind: 'ammo', pos: V(-88, 0, -10) }, { kind: 'ammo', pos: V(28, 4.5, -26) }, { kind: 'ammo', pos: V(52, 0, -22) }, { kind: 'ammo', pos: V(30, 0, 60) }, { kind: 'ammo', pos: V(50, 0, -76) }];
+    g.pickupSpots = [{ kind: 'oil', pos: V(-50, 0, -10) }, { kind: 'oil', pos: V(60, L2, -54) }, { kind: 'oil', pos: V(84, 0, 27) }, { kind: 'oil', pos: V(-40, 0, 60) },
+      { kind: 'ammo', pos: V(-88, 0, -10) }, { kind: 'ammo', pos: V(25, L1, 1) }, { kind: 'java', pos: V(80, L3, -20) }, { kind: 'ammo', pos: V(49, 0, -25) }, { kind: 'ammo', pos: V(30, 0, 63) }, { kind: 'ammo', pos: V(50, 0, -76) }];
 
     // ===== STADIUM =====
     const stad = new THREE.Mesh(new THREE.PlaneGeometry(ST.x1 - ST.x0, ST.z1 - ST.z0), toon('#fff', { map: stadiumTex() }));
@@ -305,7 +324,7 @@ export const school = {
     const pbT = facade(16, 3, { floors: 1, base: '#7a1d2e', block: true, lit: .9, trim: '#f2b632', sign: 'PRESS', signCol: '#f2b632' });
     const pb = block(g, 16, 3, 4, [toon(MAROON), toon(MAROON), toon('#555'), toon('#333'), toon('#fff', { map: pbT }), toon('#fff', { map: pbT })], -50, 6.2, 28.5);
     for (const px of [-57, -43]) block(g, .4, 6.2, .4, toon('#4a4f56'), px, 0, 29.5, 0, { outline: 0 });
-    for (const [x, z, f] of [[-92, 19, Math.PI * .85], [-8, 19, -Math.PI * .85], [-92, -42, Math.PI * .15], [-8, -42, -Math.PI * .15]]) lightTower(g, x, z, f + Math.PI);
+    for (const [x, z, f] of [[-92, 19, Math.PI * .85], [-8, 19, -Math.PI * .85], [-92, -42, Math.PI * .15], [-24, -43, -Math.PI * .1]]) lightTower(g, x, z, f + Math.PI);
     const posts = [{ br: goalpost(g, -78, -10), x: -78, z: -10, from: 1 }, { br: goalpost(g, -22, -10), x: -22, z: -10, from: -1 }];
     // scoreboard at the west end
     let home = 21; const board = (c, w, h) => {
@@ -339,83 +358,118 @@ export const school = {
     for (let i = 0; i < 3; i++) P.propaneTank(g, -13.6, 20 + i * .8);
 
     // ===== SCHOOL =====
-    const brick = '#8f4a36', trimC = '#e8dcc0';
-    // cafeteria (one storey, roof at 4.5)
-    const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#5d5a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#6a6764', '#4e4b49', '#777'], 2); for (let i = 0; i < w; i += 32) { c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(i, 0, 2, h); } });
+    // One building round a courtyard (x 36..62, z -44..-6): classrooms along the bus loop, a long low west wing with a drive-through under
+    // it, the cafeteria on the north side, the gym on the east. Two wide ways out (Pat: "too easy to get stuck in"): 12 m onto the lawn
+    // between cafeteria and gym, 14 m through the west wing. Keep the middle of it empty.
+    const brick = '#8f4a36', trimC = '#e8dcc0', tan = '#c9b48a';
+    const roofT = paint(256, 256, (c, w, h) => { c.fillStyle = '#5d5a58'; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, ['#6a6764', '#4e4b49', '#777'], 2); for (let i = 0; i < w; i += 64) { c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(i, 0, 2, h); } });
     roofT.wrapS = roofT.wrapT = THREE.RepeatWrapping; roofT.repeat.set(4, 4);
-    const roofM = toon('#fff', { map: roofT });
-    building(g, { x: 28.5, z: -32, w: 27, d: 20, floors: 0, gh: 4.5, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, cornice: false, backWindows: true, backGround: true, shops: [{ name: 'CAFETERIA', sub: 'TODAY: MYSTERY TACOS · TATER TOTS', col: GOLD, theme: 'diner', band: MAROON }, { name: 'LUNCH LINE', sub: 'NO CUTTING · NO RAMMING', col: '#fff', theme: 'arcadeFood', band: MAROON }] });
-    // main classroom block (two storeys, roof at 9)
+    const roofM = toon('#fff', { map: roofT }), roofC = '#5d5a58', conc = surf('concrete', .25, .25), wallM = toon(brick);
+    // walks: concrete where feet go, round the courtyard, out to the lawn and through the breezeway
+    { const pave = paint(256, 256, (c, w, h) => { c.fillStyle = '#8c877c'; c.fillRect(0, 0, w, h); speckle(c, w, h, 5000, ['#9a958a', '#7c776c', '#88847a'], 2); c.fillStyle = 'rgba(40,36,30,.4)'; c.fillRect(0, 0, w, 3); c.fillRect(0, 0, 3, h); }); pave.wrapS = pave.wrapT = THREE.RepeatWrapping;
+      sheets(toon('#fff', { map: pave }), [[26, 38, 49, -25], [12, 30, 56, 9], [26, 14, 23, -20], [14, 4, 43, 12], [82, 4, 55, -66]], 3, .013); }
+    // the classroom wing: two storeys, seven bays onto the bus loop
     const rooms = [['ROOM 101', 'MR. PATEL · CHEMISTRY', 'classroom'], ['ROOM 102', 'MS. OKAFOR · HISTORY', 'classroom'], ['MAIN OFFICE', 'ALL VISITORS SIGN IN', 'office'], ['ROOM 103', 'COACH BURKE · HEALTH', 'classroom'], ['ROOM 104', 'MRS. LINDQVIST · ENGLISH', 'classroom'], ['LIBRARY', 'SHHH · LATE FEES APPLY', 'records']];
-    building(g, { x: 68.5, z: -49.5, yaw: Math.PI, w: 53, d: 29, floors: 1, gh: 5.2, fh: 3.8, wall: 'brick', color: brick, trim: trimC, roof: '#5d5a58', parapet: false, rooftop: false, backWindows: true, lit: .4, shops: rooms.map(([name, sub, theme]) => ({ name, sub, theme, col: GOLD, band: MAROON, awning: false })) });
+    building(g, { x: 55, z: -54, yaw: Math.PI, w: 82, d: 20, floors: 1, gh: 5.2, fh: 3.8, wall: 'brick', color: brick, trim: trimC, roof: roofC, parapet: false, rooftop: false, backWindows: true, backGround: true, winSpacing: 4, lit: .4, shops: rooms.map(([name, sub, theme]) => ({ name, sub, theme, col: GOLD, band: MAROON, awning: false })) });
     { const st = paint(1024, 128, (c, w, h) => { c.fillStyle = MAROON; c.fillRect(0, 0, w, h); c.strokeStyle = GOLD; c.lineWidth = 6; c.strokeRect(6, 6, w - 12, h - 12); words(c, "FIGHTIN' FRYCOOKS HIGH SCHOOL", w / 2, h / 2, 54, GOLD, '#fff'); });
-      const sp = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.2), toon('#fff', { map: st })); sp.position.set(68.5, 7.2, -49.5 - 14.5 - .25); sp.rotation.y = Math.PI; g.add(sp); }
-    // gym: tall, with a barrel-vault roof and a mural
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.2), toon('#fff', { map: st })); sp.position.set(55, 7.1, -64.3); sp.rotation.y = Math.PI; g.add(sp); }
+    // the west wing: low, with the breezeway through it (z -27..-13, 5 m of headroom) from the stadium side to the courtyard
+    const plain = (x, z, w, d, h = L1) => building(g, { x, z, w, d, floors: 0, gh: h, wall: 'brick', color: brick, trim: trimC, roof: roofC, parapet: false, rooftop: false, cornice: false, service: false });
+    plain(25, -35.5, 22, 17); plain(25, -1.5, 22, 23);
+    { const s = block(g, 22, .55, 14, [wallM, wallM, roofM, toon('#6a665e'), wallM, wallM], 25, L1 - .55, -20, 0, { outline: 0 }); s.material[0] = s.material[1] = toon(trimC);
+      const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff0cc').multiplyScalar(1.6) }); for (const lx of [18, 25, 32]) { const l = new THREE.Mesh(new Box(2.4, .08, .3), lampM); l.position.set(lx, L1 - .6, -20); g.add(l); }
+      for (const x of [13.9, 36.1]) { const t = paint(512, 64, (c, w, h) => { c.fillStyle = trimC; c.fillRect(0, 0, w, h); words(c, x < 20 ? 'COURTYARD' : 'STADIUM', w / 2, h / 2, 38, MAROON); }), m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .55), toon('#fff', { map: t })); m.position.set(x, L1 - .275, -20); m.rotation.y = x < 20 ? -Math.PI / 2 : Math.PI / 2; g.add(m); } }
+    // the cafeteria: glass onto the lawn
+    building(g, { x: 43, z: 2, w: 14, d: 16, floors: 0, gh: L1, wall: 'brick', color: brick, trim: trimC, roof: roofC, parapet: false, rooftop: false, cornice: false, shops: [{ name: 'CAFETERIA', sub: 'TODAY: MYSTERY TACOS · TATER TOTS', col: GOLD, theme: 'diner', band: MAROON, awning: false }, { name: 'LUNCH LINE', sub: 'NO CUTTING · NO RAMMING', col: '#d8d2c4', theme: 'arcadeFood', band: MAROON, awning: false }] });
+    // classroom windows along the wings' plain walls: [x, z, facing, length]
+    for (const [x, z, ry, len] of [[13.98, -35.5, -Math.PI / 2, 15], [36.02, -35.5, Math.PI / 2, 15], [36.02, -9.5, Math.PI / 2, 5], [13.98, -8, -Math.PI / 2, 9]]) { const q = new THREE.Group(); q.position.set(x, 0, z); q.rotation.y = ry; g.add(q); windowRow(q, len, 2.5, { trim: trimC, every: 3.4 }); }
+    serviceWall(g, { x: 14, z: 4, ry: -Math.PI / 2, len: 11, h: 4.6, every: 3.4 });
+    // the gym: tan block with the mural on its north face, one long flat roof
     const gymN = paint(1024, 384, (c, w, h) => {
-      c.fillStyle = '#c9b48a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 14) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, y, w, 1); }
+      c.fillStyle = tan; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 14) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, y, w, 1); }
       c.fillStyle = MAROON; c.fillRect(0, h * .2, w, h * .42); words(c, "HOME OF THE FIGHTIN' FRYCOOKS", w / 2, h * .33, 46, GOLD, '#fff');
       words(c, 'STATE SEMI-FINALISTS 2009 · 2011 · ALMOST 2016', w / 2, h * .52, 22, '#fff', null, 'Rubik, Arial', 800);
       c.fillStyle = '#2a2420'; c.fillRect(w * .44, h * .7, w * .12, h * .3); words(c, 'GYM', w / 2, h * .66, 26, MAROON); grime(c, w, h, 900, .12);
     });
-    const gymE = facade(23, 11, { floors: 1, base: '#c9b48a', block: true, win: false });
-    const gymB = block(g, 34, 11, 23, [toon('#fff', { map: gymE }), toon('#fff', { map: gymE }), toon('#6a6f76'), toon('#333'), toon('#fff', { map: gymN }), toon('#fff', { map: gymE })], 79, 0, -21.5);
-    dressBlock(gymB, { w: 34, h: 11, d: 23, wall: '#c9b48a', trim: '#e8dcc0', parapet: false, units: false, faces: ['+x', '-x', '-z'], pil: [.2, .4, .6, .8] });
-    serviceWall(g, { x: 79, z: -33, ry: Math.PI, len: 32, h: 10, every: 4.4 }); for (const q of [-1, 1]) serviceWall(g, { x: 79 + q * 17, z: -21.5, ry: q * Math.PI / 2, len: 21, h: 10, every: 4 });
-    { // barrel-vault roof: an arc of a big cylinder lying along x, with arched end walls
-      const R = 20, half = .6, y0 = 11 - R * Math.cos(half), vm = toon('#7a8088', { side: THREE.DoubleSide });
-      const vault = new THREE.Mesh(new Cyl(R, R, 34, 28, 1, true, Math.PI / 2 - half, half * 2).rotateZ(Math.PI / 2), vm);
-      vault.position.set(79, y0, -21.5); vault.castShadow = true; g.add(vault);
-      const sh = new THREE.Shape(); sh.moveTo(-R * Math.sin(half), 11 - y0); for (let k = 0; k <= 16; k++) { const a = -half + k / 16 * half * 2; sh.lineTo(R * Math.sin(a), R * Math.cos(a)); }
-      for (const ex of [62, 96]) { const end = new THREE.Mesh(new THREE.ShapeGeometry(sh), toon('#c9b48a', { side: THREE.DoubleSide })); end.rotation.y = Math.PI / 2; end.position.set(ex, y0, -21.5); g.add(end); }
-    }
-    // the two ramps: ground -> cafeteria roof -> main roof
-    const rampM = surf('concrete', .25, .25), chev = paint(256, 512, (c, w, h) => { c.fillStyle = '#5a5650'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(20, y + 50); c.lineTo(w / 2, y + 10); c.lineTo(w - 20, y + 50); c.lineTo(w - 50, y + 50); c.lineTo(w / 2, y + 28); c.lineTo(50, y + 50); c.fill(); } speckle(c, w, h, 5000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)'], 3); for (const x of [.3, .7]) { const gr = c.createLinearGradient((x - .12) * w, 0, (x + .12) * w, 0); gr.addColorStop(0, 'rgba(12,10,10,0)'); gr.addColorStop(.5, 'rgba(12,10,10,.5)'); gr.addColorStop(1, 'rgba(12,10,10,0)'); c.fillStyle = gr; c.fillRect((x - .12) * w, 0, .24 * w, h); } words(c, 'NO STUDENT', w / 2, h * .45, 30, '#fff'); words(c, 'VEHICLES', w / 2, h * .55, 30, '#fff'); });
-    rampAt(g, 7, 0, -30, Math.PI / 2, 16, 10, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
-    rampAt(g, 33, 4.5, -38.5, Math.PI / 2, 18, 7, 4.5, toon('#fff', { map: chev }), { sides: rampM, rails: toon('#f2c230') });
-    // roof parapets (open where the ramp arrives and at the kicker)
-    const para = toon('#a86048');
-    for (const [w, d, x, z] of [[53, .5, 68.5, -63.8], [.5, 29, 94.8, -49.5], [.5, 20, 42.2, -54], [10, .5, 47, -35.2], [34, .5, 77.8, -35.2]]) block(g, w, .9, d, para, x, 9, z, 0, { outline: .02 });
-    for (const [w, d, x, z] of [[27, .5, 28.5, -22.2], [.5, 2.5, 15.2, -23.4], [.5, 7, 15.2, -38.6], [9, .5, 19.5, -41.8]]) block(g, w, .8, d, para, x, 4.5, z, 0, { outline: .02 });
-    rampAt(g, 56.5, 9, -36.6, 0, 3, 6, 1.1, toon('#fff', { map: chev })); // the senior-prank kicker: off the roof, into the courtyard
-    // how rivals get between floors: 0 ground, 1 cafeteria roof, 2 main roof
-    g.floorOf = p => p.y > 7.2 && p.x > 38 && p.z < -34 ? 2 : p.y > 3.4 && p.x > 14 && p.x < 43 && p.z < -21 && p.z > -43 ? 1 : 0;
-    const up1 = [V(-14, 0, -30), V(-4, 0, -30), V(7, 2.5, -30), V(17, 4.5, -31)], up2 = [V(22, 4.5, -35), V(27, 4.5, -38.5), V(36, 6.8, -38.5), V(47, 9, -38.5)], down2 = [V(56.5, 9, -44), V(56.5, 9, -36), V(56.5, 0, -26)], down1 = [V(18, 4.5, -30), V(-4, 0, -30)];
-    g.routes = { '0>1': up1, '0>2': [...up1, ...up2], '1>2': up2, '2>0': down2, '2>1': down2, '1>0': down1 };
-    // things on the roofs
-    for (const [x, z] of [[62, -44], [70, -58], [84, -44], [88, -58], [76, -50]]) hvac(g, x, 9, z);
-    for (let k = 0; k < 4; k++) skylight(g, 52, -42 - k * 5.5);
-    for (let r = 0; r < 3; r++) { const sp = new THREE.Mesh(new Box(10, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(80, 9.7, -48 - r * 4); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[5, .35, 1.1]], { pos: V(80, 9.4, -48 - r * 4), quat: new THREE.Quaternion() }); }
-    { const car = P.junkCar(g, 90, -38, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += 9; car.name = "The principal's car"; car.points = 600;
-      const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(68, 8.4, -64.4); bm.rotation.y = Math.PI; g.add(bm); }
-    for (let i = 0; i < 4; i++) P.crate(g, 22 + i * 1.3, -26, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
-    for (const c of g.breakables.slice(-4)) { c.body.position.y += 4.5; }
-    // courtyard between the wings
-    mascot(g, 52, -24, Math.PI * .1); flagpole(g, 58, -14);
-    for (const [x, z, y] of [[46, -28, .3], [46, -20, -.2], [48, -16, 1.2]]) picnicTable(g, x, z, y);
-    for (const [x, z] of [[44, -33], [60, -32]]) { const pl = block(g, 2.4, .7, 2.4, toon('#9a948a'), x, 0, z, 0, { outline: .02, solid: false }); g.solid(null, [[1.2, 1.2, 1.2]], { pos: V(x, 1.2, z), quat: pl.quaternion }); /* taller than the planter: at its real height a bumper rode up on it and the truck hung there */ const tr = new THREE.Mesh(crownGeo(1.6, '#3a6a2c', x), toon('#fff', { vc: true })); tr.position.set(x, 3, z); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2), toon('#5a3a22')); tk.position.set(x, 1.6, z); g.add(tk); }
-    bikeRack(g, 40, -14, 0); P.vendingMachine(g, 43, -36, 0); P.trashCan(g, 50, -34); P.trashCan(g, 61, -20);
-    // kitchen yard behind the cafeteria: dumpsters, used fry oil, propane cage, tot pallets
-    dumpster(g, 20, -46, 0); dumpster(g, 26, -46.5, .1, 'FRYCOOK RECYCLING');
-    for (let i = 0; i < 6; i++) P.oilDrum(g, 32 + (i % 3) * .95, -47 - Math.floor(i / 3) * .95, { kind: 'oil' });
-    for (let i = 0; i < 4; i++) P.propaneTank(g, 37 + i * .8, -46.5);
-    for (let i = 0; i < 4; i++) P.pallet(g, rnd(16, 38), rnd(-58, -50));
-    for (let i = 0; i < 6; i++) P.crate(g, rnd(16, 38), rnd(-62, -52), { size: pick([.9, 1.1]) });
-    P.hydrant(g, 14, -48);
+    const gymE = facade(26, 11, { floors: 1, base: tan, block: true, win: false }), gymM = toon('#fff', { map: gymE });
+    const gymB = block(g, 34, L3, 26, [gymM, gymM, roofM, toon('#333'), toon('#fff', { map: gymN }), gymM], 79, 0, -21);
+    dressBlock(gymB, { w: 34, h: L3, d: 26, wall: tan, trim: trimC, parapet: false, units: false, faces: ['+x', '-x'], pil: [.2, .4, .6, .8] });
+    serviceWall(g, { x: 62, z: -21, ry: -Math.PI / 2, len: 24, h: 10, every: 4 });
+    block(g, 34, L2, 10, [gymM, gymM, roofM, toon('#333'), gymM, gymM], 79, 0, -39, 0, { outline: 0 }); // the locker rooms, between the gym and the classrooms
+    // sloped metal roofs the full width of the wing join one level to the next: that's the way across, and they look like roofs
+    const seam = paint(256, 256, (c, w, h) => { c.fillStyle = '#69717a'; c.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++) { c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(k * 64, 0, 3, h); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(k * 64 + 3, 0, 4, h); } speckle(c, w, h, 1600, ['rgba(255,255,255,.05)', 'rgba(60,40,20,.12)'], 3); });
+    seam.wrapS = seam.wrapT = THREE.RepeatWrapping; const metal = (w, l) => { const t = seam.clone(); t.repeat.set(w / 3, l / 3); t.needsUpdate = true; return toon('#fff', { map: t }); };
+    rampAt(g, 25, L1, -37, Math.PI, 14, 22, L2 - L1, metal(22, 14), { sides: wallM });
+    rampAt(g, 79, L2, -39, 0, 10, 34, L3 - L2, metal(34, 10), { sides: toon(tan) });
+    // and up from the ground, two grass banks: the lawn runs up to the low roof on the lot side, and up to the classrooms' west end
+    bank(g, 22, 10.5, Math.PI, { w: 12, d: 1, h: L1, front: 21, back: 1, ends: 11, soil: lawn, slip: true });
+    bank(g, 14.5, -54, Math.PI / 2, { w: 11, d: 1, h: L2, front: 30, back: 1, ends: 16, soil: lawn, slip: true });
+    // roof edges: a low strip of coping, only for looks. Nothing up here stops a truck: drive off wherever you like.
+    { const cop = toon('#cfc6b0'); for (const [x0, z0, x1, z1, y] of [[14, -64, 96, -64, L2], [96, -64, 96, -44, L2], [14, -64, 14, -62.5, L2], [14, -45.5, 14, -44, L2], [36, -44, 62, -44, L2], [14, -30, 14, 10, L1], [36, -30, 36, -6, L1], [36, -6, 50, -6, L1], [50, -6, 50, 10, L1], [31, 10, 50, 10, L1], [14, 10, 15, 10, L1], [62, -34, 62, -8, L3], [96, -34, 96, -8, L3], [62, -8, 96, -8, L3]]) {
+        const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0), m = new THREE.Mesh(new Box(w + .5, .28, d + .5), cop); m.position.set((x0 + x1) / 2, y - .02, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); } }
+    levelOut(g, [{ x0: 2, x1: 108, z0: -84, z1: 50, y: 2 }]); ledges(g); // off any edge you land on your wheels, and nobody stays hung on one
+    { // the seniors' plywood: one off the gym into the lot, one off the classrooms over the courtyard. Chalk, not road paint.
+      const ply = paint(256, 256, (c, w, h) => { c.fillStyle = '#a98a5e'; c.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { c.fillStyle = pick(['rgba(120,90,50,.2)', 'rgba(210,180,130,.18)', 'rgba(80,60,40,.14)']); c.fillRect(rnd(0, w), rnd(0, h), 2, rnd(10, 70)); } c.fillStyle = 'rgba(40,28,16,.6)'; c.fillRect(w / 2 - 1, 0, 2, h);
+        for (const q of [.28, .72]) { const gr = c.createLinearGradient((q - .1) * w, 0, (q + .1) * w, 0); gr.addColorStop(0, 'rgba(20,16,12,0)'); gr.addColorStop(.5, 'rgba(20,16,12,.35)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); c.fillStyle = gr; c.fillRect((q - .1) * w, 0, .2 * w, h); }
+        c.strokeStyle = 'rgba(240,236,224,.3)'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(w / 2, h * .3); c.lineTo(w / 2, h * .72); c.moveTo(w * .4, h * .6); c.lineTo(w / 2, h * .73); c.lineTo(w * .6, h * .6); c.stroke(); });
+      const pm = toon('#fff', { map: ply }), side = surf('boards');
+      rampAt(g, JUMP.x, L3, JUMP.z - 3.5, 0, 7, 8, 1, pm, { sides: side }); rampAt(g, 49, L2, -46.5, 0, 5, 6.5, 1, pm, { sides: side });
+      for (const [x, y, z, w] of [[JUMP.x, L3, JUMP.z, 8], [49, L2, -44, 6.5]]) { const b = new THREE.Mesh(new Box(w, .98, .1), side); b.position.set(x, y + .48, z); g.add(b); } }
+    // how rivals get between floors: 0 ground, 1 low wings, 2 classrooms, 3 gym. Two ways to the same place: they take the nearer one.
+    // Each way up starts with a point off to either side, for whoever comes from behind the bank, and the last point on the flat is
+    // well back from the foot; on a slope no step climbs more than 2.4 m, or a rival thinks it fell off and starts again.
+    g.floorOf = p => p.y > 10.4 && p.x > 61 && p.x < 97 && p.z > -37 && p.z < -7 ? 3 : p.y > 7.4 && p.x > 12 && p.x < 97 && p.z < -33 && p.z > -65 ? 2 : p.y > 4.6 && p.x > 13 && p.x < 51 && p.z > -42 && p.z < 11 ? 1 : 0;
+    const west = [V(49, 0, -20), V(4, 0, -20), V(24, 0, -78), V(4, 0, -78), V(-26, 0, -77), V(-24, 0, -30), V(-31, 0, -54), V(-14, .6, -54), V(-8, 2.4, -54), V(-1, 4.5, -54), V(6, 6.6, -54), V(14, 9, -54), V(26, 9, -54)], north = [V(50, 0, -25), V(60, 0, -69), V(102, 0, -70), V(102, 0, -2), V(56, 0, -3), V(56, 0, 15), V(44, 0, 27), V(32, 0, 40), V(1, 0, 42), V(22, 0, 47), V(22, .3, 30), V(22, 2.1, 23.2), V(22, 4.1, 15.8), V(22, L1, 9), V(24, L1, 0)];
+    const up2 = [V(25, L1, -16), V(25, L1, -29), V(25, 7.3, -37), V(25, 9, -45), V(27, 9, -54)], up3 = [V(79, 9, -55), V(79, 9, -45), V(79, L3, -33), V(79, L3, -24)];
+    const down1 = [V(43, L1, 1), V(57, 0, 1), V(57, 0, 18)], down2 = [V(56, 9, -54), V(56, 9, -45), V(56, 0, -26)], down3 = [V(JUMP.x, L3, -24), V(JUMP.x, 0, 20)], back3 = [V(79, L3, -30), V(79, 9, -50)];
+    g.routes = { '0>1': north, '0>2': [west, [...north, ...up2]], '0>3': [[...west, ...up3], [...north, ...up2, ...up3]], '1>2': up2, '1>3': [...up2, ...up3], '2>3': up3, '2>0': down2, '2>1': [V(25, 9, -54), V(25, 9, -46), V(25, L1, -28)], '1>0': down1, '3>0': down3, '3>1': down3, '3>2': back3 };
+    // things on the roofs, kept to the edges and corners so there's always a clear run
+    for (const [x, y, z] of [[34, L1, -14.5], [16, L1, 8.4], [66, L2, -62.3], [93.5, L2, -62], [94, L3, -21], [93, L3, -10.5]]) hvac(g, x, y, z);
+    for (let k = 0; k < 4; k++) skylight(g, 31 + k * 7, -60.5);
+    for (const x of [74, 85]) { const sp = new THREE.Mesh(new Box(9, .1, 2.2), new THREE.MeshStandardMaterial({ color: '#1c2a4a', metalness: .6, roughness: .25 })); sp.position.set(x, L2 + .7, -62.3); sp.rotation.x = -.35; sp.castShadow = true; g.add(sp); g.solid(null, [[4.5, .7, 1.1]], { pos: V(x, L2 + .7, -62.3), quat: new THREE.Quaternion() }); } // solid to 1.4 m: at the panel's own height a truck rode up and hung on it
+    { const car = P.junkCar(g, 92, -48, .4, '#c4161c', { type: 'sedan' }); car.body.position.y += L2; car.name = "The principal's car"; car.points = 600;
+      const ban = paint(512, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); words(c, 'SENIOR PRANK ’25', w / 2, h / 2, 46, MAROON); }); const bm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), toon('#fff', { map: ban, side: THREE.DoubleSide })); bm.position.set(88, 8.2, -64.4); bm.rotation.y = Math.PI; g.add(bm); }
+    for (let i = 0; i < 4; i++) P.crate(g, 38 + i * 1.3, -4, { kind: 'sauce', size: 1 }); // stashed on the cafeteria roof
+    for (const c of g.breakables.slice(-4)) { c.body.position.y += L1; }
+    // the courtyard: lunch tables, one tree in the corner, a machine by the door; the middle is where the plywood ramp lands you
+    for (const [x, z, y] of [[44.6, -8, -.1], [48, -8.1, .15]]) picnicTable(g, x, z, y);
+    // brick planters cut the courtyard's three corners off at 45 degrees: a truck that runs into one slides along it and out again
+    { const top = toon('#4a3a28'), bw = toon('#fff', { map: facade(6, 1.3, { floors: 1, win: false, base: brick }) });
+      for (const [x, z, sx, sz, r, tree] of [[36.05, -43.95, 1, 1, 5.5, 1], [61.95, -43.95, -1, 1, 5.5, 0], [36.05, -6.05, 1, -1, 5, 0]]) { const H = 1.3, a = V(x + sx * r, 0, z), b = V(x, 0, z + sz * r), c = V(x, 0, z), [p, q] = sx * sz > 0 ? [b, a] : [a, b]; // p, q: seen from the yard, left to right
+        const pos = [], uv = []; pos.push(p.x, 0, p.z, q.x, 0, q.z, q.x, H, q.z, p.x, 0, p.z, q.x, H, q.z, p.x, H, p.z); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+        const face = new THREE.BufferGeometry(); face.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); face.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); face.computeVertexNormals(); const f = new THREE.Mesh(face, bw); f.receiveShadow = true; g.add(f);
+        const soil = new THREE.BufferGeometry(); soil.setAttribute('position', new THREE.Float32BufferAttribute([p.x, H - .06, p.z, q.x, H - .06, q.z, c.x, H - .06, c.z], 3)); soil.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2)); soil.computeVertexNormals(); g.add(new THREE.Mesh(soil, top));
+        const cap = new THREE.Mesh(new Box(r * Math.SQRT2, .12, .3), toon(trimC)); cap.position.set((p.x + q.x) / 2 - sx * .08, H, (p.z + q.z) / 2 - sz * .08); cap.rotation.y = Math.atan2(-(q.z - p.z), q.x - p.x); g.add(cap);
+        const w = r / Math.SQRT2 / 2, body = g.solid(null, [[r * Math.SQRT2 / 2, 1, w / 2]], { pos: V(x + sx * (r / 2 - w * .3535), 1, z + sz * (r / 2 - w * .3535)), quat: cap.quaternion.clone() }); (body.userData ||= {}).slick = true;
+        if (tree) { const tr = new THREE.Mesh(crownGeo(1.7, '#3a6a2c', 38), toon('#fff', { vc: true })); tr.position.set(x + sx * 1.6, 3.7, z + sz * 1.6); tr.castShadow = true; addOutline(tr, .03); g.add(tr); const tk = new THREE.Mesh(new Cyl(.15, .2, 2.2), toon('#5a3a22')); tk.position.set(x + sx * 1.6, 2.2, z + sz * 1.6); g.add(tk); }
+        for (const [u, v, k] of [[2.6, .9, .7], [.9, 2.6, .75], [1.7, 1.5, .8]]) if (!tree || k !== .8) { const m = new THREE.Mesh(crownGeo(k, '#4a7030', u * 7 + r), toon('#fff', { vc: true })); m.position.set(x + sx * u, H + k * .5, z + sz * v); m.scale.y = .8; m.castShadow = true; g.add(m); } } }
+    P.vendingMachine(g, 47, -42.9, 0); P.trashCan(g, 49, -42.8); P.trashCan(g, 54.6, -42.8);
+    // the front lawn: Spuddy, the flag, bikes by the gym doors
+    mascot(g, 45, 18, Math.PI * .06); flagpole(g, 40.6, 15); bikeRack(g, 65, -6.6, 0); P.trashCan(g, 48.6, 12);
+    // kitchen deliveries down the west wall: dumpsters, used fry oil, propane cage, pallets
+    dumpster(g, 11.6, -10.6, Math.PI / 2); dumpster(g, 11.6, -6.6, Math.PI / 2 + .08, 'FRYCOOK RECYCLING');
+    for (let i = 0; i < 6; i++) P.oilDrum(g, 11 + (i % 2) * .95, -4 + Math.floor(i / 2) * .95, { kind: 'oil' });
+    for (let i = 0; i < 4; i++) P.propaneTank(g, 12.6, -1 + i * .8);
+    for (let i = 0; i < 3; i++) P.pallet(g, rnd(7, 10), rnd(-11, 0));
+    for (let i = 0; i < 5; i++) P.crate(g, rnd(6, 10), rnd(-12, 1), { size: pick([.9, 1.1]) });
+    P.hydrant(g, 9.4, -31);
+    hangout(g, 96, -30, -13); // behind the gym
     // bus loop in front (south)
-    schoolBus(g, 46, -74, Math.PI / 2, 12); schoolBus(g, 64, -75, Math.PI / 2 + .05, 7); schoolBus(g, 84, -73.5, -Math.PI / 2, 31);
-    marquee(g, 30, -70, Math.PI); P.hydrant(g, 100, -70);
-    for (let k = 0; k < 5; k++) P.lampPost(g, 40 + k * 14, -67, Math.PI);
+    for (const [x, z, y, n] of [[45, -80.9, 0, 12], [56.2, -80.6, .03, 7], [67.6, -80.9, 0, 31]]) schoolBus(g, x, z, -Math.PI / 2 + y, n); // nose to tail along the outer kerb, so the lane past the doors stays wide open
+    marquee(g, 30, -70, Math.PI); P.hydrant(g, 105, -76);
+    for (let k = 0; k < 5; k++) P.lampPost(g, 40 + k * 14, -68.6, Math.PI);
 
     // ===== STUDENT LOT (north-east) =====
     const cols = ['#c4161c', '#2f6fb0', '#e8e0cc', '#3a3a3a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#d06a2a', '#9aa0a8'];
-    for (const row of [12, 30, 48, 66]) for (let k = 0; k < 30; k++) if (Math.random() < .24) P.junkCar(g, 13.5 + k * 2.9, row + (Math.random() < .5 ? -3 : 3.5), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols));
-    for (const row of [21, 39, 57]) for (let k = 0; k < 4; k++) P.lampPost(g, 20 + k * 24, row, k % 2 ? 0 : Math.PI, 7.5);
-    for (const row of [21, 39, 57]) { const sb = block(g, 6, .25, .6, toon('#f2c230'), 60, 0, row, 0, { outline: .015 }); } // speed bumps
+    for (const row of [36, 54, 72]) for (let k = 0; k < (row === 72 ? 18 : 30); k++) { const x = 15.45 + k * 2.9; // the landing strip below the gym and the run-up to the bank stay clear
+      if (Math.random() < .26 && !(row === 36 && (Math.abs(x - JUMP.x) < 6 || x < 38))) P.junkCar(g, x, row + (Math.random() < .5 ? -3 : 3.2), (Math.random() < .5 ? 0 : Math.PI) + rnd(-.06, .06), pick(cols)); }
+    for (const [x, z] of [[40, 26], [92, 27], [36, 45], [60, 45], [92, 45], [20, 63], [44, 63], [68, 63], [92, 63]]) P.lampPost(g, x, z, x % 8 ? 0 : Math.PI, 7.5);
+    for (const row of [45, 63]) block(g, 6, .25, .6, toon('#a89a68'), 56, 0, row, 0, { outline: .015 }); // speed bumps, the paint long gone
     portable(g, 92, 76, Math.PI, 7); portable(g, 76, 76, Math.PI, 8);
-    hoop(g, 100, 6, -Math.PI / 2); hoop(g, 100, 18, -Math.PI / 2);
+    hoop(g, 103, 5, -Math.PI / 2); hoop(g, 85.5, 5, Math.PI / 2); // a half-hearted court beside the gym
     dumpster(g, 104, 40, Math.PI / 2, 'FRYCOOK HIGH');
-    P.hydrant(g, 9, 26); P.hydrant(g, 9, 60);
-    for (let i = 0; i < 6; i++) P.trashCan(g, rnd(14, 100), pick([21, 39, 57]) + 1.2);
+    P.hydrant(g, 9, 28); P.hydrant(g, 9, 60);
+    for (let i = 0; i < 6; i++) P.trashCan(g, rnd(26, 100), pick([45, 63]) + 1.4);
 
     // ===== AUTO SHOP & DRIVER'S ED (north-west) =====
     building(g, { x: -60, z: 68, yaw: Math.PI, w: 30, d: 12, floors: 0, gh: 6, wall: 'block', color: '#9aa0a6', trim: MAROON, roof: '#5a5f66', shops: [1, 2, 3].map(k => ({ name: `BAY ${k}`, sub: k === 2 ? 'AUTO SHOP · MR. DELGADO' : pick(['OIL CHANGES $9 (STUDENT LABOR)', 'NO HORSEPLAY', 'DRIVERS ED: CONES AT OWN RISK']), col: GOLD, theme: 'garage', band: MAROON, awning: false })), antenna: false });
@@ -429,7 +483,14 @@ export const school = {
     for (let i = 0; i < 10; i++) P.crate(g, rnd(-95, -20), rnd(30, 78), { size: pick([.9, 1.1, 1.3]) });
     for (let i = 0; i < 4; i++) P.crate(g, -28 + i * 1.2, 76, { kind: 'soda', size: 1 });
 
-    boundsFence(g, g.bounds, '#9aa');
+    // gaps where the bus loop and the lot's drive go out to the street, shut with pipe gates past the line trucks stop at
+    const gaps = [{ side: 0, at: 103, w: 12 }, { side: 0, at: 24.8, w: 15 }, { side: 1, at: 58, w: 11 }]; boundsFence(g, g.bounds, '#9aa', [], gaps);
+    { const pipe = toon('#c8ccd0'), post = toon('#5a5e64'), sign = paint(256, 96, (c, w, h) => { c.fillStyle = '#f4f0e4'; c.fillRect(0, 0, w, h); c.strokeStyle = MAROON; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); words(c, 'BUSES ONLY', w / 2, h * .38, 32, MAROON); words(c, 'GATE CLOSED DURING FOOD FIGHTS', w / 2, h * .72, 12, '#333', null, 'Rubik, Arial', 800); });
+      for (const { side, at, w } of gaps) { const z = (g.bounds.z + 4) * (side ? 1 : -1), hw = w / 2;
+        for (const s of [-1, 1]) { const x = at + s * hw, p = new THREE.Mesh(new Cyl(.14, .14, 2.4, 8), post); p.position.set(x, 1.2, z); g.add(p);
+          for (const y of [.45, .85, 1.25]) { const b = new THREE.Mesh(new Box(hw - .3, .07, .07), pipe); b.position.set(at + s * (hw / 2), y, z); g.add(b); }
+          for (const q of [.15, hw - .15]) { const b = new THREE.Mesh(new Box(.07, .87, .07), pipe); b.position.set(at + s * q, .85, z); g.add(b); } }
+        if (!side) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .98), toon('#fff', { map: sign, side: THREE.DoubleSide })); q.position.set(at, 1.05, z + .08); g.add(q); } } }
     // the town past the fence is in horizons.js
     // a water tower on the horizon with the town's name on it
     const wt = paint(512, 128, (c, w, h) => { c.fillStyle = '#c8ccd2'; c.fillRect(0, 0, w, h); words(c, 'MUDLICK', w / 2, h / 2, 64, MAROON); });
