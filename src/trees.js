@@ -88,8 +88,8 @@ const COL = { // what each turns to in October; the same recipes take summer gre
 const SPECIES = {
   // American elm: a vase. The trunk forks low into long limbs that sweep up and arch over into a wide, flat umbrella
   elm() {
-    const bark = plain('#5e5148', '#544840', '#6a5c50'), fork = V(rnd(-.1, .1), 2.1, rnd(-.1, .1)), wood = [limb([V(0, -.2, 0), V(0, 1, 0), fork], .36, .3, bark, { flare: .9, radial: 9 })], crown = [];
-    around(6, (x, z, i) => { const R = rnd(2, 2.7), y = rnd(5.3, 6), end = V(x * R, y, z * R); wood.push(limb([fork, V(x * R * .28, 3.6, z * R * .28), V(x * R * .62, y - .7, z * R * .62), end], .15, .05, bark));
+    const bark = plain('#5e5148', '#544840', '#6a5c50'), fork = V(rnd(-.1, .1), 2.1, rnd(-.1, .1)), wood = [limb([V(0, -.2, 0), V(0, 1, 0), fork], .36, .2, bark, { flare: .9, radial: 9 })], crown = [];
+    around(6, (x, z, i) => { const R = rnd(2, 2.7), y = rnd(5.3, 6), end = V(x * R, y, z * R); wood.push(limb([V(x * .06, 1.75, z * .06), V(x * .16, 2.35, z * .16), V(x * R * .28, 3.6, z * R * .28), V(x * R * .62, y - .7, z * R * .62), end], .16, .05, bark, { seg: 8 }));
       crown.push(mass(end, rnd(1.15, 1.4), [1, .62, 1]), mass(V(x * R * 1.32, y - .75, z * R * 1.32), rnd(.65, .85), [1, .8, 1])); });
     crown.push(mass(V(0, 6.5, 0), 1.75, [1.1, .6, 1.1]), mass(V(rnd(-.6, .6), 6.95, rnd(-.6, .6)), 1.05, [1, .7, 1]));
     return { wood, crown, leaves: { count: 640, size: .27, droop: .4 } };
@@ -133,7 +133,7 @@ const SPECIES = {
   },
   // Weeping willow: a low dome with curtains of long strands
   willow() {
-    const bark = plain('#5e5240', '#524636', '#6a5c48'), fork = V(rnd(-.15, .15), 2.3, rnd(-.15, .15)), wood = [limb([V(0, -.2, 0), V(.1, 1.1, 0), fork], .42, .3, bark, { flare: .8, radial: 9 })], crown = [], hidden = [];
+    const bark = plain('#5e5240', '#524636', '#6a5c48'), fork = V(rnd(-.15, .15), 2.3, rnd(-.15, .15)), wood = [limb([V(0, -.2, 0), V(.1, 1.1, 0), fork], .42, .24, bark, { flare: .8, radial: 9 })], crown = [], hidden = [];
     around(6, (x, z) => { const R = rnd(1.4, 1.8), end = V(x * R, rnd(4.4, 4.9), z * R); wood.push(limb([fork, V(x * R * .5, 3.6, z * R * .5), end], .15, .06, bark)); crown.push(mass(end, rnd(1.05, 1.25), [1, .75, 1])); });
     crown.push(mass(V(0, 5.3, 0), 1.6, [1.1, .75, 1.1]));
     around(50, (x, z, i) => { const R = [2.6, 1.9, 2.3][i % 3] + rnd(-.15, .15); hidden.push(strand(V(x * R, [4.6, 4.5, 4.8][i % 3], z * R), V(x, 0, z), rnd(2.4, 3.3), rnd(.09, .16))); }, .06);
