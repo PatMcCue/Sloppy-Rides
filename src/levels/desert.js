@@ -19,20 +19,16 @@ import { shopFireworks } from '../gags.js';
 import { topple, picnicTable, dumpster } from './school.js';
 import { redrock, DIRT, streamZ } from './redrock.js';
 import { HWY_Z, highway, setupRig, passingCars, roadGates } from './highway.js'; // the highway runs east-west through the middle
+import { plantTree } from '../trees.js';
 import { bigRig, trailerSkin } from '../bigrig.js';
 
 const PO = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 
-function saguaro(g, x, z, s) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = rnd(0, 6.3); const m = toon('#4a8a4a');
-  const trunk = PO(new THREE.Mesh(new Cyl(.4 * s, .45 * s, 5 * s, 10), m), 0, 2.5 * s, 0); addOutline(trunk, .03); grp.add(trunk);
-  grp.add(PO(new THREE.Mesh(new Ball(.4 * s, 10, 6), m), 0, 5 * s, 0));
-  for (const [side, h, up] of [[1, 2.2, 1.6], [-1, 2.8, 1.2]]) { if (Math.random() < .2) continue;
-    const arm = PO(new THREE.Mesh(new Cyl(.28 * s, .28 * s, 1.2 * s, 8).rotateZ(Math.PI / 2), m), side * .9 * s, h * s, 0); addOutline(arm, .02);
-    const upr = PO(new THREE.Mesh(new Cyl(.28 * s, .28 * s, up * s, 8), m), side * 1.45 * s, (h + up / 2) * s, 0); addOutline(upr, .02);
-    grp.add(arm, upr, PO(new THREE.Mesh(new Ball(.28 * s, 8, 6), m), side * 1.45 * s, (h + up) * s, 0)); }
-  grp.traverse(o => o.isMesh && (o.castShadow = true));
-  return topple(g, grp, .45 * s, 2.5 * s, .45 * s, { name: 'Saguaro', points: 90, release: { mass: 120 * s }, onRelease() { sfx.crunch(.6, grp.position); } });
+// the big ones: saguaros mostly, stands of Joshua trees, a palo verde here and there (recipes in trees.js)
+function grow(g, x, z) {
+  const stand = Math.sin(x * .05 + 2) * Math.cos(z * .06), kind = stand > .1 && Math.random() < .75 ? 'joshua' : Math.random() < .22 ? 'paloverde' : 'saguaro', s = rnd(.8, 1.3) * (kind === 'joshua' ? 1.1 : 1);
+  if (kind === 'saguaro') return plantTree(g, kind, x, z, s, 0, { name: 'Saguaro', points: 90, mass: 120, box: .45, tree: false, fell: at => sfx.crunch(.6, at) });
+  return plantTree(g, kind, x, z, s, 0, { name: kind === 'joshua' ? 'Joshua tree' : 'Palo verde tree', points: 60, mass: 150 });
 }
 // tumbleweeds: light, round, and they roll with the wind until something hits them
 function tumbleweed(g, x, z) {
@@ -172,8 +168,8 @@ export const desert = {
       P.hydrant(g, -14, -6); P.hydrant(g, 50, -12);
       for (let i = 0; i < 6; i++) P.tireStack(g, 92 + (i % 3) * 1.3, 30 + Math.floor(i / 3) * 1.3, 3);
     }
-    // ---------- the desert: saguaros, rocks, a cattle skull, mesas on the horizon ----------
-    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9 || g.onRock(x, z, 4)) continue; saguaro(g, x, z, rnd(.8, 1.3)); }
+    // ---------- the desert: cactus and trees, rocks, a cattle skull, mesas on the horizon ----------
+    for (let i = 0; i < 46; i++) { const x = rnd(-104, 104), z = rnd(-84, 84); if (Math.abs(z - HWY_Z) < 10 || (z < -6 && z > -56 && x > -96 && x < 80) || Math.abs(z - washZ) < 9 || g.onRock(x, z, 4)) continue; grow(g, x, z); }
     // rocks: low and flat enough to roll over like a speed bump, with a crunch and a puff of dust (Pat 2026-12-23: the
     // old knee-high solid ones caught trucks by the belly). None on the highway or in the wash and its banks.
     for (let i = 0; i < 42; i++) {
@@ -196,6 +192,12 @@ export const desert = {
       { kind: 'ammo', pos: V(72, 0, -18) }, { kind: 'ammo', pos: V(-60, 0, 52) }, { kind: 'ammo', pos: V(60, 0, 60) }, { kind: 'ammo', pos: V(-100, 0, 20) }, { kind: 'ammo', pos: V(0, 0, -6) }, ...land.prizes];
     for (const p of g.pickupSpots) p.pos.y = Math.max(p.pos.y, g.heightAt(p.pos.x, p.pos.z));
     g.nextDevil = 8;
+  },
+  // what grows between the big ones: patches of one kind here, another there, thickest along the wash (plants.js)
+  plants(g, P) {
+    const ok = (x, z) => Math.abs(z - HWY_Z) > 8 && !g.onRock(x, z, 1), wash = () => [rnd(-104, 104), 52 + (Math.random() < .5 ? -1 : 1) * rnd(8, 15)];
+    P.drift('brittlebush', 26, 6, 4.5, { ok, s: 1.1 }); P.drift(['yucca', 'agave'], 44, 2, 3, { ok, s: 1.2 }); P.drift('pricklypear', 28, 3, 2.6, { ok, s: 1.3 }); P.drift('barrel', 18, 2, 2, { ok, s: 1.2 });
+    P.drift('cholla', 12, 5, 4, { ok, s: 1.25 }); P.drift('ocotillo', 24, 1, 0, { ok, s: 1.1 }); P.drift(['mallow', 'poppy'], 20, 9, 4, { ok, s: 1.15 }); P.drift(['brittlebush', 'mallow'], 12, 4, 3, { at: wash, ok });
   },
   update(g, dt) {
     followLight(g);

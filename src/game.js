@@ -9,6 +9,7 @@ import { dressLevel } from './dress.js';
 import { vetCars } from './cars.js';
 import { groundGrain, scatter, contactShadows } from './detail.js';
 import { surfaceSampler, TyreMarks } from './tyremarks.js';
+import { growPlants } from './plants.js';
 import { GrassCarpet } from './grass.js';
 import { bake } from './bake.js';
 import { syncBody } from './kit.js';
@@ -127,6 +128,7 @@ export class Game {
     groundGrain(this, gq > .5 ? level.grain ?? .55 : 0);
     try { this.surface = surfaceSampler(this); } catch (e) { console.warn('surface sampler', e); this.surface = null; } // what's under each tyre (read before the scenery is welded)
     scatter(this, gq);
+    growPlants(this, gq); // the lot's own wild plants (plants.js)
     // what a spinning tyre throws up here: rubber smoke on blacktop, dust on dirt, powder on the lake
     this.fx.tyre = level.id === 'lake' ? '#eef3f8' : level.surface === 'asphalt' ? null : '#b49a78';
     if (level.id === 'stadium') { this.fx.wind.x *= .2; this.fx.wind.z *= .2; } // indoors: only the air handlers stir it

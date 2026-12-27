@@ -4,6 +4,8 @@
 // Christmas-tree lot, an inflatable snowman, a bus stop, and rain.
 import { dressBlock } from '../architecture.js';
 import * as THREE from 'three';
+import { plantTree } from '../trees.js';
+import { bed } from '../plants.js';
 import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
@@ -348,6 +350,9 @@ mallGuard(g, gc, bar); }
     }
 
     boundsFence(g, g.bounds, '#666', [0]);
+    // mulch along the east fence and across the road, and the county's street trees, bare for the winter
+    bed(g, [[101.6, -34], [101.6, 42]], 3.6); bed(g, [[-60, 87], [-4, 87]], 2.6); bed(g, [[22, 87], [98, 87]], 2.6);
+    for (const [x, z] of [[102.2, -28], [102.2, -13], [102.2, 3], [102.2, 19], [102.2, 35], [-52, 87.4], [-34, 87.4], [-14, 87.4], [32, 87.4], [52, 87.4], [72, 87.4]]) plantTree(g, 'bare', x, z, rnd(.9, 1.15), 0, { name: 'Street tree', points: 60, mass: 260, box: .25 });
     precip(g, { n: 1800, speed: [22, 30], len: .55, color: '#9ab0d0', opacity: .35, wind: [-1.5, .8] });
 
     g.spawns = [{ pos: V(20, 0, 24), yaw: Math.PI }, { pos: V(80, 0, -20), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -20), yaw: Math.PI / 2 }, { pos: V(40, 0, 70), yaw: Math.PI },
@@ -356,6 +361,10 @@ mallGuard(g, gc, bar); }
     g.pickupSpots = [{ kind: 'oil', pos: V(-76, FLOOR * 2, 16) }, { kind: 'oil', pos: V(0, 0, -36) }, { kind: 'oil', pos: V(90, 0, 4) }, { kind: 'oil', pos: V(-30, 0, 66) },
       { kind: 'ammo', pos: V(40, 0, -16) }, { kind: 'ammo', pos: V(-20, 0, 24) }, { kind: 'ammo', pos: V(70, 0, 44) }, { kind: 'ammo', pos: V(10, 0, 64) }, { kind: 'ammo', pos: V(-50, 0, -30) }];
     cartStampede(g, shoppingCart, { x: 0, z: FRONT + 2 }); // doorbuster
+  },
+  plants(g, P) { // red dogwood, winterberry and dry grasses in the mulch: what a landscaper plants for December (plants.js)
+    const kinds = ['dogwood', 'feathergrass', 'winterberry', 'feathergrass']; let i = 0;
+    for (let z = -33; z < 42; z += 1.5) P.put(kinds[(i++ / 4 | 0) % 4], 101.4 + rnd(-.9, .9), z, rnd(1, 1.25)); for (const [a, b] of [[-59, -5], [23, 97]]) for (let x = a; x < b; x += 1.6) P.put(kinds[(i++ / 4 | 0) % 4], x, 87 + rnd(-.5, .5), rnd(.95, 1.2));
   },
   update(g, dt) {
     followLight(g);

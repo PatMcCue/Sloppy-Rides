@@ -14,6 +14,7 @@ import { cropDuster } from './setpieces.js';
 import { waterMaterial, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
 import { surf, roofUV } from './mats.js';
+import { plantTree } from '../trees.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, bump, facade, boundsFence, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { picnicTable, topple } from './school.js';
 import { maybeScavenger } from '../critters.js';
@@ -240,6 +241,11 @@ function pine(g, x, z, s = 1, breakable = true) {
   trunk.castShadow = true;
   if (!breakable) { g.add(grp); g.solid(null, [[.22 * s, 1.5 * s, .22 * s, V(0, 1.5 * s, 0)]], { pos: grp.position, quat: grp.quaternion, userData: { mat: 'pine' } }); return grp; } // deep-forest trunk: welded scenery, but solid
   return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
+}
+// what else grows in a redwood wood: red alder down by the creek, bigleaf maple in the open, vine maple under the giants
+function understorey(g, x, z) {
+  const wet = Math.abs(x - creekX(z)) < 26, kind = wet ? pick(['alder', 'alder', 'bigleaf']) : woods(x, z) ? pick(['jmaple.vine', 'jmaple.vine', 'alder', 'bigleaf']) : pick(['bigleaf', 'bigleaf', 'alder']);
+  return plantTree(g, kind, x, z, rnd(.85, 1.2), 0, { name: { alder: 'Alder', bigleaf: 'Bigleaf maple' }[kind] || 'Vine maple', points: 60, mass: 300, box: .3 });
 }
 // an old-growth redwood: a fluted red-brown column with a flared foot, bare for half its height, then a narrow
 // crown of drooping sprays. Welded scenery with a solid trunk (the saw throws pine chips).
@@ -500,7 +506,7 @@ export const rally = {
         if (!falls) { if (!room(x, z, 8.5)) continue; trunks.push([x, z]); }
         else if (++loose > 122) continue; // each one that can fall is drawn and simulated by itself: no more of them than before the ridge
         if (giant) redwood(g, x, z, rnd(.8, 1.25)); // the giants
-        else pine(g, x, z, rnd(.8, 1.4), falls); // young redwoods: every one near the course falls, and half the rest
+        else if (falls && Math.random() < .62) understorey(g, x, z); else pine(g, x, z, rnd(.8, 1.4), falls); // young redwoods: every one near the course falls, and half the rest
         placed++;
       }
       for (let i = 0, n = 0; i < 600 && n < 7; i++) { const x = rnd(-112, 112), z = rnd(-82, 82), [d] = trackDist(x, z);
@@ -513,6 +519,12 @@ export const rally = {
     ferns(g); sunbeams(g);
     // the forest and hills past the fence: horizons.js
     cropDuster(g);
+  },
+  // flowers by the road, big wet leaves by the creek, sorrel under the giants, poppies out in the sun (plants.js)
+  plants(g, P) {
+    const off = (x, z) => trackDist(x, z)[0] > TRACK_W * .55, deep = (x, z) => woods(x, z) && off(x, z), open = (x, z) => !woods(x, z) && off(x, z), bank = () => { const z = rnd(-84, 84); return [creekX(z) + (Math.random() < .5 ? -1 : 1) * rnd(4.5, 9), z]; };
+    P.drift('sorrel', 26, 7, 3, { ok: deep, s: 1.1 }); P.drift('foxglove', 20, 4, 2.6, { ok: off, s: 1.1 }); P.drift('skunkcabbage', 14, 4, 2.4, { at: bank, s: 1.1 }); P.drift('horsetail', 14, 6, 2.4, { at: bank, s: 1.15 });
+    P.drift('parsnip', 12, 4, 3, { ok: off }); P.drift('poppy', 16, 9, 3.5, { ok: open, s: 1.15 }); P.drift('lupine', 10, 6, 3, { ok: open });
   },
   update(g, dt) {
     followLight(g);

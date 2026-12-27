@@ -14,6 +14,7 @@ import { bush } from '../dressing.js';
 import { V, rnd, pick, words, speckle, onGround } from './lkit.js';
 import { topple } from './school.js';
 import { tree } from './park.js';
+import { planting, plantGeo, PLANTS } from '../plants.js';
 
 const PI = Math.PI, Y0 = 1, WY = Y0 - .48; // the lawn and the water, as in campus.js
 export const SPRINGER = { x0: 0, z0: 71, x1: 52, z1: 94 };
@@ -56,54 +57,7 @@ function pondPaint(c, X, Z, ppm) { // stones round the rim, a dark bed under the
 const BORDERS = [[24, 50, -1], [1, 22.5, 1], [33.5, 51, 1]], PATH = [[-117, -33], [-122.5, -38], [-122, -46], [-121.5, -54], [-127, -57.5], [-131.5, -62], [-131, -72]];
 const STONES = []; { let s = 7; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); for (let x = 2; x < 51; x += 1.55) STONES.push([x + r() * .5, lane(x) + (STONES.length % 2 ? 1 : -1) * (.45 + r() * .7), .5 + r() * .35]); }
 
-// ---------- planting: many plants of a few kinds, one draw per kind and garden, laid flat where a truck has been ----------
-// A plant is thin bent blades (leaves, stalks) and small faceted buds, coloured in its vertices and lit like the ground it stands on.
-function build(fn) {
-  const pos = [], col = [], C = new THREE.Color(), tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); for (const q of [ca, cb, cc]) { C.set(q); col.push(C.r, C.g, C.b); } };
-  const blade = (a, r0, y0, len, lean, w, c0, c1, droop = .3) => { // from (r0, y0) out along angle a
-    const ca = Math.cos(a), sa = Math.sin(a), px = -sa * w / 2, pz = ca * w / 2, p = t => [ca * (r0 + lean * len * t), y0 + len * (t - droop * t * t), sa * (r0 + lean * len * t)], A = p(0), B = p(.5), T = p(1), o = (q, k) => [q[0] + px * k, q[1], q[2] + pz * k], cm = new THREE.Color(c0).lerp(new THREE.Color(c1), .6);
-    tri(o(A, .7), o(A, -.7), o(B, 1), c0, c0, cm); tri(o(A, -.7), o(B, -1), o(B, 1), c0, cm, cm); tri(o(B, 1), o(B, -1), T, cm, cm, c1); return T; };
-  const bud = (x, y, z, r, h, c0, c1) => { for (let k = 0; k < 4; k++) { const a = k * PI / 2, b = a + PI / 2, p = [x + Math.cos(a) * r, y, z + Math.sin(a) * r], q = [x + Math.cos(b) * r, y, z + Math.sin(b) * r]; tri(p, q, [x, y + h, z], c0, c0, c1); tri(q, p, [x, y - h * .5, z], c0, c0, c0); } };
-  fn(blade, bud); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); return g;
-}
-const ring = (n, f, o = 0) => { for (let i = 0; i < n; i++) f(i / n * PI * 2 + o + rnd(-.25, .25), i); };
-const KINDS = {
-  fern: { leaf: '#4f8a34', make: (l) => ring(11, a => { l(a, .03, 0, rnd(.7, .95), .85, .2, '#2c5420', '#6aa042', .55); }) },
-  iris: { leaf: '#6a5ac8', make: (l, b) => { ring(9, a => l(a, .04, 0, rnd(.6, .85), .25, .06, '#2f5a30', '#6a9a50', .1)); ring(3, a => { const T = l(a, .02, 0, rnd(.8, .95), .16, .025, '#3a6a34', '#5a8a44', 0); b(T[0], T[1], T[2], .11, .12, '#5a48b8', '#8f7ee0'); }); } },
-  poker: { leaf: '#f0a020', make: (l, b) => { ring(12, a => l(a, .03, 0, rnd(.6, .8), .7, .05, '#3a6428', '#7a9a48', .5)); ring(5, a => { const T = l(a, .03, 0, rnd(.75, 1.05), .14, .03, '#4a6a30', '#7a8a40', 0); b(T[0], T[1], T[2], .07, .26, '#f6c832', '#f07820'); }); } }, // red hot pokers, as in the photo
-  lavender: { leaf: '#8a7ad0', make: (l, b) => ring(14, a => { const T = l(a, .03, 0, rnd(.4, .62), .5, .03, '#5a7050', '#8a9a7a', .1); b(T[0], T[1], T[2], .035, .16, '#7a62c0', '#a894e4'); }) },
-  hosta: { leaf: '#7aa84a', make: (l) => { ring(9, a => l(a, .05, .02, rnd(.42, .55), 1, .26, '#3a6a2c', '#8ab850', .6)); ring(5, a => l(a, .02, .1, .36, .6, .2, '#4a7a34', '#a0c860', .4), .4); } },
-  daisy: { leaf: '#ffffff', make: (l, b) => ring(9, a => { const T = l(a, .02, 0, rnd(.3, .5), .45, .03, '#3a6428', '#5a8a3a', .05); b(T[0], T[1], T[2], .075, .04, '#fbfaf2', '#f0c030'); }) },
-  rose: { leaf: '#e0508a', make: (l, b) => { ring(13, a => l(a, .02, 0, rnd(.55, .85), .5, .13, '#264a22', '#4a7a36', .25)); ring(8, a => { const T = l(a, .02, .1, rnd(.6, .85), .42, .03, '#3a5a2a', '#4a7a36', .1); b(T[0], T[1], T[2], .1, .1, '#c8306e', '#f08ab4'); }); } },
-  reed: { leaf: '#8a9a50', make: (l) => ring(12, a => l(a, .05, 0, rnd(.8, 1.25), .2, .04, '#4a6a34', '#a0a85a', .06)) },
-  bamboo: { leaf: '#8ab04a', r: 1.1, tall: true, make: (l) => ring(7, a => { const x = .35 + rnd(-.1, .2), h = rnd(4, 5.6); l(a, x, 0, h, .05, .1, '#5a7a30', '#8aa84a', 0); for (let k = 0; k < 13; k++) { const y = h * rnd(.35, .98), q = rnd(0, 6.3); l(q, x * .4 + rnd(0, .3), y, rnd(.5, .8), .9, .13, '#5a8a34', '#a4c860', .9); } }) },
-};
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3();
-function planting(g, list) { // list: [kind, x, z, size]
-  const cells = new Map(), mat = toon('#fff', { vc: true, side: THREE.DoubleSide }); mat.userData.noWear = true;
-  const set = b => { _q.setFromAxisAngle(_up, b.yaw); const s = b.s, k = b.flat; if (k) { _q2.setFromAxisAngle(_ax.set(b.dz, 0, -b.dx), k * (b.tall ? 1.42 : .7)); _q.premultiply(_q2); }
-    b.im.setMatrixAt(b.i, _m.compose(_p.set(b.x, b.y, b.z), _q, _s.set(s * (1 + .2 * k), s * (b.tall ? 1 : 1 - .7 * k), s * (1 + .2 * k)))); };
-  for (const kind of Object.keys(KINDS)) {
-    const some = list.filter(p => p[0] === kind); if (!some.length) continue; const K = KINDS[kind], im = new THREE.InstancedMesh(build(K.make), mat, some.length);
-    some.forEach(([, x, z, s = 1], i) => { const b = { im, i, x, z, y: g.heightAt(x, z) - .02, s: s * rnd(.85, 1.15), yaw: rnd(0, 6.3), flat: 0, r: K.r || .5, tall: K.tall, leaf: K.leaf }; set(b); im.setColorAt(i, new THREE.Color().setScalar(rnd(.85, 1.12))); const key = Math.floor(x / 4) * 4096 + Math.floor(z / 4); cells.has(key) ? cells.get(key).push(b) : cells.set(key, [b]); });
-    im.castShadow = !!K.tall; im.receiveShadow = true; im.userData.camThrough = true; im.name = 'planting'; g.add(im); (g.noBake || (g.noBake = [])).push(im);
-  }
-  const falling = new Set(); let rustle = 0;
-  (g.tickers || (g.tickers = [])).push(dt => {
-    rustle -= dt;
-    for (const t of g.trucks) {
-      if (t.dead) continue; const p = t.body.position, v = t.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 1) continue; const ci = Math.floor(p.x / 4), cj = Math.floor(p.z / 4);
-      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of cells.get(i * 4096 + j) || []) {
-        if (b.flat || Math.abs(p.y - b.y - 1) > 2.2) continue; const dx = b.x - p.x, dz = b.z - p.z; if (dx * dx + dz * dz > (1.35 + b.r) ** 2) continue;
-        b.flat = .01; b.dx = v.x / sp; b.dz = v.z / sp; falling.add(b);
-        for (let k = 0; k < (b.tall ? 6 : 3); k++) g.fx.emit('dust', V(b.x + rnd(-.3, .3), b.y + (b.tall ? rnd(.5, 3) : .5), b.z + rnd(-.3, .3)), { vel: V(v.x * .25 + rnd(-2, 2), rnd(1.5, 4), v.z * .25 + rnd(-2, 2)), size: .13, grow: .05, life: rnd(.9, 1.7), tint: b.leaf, grav: 3 });
-        if (rustle <= 0) { rustle = .12; sfx.rustle?.(V(b.x, b.y + .5, b.z), Math.min(1, sp / 14)); }
-      }
-    }
-    for (const b of falling) { b.flat = Math.min(1, b.flat + dt * (b.tall ? 3 : 7)); set(b); b.im.instanceMatrix.addUpdateRange(b.i * 16, 16); b.im.instanceMatrix.needsUpdate = true; if (b.flat >= 1) falling.delete(b); }
-  });
-}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 // ---------- shared bits ----------
 const box = (w, h, d, x, y, z, ry = 0, rz = 0, rx = 0) => { const q = new THREE.BoxGeometry(w, h, d); q.rotateX(rx); q.rotateZ(rz); q.rotateY(ry); return q.translate(x, y, z); };
@@ -136,8 +90,8 @@ export function springerGarden(g) {
     for (const s of [-1, 1]) for (const y of [.13, .39]) { boards.push(mesh(o, box(w, .25, .14, 0, y, s * D / 2), timber)); boards.push(mesh(o, box(.14, .25, D, s * w / 2, y, 0), timber)); }
     const fill = mesh(o, box(w - .1, .4, D - .1, 0, .2, 0), soil); fill.castShadow = false;
     const top = new THREE.Group(); o.add(top); const spots = []; for (let i = 0; i < w * 3; i++) spots.push([rnd(-w / 2 + .3, w / 2 - .3), rnd(-D / 2 + .3, D / 2 - .3)]);
-    const im = new THREE.InstancedMesh(build(KINDS[kind].make), toon('#fff', { vc: true, side: THREE.DoubleSide }), spots.length); spots.forEach(([a, b], i) => im.setMatrixAt(i, _m.compose(_p.set(a, .4, b), _q.setFromAxisAngle(_up, rnd(0, 6)), _s.setScalar(rnd(.8, 1.1))))); im.receiveShadow = true; top.add(im);
-    P.snapOff(g, boards, { x, z, r: w * .36, y: Y0, mat: 'wood', name: 'Raised bed', points: 25, mass: 9, keep: .96, onSnap(t, sp, dir) { top.visible = fill.visible = false; for (let i = 0; i < 34; i++) g.fx.emit('dust', V(x + rnd(-w, w) * .4, Y0 + .5, z + rnd(-1, 1)), { vel: V((dir?.x || 0) * 5 + rnd(-3, 3), rnd(2, 6), (dir?.z || 0) * 5 + rnd(-3, 3)), size: rnd(.12, .3), grow: .1, life: 1.3, tint: i % 4 ? '#4a3626' : KINDS[kind].leaf, grav: 9 }); } });
+    const im = new THREE.InstancedMesh(plantGeo(kind), toon('#fff', { vc: true, side: THREE.DoubleSide }), spots.length); spots.forEach(([a, b], i) => im.setMatrixAt(i, _m.compose(_p.set(a, .4, b), _q.setFromAxisAngle(_up, rnd(0, 6)), _s.setScalar(rnd(.8, 1.1))))); im.receiveShadow = true; top.add(im);
+    P.snapOff(g, boards, { x, z, r: w * .36, y: Y0, mat: 'wood', name: 'Raised bed', points: 25, mass: 9, keep: .96, onSnap(t, sp, dir) { top.visible = fill.visible = false; for (let i = 0; i < 34; i++) g.fx.emit('dust', V(x + rnd(-w, w) * .4, Y0 + .5, z + rnd(-1, 1)), { vel: V((dir?.x || 0) * 5 + rnd(-3, 3), rnd(2, 6), (dir?.z || 0) * 5 + rnd(-3, 3)), size: rnd(.12, .3), grow: .1, life: 1.3, tint: i % 4 ? '#4a3626' : PLANTS[kind].leaf, grav: 9 }); } });
     (g.noBake || (g.noBake = [])).push(o);
   }
   // the borders: tall things at the back, flowers in drifts, low things along the grass
