@@ -161,14 +161,15 @@ export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40
 // turns them into a dotted, swimming moire. Blended, the mipmaps fade the mesh into an even grey haze like a real fence.
 export const fenceMat = (map, color) => new THREE.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 // Simple chain-link fence along the level's bounds
-export function boundsFence(g, B, col = '#bbb', skip = []) {
+export function boundsFence(g, B, col = '#bbb', skip = [], gaps = []) { // gaps: [{ side, at, w }], openings in a side (where a road goes out)
   const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
   fenceT.wrapS = THREE.RepeatWrapping; const postM = toon('#777');
   for (const [side, [w, x, z, ry]] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]].entries()) {
     if (skip.includes(side)) continue;
-    const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, col)); f.position.set(x, 1.6, z); f.rotation.y = ry; g.add(f);
-    for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
+    const open = gaps.filter(q => q.side === side).sort((a, b) => a.at - b.at), runs = []; let a = -w / 2; for (const q of open) { runs.push([a, q.at - q.w / 2]); a = q.at + q.w / 2; } runs.push([a, w / 2]);
+    for (const [d0, d1] of runs) { if (d1 - d0 < .5) continue; const l = d1 - d0, c = (d0 + d1) / 2, t = fenceT.clone(); t.repeat.set(l / 3, 1); t.needsUpdate = true;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(l, 3.2), fenceMat(t, col)); f.position.set(x + (ry ? 0 : c), 1.6, z + (ry ? c : 0)); f.rotation.y = ry; g.add(f); }
+    for (let k = 0; k <= w / 6; k++) { const d = -w / 2 + k * 6; if (open.some(q => Math.abs(d - q.at) < q.w / 2)) continue; const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
   }
 }
 export function groundPlane(g, size, tex, repeat, color = '#fff') {
