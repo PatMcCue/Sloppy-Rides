@@ -9,7 +9,8 @@ import * as P from '../props.js';
 import { sfx } from '../fx.js';
 import { fireworks } from './setpieces.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, boundsFence, keyLight, followLight, wear } from './lkit.js';
+import { roadClosed } from './wayout.js';
+import { V, rnd, pick, words, grime, speckle, skyDome, block, rampAt, swell, decal, keyLight, followLight, wear } from './lkit.js';
 import { building } from './buildings.js';
 import { bulbs } from './bulbs.js';
 import { reel } from './reels.js';
@@ -75,6 +76,7 @@ function speaker(g, x, z) {
   return topple(g, grp, .12, .7, .12, { name: 'Speaker post', points: 15, release: { mass: 18 }, onRelease() { sfx.clank(grp.position); } });
 }
 
+export const DRIVE_X = 0; // the drive in from the county road, past the ticket booth
 export const drivein = {
   id: 'drivein', puddles: { n: 12, rects: [[-85, -60, 85, 75]], size: [2, 3.5] }, name: 'Twin Spud Drive-In', place: 'Drive-in theater', surface: 'dirt',
   blurb: 'Midnight double feature. Two giant screens, humped parking rows to launch off, a hundred speaker posts to snap, and a snack shack you are asked very politely not to ram. At midnight the fireworks go up, and not all of them make it: red ring, move.',
@@ -90,12 +92,13 @@ export const drivein = {
     const grav = paint(512, 512, (c, w, h) => { c.fillStyle = '#6a6054'; c.fillRect(0, 0, w, h); // crushed stone: thousands of little lit pebbles over dirt that shows through in patches
       for (let i = 0; i < 22; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(40, 110), col = pick(['70,58,44', '132,122,106', '92,78,60']); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q); gr.addColorStop(0, `rgba(${col},.45)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x + dx - q, y + dy - q, q * 2, q * 2); } }
       for (let i = 0; i < 5200; i++) { const x = rnd(0, w), y = rnd(0, h), q = rnd(1, 3.4), v = rnd(78, 168); c.fillStyle = 'rgba(16,12,10,.5)'; c.beginPath(); c.ellipse(x + 1, y + 1.4, q, q * .8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v + 6},${v},${v - 12})`; c.beginPath(); c.ellipse(x, y, q, q * .75, rnd(0, 3), 0, 7); c.fill(); } });
-    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(60, 60);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#fff', { map: grav })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+    grav.wrapS = grav.wrapT = THREE.RepeatWrapping; grav.repeat.set(230 / 7, 210 / 7); // the fields start just past the trees (horizons.js)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(230, 210), toon('#fff', { map: grav })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
     wear(g, 200, 180, { dark: '#1a1612', light: '#9a8e7e', patches: 80, tracks: 40, stains: 30, strength: 1.9, extra(c, W, H, ppm) { // lanes packed pale by seventy summers of tyres, and an oil spot in every parking space
       const X = x => W / 2 + x * ppm, Z = z => H / 2 + z * ppm; for (const L of LOTS) for (const rz of ROWS) {
         for (const o of [-6.6, -5.1]) for (let x = -19; x < 19; x += 1.1) { const q = rnd(.7, 1.3) * ppm, px = X(L.x + x), pz = Z(rz + o + Math.sin(x * .3 + rz) * .25), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); }
         for (let k = 0; k < 7; k++) { const q = rnd(.5, 1.2) * ppm, px = X(L.x - 13.2 + k * 4.4 + rnd(-.4, .4)), pz = Z(rz + 2.6 + rnd(-.5, .5)), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); } }
+      for (const o of [-1.1, 1.1]) for (let z = 46; z < 90; z += 1.1) { const q = rnd(1.4, 2.2) * ppm, px = X(DRIVE_X + o * 1.6 + Math.sin(z * .2) * .3), pz = Z(z), gr = c.createRadialGradient(px, pz, 0, px, pz, q); gr.addColorStop(0, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(px - q, pz - q, q * 2, q * 2); } // the way in from the road
     } }); // cars parked here every Friday since 1956
     const grassT = paint(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#2f4226'; c.fillRect(0, 0, w, h * .8); // the picnic strip under the screens, worn away in bites along the edge where cars turn
       for (let i = 0; i < 420; i++) { const x = rnd(0, w), q = rnd(3, 12); c.beginPath(); c.ellipse(x, h * .8 + rnd(-4, 9), q, q * rnd(.4, .9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-atop'; speckle(c, w, h, 9000, ['#3b5030', '#26361f', '#45593a', '#54603a'], 2); for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(110,98,74,.3)'; c.beginPath(); c.ellipse(rnd(0, w), rnd(0, h), rnd(6, 26), rnd(3, 9), 0, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-over'; });
@@ -180,10 +183,10 @@ export const drivein = {
       board.wrapS = THREE.RepeatWrapping;
       for (const [w, x, z, ry] of [[190, 0, -84, 0], [168, -94, 0, Math.PI / 2], [168, 94, 0, Math.PI / 2]]) { const t = board.clone(); t.repeat.set(w / 6, 1); t.needsUpdate = true; const f = PO(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), toon('#fff', { map: t, side: THREE.DoubleSide })), x, 1.3, z); f.rotation.y = ry; g.add(f); }
       const trunk = toon('#3a2a1a'), crown = toon('#1a2e1e', { vc: true, leafy: 'pine' });
-      for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8);
+      for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8); if (z > 0 && Math.abs(x - DRIVE_X) < 14) continue; // the way in
         g.add(PO(new THREE.Mesh(new Cyl(.3 * s, .4 * s, 4 * s, 6), trunk), x, 2 * s, z)); g.add(PO(new THREE.Mesh(pineTier(3 * s, 9 * s), crown), x, 7 * s, z)); }
       for (const [x, z] of [[-88, 40], [88, 40], [-88, -10], [88, -10], [-60, 55], [60, 55]]) P.lampPost(g, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 7);
-      boundsFence(g, g.bounds, '#777', [0, 2, 3]);
+      roadClosed(g, DRIVE_X, g.bounds.z + 4, 0, 12.4, ['LOT FULL', 'TWO SCREENS · ONE GRUDGE']);
       for (let k = 0; k < 5; k++) P.cone(g, -6 + k * 3, 56);
       P.hydrant(g, 20, -18); P.hydrant(g, -70, 30);
       for (let i = 0; i < 3; i++) P.tireStack(g, 70 + i * 1.3, 50, 3);
