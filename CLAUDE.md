@@ -48,7 +48,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
-  below the lawn; `g.isWater` = the stream (wading drag + spray). Bridges have culvert blocks under them. The capitol,
+  below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
+  (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`
+  (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
@@ -328,6 +330,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (`startAuto`/`tickAuto`/`stopAuto` in app.js), but only once points, unlock boxes and Loyalty Card have all been shown (`auto.tallied`; Pat 2026-12-25). Play now -> `playNow()`, quick match -> `nextLot()` with
   the same seats, tournament win -> next round; none after a tournament loss or the final. Focus leaving the button stops the clock only: the
   button's action lives in `nextGo` (reset in `endGame`), so it still works afterwards (it was lost with the clock until 2026-12-26).
+- Menu input (2026-12-26, Pat: "people will just quit"): `nav()` in app.js is the one place a press becomes an action. A press is ignored while the lot is loading, for .6 s after the results card and after an unlock card
+  (people are still mashing fire). If the selection sits on a button that's gone, it moves to the screen's `focusDefault` first: a screen that rebuilds its buttons must set the focus after, not before. Keys and sticks held from the last screen
+  don't count (`input.settle()`, `heldOn`); an axis that has never been near its middle (pedals) doesn't move menus. The mouse selects only when it really moves (Chrome fires mouseover for a pointer lying still under a new screen).
+  B on the results card opens the other choices, never leaves by itself. Start = confirm. New screens need a way out for controller, key, mouse and finger. Tests: project files `dev-tools/menus-2026-12-26/`.
 - `progress.js`: unlocks, saved in localStorage `sloppy.progress` through one swappable `store` (`setStore` for a cloud save).
   Each driver's kit (`KITS`): 3 To Go + 3 Dine In from the shared weapons (first of each = starter; the rest open at driver
   levels 2-5, `OPENS_AT`), shown as mystery boxes on the loadout screen (picks[0] = To Go/fire 1, picks[1] = Dine In/fire 2).
@@ -368,7 +374,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Physics groups: trucks 4, floor 2, terrain 16, default 1, small debris 8.
 
 - Driving room (2026-12-22): gaps between solid things are truck-wide (6 m+) or shut, never in between; rally's solid
-  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's low bridges have stone spillways so a
+  trunks keep 8.5 m apart; the lake's rink boards and ice slabs break; the campus's stream bed rises to each bridge so a
   wading truck climbs over. Measure with eight wandering bots (no damage, truck-truck contact off) counting nudges/tows.
 - Low solid things (Pat 2026-12-23: "roll over them as a speed bump"): a static collider with its top .5-1.1 m up hangs trucks by the belly. Make
   it a `bump()` (lkit.js: only wheels feel it, h <= .5: desert rocks, rally logs) or give it a collider over 1.2 m so bumpers stop cleanly (planters,

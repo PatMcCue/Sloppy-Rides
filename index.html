@@ -98,7 +98,6 @@ a.chip{color:var(--cream);text-decoration:none;display:inline-grid;place-items:c
 .postcard:nth-child(6){transform:rotate(-2deg) translateY(4px)}.postcard:nth-child(7){transform:rotate(1.8deg)}.postcard:nth-child(8){transform:rotate(-1.2deg) translateY(-4px)}
 .postcard .stamp{position:absolute;right:14px;top:16px;padding:4px 10px;border:3px solid #b8211a;color:#b8211a;font:400 16px Bungee,sans-serif;transform:rotate(12deg);background:#efe3c8cc;letter-spacing:.04em}
 .postcard.locked canvas{filter:grayscale(.85) brightness(.7)}
-#levels .extra{position:absolute;right:28px;top:30px;display:flex;gap:10px}
 
 /* ---------- story: a card per driver, the stops down it; a silhouette until the story before is finished ---------- */
 .scard.sealed{background:#2a1c14;color:var(--paper);border-top-color:#555;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
@@ -684,7 +683,6 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 <section class="screen" id="levels">
   <div class="plank">Pick your lot<small>Step 1 of 3 · where tonight's wreck happens</small></div>
   <div class="cards hit" id="levelCards"></div>
-  <div class="extra hit"><a class="chip" data-nav href="testlot.html" id="lvTest">Test lot (crash bay)</a></div>
   <div class="hints"><span><span class="g-ok"></span> pick</span><span><span class="g-back"></span> back</span></div>
 </section>
 
@@ -702,7 +700,7 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
   <div class="tickets hit" id="tickets"></div>
   <div class="slots hit"><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div><div class="blurb" id="blurb"></div></div>
   <button class="go hit" data-nav id="lGo" disabled>Fire it up</button>
-  <div class="hints"><span><span class="g-ok"></span> bolt on / take off</span><span><span class="g-y"></span> surprise me</span><span><span class="g-start"></span> fire it up</span><span><span class="g-back"></span> back</span></div>
+  <div class="hints"><span><span class="g-ok"></span> bolt on</span><span><span class="g-y"></span> surprise me</span><span><span class="g-start"></span> fire it up</span><span><span class="g-back"></span> back</span></div>
 </section>
 
 <section class="screen" id="hud">
