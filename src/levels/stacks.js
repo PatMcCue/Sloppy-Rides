@@ -110,7 +110,9 @@ export function containerStacks(g) {
   ledges(g);
   // short of the gap: a truck stood on its nose between the two stacks is tipped out the open side instead of hanging there
   // and in the air off a lip a slow truck's nose is held up, or it lands standing on its bumper
-  g.tickers.push(dt => { for (const t of g.trucks) { const b = t.body, p = b.position; if (t.dead || t.contacts || p.y < 2 || p.x < A1 - 2 || p.x > B1 + 9 || p.z < Z0 - 1 || p.z > Z1 + 1 || p.x > B0 && p.x < B1 - 2 || b.velocity.x < 5) continue;
+  g.tickers.push(dt => { for (const t of g.trucks) { const b = t.body, p = b.position;
+    if (!t.dead && p.x > B0 - .6 && p.x < B0 + 2.8 && p.y > T + .2 && p.y < T + 1.1 && p.z > Z0 && p.z < Z1 && b.velocity.x > 4 && b.velocity.y < 2) b.velocity.y = 2; // front wheels made it: the back ones are lifted over the edge
+    if (t.dead || t.contacts || p.y < 2 || p.x < A1 - 2 || p.x > B1 + 9 || p.z < Z0 - 1 || p.z > Z1 + 1 || p.x > B0 && p.x < B1 - 2 || b.velocity.x < 5) continue;
     b.quaternion.vmult(_n.set(0, 0, 1), _f); const lo = p.x < B0 ? .12 : -.08; if (_f.x < .5 || _f.y > lo) continue; const w = b.angularVelocity, k = Math.min(1, dt * 7); w.z += ((lo - _f.y) * 3.2 - w.z) * k; } });
   g.tickers.push(dt => { for (const t of g.trucks) { const b = t.body, p = b.position; if (t.dead || p.x < A1 || p.x > B0 || p.z < Z0 || p.z > Z1 || b.velocity.length() > 3 || p.y < 1.5 && Math.abs(b.quaternion.vmult(_n.set(0, 0, 1), _f).x) < .6) { t.gapT = 0; continue; }
     if ((t.gapT = (t.gapT || 0) + dt) < .5) continue; t.gapT = 0; b.wakeUp(); b.velocity.set(0, 1.5, p.z > LANE - 1.5 ? 9 : -9); } });

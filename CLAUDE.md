@@ -442,10 +442,15 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `backdrop.js` `rocky()` = strata on far mountains. `surface.js` `leafy()` = leaf shading on anything built by `withLeaves`, or `toon(c, { vc: true, leafy: true })` ('pine' = needles; `leaves()` paints both sheets, one channel, shared by every tree); `truckbatch.js` has to carry the flag to its copies.
   `relief.js` bump maps are one channel (R8) and freed at match end; `slimGlow` halves emissive pictures.
 
-- Railyard container stacks (`levels/stacks.js`, Pat 2026-12-26: "more verticality"): ramp off the road onto a first tier, turn, second ramp, a 5.6 m gap
-  between two high stacks, prize on the far one, off its end into the yard. One mesh over one sheet; colliders are a few big boxes of a slippery `steel` material (a nose touching
-  a flat top with the usual friction stops a truck dead). Every truck clears the gap from 11 m/s; a truck needs ~18 m to turn round at 10 m/s, and the rail guides it.
-  `STACKS.clear` = where nothing loose may start. Rivals climb by `g.routes`; `g.routeDrop` = how far below the next waypoint counts as fallen off (bot.js, default 2.6).
+- Railyard (Pat 2026-12-26: "like a real railyard"; no paved road through a fenced yard). `levels/rails.js`: `trackPath` (straights and bends) + `layTracks` (any number of tracks in three draws),
+  switches, buffer stops, `trainGate`. Main line z -8 past the depot with the Fry Express on it, through gates in the fence that open with the bells and shut behind the last car; a ladder off its west end to
+  sidings z -20 / -32 / -44 with the spare cars, a spur off its east end to the containers (z 14; keep it empty: trucks swing round there). Roads are dirt, `ROADS` in railyard.js, painted into the wear map
+  between places that load and unload; keep props off them and off the crossing at x 30. Street gate at (6, 76), shut.
+- Railyard container stacks (`levels/stacks.js`, same day: "make it more natural"): sheets of plywood leaned on a stack 2 high x 3 wide, a stack 1 high x 3 wide under them (17 degrees, resting on both edges),
+  a 4.9 m gap to a second high stack with the prize, off its end into the yard. You drive on bare container roofs; only the two lips are plywood on pallets. One mesh over one sheet; colliders are a few big
+  boxes of a slippery `steel` material (a nose touching a flat top with the usual friction stops a truck dead). Every truck clears the gap from 11 m/s. Three small helps in its tickers: a slow truck's nose
+  is held up in the air, back wheels are lifted over the far edge, and one that falls short is tipped out sideways. `STACKS.clear` = where nothing loose may start (run-up and landing too).
+  Rivals climb by `g.routes` with `mid` points (bot.js is the garage thread's shared version).
   `ledge.js` `ledges(g)`: trucks hung on an edge get a hop off after .5 s; call it in any level with drops. Pickup kind `special` (silver dome): ammo full, special ready, and
   the next two uses have no wait (`loadout.sigFree`). Rivals don't look for it.
   Tests: project files `dev-tools/height-2026-12-26/`.
