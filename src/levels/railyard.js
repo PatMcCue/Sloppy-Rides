@@ -7,6 +7,7 @@
 //   z  -8  === main line, gates at both ends ===        z  14  the container spur
 //   z  34  . . . the yard road . . . . . . . . .        x  30  the crossing;  x 6, z 76  the street gate
 import * as THREE from 'three';
+import { plantTree } from '../trees.js';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline, panelBox, deformable } from '../kit.js';
@@ -547,8 +548,18 @@ export const railyard = {
     { const m = toon('#8a8a8e'), bar = (w, h, x, y) => { const b = new THREE.Mesh(new Box(w, h, .1), m); b.position.set(x, y, FZ); S.add(b); }; for (const x of [1.9, 5.9, 6.1, 10.1]) bar(.12, 3.6, x, 1.8); for (const x of [3.9, 8.1]) for (const y of [.3, 3.4]) bar(3.9, .1, x, y); // two leaves, chained
       const f = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 3.2), fenceMat((() => { const t = fenceT.clone(); t.repeat.set(2.8, 1); t.needsUpdate = true; return t; })(), '#bbb')); f.position.set(6, 1.8, FZ); S.add(f);
       const sg = new THREE.Mesh(new Box(3, 1, .08), toon('#fff', { map: paint(256, 86, (c, w, h) => { c.fillStyle = '#f2ead2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c4161c'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); words(c, 'SLOPPY & FRY', w / 2, h * .36, 28, '#c4161c'); words(c, 'YARD CLOSED AT DUSK', w / 2, h * .7, 15, '#2a1a10'); }) })); sg.position.set(3.9, 1.9, FZ - .08); S.add(sg); }
+    // cottonwoods and box elders that got away from somebody, up against the fence
+    for (const [x, z, k] of [[-93, 67, 'cottonwood'], [-62, 71, 'maple.gold'], [40, 71, 'cottonwood'], [47, 72, 'maple.gold'], [90, 67, 'cottonwood'], [92, -62, 'cottonwood'], [58, -71, 'maple.gold'], [-30, -71, 'cottonwood'], [-93, -66, 'maple.gold']])
+      plantTree(g, k, x, z, rnd(.85, 1.1), 0, { name: k === 'cottonwood' ? 'Cottonwood tree' : 'Box elder tree', points: 60 });
     // the town past the fence (grain elevators, warehouses, the stacks, farms) is in horizons.js; the stacks smoke from here
     g.chimneys = [V(120, 34, -150), V(150, 40, -120)];
+  },
+  // weeds with ambitions: everywhere the trucks and the trains leave alone (plants.js)
+  plants(g, P) {
+    const road = (x, z) => ROADS.some(r => r.some(([a, b], i) => { if (!i) return false; const [c, d] = r[i - 1], ux = a - c, uz = b - d, t = Math.max(0, Math.min(1, ((x - c) * ux + (z - d) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - c - ux * t, z - d - uz * t) < 4.6; }));
+    const ok = (x, z) => !road(x, z) && [EXPRESS_Z, -20, -32, -44].every(k => Math.abs(z - k) > 2);
+    P.drift('goldenrod', 22, 5, 2.6, { ok, s: 1.1 }); P.drift('mullein', 14, 3, 3, { ok, s: 1.15 }); P.drift('thistle', 16, 4, 2.6, { ok, s: 1.1 }); P.drift('milkweed', 12, 4, 2.4, { ok, s: 1.1 }); P.drift('aster', 14, 4, 2.4, { ok });
+    P.drift('sunflower', 12, 4, 2, { ok, at: P.edge(5) }); P.drift('cattail', 8, 6, 1.8, { ok, at: P.edge(6, [1, 2]) });
   },
   update(g, dt) {
     const p = g.truck.body.position;

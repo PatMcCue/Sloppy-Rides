@@ -2,6 +2,7 @@
 // cartoon B-movies, humped parking rows (whoop-de-doos), dozens of speaker posts that snap off, a snack shack
 // with a projection booth throwing beams of light, a playground, a ticket booth with a marquee.
 import * as THREE from 'three';
+import { plantTree } from '../trees.js';
 import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { toon, chrome, paint, addOutline } from '../kit.js';
@@ -186,6 +187,7 @@ export const drivein = {
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = 118 + Math.random() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r * .9, s = rnd(1, 1.8); if (z > 0 && Math.abs(x - DRIVE_X) < 14) continue; // the way in
         g.add(PO(new THREE.Mesh(new Cyl(.3 * s, .4 * s, 4 * s, 6), trunk), x, 2 * s, z)); g.add(PO(new THREE.Mesh(pineTier(3 * s, 9 * s), crown), x, 7 * s, z)); }
       for (const [x, z] of [[-88, 40], [88, 40], [-88, -10], [88, -10], [-60, 55], [60, 55]]) P.lampPost(g, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 7);
+      for (const [x, z, k] of [[-89, -72, 'maple.gold'], [89.5, -73, 'oak.dusk'], [-89.5, 26, 'oak.dusk'], [89, 22, 'maple.gold'], [-88, 72, 'cottonwood'], [88, 72, 'maple.gold']]) plantTree(g, k, x, z, rnd(.95, 1.15), 0, { name: 'Shade tree', points: 60 }); // in the fence corners
       roadClosed(g, DRIVE_X, g.bounds.z + 4, 0, 12.4, ['LOT FULL', 'TWO SCREENS · ONE GRUDGE']);
       for (let k = 0; k < 5; k++) P.cone(g, -6 + k * 3, 56);
       P.hydrant(g, 20, -18); P.hydrant(g, -70, 30);
@@ -198,6 +200,9 @@ export const drivein = {
       { kind: 'ammo', pos: V(-40, 0, 14) }, { kind: 'ammo', pos: V(40, 0, 14) }, { kind: 'ammo', pos: V(-80, 0, 0) }, { kind: 'ammo', pos: V(80, 0, 0) }, { kind: 'ammo', pos: V(0, 0, 30) }];
     g.filmT = 0;
     fireworks(g, { x: 0, z: SCREEN_Z - 16, spread: 42 });
+  },
+  plants(g, P) { // the fence rows nobody has mown since the double feature started (plants.js)
+    const on = null, at = P.edge(5, [0, 2, 3]); P.drift(['goldenrod', 'queenanne', 'aster'], 44, 5, 2.2, { at, on, s: 1.1 }); P.drift('sunflower', 12, 4, 1.8, { at: P.edge(3, [2, 3]), on }); P.drift(['thistle', 'milkweed'], 14, 3, 2, { at, on });
   },
   update(g, dt) {
     followLight(g);

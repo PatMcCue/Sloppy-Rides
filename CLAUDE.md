@@ -458,6 +458,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   poplar spindle, pine plates...). A kind = one recipe in `SPECIES` + its colours in `COL`. Two or three shapes per kind and match, shared by every tree of it (`g.treeShapes`), all in three materials: a third less shape memory in the park than one shape per
   tree. Same trunk box for all kinds, crowns start about 2.3 m up so they don't hide the truck: keep both. In the park `GROVES` / `growsAt` say what grows where; the count and spacing are the old ones (Pat: no level may get harder to drive or easier to get stuck in).
   Tests: project files `dev-tools/trees-2026-12-27/` (line-up, camera under trees, cost against another build).
+- Plants that fit each place (`plants.js`, same day): `PLANTS` = small plants by kind (no colliders, trucks lay them flat). A level grows its own in `plants(g, P)`, called after the clutter: `P.drift` (patches), `P.edge` (along the lot's edge), `P.put`.
+  `planting()` = one draw per kind, and only what stands within 72 m of a camera is in the list (whole lots cost 130-210k triangles). `bed(g, pts, w)` = a flat ragged strip of sand or mulch. More tree kinds for these lots are in trees.js (palms, saguaro, Joshua, aspen, larch, cottonwood...);
+  `plantTree(..., o)` takes name, points, mass, box. Inside the lot only: past `g.bounds` is edges.js and horizons.js. Keep plants off the roads out (pier z -31..-11). School, lake and stadium have none on purpose.
 - `gags.js`: school field goals (kicker ramps; the uprights count from 3.35 m up; needs ~18 m/s, so boost), Trading Post fireworks (`g.shopFire`), the pier's coaster
   train (`g.coaster`, cars drop off with a blast or a rammed support), Mill Stream dunks. `level.onBlast` now also gets `by`.
 - `gags2.js`: one gag for each other lot, each with a stamp. `magnetCrane` (railyard: feeds parked cars to the crusher, lifts a truck that sits still under it

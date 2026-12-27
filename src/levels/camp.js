@@ -16,6 +16,7 @@ import { sfx } from '../fx.js';
 import { mudPit, findMudSpot } from '../mud.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { sky } from './sky.js';
+import { plantTree } from '../trees.js';
 import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, slopes, onGround } from './lkit.js';
 import { building } from './buildings.js';
 import { topple, picnicTable } from './school.js';
@@ -138,6 +139,11 @@ function pine(g, x, z, s = 1, larch = false) { // one you can knock over
   for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(pineTier((2.1 - k * .45) * s, 2.5 * s), dark); c.position.y = (3 + k * 1.45) * s; c.rotation.y = rnd(0, 3); addOutline(c, .03); grp.add(c); }
   shadow(grp);
   return topple(g, grp, .3 * s, 2.5 * s, .3 * s, { name: 'Pine tree', points: 60, release: { mass: 300 * s }, onRelease() { sfx.treeFall(grp.position, Math.min(1.3, s)); for (let i = 0; i < 16; i++) g.fx.emit('dust', grp.position.clone().add(V(0, 4 * s, 0)), { vel: V(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), size: .5, grow: 1, life: 1.5, tint: '#4a6a30' }); } });
+}
+// Montana's mix: groves of aspen, and between them ponderosa, larch, spruce and fir
+function mixed(g, x, z) {
+  const kind = Math.sin(x * .07 + 1) * Math.cos(z * .06) > .3 && Math.random() < .85 ? 'aspen' : pick(['ponderosa', 'ponderosa', 'larch', 'spruce', 'fir']); if (kind === 'fir') return pine(g, x, z, rnd(.9, 1.5));
+  return plantTree(g, kind, x, z, rnd(.95, 1.35), 0, { name: { aspen: 'Aspen', ponderosa: 'Ponderosa pine', larch: 'Larch', spruce: 'Spruce' }[kind], points: 60, mass: 300, box: .3 });
 }
 // the forest that fills the mountain and the far shore: instanced, a few draw calls for a thousand trees
 function forest(g, spots, far) {
@@ -599,7 +605,7 @@ export const camp = {
         const x = rnd(-120, 120), z = rnd(-106, 30), d = z - shoreZ(x); if (d > -5 || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
         const edge = Math.abs(x) > 98 || (z < -84 && Math.abs(x) > 48) || (Math.abs(x - 36) < 6 && z > -53 && z < -28);
         if (!edge && Math.random() > .25) continue;
-        pine(g, x, z, rnd(.9, 1.5), Math.random() < .12); n++;
+        mixed(g, x, z); n++;
       }
     });
     // the forest proper: the mountainside, the belts round camp and the far shore, instanced
@@ -624,6 +630,10 @@ export const camp = {
     const pk = (kind, x, z) => ({ kind, pos: V(x, Math.max(WY, g.heightAt(x, z)), z) });
     g.pickupSpots = [pk('oil', -36, 10), pk('oil', 0, -45.5), pk('oil', 55.2, 24), pk('oil', COVE.x, 20), pk('ammo', 36, -28.4), pk('ammo', -26.4, -35.7), pk('ammo', 74.4, -91.8),
       pk('ammo', -105.6, -35.7), { kind: 'ammo', pos: V(DOCK.x, WY + .55, DOCK.z1 + 3) }, pk('ammo', COURT.x, COURT.z)];
+  },
+  // the meadow in July (plants.js)
+  plants(g, P) {
+    P.drift('lupine', 26, 8, 3.6, { s: 1.1 }); P.drift('paintbrush', 18, 6, 3, { s: 1.1 }); P.drift('beargrass', 14, 5, 3.4, { s: 1.1 }); P.drift('balsamroot', 16, 5, 3.2); P.drift('fireweed', 16, 7, 2.8, { at: P.edge(24, [0, 2, 3]) });
   },
   update(g, dt) {
     followLight(g);

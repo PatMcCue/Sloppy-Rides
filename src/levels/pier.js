@@ -14,6 +14,8 @@ import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
 import { serviceWall } from './servicewall.js';
 import { bulbs } from './bulbs.js';
 import { sky } from './sky.js';
+import { plantTree } from '../trees.js';
+import { bed } from '../plants.js';
 import { roadClosed } from './wayout.js';
 import { V, rnd, pick, words, grime, speckle, skyDome, block, decal, keyLight, followLight } from './lkit.js';
 import { topple } from './school.js';
@@ -459,6 +461,12 @@ export const pier = {
       g.gulls.push({ b, w1, w2, c: V(rnd(-70, 70), rnd(12, 24), rnd(-40, 60)), r: rnd(8, 22), sp: rnd(.25, .5) * (k % 2 ? 1 : -1), t: rnd(0, 7) });
     }
     g.edgeInfo = { shore: SHORE - 1 }; pierBackdrop(g);
+    // sand blown up against the walls, and palms out of everybody's way: along the back, down the sides, and by the seawall between the lamps
+    for (const pts of [[[-98, -85.6], [98, -85.6]], ...[-97.8, 97.8].flatMap(x => [[[x, -82], [x, -32]], [[x, -10], [x, 26]]])]) bed(g, pts, 4.2, ['#c8b088', '#b89e74', '#d4be98']);
+    const palm = (x, z, kind = pick(['palm', 'fanpalm'])) => plantTree(g, kind, x, z, rnd(.9, 1.15), 0, { name: 'Palm tree', points: 60, mass: 260, box: .28 });
+    for (let x = -88; x <= 90; x += 22) palm(x + rnd(-2, 2), -86.4); for (const s of [-1, 1]) for (const z of [-60, -38, 4]) palm(s * 98.6, z + rnd(-3, 3));
+    for (let x = 31; x < 96; x += 28) for (const s of [-1, 1]) palm(s * x, SHORE - 1.3, 'palm');
+    for (const [x, z] of [[-96, -84], [96.5, -84], [97.5, 18], [-97.5, 18]]) plantTree(g, 'cypress', x, z, rnd(.95, 1.1), 0, { name: 'Cypress tree', points: 60, mass: 320, box: .3, yaw: x < 0 ? 0 : Math.PI });
 
     g.spawns = [{ pos: V(-60, 0, 18), yaw: Math.PI / 2 }, { pos: V(60, 0, 18), yaw: -Math.PI / 2 }, { pos: V(-30, 0, -20), yaw: Math.PI / 2 }, { pos: V(30, 0, -20), yaw: -Math.PI / 2 },
       { pos: V(0, 0, -40), yaw: 0 }, { pos: V(85, 0, -40), yaw: Math.PI }, { pos: V(-90, 0, -40), yaw: 0 }, { pos: V(0, 0, 45), yaw: Math.PI }];
@@ -466,6 +474,10 @@ export const pier = {
     g.pickupSpots = [{ kind: 'oil', pos: V(0, 0, 78) }, { kind: 'oil', pos: V(-50, 0, -60) }, { kind: 'oil', pos: V(80, 0, -20) }, { kind: 'oil', pos: V(-80, 0, 15) },
       { kind: 'ammo', pos: V(42, .22, -58 + 4) }, { kind: 'ammo', pos: V(80, 0, 15) }, { kind: 'ammo', pos: V(4, 0, -56) }, { kind: 'ammo', pos: V(0, 0, 55) }, { kind: 'ammo', pos: V(-24, 0, -20) }];
     fireboat(g, { shore: SHORE, waterY: WATER_Y, onDeck: onPier });
+  },
+  plants(g, P) { // in the sand along the walls, and what gets a foothold behind the shops (plants.js)
+    const on = null; P.drift(['dunegrass', 'dunegrass', 'pampas'], 40, 3, 1.6, { at: P.edge(4, [0, 2, 3]), on, ok: (x, z) => Math.abs(x) < 99.4 && (z < -31 || z > -11) }); P.drift('iceplant', 34, 4, 1.6, { at: P.edge(4, [0, 2, 3]), on, ok: (x, z) => (z < -31 || z > -11) && (Math.abs(x) > 95 || z < -83) });
+    P.drift('madeira', 14, 1, 0, { at: P.edge(3.5, [0, 2, 3]), on, s: 1.2 }); P.drift('agave', 10, 1, 0, { at: P.edge(4, [0, 2, 3]), on, s: 1.2 });
   },
   update(g, dt) {
     followLight(g);
