@@ -6,7 +6,7 @@
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 export const SAVE_KEYS = ['sloppy.progress', 'fryhard.settings', 'fryhard.battle', 'fryhard.champs', 'sloppy.coach', 'sloppy.visited', 'sloppy.story', 'sloppy.stamps', 'sloppy.flown'];
 const MIGRATED = 'sloppy.cgMigrated'; // set in the cloud once this player's older browser saves were copied up
-export const cloud = { on: false, sdk: false, env: 'none', error: '', playing: false };
+export const cloud = { on: false, sdk: false, env: 'none', error: '', playing: false, country: null };
 let data = null, game = null;
 const changed = [];
 export const onCloudChange = fn => changed.push(fn);
@@ -47,6 +47,7 @@ export async function initCloud() {
     cloud.env = SDK.environment;
     if (cloud.env !== 'crazygames' && cloud.env !== 'local') return cloud;
     game = SDK.game; cloud.sdk = true;
+    if (cloud.env === 'crazygames') try { cloud.country = SDK.user.systemInfo?.countryCode || null; } catch (e) { /* no user module */ } // 'local' makes one up
     sdkCall('loadingStart'); // the menus' boot (fonts, showroom) is still to come: app.js calls cgLoaded() at the title
     data = SDK.data;
     sync(); // throws dataModuleDisabled if "Progress Save" isn't ticked on the CrazyGames submission
