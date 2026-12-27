@@ -451,7 +451,8 @@ export function backdrop(g, { seed = 7 } = {}) {
   };
 
   // instance a kind at spots [[x, z, yaw, scale], ...]. Several variants of each kind keep it from looking stamped.
-  kit.place = (name, spots, { variants = 3, y = 0, tint = .12, sink = .3, absY = false } = {}) => {
+  const groundAt = (x, z) => (g.heightAt && x > hole[0] && x < hole[2] && z > hole[1] && z < hole[3] ? g.heightAt(x, z) : meshAt(x, z)); // the lot's own ground reaches past its fence on the terrain levels
+  kit.place = (name, spots, { variants = 3, y = 0, tint = .12, sink = .3, absY = false, foot = 0 } = {}) => { // foot: how wide it stands; on a slope it goes down to the lowest ground under that
     if (!spots.length) return;
     const vs = []; for (let v = 0; v < variants; v++) vs.push(KINDS[name](R));
     const by = vs.map(() => []); spots.forEach((s, i) => by[i % vs.length].push(s));
@@ -460,7 +461,7 @@ export function backdrop(g, { seed = 7 } = {}) {
       const list = by[k]; if (!list.length) return;
       const mk = (geo, mat) => {
         const im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach(([x, z, yaw, sc, ay], i) => { Pp.set(x, (absY ? ay ?? 0 : landAt(x, z)) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
+        list.forEach(([x, z, yaw, sc, ay], i) => { Pp.set(x, (absY ? ay ?? 0 : foot ? Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map(q => groundAt(x + Math.cos(q * .785) * foot * sc, z + Math.sin(q * .785) * foot * sc))) : landAt(x, z)) + y - sink * sc, z); Q.setFromAxisAngle(Y, yaw); S.setScalar(sc); M.compose(Pp, Q, S); im.setMatrixAt(i, M); if (mat.vertexColors && tint) { const t = 1 - tint / 2 + R() * tint; im.setColorAt(i, C.setRGB(t, t, t)); } });
         im.computeBoundingSphere(); quiet(im); im.matrixAutoUpdate = false; root.add(im); return im;
       };
       const bm = farToon({ flat: v.flat }); mk(v.body, /sandstone|rock|butte/.test(name) ? rocky(bm) : bm);

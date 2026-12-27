@@ -423,7 +423,7 @@ function rally(g, lv) {
   B.place('tent', camps.flatMap(([x, z]) => [[x - 4, z, B.rnd() * TAU, 1], [x + 5, z + 3, B.rnd() * TAU, 1]]), { variants: 5, sink: 0 });
   B.place('cabin', [[-175, 40, .3, .9], [170, -20, -1.2, .9]], { variants: 1, sink: 0 });
   // the giants: close and thick around the bowl, a mix of ages, the far hills a sea of their crowns
-  B.place('redwood', B.spots(650, { rect: [-520, -460, 520, 460], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 9 && clear(x, z), scale: [.8, 1.25] }), { variants: 5, sink: 2.2 });
+  B.place('redwood', B.spots(650, { rect: [-520, -460, 520, 460], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 9 && clear(x, z), scale: [.8, 1.25] }), { variants: 5, sink: .8, foot: 3 });
   B.place('farpine', B.spots(900, { rect: [-1100, -1100, 1100, 1100], clear: -200, test: (x, z) => Math.abs(x) > 480 || Math.abs(z) > 430, scale: [1.8, 2.6] }), { variants: 2, sink: .6, tint: .3 }); // the far forest: crowns only
   B.place('pine', B.spots(300, { rect: [-460, -420, 460, 420], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 8 && clear(x, z), scale: [.6, 1.1] }), { variants: 3, sink: .6 }); // young firs in the understory
   B.place('fern', B.spots(900, { rect: [-340, -300, 340, 300], clear: -200, test: (x, z) => out(x, z) && creek(x, z) > 4 && clear(x, z), scale: [.8, 1.5] }), { variants: 4, sink: .1 });
