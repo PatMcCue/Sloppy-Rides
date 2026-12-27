@@ -393,6 +393,10 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   out of the level), `B.traffic`, `B.lights` (night/dusk only). Everything is flagged `userData.backdrop` (no shadows,
   rays, wear, LOD, camera guard). Sky dome is now R = 1900 and the game cameras' far plane 2200; the dome's horizon
   blends into the fog colour. Keep each level's backdrop under ~150k triangles (count them: `__fh.game.S.getObjectByName('backdrop')`).
+- Roads that leave a lot (Pat 2026-12-27: no road may just stop past the fence; "none of this work should decrease drivability or getting stuck"): the level draws the road up to its edge, `horizons.js` (pier: `pier.js`) carries it on with
+  `B.roads(..., { clip: false })` until the haze has it. Shared numbers are exported by the level (`DRIVE_X`, `PLOWED`, `AVE_X` / `AVE_Z`, `creekX`): move a road there, not in one file. `roadClosed` (wayout.js) = barricades and a sign where it crosses the edge; like everything past `g.bounds`
+  it has no collider. `B.roads` `over: true` = lie on the land as its coarse triangles really are (use it on any slope, or hills poke through); `w` may be a function. `B.berms` = banks along a road. `B.place` `foot` = stand a wide trunk on the lowest ground under it.
+  Mudlick Hollow's creek leaves through a gap in the hills that opens only past |z| 86. Tests and the parked mock-ups of fence-free edges: project files `dev-tools/edges-2026-12-27/`.
 - Parked cars (`cars.js`, called through `props.junkCar(g, x, z, yaw, color, o)`): 11 real body styles (`CAR_TYPES`; Pat cut the bug, no fender pods;
   `o.type`, `o.mix` weights, `o.junk` = older mix + old dents). Body = one lofted, dentable mesh from the type's side
   profiles (`top`, `belt`, `yb`), painted once per type in white and tinted by colour (windows, seams, arches, grille);
