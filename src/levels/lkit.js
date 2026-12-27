@@ -60,16 +60,40 @@ export function rampAt(g, x, y0, z, yaw, len, wid, h, mat, { sides = null, rails
   }
   return grp;
 }
+// Bodywork slides along this instead of gripping it (cannon's friction is far too strong on something you lean on)
+export function slick(g) {
+  if (!g.mats.slick) { g.mats.slick = new CANNON.Material('slick'); g.W.addContactMaterial(new CANNON.ContactMaterial(g.mats.chassis, g.mats.slick, { friction: .006, restitution: .05 })); }
+  return g.mats.slick;
+}
+// Off a high roof a truck has over a second to tip nose-first into the ground, and there it stops. Inside `zone` (x0, x1, z0, z1, y =
+// the lowest height it works at) one that drove off is eased level as it falls, so it lands on its wheels and keeps rolling.
+// One that's tumbling (a blast, a boosted flip) is left to it. One that crept off and now leans on the wall, nose down, is pushed clear of it.
+export function levelOut(g, zones) {
+  const up = V(0, 1, 0), u = V(), ax = V(), w = V();
+  (g.tickers || (g.tickers = [])).push(dt => {
+    for (const t of g.trucks) {
+      const b = t.body, p = b.position, s = b.velocity;
+      if (!t.dead && !t.righting && t.contacts < 3 && p.y > 1.4 && s.x * s.x + s.y * s.y + s.z * s.z < 3 && t.up().y < .82 && zones.some(q => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1)) {
+        if ((t.leanT = (t.leanT || 0) + dt) > .5) { t.leanT = 0; const o = t.up(), l = Math.hypot(o.x, o.z) || 1; b.wakeUp(); s.x = o.x / l * 5; s.z = o.z / l * 5; s.y = 3; b.angularVelocity.scale(.2, b.angularVelocity); } // its roof faces away from the wall
+      } else t.leanT = 0;
+      if (t.dead || t.contacts || p.y < 2 || t.righting || t.time - (t.lastKnockT ?? -9) < 1 || !zones.some(q => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1 && p.y > q.y)) continue;
+      u.copy(up).applyQuaternion(b.quaternion); w.set(b.angularVelocity.x, 0, b.angularVelocity.z); if (u.y < .3 || w.lengthSq() > 9) continue;
+      ax.crossVectors(u, up).multiplyScalar(9).addScaledVector(w, -4.5); b.angularVelocity.x += ax.x * dt; b.angularVelocity.z += ax.z * dt;
+      if (b.velocity.y < -15) b.velocity.y = -15; // and set down a little softer: a jump like that is worth doing twice
+    }
+  });
+}
 // A bank you can drive over from any side: a flat top (w x d, height h) with a launch slope `front` m long on local -z,
 // a slope `back` m long on +z, and sloped ends `ends` m long, so there is no wall anywhere to pin a truck against.
 // One convex solid, mesh and collider built from the same corners.
 // soil: the level's flat floor mesh. The hump is then drawn as a rounded swell of that same ground, one skin with the floor
 // (same material, texture running straight on, no outline), a few centimetres proud at the foot so there's no seam.
-export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null }) {
+export function bank(g, x, z, yaw, { w, d, h, front, back, ends, mat, sideMat = mat, soil = null, slip = false }) {
   const X = w / 2 + ends, v = [[-X, 0, -d / 2 - front], [X, 0, -d / 2 - front], [X, 0, d / 2 + back], [-X, 0, d / 2 + back],
     [-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]];
   const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
-  g.convex(v, faces, V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw));
+  const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), m0 = slip ? V(0, h * .35, -front * .2) : V(0, 0, 0); // slip: a big steep-sided one: a bumper that digs into its flank slides up it instead of stopping dead
+  const hull = g.convex(v.map(p => [p[0] - m0.x, p[1] - m0.y, p[2] - m0.z]), faces, m0.applyQuaternion(q).add(V(x, 0, z)), q); if (slip) hull.material = slick(g);
   if (soil) return swell(g, x, z, yaw, { w, d, h, front, back, ends, soil });
   const pos = [], geo = new THREE.BufferGeometry();
   faces.forEach((f, i) => { if (i === 0) return; const n0 = pos.length / 3; for (let k = 1; k < f.length - 1; k++) for (const j of [f[0], f[k], f[k + 1]]) pos.push(...v[j]); geo.addGroup(n0, pos.length / 3 - n0, i >= 4 ? 1 : 0); });
@@ -137,14 +161,15 @@ export function facade(wm, hm, { floors = 2, base = '#9a5a44', mortar = 'rgba(40
 // turns them into a dotted, swimming moire. Blended, the mipmaps fade the mesh into an even grey haze like a real fence.
 export const fenceMat = (map, color) => new THREE.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 // Simple chain-link fence along the level's bounds
-export function boundsFence(g, B, col = '#bbb', skip = []) {
+export function boundsFence(g, B, col = '#bbb', skip = [], gaps = []) { // gaps: [{ side, at, w }], openings in a side (where a road goes out)
   const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
   fenceT.wrapS = THREE.RepeatWrapping; const postM = toon('#777');
   for (const [side, [w, x, z, ry]] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]].entries()) {
     if (skip.includes(side)) continue;
-    const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, col)); f.position.set(x, 1.6, z); f.rotation.y = ry; g.add(f);
-    for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
+    const open = gaps.filter(q => q.side === side).sort((a, b) => a.at - b.at), runs = []; let a = -w / 2; for (const q of open) { runs.push([a, q.at - q.w / 2]); a = q.at + q.w / 2; } runs.push([a, w / 2]);
+    for (const [d0, d1] of runs) { if (d1 - d0 < .5) continue; const l = d1 - d0, c = (d0 + d1) / 2, t = fenceT.clone(); t.repeat.set(l / 3, 1); t.needsUpdate = true;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(l, 3.2), fenceMat(t, col)); f.position.set(x + (ry ? 0 : c), 1.6, z + (ry ? c : 0)); f.rotation.y = ry; g.add(f); }
+    for (let k = 0; k <= w / 6; k++) { const d = -w / 2 + k * 6; if (open.some(q => Math.abs(d - q.at) < q.w / 2)) continue; const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); g.add(p); }
   }
 }
 export function groundPlane(g, size, tex, repeat, color = '#fff') {

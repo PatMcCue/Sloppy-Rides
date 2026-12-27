@@ -90,7 +90,7 @@ function gymGraffiti(g) {
   m.position.set(96.06, 3.6, -21.5); m.rotation.y = Math.PI / 2; m.renderOrder = 1; g.add(m);
   // the evidence: spray cans in the gravel by the wall, and a milk crate to stand on
   const cols = ['#ff3a6e', '#ffd21a', '#3ad0ff', '#7aff5a'];
-  for (let i = 0; i < 5; i++) { const can = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 10), new THREE.MeshToonMaterial({ color: cols[i % 4] })); can.position.set(97 + Math.random() * 1.5, .04, -26 + Math.random() * 9); can.rotation.set(Math.PI / 2, 0, Math.random() * 6); can.castShadow = true; g.add(can); }
+  for (let i = 0; i < 5; i++) { const can = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .2, 10), new THREE.MeshToonMaterial({ color: cols[i % 4] })); can.position.set(97 + Math.random() * 1.5, .04, -28 + Math.random() * 14); can.rotation.set(Math.PI / 2, 0, Math.random() * 6); can.castShadow = true; g.add(can); }
 }
 function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
@@ -147,8 +147,7 @@ const DRESS = {
   school(g) {
     gymGraffiti(g);
     // trimmed hedges along the front of the school, with a gap for the doors
-    hedge(g, 44, -66, 93, -66, 2, 'boxwood', 1, [[68.5, -66]], 5);
-    clumps(g, 52, -34, 2, 6, 5, 'boxwood', .9);
+    hedge(g, 18, -66, 92, -66, 2, 'boxwood', 1, [[30, -66], [55, -66], [80, -66]], 6);
   },
   pier(g) {
     seaside(g, { shore: 30, waterY: -1.6, perches: [[-8.9, 1.2, 36], [-8.9, 1.2, 47], [8.9, 1.2, 52], [8.9, 1.2, 63], [-15, 1.2, 83.9], [6, 1.2, 83.9], [19, 1.2, 70.1], [-40, 1.2, 29.6], [44, 1.2, 29.6], [70, 1.2, 29.6], [-23.9, 1.2, 76]] });
