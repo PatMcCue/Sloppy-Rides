@@ -20,9 +20,11 @@ import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
 import { sky } from './sky.js';
-import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround, wear, rampAt } from './lkit.js';
+import { V, rnd, pick, words, grime, speckle, keyLight, followLight, terrain, onGround, wear } from './lkit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { topple, picnicTable } from './school.js';
 import { streamDunks } from '../gags.js';
+import { SPRINGER, NIWA, pondDist, gardenPaint, springerGarden, japaneseGarden, updateKoi } from './gardens.js';
 import { grassTex, lawnMacro, tree, parkLamp } from './park.js';
 import { bush, crushable, groundY } from '../dressing.js';
 import { waterMaterial, waterSheet, bedTexture } from '../waterkit.js';
@@ -40,19 +42,21 @@ const CAP_WALL = -92.5;                              // the capitol grounds' bal
 const PLAZA = { x: 6.5, z: 21.5, r: 10 };             // Jackson Plaza
 const QUAD = { x: 0, z: -32 };                    // the Quad, Hatfield Fountain in the middle
 const STARS = { x: 28, z: -36.5 };                  // the Star Trees
-const FIELD = { x0: -76, x1: -22, z0: 66, z1: 98 }; // Sparks Field
+const COURTS = { x0: 87, x1: 122, z0: 101, z1: 126 };
+const FIELD = { x0: -80, x1: -24, z0: 84, z1: 122 }; // Sparks Field
 const KAN = { x0: 87, x1: 123, z0: -42, z1: 42, wing: 12 }; // Kaneko Commons: a U open to the west
-const SKY = { z: 15, x0: 52, x1: 90, deck: Y0 + 6.6 }; // the Sky Bridge
-const LOT = { x0: 84, x1: 123, z0: 56, z1: 96 };  // Kaneko's parking lot
+const SKY = { z: 55, w: 9, deck: Y0 + 6.6, x0: 54.2, x1: 83.4, f0: 20, f1: 115, side: .42 }; // the Sky Bridge: one straight line from a grass bank (its foot at f0, its top at x0) over the tracks and 12th Street to a bank by the lot (top x1, foot f1)
+const LOT = { x0: 84, x1: 123, z0: 74, z1: 98 };  // Kaneko's parking lot
+const WINTER = -175, MISSION = 145;                  // the streets along the west and south edges (moved out on 2026-12-27 to make room for the gardens)
 const RIB = { x0: 82, x1: 106, z: -104.8 };          // Adam's Rib: the building's front wall, facing State Street
-const ES = 1.72, GX0 = -80 * ES, GX1 = 80 * ES, GZ0 = -65 * ES, GZ1 = 65 * ES; // ES = the ground's grid
+const ES = 1.72, GX0 = -95 * ES, GX1 = 80 * ES, GZ0 = -65 * ES, GZ1 = 80 * ES; // ES = the ground's grid
 
 // The Mill Stream: control points, smoothed. It comes in from a culvert under 12th Street and leaves under Winter Street.
-const STREAM = new THREE.CatmullRomCurve3([[53, -6], [39, 4], [26, -12], [11, 6], [-4, -10], [-19.5, 6], [-37, -8], [-56, 2], [-78, -6], [-101, 0], [-124, -4]].map(([x, z]) => V(x, 0, z)), false, 'centripetal');
-const SS = STREAM.getSpacedPoints(260).map(v => [v.x, v.z]);
+const STREAM = new THREE.CatmullRomCurve3([[53, -6], [39, 4], [26, -12], [11, 6], [-4, -10], [-19.5, 6], [-37, -8], [-56, 2], [-78, -6], [-101, 0], [-124, -4], [-151, 1]].map(([x, z]) => V(x, 0, z)), false, 'centripetal');
+const SS = STREAM.getSpacedPoints(285).map(v => [v.x, v.z]);
 const BED = 2.6, BANK = 6.3; // flat bed half-width, then the bank up to the lawn
 function streamDist(x, z) {
-  if (x > 61 || x < -132 || z < -24 || z > 18) return 99;
+  if (x > 61 || x < -159 || z < -24 || z > 18) return 99;
   // asked for every spark, tuft and tyre: each 4 m square remembers which stretches of the stream can be the nearest from inside it
   const ck = Math.floor(x / 4) * 1024 + Math.floor(z / 4); let near = NEAR.get(ck);
   if (!near) {
@@ -84,13 +88,22 @@ function fillAt(x, z) {
   for (const [ex, ez] of ENDS) d = Math.min(d, Math.hypot(x - ex, z - ez));
   return smooth(0, APRON, d);
 }
+// The banks up to the Sky Bridge are part of the lawn: rounded at the foot and the crown, with sides gentle enough to drive up or down anywhere.
+function skyBank(x, z) {
+  const { z: zc, w, deck, x0, x1, f0, f1 } = SKY; if (x <= f0 || x >= f1 || (x > x0 && x < x1)) return 0;
+  const H = deck - Y0, west = x <= x0, L = (west ? x0 - f0 : f1 - x1) - .8, d = Math.min(L, west ? x - f0 : f1 - x), r = 7, k = H / (L - r);
+  const top = d < r ? k * d * d / (2 * r) : d < L - r ? k * (d - r / 2) : H - k * (L - d) ** 2 / (2 * r); if (top <= 0) return 0;
+  const h = top - Math.max(0, Math.abs(z - zc) - w / 2 - .4) * SKY.side, soft = Math.min(1.7, top * .5); // (soft: the crease at the foot rounded off, so no bumper digs in)
+  return h <= -soft ? 0 : h >= soft ? h : (h + soft) ** 2 / (4 * soft);
+}
 function heightFn(x, z) {
   let h = Y0;
   const d = streamDist(x, z); if (d < BANK) h = Y0 + fillAt(x, z) * (-1.05 * (1 - smooth(BED, BANK, d)) + .08 * Math.sin(x * .7) * Math.sin(z * .9) * (d < BED ? 1 : 0));
   const r = Math.abs(x - RX); if (r < 3.8 && z > GZ0 - 2) h = Math.max(h, Y0 + .34 * (1 - smooth(1.7, 3.8, r))); // the ballast bed
-  return h;
+  const pd = pondDist(x, z); if (pd < 0) h = Math.min(h, Y0 - .92 * smooth(0, 3.4, -pd)); // the Japanese garden's koi pond: the same water, a dish in the lawn
+  const k = skyBank(x, z); return k > 0 ? Math.max(h, Y0 + k) : h; // (only where there is a bank: a plain max once filled the whole Mill Stream up to the lawn, 2026-12-26)
 }
-const isStream = (x, z) => streamDist(x, z) < 4.6 && fillAt(x, z) > .46; // where there's water
+const isStream = (x, z) => (streamDist(x, z) < 4.6 && fillAt(x, z) > .46) || pondDist(x, z) < -1.7; // where there's water
 
 // ---------- materials (rebuilt every match: the game disposes everything it drew) ----------
 let MC = new Map();
@@ -297,19 +310,19 @@ function hall(g, o) {
   return { grp, H, F };
 }
 
-// ---------- the ground: lawn everywhere, and one big painted sheet laid over the terrain for everything else ----------
+// ---------- the ground: lawn everywhere, and one big painted sheet mixed over it for everything else ----------
 const WALKS = [ // brick walks: [width, points]
   [5, [[-45.5, -70], [-45.5, -63]]], [4, [[-4.5, -70], [-4.5, -52]]], [4, [[32.5, -70], [32.5, -50]]],
   [3.4, [[-26, -46.5], [QUAD.x, QUAD.z], [24, -49.5]]], [3.4, [[-24, -19.5], [QUAD.x, QUAD.z], [17.5, -24]]], [3.4, [[-43, -47.5], [-37, -34.5]]],
   [4, [[QUAD.x, QUAD.z], [1, -15], [BRIDGES[0].x, BRIDGES[0].z], [PLAZA.x, PLAZA.z]]],
-  [4, [[PLAZA.x, PLAZA.z], [26, 29]]], [3.4, [[PLAZA.x, PLAZA.z], [-13, 32]]], [3.4, [[PLAZA.x, PLAZA.z], [21.5, 67]]],
+  [4, [[PLAZA.x, PLAZA.z], [26, 29]]], [3.4, [[PLAZA.x, PLAZA.z], [-13, 32]]], [3.4, [[PLAZA.x, PLAZA.z], [17, 69]]], [3.4, [[28, 91], [28, 96]]],
   [3.4, [[-36.5, -19.5], [BRIDGES[1].x, BRIDGES[1].z], [-43, 17]]], [3.4, [[32.5, -26], [BRIDGES[3].x, BRIDGES[3].z], [34.5, 19.5]]],
-  [3.6, [[-112, 49.5], [-67, 49.5], [-24, 60.5], [11, 62.5], [50, 60.5], [54, 54]]], [3.4, [[-93, -35.5], [-86, -20], [-69, -17]]], [3.4, [[-67, 15], [-92, 19]]],
-  [3, [[43.5, SKY.z], [SKY.x0 - 2, SKY.z]]], [3.4, [[-112, -71], [-112, -59]]],
+  [3.6, [[-150, 49.5], [-67, 49.5], [-24, 60.5], [11, 60.5], [21, 55]]], [3.4, [[-93, -35.5], [-86, -20], [-69, -17]]], [3.4, [[-67, 15], [-92, 19]]],
+  [7, [[20, SKY.z], [54, SKY.z]]], [7, [[83.6, SKY.z], [115, SKY.z]]], [3.4, [[-112, -71], [-112, -59]]],
 ];
 const SERVICE = [[-71, -70], [-69, -32], [BRIDGES[2].x, BRIDGES[2].z], [-67, 15], [-71, 43]]; // the service lane: concrete, truck-wide
 function campusSheet() {
-  const W = 2048, ppm = W / (GX1 - GX0), H = Math.round((GZ1 - GZ0) * ppm), X = x => (x - GX0) * ppm, Z = z => (z - GZ0) * ppm;
+  const W = 2240, ppm = W / (GX1 - GX0), H = Math.round((GZ1 - GZ0) * ppm), X = x => (x - GX0) * ppm, Z = z => (z - GZ0) * ppm;
   return paint(W, H, c => {
     c.clearRect(0, 0, W, H);
     const line = (pts, w, col, cap = 'round') => { c.strokeStyle = col; c.lineWidth = w * ppm; c.lineCap = cap; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, z], i) => c[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); c.stroke(); };
@@ -326,6 +339,8 @@ function campusSheet() {
         const wet = f > .4; c.fillStyle = pick(wet ? ['#5c6054', '#4c5248', '#666a5c'] : ['#a39c8c', '#8f8878', '#b4ad9c', '#7f796b']); c.beginPath(); c.ellipse(X(x), Z(z), rnd(.28, .5) * ppm, rnd(.2, .36) * ppm, rnd(0, 3), 0, 7); c.fill(); c.strokeStyle = 'rgba(40,36,28,.4)'; c.lineWidth = 1; c.stroke(); } }
     for (let i = 3; i < SS.length - 3; i++) { const [x, z] = SS[i], a = fillAt(x, z), b = fillAt(...SS[i - 1]); if ((a - .44) * (b - .44) > 0) continue; // where the water meets the stone
       c.save(); c.translate(X(x), Z(z)); c.rotate(Math.atan2(SS[i + 1][1] - SS[i - 1][1], SS[i + 1][0] - SS[i - 1][0])); c.fillStyle = '#8f8878'; c.fillRect(-.95 * ppm, -1.9 * ppm, 1.9 * ppm, 3.8 * ppm); c.fillStyle = '#15171a'; c.fillRect(-.7 * ppm, -1.65 * ppm, 1.4 * ppm, 3.3 * ppm); c.fillStyle = '#5c5f62'; for (let k = -1.5; k < 1.6; k += .42) c.fillRect(-.7 * ppm, k * ppm, 1.4 * ppm, .13 * ppm); c.restore(); }
+    // the near edge of Mission Street's sidewalk (town() lays the rest, past the edge of the terrain) and the capitol's walks
+    rect(GX0, MISSION - 10, GX1, GZ1, '#c4bfb4'); rect(-31, GZ0, -25, STATE.z - 9, '#d0cabc'); rect(-103, -103.5, 47, -98.5, '#d0cabc');
     // State Street: sidewalks, kerbs, four lanes, the double yellow, crosswalks
     rect(GX0, STATE.z - STATE.w / 2 - 3, GX1, STATE.z + STATE.w / 2 + 3, '#c4bfb4');
     rect(GX0, STATE.z - STATE.w / 2, GX1, STATE.z + STATE.w / 2, '#45464a');
@@ -340,16 +355,17 @@ function campusSheet() {
     rect(RX - 4.2, GZ0, RX + 4.2, GZ1, '#7a7268'); rect(RX - 2.6, GZ0, RX + 2.6, GZ1, '#8a8278');
     // the lots: Adam's Rib across State, Kaneko's out back
     rect(56, GZ0, GX1, STATE.z - STATE.w / 2 - 3, '#4c4d50'); for (let x = 84; x < 123; x += 3) rect(x, -103, x + .14, -98, 'rgba(240,240,232,.8)');
-    rect(LOT.x0, LOT.z0, LOT.x1, LOT.z1, '#4a4b4e'); for (const z0 of [LOT.z0 + 1, LOT.z0 + 21]) for (let x = LOT.x0 + 1; x < LOT.x1 - 1; x += 3) { rect(x, z0, x + .14, z0 + 5.5, 'rgba(240,240,232,.8)'); rect(x, z0 + 13, x + .14, z0 + 18.5, 'rgba(240,240,232,.8)'); }
+    rect(LOT.x0, LOT.z0, LOT.x1, LOT.z1, '#4a4b4e'); for (const z0 of [LOT.z0 + 1]) for (let x = LOT.x0 + 1; x < LOT.x1 - 1; x += 3) { rect(x, z0, x + .14, z0 + 5.5, 'rgba(240,240,232,.8)'); rect(x, z0 + 16.5, x + .14, z0 + 22, 'rgba(240,240,232,.8)'); }
     // Kaneko's courtyard: concrete pavers; Goudy's patio; the Sky Bridge landing
     rect(KAN.x0 - 2, KAN.z0 + KAN.wing, KAN.x1 - KAN.wing, KAN.z1 - KAN.wing, '#c8c0b2');
     c.strokeStyle = 'rgba(90,80,70,.35)'; c.lineWidth = 1; for (let x = KAN.x0 - 2; x < KAN.x1 - KAN.wing; x += 1.5) { c.beginPath(); c.moveTo(X(x), Z(KAN.z0 + KAN.wing)); c.lineTo(X(x), Z(KAN.z1 - KAN.wing)); c.stroke(); } for (let z = KAN.z0 + KAN.wing; z < KAN.z1 - KAN.wing; z += 1.5) { c.beginPath(); c.moveTo(X(KAN.x0 - 2), Z(z)); c.lineTo(X(KAN.x1 - KAN.wing), Z(z)); c.stroke(); }
-    rect(-64.5, 11, -34.5, 20, '#b8ae9c'); rect(43.5, SKY.z - 4, SKY.x0 + 3, SKY.z + 4, '#c4bcae');
+    rect(-64.5, 11, -34.5, 20, '#b8ae9c');
     // Sparks Field: turf with the lines
     rect(FIELD.x0, FIELD.z0, FIELD.x1, FIELD.z1, '#3f7a2a'); for (let x = FIELD.x0; x < FIELD.x1; x += 6) rect(x, FIELD.z0, x + 3, FIELD.z1, 'rgba(255,255,255,.05)');
     c.strokeStyle = 'rgba(250,250,245,.85)'; c.lineWidth = .14 * ppm; c.strokeRect(X(FIELD.x0 + 1.5), Z(FIELD.z0 + 1.5), (FIELD.x1 - FIELD.x0 - 3) * ppm, (FIELD.z1 - FIELD.z0 - 3) * ppm);
     const fx = (FIELD.x0 + FIELD.x1) / 2, fz = (FIELD.z0 + FIELD.z1) / 2; c.beginPath(); c.moveTo(X(fx), Z(FIELD.z0 + 1.5)); c.lineTo(X(fx), Z(FIELD.z1 - 1.5)); c.stroke(); c.beginPath(); c.arc(X(fx), Z(fz), 5 * ppm, 0, 7); c.stroke();
     for (const s of [-1, 1]) c.strokeRect(X(s < 0 ? FIELD.x0 + 1.5 : FIELD.x1 - 9.5), Z(fz - 8), 8 * ppm, 16 * ppm);
+    paintCourts(rect); gardenPaint(c, X, Z, ppm);
     // walks: a pale kerb, then brick laid in herringbone (speckled), with a worn line down the middle
     for (const [w, pts] of WALKS) line(pts, w + .5, '#cfc6b4');
     line(SERVICE, 6.4, '#cfc6b4'); line(SERVICE, 5.6, '#bab4a8');
@@ -365,10 +381,17 @@ function campusSheet() {
     c.restore();
     // names stencilled where students will step on them
     const stamp = (s, x, z, r = 0, col = 'rgba(255,248,230,.7)') => { c.save(); c.translate(X(x), Z(z)); c.rotate(r); words(c, s, 0, 0, 1.1 * ppm, col, null, 'Rubik, Arial', 800); c.restore(); };
-    stamp('JACKSON PLAZA', PLAZA.x, PLAZA.z + 8); stamp('BEARCATS', fx, fz, 0, 'rgba(255,255,255,.35)'); stamp('XING', RX + 8.5, 54, PI / 2, 'rgba(255,255,255,.75)'); stamp('LOOK BOTH WAYS', TWELFTH.x - 2.5, 47.5, PI / 2, 'rgba(255,255,255,.7)');
+    stamp('JACKSON PLAZA', PLAZA.x, PLAZA.z + 8); stamp('BEARCATS', fx, fz, 0, 'rgba(255,255,255,.35)'); stamp('XING', RX + 8.5, 20, PI / 2, 'rgba(255,255,255,.75)'); stamp('LOOK BOTH WAYS', TWELFTH.x - 2.5, 30, PI / 2, 'rgba(255,255,255,.7)');
     stamp('SLOW · STUDENTS', TWELFTH.x + 2.5, 0, -PI / 2, 'rgba(255,255,255,.7)'); stamp('NO PARKING · FIRE LANE', -69.5, -54, PI / 2, 'rgba(230,60,40,.7)');
     grime(c, W, H, 6000, .05);
   });
+}
+// A flat strip of street or walk round the campus, less whatever of it would lie under the terrain: there the ground's own sheet has it painted.
+// (A centimetre under the lawn it won far off and lost up close, so the sidewalks turned to grass ahead of the truck: Pat 2026-12-27.)
+function strip(g, x, z, w, d, y, m) {
+  const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, a = Math.max(x0, GX0), b = Math.min(x1, GX1), c = Math.max(z0, GZ0), e = Math.min(z1, GZ1);
+  const parts = a < b && c < e ? [[x0, z0, x1, c], [x0, e, x1, z1], [x0, c, a, e], [b, c, x1, e]] : [[x0, z0, x1, z1]];
+  for (const [p, q, r, s] of parts) if (r - p > .01 && s - q > .01) { const o = new THREE.Mesh(new THREE.PlaneGeometry(r - p, s - q), m); o.rotation.x = -PI / 2; o.position.set((p + r) / 2, y, (q + s) / 2); o.receiveShadow = true; o.userData.ground = true; g.add(o); }
 }
 // the town round the campus: grass, the streets carrying on past the edge, houses on Winter Street
 function town(g) {
@@ -380,12 +403,17 @@ function town(g) {
   // is below depth precision and they flicker, so each layer gets its own polygon offset (road over walk over grass)
   const off = (m, k) => { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -k; return m; };
   const asph = M('townAsph', () => off(toon('#47484c'), 4)), walkM = M('townWalk', () => off(toon('#c4bfb4'), 2)), ballast = M('ballast', () => off(toon('#7a7268'), 6));
-  const road = (x, z, w, d, m = asph) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); r.rotation.x = -PI / 2; r.position.set(x, Y0 - (m === walkM ? .03 : .01), z); r.receiveShadow = true; r.userData.ground = true; g.add(r); };
-  for (const s of [-1, 1]) { road(s * (GX1 + 186), STATE.z, 372, STATE.w); road(s * (GX1 + 186), STATE.z, 372, STATE.w + 6, walkM); } // State Street, both ways
-  road(0, 119, 900, 14); road(0, 119, 900, 20, walkM);                                // Mission Street
-  road(-140, 0, 12, 700); road(-140, 0, 18, 700, walkM);                              // Winter Street
-  road(TWELFTH.x, -180, TWELFTH.w, 190); road(TWELFTH.x, 300, TWELFTH.w, 400);       // 12th, north and south
-  road(RX, -300, 8.4, 400, ballast); road(RX, 400, 8.4, 600, ballast);
+  const road = (x, z, w, d, m = asph) => strip(g, x, z, w, d, Y0 - (m === walkM ? .03 : .01), m);
+  // every street runs to the edge of this grass, and `campus` in horizons.js carries it on out of sight from there (Pat 2026-12-27: no road just stops)
+  road(0, STATE.z, 1400, STATE.w); road(0, STATE.z, 1400, STATE.w + 6, walkM);                // State Street
+  road(0, MISSION, 1400, 14); road(0, MISSION, 1400, 20, walkM);                                // Mission Street
+  road(WINTER, 0, 12, 1400); road(WINTER, 0, 18, 1400, walkM);                              // Winter Street
+  road(TWELFTH.x, -395, TWELFTH.w, 610); road(TWELFTH.x, 400, TWELFTH.w, 600);       // 12th, north and south
+  road(RX, -400, 8.4, 600, ballast); road(RX, 400, 8.4, 600, ballast);
+  // the paint down the middle carries on too
+  const line = M('townLine', () => off(toon('#e8c040'), 8));
+  for (const s of [-1, 1]) for (const cx of [(GX0 - 700) / 2, (GX1 + 700) / 2]) road(cx, STATE.z + s * .23, 700 - Math.abs(cx * 2) + 700, .18, line);
+  for (const cz of [(GZ0 - 700) / 2, (GZ1 + 700) / 2]) road(TWELFTH.x, cz, .32, 1400 - Math.abs(cz * 2), line); road(0, MISSION, 1400, .3, line); road(WINTER, 0, .3, 1400, line);
   // old houses along Winter Street and 13th: porches, gables, a paint colour each
   const cols = ['#d8c8a0', '#8aa8b8', '#c8846a', '#e8e0cc', '#9ab48a', '#b8a0c0', '#e0b070'];
   const house = (x, z, yaw, col) => {
@@ -396,8 +424,8 @@ function town(g) {
     put(grp, bx(w * .9, .25, 2.4), T('#e8e4dc'), 0, 3, d / 2 + 1.2, { ol: .02 }); for (const s of [-1, 0, 1]) put(grp, cy(.1, .1, 3), T('#f0ece4'), s * w * .4, 1.5, d / 2 + 2.2);
     for (const [a, yy] of [[-w * .28, 1.6], [w * .28, 1.6], [-w * .28, 4.4], [w * .28, 4.4]]) put(grp, new THREE.PlaneGeometry(1.1, 1.5), glassPick(), a, yy, d / 2 + .02, { shadow: false });
   };
-  for (let z = -60; z < 100; z += rnd(14, 18)) house(-160 - rnd(0, 4), z, PI / 2, pick(cols));
-  for (let x = -150; x < 150; x += rnd(15, 19)) if (x < -85 || x > 60) house(x, 140 + rnd(0, 3), PI, pick(cols)); // Mission Street, either side of the hospital
+  for (let z = -60; z < 126; z += rnd(14, 18)) house(WINTER - 20 - rnd(0, 4), z, PI / 2, pick(cols));
+  for (let x = -150; x < 150; x += rnd(15, 19)) if (x < -85 || x > 90) house(x, MISSION + 21 + rnd(0, 3), PI, pick(cols)); // Mission Street, either side of the hospital
   for (let z = -60; z < 100; z += rnd(14, 18)) house(150 + rnd(0, 6), z, -PI / 2, pick(cols)); // 13th Street, behind Kaneko
 }
 
@@ -444,7 +472,7 @@ function capitolGrounds(g) {
   // hedge behind the balustrade, a walk, then the cherry avenue up to the building (instanced: these are scenery)
   const hedge = new THREE.Mesh(new Box(L, 1.4, 1.6), M('hedge', () => toon('#2f5a26'))); hedge.position.set(cx, Y0 + .7, CAP_WALL - 2.2); hedge.castShadow = true; addOutline(hedge, .02); g.add(hedge);
   const walkM = M('capwalk', () => toon('#d0cabc'));
-  for (const [x, z, w, d] of [[-28, -140, 6, 100], [-28, -101, 150, 5]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), walkM); p.rotation.x = -PI / 2; p.position.set(x, Y0 - .01, z); p.receiveShadow = true; p.userData.ground = true; g.add(p); }
+  for (const [x, z, w, d] of [[-28, -140, 6, 100], [-28, -101, 150, 5]]) strip(g, x, z, w, d, Y0 - .01, walkM);
   const spots = []; for (let z = -104; z > -160; z -= 9) for (const s of [-1, 1]) for (const off of [8, 16]) spots.push([-28 + s * off, z]);
   for (let i = 0; i < 26; i++) { const x = rnd(-140, 40), z = rnd(-150, -100); if (Math.abs(x + 28) > 22) spots.push([x, z]); }
   const crown = new THREE.IcosahedronGeometry(2.6, 1), cp = crown.attributes.position, col = [];
@@ -461,7 +489,7 @@ function capitolGrounds(g) {
 // Glass-banded tower over a broad podium, a parking structure, the helipad on the roof, and the ER's red sign. No cross
 // anywhere (Pat's rule: no religious symbols, and the red cross counts): the signs say EMERGENCY and show a blue H.
 function hospital(g) {
-  const grp = new THREE.Group(); grp.position.set(-20, Y0, 178); grp.rotation.y = PI; g.add(grp);
+  const grp = new THREE.Group(); grp.position.set(-20, Y0, MISSION + 59); grp.rotation.y = PI; g.add(grp);
   const band = M('hospBand', () => { const t = paint(256, 256, (c, w, h) => { c.fillStyle = '#e6e0d2'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 64) { const g2 = c.createLinearGradient(0, y, 0, y + 30); g2.addColorStop(0, '#5a7a92'); g2.addColorStop(1, '#2e4458'); c.fillStyle = g2; c.fillRect(0, y + 22, w, 30); c.fillStyle = 'rgba(255,255,255,.4)'; for (let x = 0; x < w; x += 32) c.fillRect(x, y + 22, 2, 30); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return toon('#fff', { map: t }); });
   const tw = (w, h, d, x, zc, y0 = 0) => { put(grp, bx(w, h, d), [band, band, T('#b8b4aa'), band, band, band], x, y0 + h / 2, zc, { uv: 8, ol: .05 }); put(grp, bx(w + .6, .6, d + .6), T('#d0cabc'), x, y0 + h + .3, zc); };
   tw(96, 10, 44, 0, 0); tw(52, 26, 28, -10, -4, 10); tw(30, 18, 24, 32, 6, 10); tw(16, 8, 16, -20, -4, 36.6);
@@ -477,10 +505,10 @@ function hospital(g) {
   const hT = paint(128, 128, (c, w, h) => { c.fillStyle = '#1e56a0'; c.fillRect(0, 0, w, h); words(c, 'H', w / 2, h / 2 + 4, 96, '#fff', null); });
   put(grp, bx(3, 3, .3), [T('#1e56a0'), T('#1e56a0'), T('#1e56a0'), T('#1e56a0'), toon('#fff', { map: hT }), T('#1e56a0')], -48, 9, 22.4, { ol: .03 });
   for (let k = 0; k < 2; k++) { const amb = new THREE.Group(); amb.position.set(18 + k * 6, 0, 30); grp.add(amb); put(amb, bx(2.4, 2.6, 6), T('#f4f2ec'), 0, 1.7, 0, { ol: .03 }); put(amb, bx(2.42, .4, 6.02), T('#e8a020'), 0, 1.4, 0); put(amb, bx(2.2, .3, .6), glowM('#ff3020', 3), 0, 3.15, 2); }
-  // the parking structure, open decks with a stripe of cars
+  // the parking structure (west of the tower: on the east side it stood on the railroad), open decks with a stripe of cars
   const deck = M('pdeck', () => toon('#c8c2b6'));
-  for (let f = 0; f < 4; f++) { put(grp, bx(36, .5, 30), deck, -76, f * 3.2 + .25, 4, { ol: .03 }); put(grp, bx(36.2, 1, .3), deck, -76, f * 3.2 + 1, 19, { shadow: false }); }
-  for (let k = 0; k < 6; k++) put(grp, bx(.8, 13, .8), deck, -92 + k * 6.4, 6.5, 18.6);
+  for (let f = 0; f < 4; f++) { put(grp, bx(36, .5, 30), deck, 72, f * 3.2 + .25, 4, { ol: .03 }); put(grp, bx(36.2, 1, .3), deck, 72, f * 3.2 + 1, 19, { shadow: false }); }
+  for (let k = 0; k < 6; k++) put(grp, bx(.8, 13, .8), deck, 56 + k * 6.4, 6.5, 18.6);
 }
 
 // ---------- Adam's Rib Smoke House, across State Street by the tracks ----------
@@ -562,14 +590,14 @@ function smoker(g, x, z, yaw) {
 
 // ---------- the railroad down 12th Street, its crossings, and the freight that comes through ----------
 function railroad(g) {
-  const z0 = -420, z1 = 420, top = Y0 + .34;
+  const z0 = -420, z1 = 420, top = Y0 + .34, far = 700; // the ties stop at 420 m, too fine to see from here; the rails go on
   const tie = new THREE.BoxGeometry(2.6, .18, .24), n = Math.floor((z1 - z0) / .62), ties = new THREE.InstancedMesh(tie, T('#4a3a2e'), n), m4 = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { m4.makeRotationY(rnd(-.03, .03)); m4.setPosition(RX + rnd(-.04, .04), top + .05, z0 + i * .62); ties.setMatrixAt(i, m4); }
   ties.receiveShadow = true; g.add(ties); (g.noBake || (g.noBake = [])).push(ties);
   const steel = M('rail', () => new THREE.MeshStandardMaterial({ color: '#8a8680', metalness: .8, roughness: .35 }));
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, .17, z1 - z0), steel); r.position.set(RX + s * .72, top + .23, 0); r.castShadow = true; g.add(r); const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, z1 - z0), steel); b.position.set(RX + s * .72, top + .16, 0); g.add(b); }
-  // crossing panels where State Street and the Sparks walk go over
-  for (const [cz, len] of [[STATE.z, STATE.w], [54, 4]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(3.4, .12, len), CONC()); p.position.set(RX, top + .26, cz); p.receiveShadow = true; g.add(p); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, .17, far * 2), steel); r.position.set(RX + s * .72, top + .23, 0); r.castShadow = true; g.add(r); const b = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, far * 2), steel); b.position.set(RX + s * .72, top + .16, 0); g.add(b); }
+  // crossing panels where State Street and the Sparks walk, and the way to Kaneko's courtyard, go over
+  for (const [cz, len] of [[STATE.z, STATE.w], [20, 6]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(3.4, .12, len), CONC()); p.position.set(RX, top + .26, cz); p.receiveShadow = true; g.add(p); }
 }
 function crossing(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, Y0, z); grp.rotation.y = yaw; g.add(grp);
@@ -613,7 +641,7 @@ function freightCar(g, [kind, len, col, line]) {
 }
 function setupTrain(g) {
   railroad(g);
-  const lamps = [...crossing(g, RX - 4.6, STATE.z + 8.5, 0), ...crossing(g, RX + 4.6, STATE.z - 8.5, PI), ...crossing(g, RX - 4.4, 49, 0), ...crossing(g, RX + 4.4, 59, PI)];
+  const lamps = [...crossing(g, RX - 4.6, STATE.z + 8.5, 0), ...crossing(g, RX + 4.6, STATE.z - 8.5, PI), ...crossing(g, RX - 4.4, 14, 0), ...crossing(g, RX + 4.4, 26, PI)];
   const cars = FREIGHT.map(f => freightCar(g, f)), lens = FREIGHT.map(f => f[1]), top = Y0 + .34;
   const bodies = cars.map((c, i) => { const b = new CANNON.Body({ type: CANNON.Body.KINEMATIC, mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.6, 2.3, lens[i] / 2))); b.position.set(RX, top + 2.6, -600); b.userData = { name: 'the 4:15 freight', train: true }; g.W.addBody(b); return b; });
   (g.noBake || (g.noBake = [])).push(...cars);
@@ -641,13 +669,13 @@ function setupTrain(g) {
       E.z += E.dir * SPEED * dt; const tail = E.z - E.dir * E.length;
       lamps.forEach((l, i) => l.material.color.copy((Math.floor(g.time * 2.4) + i) % 2 ? red : off));
       // two long, a short, a long for each crossing, the way they do it on 12th Street at all hours
-      if (E.horned < 2 && Math.abs(E.z - (E.horned ? 54 : STATE.z)) < 120 && Math.sign((E.horned ? 54 : STATE.z) - E.z) === E.dir) { const hz = E.z; E.horned++; sfx.trainHorn(V(RX, 4, hz)); g.after(1.4, () => sfx.trainHorn(V(RX, 4, E.z))); }
+      if (E.horned < 2 && Math.abs(E.z - (E.horned ? 20 : STATE.z)) < 120 && Math.sign((E.horned ? 20 : STATE.z) - E.z) === E.dir) { const hz = E.z; E.horned++; sfx.trainHorn(V(RX, 4, hz)); g.after(1.4, () => sfx.trainHorn(V(RX, 4, E.z))); }
       if ((E.rumbleT -= dt) <= 0) { E.rumbleT = .3; if (me) { const at = V(RX, 1, Math.max(Math.min(E.z, tail), Math.min(Math.max(E.z, tail), me.z))); sfx.rumble(at); g.quake?.(at, .3, 30, 450); } }
       if (Math.random() < dt * 6) g.fx.emit('smoke', V(RX, top + 5.3, E.z - E.dir * 3), { vel: V(0, 3, -E.dir * 4), size: 1, grow: 3, life: 1.4, shade: .3, opacity: .5 });
       const lo = Math.min(E.z, tail) - 1.5, hi = Math.max(E.z, tail) + 1.5;
       for (const t of g.trucks) {
         if (t.dead || E.hit.has(t)) continue; const c = t.center();
-        if (c.z > lo && c.z < hi && Math.abs(c.x - RX) < 3.1 && c.y < top + 6) {
+        if (c.z > lo && c.z < hi && Math.abs(c.x - RX) < 3.1 && c.y < top + 5.6) {
           E.hit.add(t); const side = Math.sign(c.x - RX) || 1, dir = V(side * .7, .35, E.dir).normalize();
           t.hit(c.clone().add(V(0, 0, -E.dir * 1.2)), dir, 120, 1.4, 'ram', null); t.push(c, dir, 4800); g.stampEvent('freight', null, t); t.damage(55, 'Hit by the 4:15 freight');
           g.fx.sparks(c, 40); sfx.crunch(2, c); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? 1 : .4); g.say(`${t.name} lost an argument with the 4:15 freight`);
@@ -661,31 +689,50 @@ function setupTrain(g) {
 }
 
 // ---------- the Sky Bridge over the tracks and 12th Street, to Kaneko ----------
-// Stair towers of concrete and glass at each end (stairs only: the elevator has been "coming soon" for years), a glazed
-// steel truss between them on one slim pier, and a banner. High enough for the freight to pass under.
+// From Pat's photo of the real one, opened to the sky: a long straight walk between white crossed-steel frames, fence wire, dark red
+// handrails, and grey diamonds in a pale floor. No turn anywhere: a grass bank up from the lawn (skyBank), straight over, a grass bank
+// down by the lot. High enough for the freight to pass under. The frames turn trucks aside (slick, glance.js).
 function skyBridge(g) {
-  const { z, x0, x1, deck } = SKY, L = x1 - x0, cx = (x0 + x1) / 2, grp = new THREE.Group(); g.add(grp);
-  const steel = M('truss', () => toon('#e8e6e0')), glass = M('skyGlass', () => new THREE.MeshStandardMaterial({ color: '#9ec0d4', roughness: .1, metalness: .3, transparent: true, opacity: .45, depthWrite: false }));
-  put(grp, bx(L, .5, 3.6), CONC(), cx, deck, z, { ol: .03 }); put(grp, bx(L, .25, 3.8), steel, cx, deck + 3, z, { ol: .03 });
+  const { z, w, deck, x0, x1 } = SKY, H = deck - Y0, a = x0 - 1, b = x1 + 1, L = b - a, cx = (a + b) / 2, grp = new THREE.Group(), no = new THREE.Quaternion(); g.add(grp);
+  const white = M('skySteel', () => toon('#f0efea')), red = M('skyRail', () => toon('#8a1f26'));
+  const floor = tiled('skyFloor', (c, cw, h) => { c.fillStyle = '#d2ccbf'; c.fillRect(0, 0, cw, h); speckle(c, cw, h, 5000, ['rgba(90,84,74,.16)', 'rgba(255,255,255,.22)', 'rgba(140,120,96,.14)'], 2);
+    c.fillStyle = '#a89f8f'; c.fillRect(0, 0, cw, 10); c.fillRect(0, h - 10, cw, 10); c.fillRect(0, 0, 10, h); // the border strips and a band across between diamonds
+    c.fillStyle = '#85878a'; c.beginPath(); c.moveTo(cw * .1, h / 2); c.lineTo(cw * .52, h * .16); c.lineTo(cw * .94, h / 2); c.lineTo(cw * .52, h * .84); c.fill(); speckle(c, cw, h, 900, ['rgba(255,255,255,.12)', 'rgba(0,0,0,.08)'], 2); }, 512, 512);
+  const n = Math.round(L / 7.3), top = new THREE.PlaneGeometry(L, w - .5); top.attributes.uv.array.forEach((v, i, A) => { if (i % 2 === 0) A[i] = v * n; }); // a diamond every 7 m, one across
+  put(grp, top, floor, cx, deck + .03, z, { rx: -PI / 2 }).userData.ground = true;
+  put(grp, bx(L - .1, .7, w), white, cx, deck - .33, z, { ol: .03 }); g.solid(null, [[L / 2, .3, w / 2]], { pos: V(cx, deck - .28, z), quat: no });
+  // the frames: posts and big crossed diagonals between two chords, all one mesh; the handrails another; fence wire behind
+  const steel = [], rails = [], bar = (list, x, y, zz, len, t, rz, d = t) => { const q = bx(len, t, d); q.rotateZ(rz); q.translate(x, y, zz); list.push(q); };
+  const F = 2.7, bays = Math.round((x1 - x0) / 3.3), st = (x1 - x0) / bays, ang = Math.atan2(F, st), dl = Math.hypot(F, st);
   for (const s of [-1, 1]) {
-    put(grp, bx(L, .25, .25), steel, cx, deck + .35, z + s * 1.75); put(grp, bx(L, .25, .25), steel, cx, deck + 2.85, z + s * 1.75);
-    const n = Math.round(L / 3); for (let k = 0; k <= n; k++) { const x = x0 + k * L / n; put(grp, bx(.22, 2.6, .22), steel, x, deck + 1.6, z + s * 1.75, { shadow: false }); if (k < n) put(grp, bx(.16, Math.hypot(L / n, 2.5), .16), steel, x + L / n / 2, deck + 1.6, z + s * 1.75, { rz: (k % 2 ? 1 : -1) * Math.atan2(L / n, 2.5), shadow: false }); }
-    put(grp, new THREE.PlaneGeometry(L, 2.5), glass, cx, deck + 1.6, z + s * 1.7, { ry: s > 0 ? 0 : PI, shadow: false });
+    const zz = z + s * (w / 2 - .2);
+    bar(steel, (x0 + x1) / 2, deck + F + .12, zz, x1 - x0 + .3, .26, 0, .3); bar(steel, (x0 + x1) / 2, deck + .16, zz, x1 - x0 + .3, .26, 0, .3);
+    for (const x of [x0, x1]) bar(steel, x, deck + F / 2, zz, .3, F, 0, .3); // (a post at each end only: between them it's all diagonals, like the real one)
+    for (let k = 0; k < bays; k++) for (const e of [-1, 1]) bar(steel, x0 + (k + .5) * st, deck + .14 + F / 2, zz + e * .05, dl, .24, e * ang, .16);
+    for (const y of [.75, 1.1]) bar(rails, (x0 + x1) / 2, deck + y, zz - s * .24, x1 - x0, .07, 0);
+    put(grp, new THREE.PlaneGeometry(x1 - x0, F), M('skyFence', () => { const t = paint(64, 64, (c) => { c.clearRect(0, 0, 64, 64); c.strokeStyle = '#e4e6e4'; c.lineWidth = 5; for (const [q, r] of [[0, 64], [64, 0]]) { c.beginPath(); c.moveTo(q, 0); c.lineTo(r, 64); c.stroke(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set((x1 - x0) / .32, F / .32);
+      return Object.assign(toon('#fff', { map: t }), { alphaTest: .4, side: THREE.DoubleSide }); }), (x0 + x1) / 2, deck + .14 + F / 2, zz + s * .12, { shadow: false }).userData.camThrough = true;
+    g.solid(null, [[(x1 - x0) / 2, F / 2 + .1, .16]], { pos: V((x0 + x1) / 2, deck + F / 2 + .1, zz), quat: no, userData: { slick: true, mat: 'metal' } });
   }
-  const ban = paint(1024, 128, (c, w, h) => { c.fillStyle = '#8a1a20'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8b830'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); words(c, 'KANEKO ⟷ CAMPUS', w * .3, h / 2 + 2, 54, '#f4ecd2', null); c.font = 'italic 700 26px Georgia'; c.fillStyle = '#e8b830'; c.textAlign = 'center'; c.fillText('Stairs only. Elevator coming soon (since 2006).', w * .73, h / 2 + 8); });
-  for (const s of [-1, 1]) put(grp, new THREE.PlaneGeometry(14, 1.75), toon('#fff', { map: ban, side: THREE.DoubleSide }), cx + 4, deck - .9, z + s * 1.82, { ry: s > 0 ? 0 : PI, shadow: false });
-  put(grp, bx(.9, deck - Y0 - .25, 1.6), CONC(), RX + 5.5, (deck + Y0 - .25) / 2, z, { ol: .03 }); // the pier between the tracks and the street
-  // stair towers
-  const towerAt = (tx) => {
-    const tg = new THREE.Group(); tg.position.set(tx, Y0, z); grp.add(tg); const H = deck - Y0 + 3.6;
-    for (const [a, b] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]]) put(tg, bx(.5, H, .5), CONC(), a, H / 2, b, { ol: .03 });
-    for (const yy of [deck - Y0 - .25, H]) put(tg, bx(5.2, .4, 5.2), CONC(), 0, yy, 0, { ol: .02 });
-    for (const F of Object.values(facesOf(4.6, 4.6))) { const [px, pz] = at(F, 0, -.02); put(tg, new THREE.PlaneGeometry(4.1, H - .6), glass, px, H / 2, pz, { ry: F.ry, shadow: false }); }
-    for (let k = 0; k < 12; k++) put(tg, bx(1.4, .14, .3), steel, -1 + (Math.floor(k / 6) ? 1.6 : 0), .5 + k * .55, -1.6 + (k % 6) * .62 * (Math.floor(k / 6) ? -1 : 1) + (Math.floor(k / 6) ? 3.2 : 0), { shadow: false }); // the stairs
-    g.solid(null, [[2.5, H / 2, 2.5]], { pos: V(tx, Y0 + H / 2, z), quat: new THREE.Quaternion() });
-  };
-  towerAt(x0 - 2.5); towerAt(x1 + 2.5);
-  g.solid(null, [[L / 2, .3, 1.9]], { pos: V(cx, deck, z), quat: new THREE.Quaternion() }); g.solid(null, [[.45, (deck - Y0) / 2, .8]], { pos: V(RX + 5.5, (deck + Y0) / 2, z), quat: new THREE.Quaternion() });
+  put(grp, mergeGeometries(steel), white, 0, 0, 0, { ol: .02 }).userData.camThrough = true; put(grp, mergeGeometries(rails), red, 0, 0, 0, { shadow: false }).userData.camThrough = true;
+  // where each bank stops: a brick wall across it, its top sloping with the grass on both sides
+  for (const x of [x0 - .1, x1 + .1]) {
+    const run = H / SKY.side, half = w / 2 + .4 + run, sh = new THREE.Shape(); sh.moveTo(-half, 0); sh.lineTo(-w / 2 - .4, H - .02); sh.lineTo(w / 2 + .4, H - .02); sh.lineTo(half, 0);
+    const wall = new THREE.ExtrudeGeometry(sh, { depth: 1.8, bevelEnabled: false }); wall.translate(0, 0, -.9); wall.rotateY(PI / 2);
+    wall.attributes.uv.array.forEach((v, i, A) => { A[i] = v / 2.4; }); put(grp, wall, BRICK(), x, Y0, z, { ol: .03 });
+    const parts = [[.9, H / 2 - .1, w / 2 + .4, 0, H / 2 - .1, 0]]; for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const d = (k + .5) * run / 6, h = H - d * SKY.side - .55; if (h > .3) parts.push([.9, h / 2, run / 12, 0, h / 2, s * (w / 2 + .4 + d)]); }
+    for (const [hx, hy, hz, , py, pz] of parts) g.solid(null, [[hx, hy, hz]], { pos: V(x, Y0 + py, z + pz), quat: no, userData: { slick: true } });
+  }
+  put(grp, bx(.9, H - .9, 2.4), CONC(), RX + 5.5, Y0 + (H - .9) / 2, z, { ol: .03 }); put(grp, bx(1.3, .5, w - .6), CONC(), RX + 5.5, deck - .92, z, { ol: .02 }); // one pier, between the tracks and the street
+  g.solid(null, [[.45, H / 2 - .3, 1.2]], { pos: V(RX + 5.5, Y0 + H / 2 - .3, z), quat: no, userData: { slick: true } });
+  // rivals: which side of the tracks they're on or up on the bridge, and the way between (bot.js)
+  const up = p => p.y > deck - .6 && p.x > a - 1 && p.x < b + 1 && Math.abs(p.z - z) < w / 2 + 1;
+  g.floorOf = p => up(p) ? 'bridge' : p.x < RX ? 'west' : 'east'; g.aloft = up;
+  // the banks are open ground, so rivals may join a route wherever they can see the next point; steps up of under 2.4 m, or they think they fell off (bot.js)
+  const on = (x, zz = z) => V(x, g.heightAt(x, zz), zz), A = [on(16), on(33), on(41), on(50), V(x0 + 8, deck, z)], B = [on(119), on(105), on(97), on(88), V(x1 - 8, deck, z)], back = R => [...R].reverse();
+  const wn = [on(48, 12), on(48, 32), on(46.5, 42), on(47.5, 49), ...A.slice(3)], ws = [on(-8, 83), on(14, 83), on(34, 84), on(48, 83), on(46.5, 68), on(47.5, 61), ...A.slice(3)]; // straight up the sides, from the lawns north and south of the bank
+  const bs = [on(77, 8), on(77, 45), on(79, 84), on(97, 86), on(97, 70), on(94, 62), ...B.slice(3)]; // up 12th Street, under the bridge, and up from the lot
+  g.routes = { 'west>bridge': [[on(2, 57), ...A], wn, ws], 'bridge>west': back(A), 'east>bridge': bs, 'bridge>east': back(B) };
 }
 
 // ---------- Kaneko Commons: the residential college across the tracks ----------
@@ -766,7 +813,7 @@ function halls(g) {
   hall(g, { x: -13, z: 45, yaw: PI, w: 18, d: 22, floors: 2, fh: 5, win: 'arch', roof: 'gable', roofH: 4, entry: 'portico', entryW: 9, entryFloors: 1.5, name: 'SMITH AUDITORIUM', cols: 3, sideCols: 5 });
   hall(g, { x: -93, z: 30, yaw: PI, w: 18, d: 16, floors: 2, fh: 4.2, win: 'sq', roof: 'hip', roofH: 3, roofM: COPPER(), entry: 'glass', entryW: 6, name: 'ROGERS MUSIC CENTER', cols: 5, sideCols: 4 });
   hall(g, { x: -104, z: 75.5, yaw: PI / 2, w: 26, d: 13, floors: 4, fh: 3.3, win: 'sq', roof: 'hip', roofH: 3.4, chim: 2, entry: 'portico', entryW: 7, entryFloors: 1.2, name: 'LAUSANNE HALL', sub: '1920', cols: 8, sideCols: 3 });
-  hall(g, { x: 28, z: 82, yaw: PI, w: 32, d: 22, floors: 2, fh: 4.6, win: 'tall', roof: 'vault', roofH: 4.5, roofM: SEAM('#8a2a2a'), entry: 'glass', entryW: 10, entryFloors: 2, name: 'LESTLE J. SPARKS CENTER', sub: 'HOME OF THE BEARCATS', cols: 8, sideCols: 5 });
+  hall(g, { x: 28, z: 108, yaw: PI, w: 32, d: 22, floors: 2, fh: 4.6, win: 'tall', roof: 'vault', roofH: 4.5, roofM: SEAM('#8a2a2a'), entry: 'glass', entryW: 10, entryFloors: 2, name: 'LESTLE J. SPARKS CENTER', sub: 'HOME OF THE BEARCATS', cols: 8, sideCols: 5 });
 }
 function clockHands(g, grp, F, x, y, z, r) { // real hands that keep (match) time
   const pivot = new THREE.Group(); pivot.position.set(x + Math.sin(F.ry) * .03, y, z + Math.cos(F.ry) * .03); pivot.rotation.y = F.ry; grp.add(pivot);
@@ -807,7 +854,7 @@ function plazaAndQuad(g) {
 function millStream(g) {
   // the water (waterkit.js): one sheet at the waterline, hidden under the lawn everywhere but the channel. Clear and
   // knee-deep over the stones, running west, foam along the rip-rap, the halls and trees in it
-  const depth = bedTexture({ bed: heightFn, y: WY, rect: [-134, -28, 64, 22], res: 384, max: 1.2 });
+  const depth = bedTexture({ bed: heightFn, y: WY, rect: [-162, -66, 64, 22], res: 512, max: 1.2 });
   const water = waterSheet(GX1 - GX0, GZ1 - GZ0, waterMaterial({ deep: '#1d3c34', shallow: '#5e7a5a', depth, scale: 1.5, strength: 1, flow: [-.7, 0], foam: .22, alpha: [.25, .9], clarity: 1.6 }));
   water.position.set((GX0 + GX1) / 2, WY, (GZ0 + GZ1) / 2); g.add(water); g.waterMesh = water;
   g.addWater({ mesh: water, y: WY, test: (x, z) => isStream(x, z) && heightFn(x, z) < WY, envAt: V(-4, WY + 2.5, -6) }); g.waterFlow = [-.7, 0];
@@ -869,9 +916,9 @@ function updateDucks(g, dt) {
 
 // ---------- props: everything that makes it a campus on a weekday ----------
 const FOOT = [[-62.5, -64, -28.5, -48], [-15.5, -66, 6.5, -52], [21.5, -67.5, 43.5, -51.5], [-49, -35, -25, -19], [-114, -57.5, -94, -37.5], [26, 19, 42, 41], [-22, 31, -4, 56], [-102, 22, -84, 38],
-  [-111, 62.5, -97, 88.5], [12, 69, 44, 93], [-64.5, 10, -34.5, 37], [87, -42, 123, -30], [87, 30, 123, 42], [111, -30, 123, 30], [47, 12, 52, 18], [90, 12, 95, 18], [55.5, -118, 65.5, 118], [65.5, -70, 82.5, 118], [-138, -90, 138, -70], [56, -118, 138, -90]];
+  [-111, 62.5, -97, 88.5], [12, 97, 44, 119], [-64.5, 10, -34.5, 37], [87, -42, 123, -30], [87, 30, 123, 42], [111, -30, 123, 30], [17, 41, 57, 69], [80, 42, 118, 69], [55.5, -118, 65.5, 138], [65.5, -70, 82.5, 138], [-164, -90, 138, -70], [56, -118, 138, -90], [SPRINGER.x0, SPRINGER.z0, SPRINGER.x1, SPRINGER.z1], [NIWA.x0, NIWA.z0, NIWA.x1, NIWA.z1], [COURTS.x0, COURTS.z0, COURTS.x1, COURTS.z1]];
 function free(x, z, r = 1, { lawn = false } = {}) {
-  if (Math.abs(x) > 125 || Math.abs(z) > 103 || streamDist(x, z) < BANK + 1 + r) return false;
+  if (x < -150 || x > 125 || z < -103 || z > 126 || streamDist(x, z) < BANK + 1 + r) return false;
   if (FOOT.some(([a, b, c, d]) => x > a - r && x < c + r && z > b - r && z < d + r)) return false;
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + r || Math.hypot(x - QUAD.x, z - QUAD.z) < 4.5 + r || Math.hypot(x - STARS.x, z - STARS.z) < 10.6 + r) return false;
   if (lawn && (x > FIELD.x0 - r && x < FIELD.x1 + r && z > FIELD.z0 - r && z < FIELD.z1 + r)) return false;
@@ -932,15 +979,15 @@ function campusProps(g) {
   const ok = (x, z, r) => free(x, z, r) && !taken.some(([tx, tz, tr]) => (tx - x) ** 2 + (tz - z) ** 2 < (tr + r) ** 2);
   alongWalks(19, .9, (x, z) => { if (ok(x, z, .5)) { onGround(g, () => parkLamp(g, x, z)); taken.push([x, z, 1.5]); } });
   alongWalks(28, 1.3, (x, z, yaw) => { if (ok(x, z, 1.2)) { onGround(g, () => P.bench(g, x, z, yaw)); taken.push([x, z, 2]); const tx = x + Math.cos(yaw) * 1.8, tz = z - Math.sin(yaw) * 1.8; if (ok(tx, tz, .4)) { onGround(g, () => P.trashCan(g, tx, tz)); taken.push([tx, tz, .8]); } } });
-  for (let x = -126; x < 126; x += 26) for (const [zz, yaw] of [[STATE.z + STATE.w / 2 + 1.5, PI], [STATE.z - STATE.w / 2 - 1.5, 0]]) { if (Math.abs(x - RX) < 9) continue; onGround(g, () => P.lampPost(g, x + (yaw ? 0 : 12), zz, yaw, 7.5)); }
-  for (const [x, z] of [[-65, STATE.z + 9], [15, STATE.z + 9], [95, STATE.z - 9], [TWELFTH.x + 6.5, 22], [-119, STATE.z + 9]]) onGround(g, () => P.hydrant(g, x, z));
+  for (let x = -152; x < 126; x += 26) for (const [zz, yaw] of [[STATE.z + STATE.w / 2 + 1.5, PI], [STATE.z - STATE.w / 2 - 1.5, 0]]) { if (Math.abs(x - RX) < 9) continue; onGround(g, () => P.lampPost(g, x + (yaw ? 0 : 12), zz, yaw, 7.5)); }
+  for (const [x, z] of [[-65, STATE.z + 9], [15, STATE.z + 9], [95, STATE.z - 9], [TWELFTH.x + 6.5, 12], [-119, STATE.z + 9]]) onGround(g, () => P.hydrant(g, x, z));
   // the campus sign at the Waller Hall walk: brick piers, the name, the motto
   const sg = new THREE.Group(); sg.position.set(-54, Y0, STATE.z + STATE.w / 2 + 3.5); g.add(sg);
   put(sg, new Box(6, 1.1, .8), BRICK(), 0, .55, 0, { uv: 2.4, ol: .03 }); for (const s of [-1, 1]) put(sg, new Box(.9, 1.6, .9), BRICK(), s * 3.2, .8, 0, { uv: 2.4, ol: .03 });
   put(sg, new THREE.PlaneGeometry(5.2, 5.2 * 96 / 512), namePlate('WILLAMETTE UNIVERSITY', 'founded 1842 · non nobis solum nati sumus'), 0, .62, -.41, { ry: PI, shadow: false });
   topple(g, sg, 3.6, .8, .45, { name: 'Campus sign', mat: 'stone', points: 80, release: { mass: 240 } });
   // bike racks at the doors, chairs on the Quad, news boxes
-  for (const [x, z, yaw] of [[-30, -17.5, 0], [23, 24, PI / 2], [-31.5, 16.5, 0], [-6, 29, 0], [-16, -69.4, 0], [47.5, -69.4, 0], [97, 24, 0], [95, -24, 0], [17, 66, 0]]) if (streamDist(x, z) > BANK + 2) bikeRack(g, x, z, yaw);
+  for (const [x, z, yaw] of [[-30, -17.5, 0], [23, 24, PI / 2], [-31.5, 16.5, 0], [-6, 29, 0], [-16, -69.4, 0], [47.5, -69.4, 0], [106, 12, PI / 2], [95, -24, 0], [17, 94.5, 0]]) if (streamDist(x, z) > BANK + 2) bikeRack(g, x, z, yaw);
   const cols = ['#c4161c', '#e8b830', '#2a6ab0', '#2a8a4a', '#f2eee4'];
   for (let i = 0; i < 9; i++) { const a = rnd(0, 6.3), r = rnd(8, 15), x = QUAD.x + Math.cos(a) * r, z = QUAD.z + Math.sin(a) * r; if (ok(x, z, .6)) { adirondack(g, x, z, Math.atan2(QUAD.x - x, QUAD.z - z) + PI, pick(cols)); taken.push([x, z, 1]); } }
   for (let i = 0; i < 7; i++) { const x = rnd(93, 107), z = rnd(-21, 21); adirondack(g, x, z, rnd(0, 6.3), pick(cols)); }
@@ -952,20 +999,35 @@ function campusProps(g) {
   sandwichBoard(g, 80, -94.5, PI + .3, ["ADAM'S RIB", 'RIBS ARE READY', 'BRISKET TILL 2', 'HUSH PUPPIES', 'TRUCKS PARK AROUND BACK']);
   // Sparks Field goals, the lots' cars
   goal(g, FIELD.x0 + 1.6, (FIELD.z0 + FIELD.z1) / 2, PI / 2); goal(g, FIELD.x1 - 1.6, (FIELD.z0 + FIELD.z1) / 2, -PI / 2);
-  for (const [x, z, yaw, c] of [[89.5, 60, 0, '#c8c4bc'], [98.5, 60, 0, '#2a4a6a'], [113.5, 60, .05, '#8a1a20'], [92.5, 92, PI, '#e8e0cc'], [110.5, 92, PI, '#3a3a3e'], [97.5, -100.5, PI / 2 + 1.57, '#6a8aa0']]) onGround(g, () => P.junkCar(g, x, z, yaw, c));
+  for (const [x, z, yaw, c] of [[109.5, 77.7, 0, '#c8c4bc'], [87.5, 77.7, 0, '#2a4a6a'], [116.5, 77.7, .05, '#8a1a20'], [89.5, 93.3, PI, '#e8e0cc'], [110.5, 93.3, PI, '#3a3a3e'], [97.5, -100.5, PI / 2 + 1.57, '#6a8aa0']]) onGround(g, () => P.junkCar(g, x, z, yaw, c));
   // shrubs along the building fronts (rhododendrons in bloom, mostly), and the hedge where campus meets Mission Street
   for (const [x0, z0, x1, z1] of FOOT.slice(0, 11)) for (const [ax, az, bx_, bz] of [[x0, z0 - 1.6, x1, z0 - 1.6], [x0, z1 + 1.6, x1, z1 + 1.6], [x0 - 1.6, z0, x0 - 1.6, z1], [x1 + 1.6, z0, x1 + 1.6, z1]]) {
     const L = Math.hypot(bx_ - ax, bz - az); for (let s = 2; s < L - 2; s += rnd(3.5, 6)) { const x = ax + (bx_ - ax) * s / L, z = az + (bz - az) * s / L; if (Math.random() < .55 && streamDist(x, z) > BANK + 1 && !WALKS.some(([w, pts]) => nearLine(pts, x, z, w / 2 + 1.2)) && !nearLine(SERVICE, x, z, 4) && Math.abs(z - STATE.z) > STATE.w / 2 + 3.2) bush(g, x, z, rnd(.8, 1.15), Math.random() < .6 ? 'rhodo' : 'green'); }
   }
-  for (let x = -122; x < 54; x += rnd(2.4, 3.2)) if (Math.abs(x - 6.5) > 4) bush(g, x, 104 + rnd(-.3, .3), rnd(.9, 1.1), 'boxwood');
+  for (let x = -149; x < 54; x += rnd(2.4, 3.2)) if (Math.abs(x - 6.5) > 4) bush(g, x, 130 + rnd(-.3, .3), rnd(.9, 1.1), 'boxwood');
   // trees: big oaks and maples on the lawns, flowering cherries by the library and along State Street
   let n = 0;
-  for (let i = 0; i < 3000 && n < 38; i++) {
-    const x = rnd(-122, 122), z = rnd(-65, 101), s = rnd(.9, 1.3); if (!ok(x, z, 3 * s) || !free(x, z, 3 * s, { lawn: true })) continue;
+  for (let i = 0; i < 3000 && n < 46; i++) {
+    const x = rnd(-149, 122), z = rnd(-65, 126), s = rnd(.9, 1.3); if (!ok(x, z, 3 * s) || !free(x, z, 3 * s, { lawn: true })) continue;
     const cherry = (Math.abs(x + 37) < 22 && z > -50 && z < -13) || Math.random() < .12;
     onGround(g, () => tree(g, x, z, s, cherry ? pick(['#f0b0c8', '#f4c4d4', '#e898b8']) : pick(['#4f7a2e', '#5d8a34', '#6a9a3a', '#4a8a3a', '#3e6a2a']))); taken.push([x, z, 3.4 * s]); n++;
   }
-  for (let x = -119; x < 54; x += 27) if (Math.abs(x + 54) > 6 && Math.abs(x + 45.5) > 5) onGround(g, () => tree(g, x, STATE.z + STATE.w / 2 + 3.6, rnd(.8, 1), pick(['#f0b0c8', '#f4c4d4'])));
+  for (let x = -146; x < 54; x += 27) if (Math.abs(x + 54) > 6 && Math.abs(x + 45.5) > 5) onGround(g, () => tree(g, x, STATE.z + STATE.w / 2 + 3.6, rnd(.8, 1), pick(['#f0b0c8', '#f4c4d4'])));
+}
+
+// ---------- the tennis courts south of Kaneko's lot: two, painted on the ground, with nets that come down ----------
+function paintCourts(rect) {
+  rect(COURTS.x0, COURTS.z0, COURTS.x1, COURTS.z1, '#2f6a4a'); const wt = 'rgba(248,248,242,.92)';
+  for (const cx of [96, 113]) { const z0 = 103, z1 = 124, zm = (z0 + z1) / 2; rect(cx - 5, z0, cx + 5, z1, '#2f5a86');
+    for (const x of [-5, -3.8, 3.8, 5]) rect(cx + x - .07, z0, cx + x + .07, z1, wt); for (const z of [z0, z1]) rect(cx - 5, z - .07, cx + 5, z + .07, wt); for (const z of [zm - 5.6, zm + 5.6]) rect(cx - 3.8, z - .07, cx + 3.8, z + .07, wt); rect(cx - .07, zm - 5.6, cx + .07, zm + 5.6, wt); }
+}
+function courts(g) {
+  const net = M('tennisNet', () => { const t = paint(32, 32, c => { c.clearRect(0, 0, 32, 32); c.strokeStyle = '#1c2024'; c.lineWidth = 5; c.strokeRect(0, 0, 32, 32); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return Object.assign(toon('#fff', { map: t }), { alphaTest: .4, side: THREE.DoubleSide }); });
+  for (const cx of [96, 113]) for (const s of [-1, 1]) { // each half goes with its post
+    const h = new THREE.Group(); h.position.set(cx + s * 2.75, Y0, 113.5); g.add(h);
+    const q = new THREE.PlaneGeometry(5.5, .85); q.attributes.uv.array.forEach((v, i, A) => { A[i] = v * (i % 2 ? 5 : 30); }); put(h, q, net, 0, .5, 0, { shadow: false }); put(h, bx(5.5, .07, .03), WHITE(), 0, .95, 0, { shadow: false }); put(h, cy(.05, .05, 1.1, 8), DARK(), s * 2.75, .55, 0);
+    P.snapOff(g, [h], { x: h.position.x, z: 113.5, r: 2.2, y: Y0, mat: 'metal', name: 'Tennis net', points: 15, mass: 12, keep: .97 });
+  }
 }
 
 // ---------- the level ----------
@@ -979,24 +1041,25 @@ export const campus = {
       glowInner: 'rgba(255,244,214,.9)', glowOuter: 'rgba(255,214,160,.28)', clouds: { n: 24, lit: '#ffffff', shade: '#a8b4c8', rim: 'rgba(255,250,235,.9)', el: [.06, .48], opacity: .95, drift: .005 }, birds: 'geese' });
     g.add(new THREE.HemisphereLight('#dce8ff', '#6a7a4a', 1.35));
     keyLight(g, '#fff0d4', 2.55, V(.62, .5, .6), 50);
-    g.bounds = { x: 127, z: 101.5 }; // the south line runs just in front of Adam's Rib, so the edge run never pins a truck on its wall
+    g.bounds = { x: 152, z: 127, x1: 127, z0: 101.5 }; // (bounds.js: west and south reach further). The north line runs just in front of Adam's Rib, so the edge run never pins a truck on its wall
     // the ground: a heightfield at Y0 with the stream's channel and the ballast bed, grass, and the painted sheet over it
     const grass = grassTex(); grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set((GX1 - GX0) / 6.5, (GZ1 - GZ0) / 6.5); grass.anisotropy = 8;
     const ter = terrain(g, { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, es: ES, h: heightFn, map: grass });
     g.siteWear = { dark: '#20261a', light: '#cfc8a4', patches: 110, tracks: 16, stains: 26, cracks: 40, strength: 1 }; // desire lines and mower ruts, oil on the lots (sitemap.js)
     ter.mesh.material.aoMap = lawnMacro(); ter.mesh.material.aoMapIntensity = 1; ter.mesh.material.needsUpdate = true;
-    const sheet = new THREE.Mesh(ter.mesh.geometry, new THREE.MeshToonMaterial({ map: campusSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    sheet.material.map.anisotropy = 8; sheet.receiveShadow = true; sheet.renderOrder = 0; sheet.userData.ground = true; g.add(sheet); g.noBake.push(sheet);
+    // the painted sheet is mixed into the lawn's own shader (detail.js paintOver): as a see-through copy of the terrain on top, most of the screen was lit twice
+    const sheet = campusSheet(); sheet.anisotropy = 8; ter.mesh.material.userData.sheet = sheet; g.cleanups.push(() => sheet.dispose());
     g.isWater = (x, z) => isStream(x, z); streamDunks(g, g.isWater, WY);
-    town(g); capitolGrounds(g); hospital(g); adamsRib(g); setupTrain(g); skyBridge(g); kaneko(g); halls(g); goudy(g); plazaAndQuad(g); millStream(g); campusProps(g);
+    town(g); capitolGrounds(g); hospital(g); adamsRib(g); setupTrain(g); skyBridge(g); kaneko(g); halls(g); goudy(g); plazaAndQuad(g); millStream(g); courts(g); springerGarden(g); japaneseGarden(g); campusProps(g);
 
     // spawns all round campus (the game turns each toward open ground) and pickups
-    g.spawns = [[-78, -30, PI / 2], [11, -41, -PI / 2], [-48.5, 82, PI / 2], [-71, 56, 0], [71.5, -54, PI], [101, 0, -PI / 2], [103, 78, -PI / 2], [-21, STATE.z, PI / 2], [6.5, 58, 0], [-43, 6.5, PI / 2], [47.5, -35, PI], [-117, 9, PI / 2]]
+    g.spawns = [[-78, -30, PI / 2], [11, -41, -PI / 2], [-48.5, 103, PI / 2], [-71, 56, 0], [71.5, -54, PI], [101, 0, -PI / 2], [103, 83.5, -PI / 2], [-21, STATE.z, PI / 2], [6.5, 58, 0], [-43, 6.5, PI / 2], [47.5, -35, PI], [-117, 9, PI / 2]]
       .map(([x, z, yaw]) => ({ pos: V(x, Y0, z), yaw }));
     g.spawn = { pos: g.spawns[0].pos.clone().setY(Y0 + 1.4), yaw: g.spawns[0].yaw };
     const pk = (kind, x, z) => ({ kind, pos: V(x, g.heightAt(x, z), z) });
-    g.pickupSpots = [pk('oil', -75, -30), pk('oil', 99, 4), pk('oil', 0, STATE.z), pk('oil', -48.5, 75), pk('ammo', 17.5, 13), pk('ammo', BRIDGES[2].x, BRIDGES[2].z), pk('ammo', 108, 78), pk('ammo', 73, -91),
-      pk('ammo', 50, -32), pk('ammo', -9, 67), pk('ammo', -84, 5), pk('oil', 6.5, -71)];
+    g.pickupSpots = [pk('oil', -75, -30), pk('oil', 99, 4), { kind: 'foil', pos: V(RX + 4, SKY.deck, SKY.z) }, // foil armour up on the bridge
+      pk('oil', 0, STATE.z), pk('oil', -48.5, 78), pk('ammo', 17.5, 13), pk('ammo', BRIDGES[2].x, BRIDGES[2].z), pk('ammo', 108, 83.5), pk('ammo', 73, -91),
+      pk('ammo', 50, -32), pk('ammo', -9, 67), pk('ammo', -84, 5), pk('oil', 6.5, -71), pk('ammo', 24, 83), pk('java', NIWA.gx, NIWA.gz)];
   },
   update(g, dt) {
     followLight(g);
@@ -1004,12 +1067,12 @@ export const campus = {
     const m = g.time / 60 * PI * 2; for (const c of g.clocks || []) { c.min.rotation.z = -m; c.hour.rotation.z = -m / 12 - 1.2; }
     if (g.fountain && Math.random() < .7) g.fx.emit('water', g.fountain.clone(), { vel: V(rnd(-1.4, 1.4), rnd(3, 4.5), rnd(-1.4, 1.4)), size: .2, grow: .5, life: 1.1 });
     if (g.smoker?.alive && Math.random() < dt * 9) g.fx.emit('smoke', g.smoker.stack(), { vel: V(rnd(-.3, .3) + .6, 1.8, rnd(-.3, .3)), size: .45, grow: 2.6, life: 3.4, shade: .62, opacity: .55 });
-    updateDucks(g, dt);
+    updateDucks(g, dt); updateKoi(g, dt);
     // petals off the cherry trees, drifting
     if (Math.random() < dt * 2.5 && g.truck) { const p = g.truck.body.position; g.fx.emit('dust', V(p.x + rnd(-18, 18), Y0 + rnd(6, 9), p.z + rnd(-18, 18)), { vel: V(rnd(-.5, .5) + .5, -.7, rnd(-.5, .5)), size: .12, grow: .1, life: 7, tint: pick(['#f4c4d4', '#f0b0c8', '#fff0f4']), opacity: .9 }); }
     // the Mill Stream: spray and drag while you wade it
     for (const t of g.trucks) {
-      if (t.dead) continue; const p = t.body.position, v = t.body.velocity; if (streamDist(p.x, p.z) > BANK + 1) continue;
+      if (t.dead) continue; const p = t.body.position, v = t.body.velocity; if (streamDist(p.x, p.z) > BANK + 1 && pondDist(p.x, p.z) > 0) continue;
       const sp = Math.hypot(v.x, v.z); let wet = 0;
       for (let i = 0; i < 4; i++) {
         const wi = t.vehicle.wheelInfos[i]; if (!wi) continue; const wp = wi.worldTransform.position; if (wp.y > WY + .2 || !isStream(wp.x, wp.z)) continue; wet++;

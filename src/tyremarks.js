@@ -72,6 +72,7 @@ export function surfaceSampler(g) {
       if (m.material.map && size.x * size.z > 2000) { const img = imageOf(m.material.map, cache), uv = img && fitUV(m); if (uv) veils.push({ img, uv, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y: T && m.geometry === T.mesh.geometry ? null : box.max.y }); } return; }
     const terrain = T && m === T.mesh; if (!terrain && (Math.max(size.x, size.z) < 3 || Math.min(size.x, size.z) < .6 || size.y > .8)) return; // paths and kerbs count too
     const mat = m.material, img = imageOf(mat.map, cache), uv = img ? fitUV(m) : null;
+    if (mat.userData.sheet) { const im = imageOf(mat.userData.sheet, cache); if (im && uv) veils.push({ img: im, uv, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y: null }); } // painted into the ground's own shader (campus)
     if (mat.map) mat.map.updateMatrix();
     list.push({ m, terrain, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y: box.max.y, img, uv, tm: mat.map ? mat.map.matrix.clone() : null, flipY: mat.map?.flipY !== false,
       tris: (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3,

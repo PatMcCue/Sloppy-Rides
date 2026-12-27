@@ -67,6 +67,18 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
+- Campus Sky Bridge (`SKY`, `skyBridge`, `skyBank`, Pat 2026-12-26, from a photo of the real one: "just the white frame and fencing", no roof or glass): one straight line at z 55, a grass bank up from the lawn, a deck between
+  white crossed-steel frames (one merged mesh, `slick`), a bank down by the lot. The banks are terrain (`heightFn`), sides `SKY.side` (.42) with a soft foot, so trucks drive up or off anywhere: the first version had ramps with a turn at the top and Pat found it
+  "a little hard to get on". The freight's top is 5.6 m over the lawn: keep the deck's underside above that. `g.floorOf` ('west' | 'east' | 'bridge') + `g.routes` (up the end and up both sides); no `mid` points, so rivals join wherever they can see. `g.aloft(p)` = up there, so `g.danger` (the train) doesn't apply (bot.js).
+  The painted sheet (paths, streets) is mixed in by the lawn's own shader (`material.userData.sheet`, `paintOver` in detail.js), never as a see-through copy of the terrain: that lit the screen twice and painted over the bridge decks and the ballast.
+  Streets and walks outside the campus go down with `strip()`, which leaves out whatever would lie under the terrain (the sheet has that part painted): laid a centimetre under the lawn they show far off and turn to grass up close (Pat 2026-12-27).
+- Campus gardens (`levels/gardens.js`, Pat 2026-12-27, from photos): the Martha Springer Botanical Garden between Sparks and the Sky Bridge, a Japanese garden in the northwest corner. The lot grew 26 m south and 25 m west for them (Winter Street x -175,
+  Mission Street z 145). `bounds.js`: a lot that isn't centred gives `g.bounds` an `x1` (east line) and `z0` (north line) shorter than `x` / `z`; ask `inside(B, x, z, margin)` / `edges(B)`, never `Math.abs(x) > bounds.x`.
+  Plants are `planting(g, list)`: one draw per kind, no colliders, laid flat by trucks. The koi pond is a dish in `heightFn` (`pondDist`) under the Mill Stream's own sheet of water. No gate shaped like a shrine's (content rule).
+- Campus streets (Pat 2026-12-27: no road just stops): the level's own strips and rails run to 700 m, `campus()` in horizons.js carries State, Mission, Winter, 12th and the track bed on to 1500 m, and the town grid closes in a ring round campus. Move a street in both files.
+- Blades of grass (`grass.js`; Pat 2026-12-27: "major popups"): no rim to see. Tufts thin out from 40% of the way (`thin`), each has its own distance to start growing at (`rank`), and starts in the colour of the paint under it.
+- Boxes on a heightfield (fastloop.js `convexHeightfield`, 2026-12-26; players' match_end had campus game logic at twice any other lot): where the ground is dead level under the whole box it touches like a flat floor, a few corner points. Campus's 1.72 m grid cost a third of its physics before.
+  So keep level ground exactly level in a `heightFn` (no tiny noise). Far copies of trees keep a third of their leaves, 1.7x the size (`fewerLeaves`, lod.js).
 - School (`levels/school.js`, redrawn 2026-12-26; Pat: "bigger", "more realistic", roofs you "can still just drive off"): one building round a courtyard, roofs at `L1` 5.6 (west wing, cafeteria), `L2` 9 (classrooms),
   `L3` 11 (gym). Up: two grass banks (`bank(... soil, slip: true)`: slip = its flanks are slippery, else a bumper that digs in stops dead) and full-width sloped metal roofs between levels; no kerbs, no road paint.
   Off: any edge. Roof edges are a 14 cm coping with no collider: keep it so. `levelOut(g, zones)` (lkit.js) levels a truck that drove off and pushes one that leans nose-down on a wall clear of it; `ledges(g)` (ledge.js) hops
@@ -510,6 +522,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   many frames; set it if anything in there changes). Its floor light is a painted `lightMap`, the bulbs' reflections one instanced draw. Order matters for speed: trucks, then the block, floor, sky last (`renderOrder`). `menuBoard` shrinks its letters to fit a narrow board.
 
 ## Conventions
+- Lettering on `paint()` canvases is shrunk to fit by itself (`keepIn`, kit.js; Pat 2026-12-27: letters cut off signs in every lot); `c.bleed = true` turns that off. Slanted words aren't caught.
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
 - Big edits are done with small Python replace scripts that assert each match is unique.
 - Commit messages end with the session's Co-Authored-By / Claude-Session lines.

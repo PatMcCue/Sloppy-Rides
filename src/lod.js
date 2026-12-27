@@ -70,9 +70,25 @@ function build(g, err, ratio, sloppy) {
 // curvature a few centimetres deep, which is under a pixel past FAR metres.
 export const FAR = 34;
 const FAR_ERR = .03;
+// Foliage from across the lot: a third of the leaves, each 1.7x the size, so the crown stays as full. (Simplifying can't
+// thin loose leaves: every one is its own island, and a lot with fifty trees drew 200,000 triangles of them.)
+const THIN = 3, GROW = 1.7;
+function fewerLeaves(g) {
+  const base = g.userData.outlineGeo, n0 = base?.attributes.position.count, P = g.attributes.position; // the crown first, then 12 corners a leaf (foliage.js withLeaves)
+  if (!base || g.index || g.groups.length || base.index || P.count <= n0 || (P.count - n0) % 12) return g;
+  const leaves = (P.count - n0) / 12, keep = Math.ceil(leaves / THIN), n = n0 + keep * 12, out = new THREE.BufferGeometry();
+  for (const k in g.attributes) {
+    const A = g.attributes[k], sz = A.itemSize, dst = new A.array.constructor(n * sz); dst.set(A.array.subarray(0, n0 * sz));
+    for (let i = 0; i < keep; i++) { const from = (n0 + i * THIN * 12) * sz, to = (n0 + i * 12) * sz; dst.set(A.array.subarray(from, from + 12 * sz), to);
+      if (k === 'position') for (let c = 3; c < 36; c++) dst[to + c] = dst[to + c % 3] + (dst[to + c] - dst[to + c % 3]) * GROW; } // grown from its root (the first corner)
+    out.setAttribute(k, new THREE.BufferAttribute(dst, sz, A.normalized));
+  }
+  out.userData = g.userData; out.boundingSphere = g.boundingSphere; out.boundingBox = g.boundingBox; return out;
+}
 function farGeometry(g, scale) {
   if (!g.attributes.normal || g.morphAttributes?.position || g.attributes.position.usage !== THREE.StaticDrawUsage) return null;
   for (const k in g.attributes) if (g.attributes[k].isInterleavedBufferAttribute) return null;
+  const full = g; g = fewerLeaves(g);
   const w = mergeVertices(g, 1e-5); // welds identical vertices (all attributes equal); keeps groups
   const P = w.attributes.position, N = w.attributes.normal, UV = w.attributes.uv, C = w.attributes.color, n = P.count;
   const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); }
@@ -90,7 +106,7 @@ function farGeometry(g, scale) {
     const [out] = MS.simplifyWithAttributes(slice, pos, 3, at, stride, wts, null, Math.max(3, Math.floor(slice.length * .1 / 3) * 3), FAR_ERR / scale, ['ErrorAbsolute']);
     parts.push(out); outGroups.push({ start: total, count: out.length, materialIndex: gr.materialIndex }); total += out.length;
   }
-  if (total > all.length * .8) { w.dispose(); return null; }
+  if (total > triCount(full) * 3 * .8) { w.dispose(); return null; }
   const idx = new Uint32Array(total); let o = 0; for (const p of parts) { idx.set(p, o); o += p.length; }
   const [map, vc] = MS.compactMesh(idx);
   const out = new THREE.BufferGeometry();
