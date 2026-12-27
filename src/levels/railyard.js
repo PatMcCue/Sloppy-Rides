@@ -1,5 +1,11 @@
-// SLOPPY JUNCTION: a rail yard at dusk. Trains with gaps to thread, flatcars to drive along and jump off,
-// a brick depot with a clock tower, a water tower, a junkyard with scrap mounds, and stacks of containers.
+// SLOPPY JUNCTION: a rail yard at dusk, laid out the way a real one works. The main line runs past the depot platform and out
+// through a gate at each end of the yard. A ladder of switches at the west end leads off it to three sidings of spare cars, and a spur at the east end
+// goes round behind the depot to the containers. Dirt roads join the places trucks load and unload: the gate on the street, the loading
+// dock, the container stacks, the depot, the scrapyard, and over the tracks to the sidings.
+//
+//   z -58  . . . service road . . . . . . . . . .       z -44, -32, -20  the sidings (switches at the west end)
+//   z  -8  === main line, gates at both ends ===        z  14  the container spur
+//   z  34  . . . the yard road . . . . . . . . .        x  30  the crossing;  x 6, z 76  the street gate
 import * as THREE from 'three';
 import { Box, Cyl, Ball, Cone } from '../shape.js';
 import * as CANNON from 'cannon-es';
@@ -12,6 +18,8 @@ import { crushable } from '../dressing.js';
 import { serviceWall } from './servicewall.js';
 import { surf } from './mats.js';
 import { magnetCrane } from '../gags2.js';
+import { containerStacks, STACKS } from './stacks.js';
+import { trackPath, layTracks, plankCrossing, bufferStop, switchStand, trainGate } from './rails.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -160,9 +168,9 @@ function locomotive(g, x, z) {
 }
 
 // ---------- the through express ----------
-// Every minute or so a train comes through on the north track at full speed and does not stop. Crossing lights and a bell
+// Every minute or so a train comes through on the main line and does not stop. The gates swing open, crossing lights and a bell
 // give seven seconds' warning. Anything on the rails when it arrives gets wrecked; rivals know to get clear.
-const EXPRESS_Z = -64, EXPRESS_SPEED = 36;
+const EXPRESS_Z = -8, EXPRESS_SPEED = 28, FENCE_X = 99;
 function expressLoco(g) {
   const grp = car(g, 0, EXPRESS_Z, 17, grp => {
     const liv = paint(1024, 256, (c, w, h) => {
@@ -217,17 +225,16 @@ function crossing(g, x, z) {
   g.noBake = (g.noBake || []).concat(lamps);
   return lamps;
 }
-function setupExpress(g) {
-  track(g, EXPRESS_Z, -250, 250);
+function setupExpress(g, fenceT) {
   const cars = [expressLoco(g), expressReefer(g, 0), expressReefer(g, 1), expressReefer(g, 2)], lens = [17, 14, 14, 14];
   const bodies = cars.map((c, i) => {
     const b = new CANNON.Body({ type: CANNON.Body.KINEMATIC, mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(lens[i] / 2, 2.4, 1.6)));
     b.position.set(-400, 2.4, EXPRESS_Z); b.userData = { name: 'The Fry Express', train: true }; g.W.addBody(b); return b;
   });
   g.noBake = (g.noBake || []).concat(cars);
-  const lamps = [...crossing(g, -30, EXPRESS_Z + 3.4), ...crossing(g, 34, EXPRESS_Z + 3.4)];
+  const lamps = [...crossing(g, 25.4, EXPRESS_Z + 3.6), ...crossing(g, 34.6, EXPRESS_Z - 3.6)];
   const red = new THREE.Color('#ff2a1a').multiplyScalar(4), off = new THREE.Color('#3a0808');
-  const E = g.express = { x: -400, dir: 1, run: false, next: 38, hitT: new Map(), bellT: 0, rumbleT: 0, warned: false, horned: false, length: lens.reduce((a, b) => a + b + 1, 0) };
+  const E = g.express = { x: -400, dir: 1, run: false, next: 30, hitT: new Map(), bellT: 0, rumbleT: 0, warned: false, horned: false, length: lens.reduce((a, b) => a + b + 1, 0) };
   const place = () => {
     let off0 = 0;
     cars.forEach((c, i) => {
@@ -237,8 +244,11 @@ function setupExpress(g) {
     });
   };
   place();
+  // the gates open as the bells start and close behind the last car
+  const due = () => E.run ? Math.abs(E.x - E.dir * E.length) < FENCE_X + 6 || Math.sign(E.x - E.dir * E.length) !== E.dir : E.next < 7;
+  for (const x of [-FENCE_X, FENCE_X]) trainGate(g, x, EXPRESS_Z, fenceT, due);
   // rivals read this like open water on the pier: don't be on the rails when it's coming
-  const prev = g.danger; g.danger = (x, z) => (prev && prev(x, z)) || ((E.run || E.next < 7) && Math.abs(z - EXPRESS_Z) < 4.5 && Math.abs(x - E.x) < (E.run ? 140 : 400));
+  const prev = g.danger; g.danger = (x, z) => (prev && prev(x, z)) || ((E.run || E.next < 1.5) && Math.abs(z - EXPRESS_Z) < 4.5 && (x - E.x) * E.dir > -E.length - 6 && (!E.run || (x - E.x) * E.dir < 110));
   g.tickers = g.tickers || [];
   g.tickers.push(dt => {
     const me = g.truck?.center();
@@ -247,8 +257,8 @@ function setupExpress(g) {
       const warn = E.next < 7, on = warn && Math.floor(g.time * 2.4) % 2;
       lamps.forEach((l, i) => l.material.color.copy(warn && (i % 2 ? on : !on) ? red : off));
       if (warn) {
-        if (!E.warned) { E.warned = true; g.say('Crossing bells: the Fry Express is coming through on the north track'); }
-        if ((E.bellT -= dt) <= 0) { E.bellT = .42; sfx.crossingBell(V(me ? Math.max(-30, Math.min(34, me.x)) : 0, 3, EXPRESS_Z + 3.4)); }
+        if (!E.warned) { E.warned = true; g.say('Crossing bells: the Fry Express is coming through on the main line'); }
+        if ((E.bellT -= dt) <= 0) { E.bellT = .42; sfx.crossingBell(V(me ? Math.max(-60, Math.min(60, me.x)) : 0, 3, EXPRESS_Z + 3.4)); }
       }
       if (E.next <= 0) { E.run = true; E.x = -E.dir * 230; E.hitT.clear(); E.horned = false; }
     } else {
@@ -262,7 +272,7 @@ function setupExpress(g) {
       const lo = Math.min(E.x, tail) - 1.5, hi = Math.max(E.x, tail) + 1.5;
       for (const t of g.trucks) {
         if (t.dead || E.hitT.has(t)) continue; const c = t.center();
-        if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 3.2 && c.y < 6) {
+        if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 2.9 && c.y < 6) {
           E.hitT.set(t, true); const side = Math.sign(c.z - EXPRESS_Z) || 1, dir = V(E.dir, .35, side * .6).normalize();
           t.hit(c.clone().add(V(-E.dir * 1.2, 0, 0)), dir, 140, 1.6, 'ram', null);
           t.push(c, dir, 5200); g.stampEvent('express', null, t); t.damage(70, 'Hit by the Fry Express');
@@ -270,7 +280,7 @@ function setupExpress(g) {
           if (t !== g.truck || true) g.say(`${t.name} met the Fry Express`);
         }
       }
-      for (const br of g.breakables) { if (br.broken) continue; const c = br.center(); if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 2.8) br.hit(c, V(E.dir, .3, 0), 9999, 1, 'ram', null); }
+      for (const br of g.breakables) { if (br.broken) continue; const c = br.center(); if (c.x > lo && c.x < hi && Math.abs(c.z - EXPRESS_Z) < 2.2) br.hit(c, V(E.dir, .3, 0), 9999, 1, 'ram', null); }
       if (Math.abs(tail) > 235 && Math.sign(tail) === E.dir) { E.run = false; E.dir = -E.dir; E.next = 48 + Math.random() * 24; E.warned = false; E.x = E.dir * -400; }
     }
     place();
@@ -393,25 +403,33 @@ function mound(g, x, z, yaw, w, h, top, mat, junk) {
     if (!junk) sfx.impact('stone', .7, p.pos); else if (p.k === 2) sfx.impact('rubber', .8, p.pos); else sfx.metalHit(.5 + p.sz * .3, p.pos, { against: 'metal', heavy: .3, key: 'mh-junk' });
   }, { min: 2.5 });
 }
-function track(g, z, x0 = -130, x1 = 130) {
-  const len = x1 - x0, cx = (x0 + x1) / 2;
-  const bal = paint(256, 64, (c, w, h) => { c.fillStyle = '#6d665e'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const t = 70 + Math.random() * 70; c.fillStyle = `rgb(${t},${t - 6},${t - 12})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
-  bal.wrapS = bal.wrapT = THREE.RepeatWrapping; bal.repeat.set(len / 4, 1);
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(len, 4.4), toon('#fff', { map: bal })); b.rotation.x = -Math.PI / 2; b.position.set(cx, .02, z); b.receiveShadow = true; g.add(b);
-  const n = Math.floor(len / .75), sl = new THREE.InstancedMesh(new Box(.28, .14, 2.7), toon('#4a3a2c'), n), m4 = new THREE.Matrix4();
-  for (let i = 0; i < n; i++) { m4.makeRotationY(rnd(-.03, .03)); m4.setPosition(x0 + i * .75, .07, z); sl.setMatrixAt(i, m4); }
-  sl.receiveShadow = true; g.add(sl);
-  const steel = new THREE.MeshStandardMaterial({ color: '#8a8580', metalness: .8, roughness: .35 });
-  for (const s of [-.72, .72]) { const r = new THREE.Mesh(new Box(len, .14, .09), steel); r.position.set(cx, .2, z + s); g.add(r); }
-}
 function skyDome(top, mid, bot) {
   const t = paint(4, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(.75, bot); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
   const m = new THREE.Mesh(new Ball(380, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
 
+// The yard's roads: nobody ever paved them. Two pale wheel tracks pressed hard, a darker rough middle, ragged shoulders. Painted into
+// the lot's wear map (sitemap.js), so they cost nothing to draw.
+const ROADS = [
+  [[6, 80], [6, 56], [5, 42], [-4, 34], [-14, 33]], [[6, 54], [8, 42], [16, 34], [28, 32]], // in from the street
+  [[-58, 38], [-40, 34], [-14, 33], [10, 32], [30, 32], [48, 36], [64, 39.5], [82, 40]], // stacks to scrapyard, past everything
+  [[-40, 34], [-54, 37], [-66, 41], [-78, 41.5], [-86.5, 33], [-79, 24.4], [-64, 23.6]], // round to the foot of the plywood
+  [[-64, 40], [-76, 45], [-77, 53], [-66, 57]], // the loading dock
+  [[24, 32], [30, 22], [30, 0], [30, -46], [24, -56], [8, -58], [-50, -58], [-74, -54]], // over the crossing to the sidings
+  [[30, 12], [18, 4], [0, -2], [-14, -3]], // the depot platform
+];
+function dirtRoads(c, W, H, ppm) {
+  const at = ([x, z]) => [W / 2 + x * ppm, H / 2 + z * ppm]; c.lineCap = 'round'; c.lineJoin = 'round';
+  const line = (pts, off, w, style) => { c.strokeStyle = style; c.lineWidth = w * ppm; c.beginPath(); // a smooth curve through the points, `off` metres to one side
+    const P = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z)), false, 'catmullrom', .3).getSpacedPoints(60);
+    P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(60, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, [x, y] = at([p.x - (b.z - a.z) / l * off, p.z + (b.x - a.x) / l * off]); c[i ? 'lineTo' : 'moveTo'](x, y); }); c.stroke(); };
+  for (const r of ROADS) for (const [w, a] of [[8.6, .12], [7.2, .18], [6, .2]]) line(r, 0, w, `rgba(255,255,255,${a})`);
+  for (const r of ROADS) { for (const s of [-1.05, 1.05]) { line(r, s, .8, 'rgba(255,255,255,.4)'); line(r, s + .45 * Math.sign(s), .22, 'rgba(0,0,0,.4)'); line(r, s - .45 * Math.sign(s), .2, 'rgba(0,0,0,.34)'); } line(r, 0, .9, 'rgba(0,0,0,.18)'); }
+}
+
 export const railyard = {
-  id: 'railyard', puddles: { n: 14, rects: [[-85, 26, 85, 34], [-60, 40, 60, 70], [-80, -4, 80, 20], [-85, -70, 85, -58]] }, name: 'Sloppy Junction', place: 'Rail yard',
-  blurb: 'Dusk at the switching yard. Thread the gaps between boxcars, drive the flatcars and jump the end, wreck the depot platform, and do not hit the gasoline tanker. Or do.',
+  id: 'railyard', puddles: { n: 14, rects: [[-10, 29, 60, 36], [-60, 40, 60, 70], [-14, -2, 60, 12], [-70, -64, 85, -50]] }, name: 'Sloppy Junction', place: 'Rail yard',
+  blurb: 'Dusk at the switching yard. Thread the gaps between boxcars, drive up the plywood and jump the containers, wreck the depot platform, and do not hit the gasoline tanker. Or do.',
   build(g) {
     const S = g.S;
     S.background = new THREE.Color('#3a2440'); S.fog = new THREE.Fog('#6e5272', 70, 260);
@@ -423,37 +441,38 @@ export const railyard = {
     Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 200 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
     S.add(sun, sun.target);
 
-    // ground: packed dirt and gravel, an asphalt access road
+    // ground: packed dirt and gravel
     const dirt = paint(512, 512, (c, w, h) => { c.fillStyle = '#6b5a48'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12000; i++) { const t = 70 + Math.random() * 60; c.fillStyle = `rgba(${t + 20},${t},${t - 20},.6)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
     dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping; dirt.repeat.set(26, 21);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 210), toon('#fff', { map: dirt })); // the yard's dirt; the valley's grass (horizons.js) carries on past it
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
-    wear(g, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 34, stains: 40, strength: 1.7 }); // years of switch engines and spilled diesel
-    const asph = paint(256, 256, (c, w, h) => { c.fillStyle = '#34323a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const t = 40 + Math.random() * 30; c.fillStyle = `rgb(${t},${t},${t + 4})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8c070'; for (let y = 0; y < h; y += 64) c.fillRect(w / 2 - 3, y, 6, 36); });
-    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(1, 30);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 180), toon('#fff', { map: asph })); road.rotation.set(-Math.PI / 2, 0, Math.PI / 2); road.position.set(0, .015, 30); road.receiveShadow = true; S.add(road);
+    wear(g, 210, 170, { dark: '#2a1e14', light: '#b8a080', patches: 90, tracks: 24, stains: 40, strength: 1.7, extra: dirtRoads }); // years of switch engines and spilled diesel, and the roads they've worn
 
     g.bounds = { x: 95, z: 72 };
     g.spawn = { pos: V(-5, 1.4, 30), yaw: Math.PI / 2 };
     g.spawns = [{ pos: V(-5, 0, 30), yaw: Math.PI / 2 }, { pos: V(42, 0, 30), yaw: -Math.PI / 2 }, { pos: V(10, 0, 8), yaw: Math.PI }, { pos: V(-30, 0, 62), yaw: Math.PI },
-      { pos: V(30, 0, 62), yaw: Math.PI }, { pos: V(-80, 0, 2), yaw: Math.PI / 2 }, { pos: V(84, 0, -12), yaw: -Math.PI / 2 }, { pos: V(-40, 0, -42), yaw: Math.PI / 2 }];
-    g.pickupSpots = [{ kind: 'oil', pos: V(15, 0, 31) }, { kind: 'oil', pos: V(-75, 0, 8) }, { kind: 'oil', pos: V(60, 0, -14) }, { kind: 'oil', pos: V(0, 0, 64) },
-      { kind: 'ammo', pos: V(-18, 0, 22) }, { kind: 'ammo', pos: V(34, 0, 57) }, { kind: 'ammo', pos: V(72, 0, 46) }, { kind: 'ammo', pos: V(-20, 0, -42) }, { kind: 'ammo', pos: V(0, 0, -14) }];
+      { pos: V(30, 0, 62), yaw: Math.PI }, { pos: V(-80, 0, 2), yaw: Math.PI / 2 }, { pos: V(84, 0, -56), yaw: -Math.PI / 2 }, { pos: V(-60, 0, -56), yaw: Math.PI / 2 }];
+    g.pickupSpots = [{ kind: 'oil', pos: V(16, 0, 32) }, { kind: 'oil', pos: V(-75, 0, 8) }, { kind: 'oil', pos: V(60, 0, -14) }, { kind: 'oil', pos: V(0, 0, 64) },
+      { kind: 'ammo', pos: V(6, 0, 23) }, { kind: 'ammo', pos: V(34, 0, 57) }, { kind: 'ammo', pos: V(72, 0, 46) }, { kind: 'ammo', pos: V(-22, 0, -54) }, { kind: 'ammo', pos: V(0, 0, -14) }, { kind: 'special', pos: STACKS.prize.clone() }];
 
-    // three tracks with trains you can thread between
-    for (const z of [-32, -20, -8, -52]) track(g, z);
-    setupExpress(g);
-    locomotive(g, -62, -32);
-    boxcar(g, -45.5, -32, 1); boxcar(g, -25, -32, 2); // gaps between the cars are truck-wide or shut, never in between
-    tanker(g, -4, -32); boxcar(g, 12, -32, 3); boxcar(g, 34, -32, 4); tanker(g, 56, -32);
-    flatcar(g, -56, -20, 'pipes'); flatcar(g, -34, -20, 'lumber');
+    // the tracks: the main line, then the ladder off its west end (each siding leaves the one before it), then the container spur off its east end
+    const D = 38, R = 14, bend = 2 * R * (1 - Math.cos(D * Math.PI / 180)), sin = Math.sin(D * Math.PI / 180), cos = Math.cos(D * Math.PI / 180), W0 = -92;
+    const across = dz => (dz - bend) / sin, reach = dz => 2 * R * sin + across(dz) * cos; // the slanted run that shifts a track dz sideways, and how far along that takes it
+    const END = 85, sidings = [-20, -32, -44].map(z => { const dz = EXPRESS_Z - z; return { z, x: W0 + reach(dz), path: trackPath(W0, EXPRESS_Z, 0, [[R, -D], across(dz), [R, D], END - W0 - reach(dz)]) }; });
+    const SPUR = 14, spurX = 45, spurW = -91, spur = trackPath(spurX, EXPRESS_Z, 180, [[R, -D], across(SPUR - EXPRESS_Z), [R, D], spurX - reach(SPUR - EXPRESS_Z) - spurW]);
+    layTracks(g, [[[-250, EXPRESS_Z], [250, EXPRESS_Z]], ...sidings.map(s => s.path), spur]);
+    for (const s of sidings) bufferStop(g, END + .6, s.z, -1); bufferStop(g, spurW - .6, SPUR, 1);
+    switchStand(g, W0 + 1, EXPRESS_Z + 2.6); switchStand(g, spurX - 1, EXPRESS_Z - 2.6); for (const s of sidings.slice(0, 2)) switchStand(g, s.x - R * sin - 1, s.z + 5.4);
+    for (const z of [EXPRESS_Z, ...sidings.map(s => s.z)]) plankCrossing(g, 30, z);
+    // the spare cars. Gaps between them are truck-wide or shut, never in between, and every siding keeps the crossing clear
+    locomotive(g, -43.6, -32); boxcar(g, -21.4, -32, 2); tanker(g, -2, -32); boxcar(g, 12, -32, 3); boxcar(g, 44, -32, 4); tanker(g, 64, -32);
+    flatcar(g, -52, -20, 'pipes'); flatcar(g, -32, -20, 'lumber');
     flatcar(g, 0, -20); flatcar(g, 13.6, -20);
     g.solid(null, [[.4, .71, 1.4, V(0, .71, 0)]], { pos: V(6.8, 0, -20), quat: new THREE.Quaternion() }); // bridge between the two flatcars
     g.ramp(-10.5, -20, Math.PI / 2, 8, 3, 1.42, surf('boards', 1, 3));
-    boxcar(g, 48, -20, 5); hopper(g, 66, -20);
-    hopper(g, 54, -8);
-    boxcar(g, -70, -52, 6); boxcar(g, -20, -52, 7); tanker(g, 30, -52); locomotive(g, 70, -52).rotation.y = -Math.PI / 2;
-    for (const [x, z] of [[-25, -14], [5, -26], [35, -14], [-60, -26], [80, -26]]) P.signalMast(g, x, z, rnd(0, 6));
+    boxcar(g, 48, -20, 5); hopper(g, 68, -20);
+    boxcar(g, -20, -44, 7); boxcar(g, 6, -44, 6); tanker(g, 46, -44); locomotive(g, 71, -44).rotation.y = -Math.PI / 2;
+    for (const [x, z] of [[-20, -14], [23, -26], [37, -14], [-74, -26], [80, -14]]) P.signalMast(g, x, z, rnd(0, 6));
 
     // depot and platform
     depot(g, -40, 6);
@@ -461,12 +480,11 @@ export const railyard = {
     P.luggageCart(g, -26, -4, .2); P.luggageCart(g, -54, -5, -.3);
     P.vendingMachine(g, -24.5, -1.1, Math.PI); P.vendingMachine(g, -60, 0, Math.PI);
     for (const x of [-48, -34, -14]) P.trashCan(g, x, -.2);
-    P.hydrant(g, -18, 14); P.hydrant(g, 10, 24); P.hydrant(g, 46, 36);
-    for (let i = 0; i < 2; i++) P.propaneTank(g, -15 + i * .8, 10);
-    // water tower and the access road
-    waterTower(g, 20, 44);
-    for (let k = 0; k < 8; k++) P.lampPost(g, -60 + k * 17, 24.6, 0);
-    for (let k = 0; k < 7; k++) P.lampPost(g, -52 + k * 17, 35.4, Math.PI);
+    P.hydrant(g, -19, 9); P.hydrant(g, 14, 22); P.hydrant(g, 46, 42);
+    for (let i = 0; i < 2; i++) P.propaneTank(g, -15 + i * .8, 9);
+    // water tower, and lamps along the yard road
+    waterTower(g, 20, 46);
+    for (const [x, z, ry] of [[-2, 39.5, Math.PI], [40, 27, 0], [56, 45, Math.PI], [-30, 40, Math.PI], [-52, 41, Math.PI], [-92.5, 40, Math.PI / 2], [12, 60, -Math.PI / 2], [0, 68, Math.PI / 2], [36, -52, Math.PI], [-10, -64, 0], [-44, -64, 0]]) P.lampPost(g, x, z, ry);
 
     // junkyard (east): scrap mounds, wrecked cars, tires, barrels
     const scrap = paint(512, 512, (c, w, h) => { // trodden-down scrap, seen from above: torn sheet, pipe, bar, springs and washers, each lying in its own shadow; tiles without a seam
@@ -481,7 +499,7 @@ export const railyard = {
     mound(g, 70, 20, 0, 9, 2.6, 4, scrapM, true); mound(g, 62, 52, Math.PI / 2, 8, 3.4, 3, scrapM, true);
     const carCols = ['#5a7d9a', '#9a5a4a', '#6a8a4a', '#c9b05a', '#7a5a8a', '#3a3a3a', '#a8a8a0'];
     [[56, 8, .3], [82, 10, 1.4], [84, 34, -.4], [52, 30, 2.2], [76, 62, .8], [46, 58, -1.1], [88, 52, 2.8]].forEach(([x, z, y], i) => P.junkCar(g, x, z, y, carCols[i], { junk: true }));
-    for (const [x, z, n] of [[60, 40, 4], [61.2, 40.4, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
+    for (const [x, z, n] of [[60, 45.4, 4], [61.2, 45.8, 3], [86, 22, 5], [48, 44, 2], [90, 64, 4]]) P.tireStack(g, x, z, n);
     for (let i = 0; i < 7; i++) P.oilDrum(g, rnd(46, 90), rnd(2, 66), { kind: pick(['fuel', 'oil', 'oil', 'water']) });
     // crusher: a big static machine to bump into
     const crT = (w, seams) => toon('#fff', { map: paint(512, 256, (c, W, H) => { // the crusher's hide: plate steel in tired yellow, hazard stripes at the mouth, hydraulic lines, rust wherever cars have scraped it
@@ -492,39 +510,42 @@ export const railyard = {
     const cr = new THREE.Mesh(new Box(6, 4, 9), [crS, crS, surf('plate', 2, 3, '#c9a020'), toon('#222'), crF, crF]); cr.position.set(88, 2, 40); cr.userData.noBake = true; cr.castShadow = true; addOutline(cr, .04); S.add(cr); g.solid(cr, [[3, 2, 4.5]]);
     magnetCrane(g, { x: 93.2, z: 40, crusher: V(88, 0, 40) });
 
-    // container stacks (west), some stacked two high, a few loose on the ground to shove
-    const cols = [['#c4161c', 'SLOPPY LINES'], ['#2f6fb0', 'PAN-PACIFIC NOODLE'], ['#1f9d55', 'EL JEFE IMPORTS'], ['#e0a72a', 'GRUBCO'], ['#6a4a8a', 'GLAZE & CO'], ['#d9d4c8', 'FRY-COLA']];
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
-      const [c1, l1] = pick(cols), x = -85 + k * 10.5, z = 20 + r * 14;
-      P.container(g, x, 0, z, 0, c1, l1, true);
-      if (Math.random() < .6) { const [c2, l2] = pick(cols); P.container(g, x, 2.6, z + rnd(-.3, .3), rnd(-.04, .04), c2, l2, true); }
-    }
-    P.container(g, -56, 0, 56, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -60, 0, 8, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
+    // container stacks (west): a climb with a gap to jump and a prize on top (stacks.js)
+    containerStacks(g); const K = STACKS.clear, off = (x, z) => x > K.x0 && x < K.x1 && z > K.z0 && z < K.z1; // nothing loose starts inside them
+    const spot = (x0, x1, z0, z1) => { let x, z; do { x = rnd(x0, x1); z = rnd(z0, z1); } while (off(x, z)); return [x, z]; };
+    P.container(g, -82, 0, 60, .1, '#1f9d55', 'EL JEFE IMPORTS', true); P.container(g, -82, 2.6, 60.2, .04, '#e0a72a', 'GRUBCO', true);
+    P.container(g, -38, 0, 48, .4, '#c4161c', 'SLOPPY LINES', false); P.container(g, -64, 0, 6, -.2, '#2f6fb0', 'PAN-PACIFIC NOODLE', false);
     // loading dock with a ramp, to launch off
-    const dock = new THREE.Mesh(new Box(12, 1.6, 8), [surf('concrete', 2, .5), surf('concrete', 2, .5), surf('concrete', 3, 2), surf('concrete', 3, 2), surf('concrete', 3, .5), surf('concrete', 3, .5)]); dock.position.set(-50, .8, 40); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
-    g.ramp(-50, 30.5, 0, 6, 5, 1.6, surf('boards', 1, 2));
+    const dock = new THREE.Mesh(new Box(12, 1.6, 8), [surf('concrete', 2, .5), surf('concrete', 2, .5), surf('concrete', 3, 2), surf('concrete', 3, 2), surf('concrete', 3, .5), surf('concrete', 3, .5)]); dock.position.set(-54, .8, 57); dock.castShadow = dock.receiveShadow = true; addOutline(dock, .04); S.add(dock); g.solid(dock, [[6, .8, 4]]);
+    g.ramp(-63, 57, Math.PI / 2, 6, 5, 1.6, surf('boards', 1, 2));
 
     // gravel piles in the middle of the yard
     const grav = surf('stone', 1, 1.6, '#b9ab98');
     mound(g, -12, 52, Math.PI / 2, 10, 3, 2, grav, false);
 
     // scatter: crates (some full of hot sauce or soda), pallets, cones, drums, propane cage
-    for (let i = 0; i < 11; i++) P.crate(g, rnd(-70, 40), rnd(-2, 64), { size: pick([.9, 1.1, 1.3]) });
-    for (let i = 0; i < 6; i++) P.crate(g, -64 + i * 1.2, 46, { kind: 'sauce', size: 1 });
-    for (let i = 0; i < 5; i++) P.pallet(g, rnd(-80, 60), rnd(0, 64));
-    for (let i = 0; i < 10; i++) P.cone(g, -2 + i * 2.4, 18);
-    for (let i = 0; i < 6; i++) P.oilDrum(g, -10 + (i % 3) * .9, 12 + Math.floor(i / 3) * .9, { kind: 'fuel' });
-    for (let i = 0; i < 5; i++) P.trashCan(g, rnd(-70, 70), rnd(20, 40));
+    for (let i = 0; i < 11; i++) P.crate(g, ...spot(-70, 40, -2, 64), { size: pick([.9, 1.1, 1.3]) });
+    for (let i = 0; i < 6; i++) P.crate(g, -57 + i * 1.2, 51, { kind: 'sauce', size: 1 });
+    for (let i = 0; i < 5; i++) P.pallet(g, ...spot(-80, 60, 0, 64));
+    for (let i = 0; i < 10; i++) P.cone(g, 38 + (i % 5) * 2.4, 14 + Math.floor(i / 5) * 6);
+    for (let i = 0; i < 6; i++) P.oilDrum(g, -10 + (i % 3) * .9, 7 + Math.floor(i / 3) * .9, { kind: 'fuel' });
+    for (let i = 0; i < 5; i++) P.trashCan(g, ...spot(-70, 70, 20, 40));
 
-    // chain-link fence around the yard, and the town beyond it
+    // chain-link fence around the yard: a gate for the train at each end, and the street gate at the south (locked: it's after hours)
     const fenceT = paint(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,190,195,.9)'; c.lineWidth = 2; for (let i = -h; i < w; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); } });
     fenceT.wrapS = THREE.RepeatWrapping;
-    const B = g.bounds;
-    for (const [w, x, z, ry] of [[2 * B.x + 8, 0, -B.z - 4, 0], [2 * B.x + 8, 0, B.z + 4, 0], [2 * B.z + 8, -B.x - 4, 0, Math.PI / 2], [2 * B.z + 8, B.x + 4, 0, Math.PI / 2]]) {
-      const t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set(x, 1.6, z); f.rotation.y = ry; S.add(f);
-      for (let k = 0; k <= w / 6; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), toon('#777')); const d = -w / 2 + k * 6; p.position.set(x + (ry ? 0 : d), 1.8, z + (ry ? d : 0)); S.add(p); }
-    }
+    const B = g.bounds, FZ = B.z + 4, postM = toon('#777'), HOLE = 3.6;
+    const run = (x0, z0, x1, z1) => { const w = Math.hypot(x1 - x0, z1 - z0), ry = z0 === z1 ? 0 : Math.PI / 2, t = fenceT.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.2), fenceMat(t, '#bbb')); f.position.set((x0 + x1) / 2, 1.6, (z0 + z1) / 2); f.rotation.y = ry; S.add(f);
+      for (let k = 0, n = Math.ceil(w / 6); k <= n; k++) { const p = new THREE.Mesh(new Cyl(.06, .06, 3.6, 6), postM); p.position.set(x0 + (x1 - x0) * k / n, 1.8, z0 + (z1 - z0) * k / n); S.add(p); } };
+    run(-FENCE_X, -FZ, FENCE_X, -FZ); run(-FENCE_X, FZ, 6 - 4.2, FZ); run(6 + 4.2, FZ, FENCE_X, FZ);
+    for (const x of [-FENCE_X, FENCE_X]) { run(x, -FZ, x, EXPRESS_Z - HOLE); run(x, EXPRESS_Z + HOLE, x, FZ); }
+    setupExpress(g, fenceT);
+    { const t = paint(64, 256, (c, w, h) => { c.fillStyle = '#7d6a54'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { const v = 90 + Math.random() * 60; c.fillStyle = `rgba(${v + 20},${v},${v - 20},.5)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = 'rgba(40,28,18,.4)'; for (const u of [.24, .42, .58, .76]) c.fillRect(w * u, 0, 3, h); }); // the same road going on to the street
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(7, 34), toon('#fff', { map: t })); r.rotation.x = -Math.PI / 2; r.position.set(6, .015, FZ + 13); r.receiveShadow = true; S.add(r); }
+    { const m = toon('#8a8a8e'), bar = (w, h, x, y) => { const b = new THREE.Mesh(new Box(w, h, .1), m); b.position.set(x, y, FZ); S.add(b); }; for (const x of [1.9, 5.9, 6.1, 10.1]) bar(.12, 3.6, x, 1.8); for (const x of [3.9, 8.1]) for (const y of [.3, 3.4]) bar(3.9, .1, x, y); // two leaves, chained
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 3.2), fenceMat((() => { const t = fenceT.clone(); t.repeat.set(2.8, 1); t.needsUpdate = true; return t; })(), '#bbb')); f.position.set(6, 1.8, FZ); S.add(f);
+      const sg = new THREE.Mesh(new Box(3, 1, .08), toon('#fff', { map: paint(256, 86, (c, w, h) => { c.fillStyle = '#f2ead2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c4161c'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); words(c, 'SLOPPY & FRY', w / 2, h * .36, 28, '#c4161c'); words(c, 'YARD CLOSED AT DUSK', w / 2, h * .7, 15, '#2a1a10'); }) })); sg.position.set(3.9, 1.9, FZ - .08); S.add(sg); }
     // the town past the fence (grain elevators, warehouses, the stacks, farms) is in horizons.js; the stacks smoke from here
     g.chimneys = [V(120, 34, -150), V(150, 40, -120)];
   },

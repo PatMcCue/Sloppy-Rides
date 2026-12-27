@@ -47,12 +47,25 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Level indices: 0 railyard, 1 school, 2 rally, 3 pier, 4 drive-in, 5 mall, 6 lake, 7 desert, 8 camp (Tall Tale Lodge), 9 stadium, 10 park (Central Spork), 11 campus (Willamette U).
 - Terrain levels (rally, camp): the chassis collides with the heightfield only near the ground (footprint + velocity
   look-ahead in `Truck.update`); a truck whose centre ends up under `heightAt` is put back at its last breadcrumb (`t.rescued` counts).
+- Rally's ridge road (Pat 2026-12-26: "more verticality"): `RIDGE` (path), `LIPS` (two jumps: campground, picnic lawn) and `ridgeHeight` in rally.js. It is only terrain height plus floor paint, so it draws nothing extra.
+  Flanks stay under ~30 degrees and `heightFn` rounds their feet off, so trucks and rivals drive up anywhere and nothing digs its nose in. `offRidge(x, z)` keeps trees, logs and ferns off the road and the landing strips.
+  Rally's terrain has its own cannon material (chassis friction .02) so a belly slides off an edge; `update` levels a truck pitching over a lip. Trees that can fall are capped at 122 (each is its own draw).
+  `OVERLOOK` = the flat pull-out at the top with a picnic table and a campfire on a `bump`.
 - Campus (`levels/campus.js`): Willamette University in Salem. Terrain base `Y0` = 1 so the Mill Stream channel can dip
   below the lawn; `g.isWater` = the stream (wading drag + spray). The bed climbs to the lawn on a stone apron before every bridge and at both ends
   (`fillAt`, Pat 2026-12-26: "such a pit to get out of"): never put a wall or block across the channel again. Jackson Plaza's parapets are `slick`
   (glance.js: a solid with `userData.slick` turns a truck aside however squarely it's hit). Spaced out 8% the same day (positions, not buildings). The capitol,
   hospital and town are backdrop behind walls/bounds. The 4:15 freight (`g.freight`) runs the 12th Street line every
   55-85 s; `g.danger` marks only the stretch near the train.
+- School (`levels/school.js`, redrawn 2026-12-26; Pat: "bigger", "more realistic", roofs you "can still just drive off"): one building round a courtyard, roofs at `L1` 5.6 (west wing, cafeteria), `L2` 9 (classrooms),
+  `L3` 11 (gym). Up: two grass banks (`bank(... soil, slip: true)`: slip = its flanks are slippery, else a bumper that digs in stops dead) and full-width sloped metal roofs between levels; no kerbs, no road paint.
+  Off: any edge. Roof edges are a 14 cm coping with no collider: keep it so. `levelOut(g, zones)` (lkit.js) levels a truck that drove off and pushes one that leans nose-down on a wall clear of it; `ledges(g)` (ledge.js) hops
+  one that hangs on an edge; `slick(g)` = material bodywork slides on. The gym's plywood kicker (`JUMP`) lands in the lot: keep x 66-78 clear out to z 42. Drive-through under the west wing at z -27..-13.
+  Courtyard (Pat: "too easy to get stuck in"): 12 m open to the lawn, 14 m under the west wing, corners cut by `slick` planters; keep its middle empty. Bus loop (`BUS`) and lot drive run out through shut gates (`boundsFence(..., gaps)`)
+  onto Maple Street in horizons.js, which rings the school and the town park (`townPark`, seen, never reached). The floor is 420 m wide, so roads out there need `clip: false`.
+  Behind the gym is the kids' hangout (`levels/hangout.js`): keep it harmless. Tuning a jump: `dev-tools/roof-2026-12-26/` (project files).
+- Rivals between floors (`g.floorOf`, `g.routes`, bot.js): a route can be a list of routes (nearest foot wins). They join at the furthest waypoint they can see at bumper height, steer onto a ramp's centre line, and rejoin
+  if they end up beside it. On a slope no step between waypoints may climb more than 2.4 m (the rival thinks it fell off and starts over). Put the last flat waypoint 13+ m before a ramp's foot, plus one off to each side. `mid: true` on a waypoint = part of a run-up, never a place to join (mall garage).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
@@ -459,6 +472,25 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   Physics = one `Heightfield`, dropped to -8 where the ground is flat (the floor carries trucks there; closer up it pushed them out underneath and cost time). A ticker levels noses over the wash and shoves a truck hung on an edge.
   Rivals: `g.floorOf` 0 ground, 1 west, 2 east, `g.routes`; a waypoint with `fast` = flat out, with boost (bot.js). `g.onRock(x, z, pad)` keeps scatter off it.
   Every truck clears it unboosted from 45 m back (16-21 m/s at the lip; at 14 about half do): recheck Bill and Dill after touching sizes or top speed. Tests: project files `dev-tools/redrock-2026-12-26/` (drivers go in by name, 'jefe', not by number).
+
+- Railyard (Pat 2026-12-26: "like a real railyard"; no paved road through a fenced yard). `levels/rails.js`: `trackPath` (straights and bends) + `layTracks` (any number of tracks in three draws),
+  switches, buffer stops, `trainGate`. Main line z -8 past the depot with the Fry Express on it, through gates in the fence that open with the bells and shut behind the last car; a ladder off its west end to
+  sidings z -20 / -32 / -44 with the spare cars, a spur off its east end to the containers (z 14; keep it empty: trucks swing round there). Roads are dirt, `ROADS` in railyard.js, painted into the wear map
+  between places that load and unload; keep props off them and off the crossing at x 30. Street gate at (6, 76), shut.
+- Railyard container stacks (`levels/stacks.js`, same day: "make it more natural"): sheets of plywood leaned on a stack 2 high x 3 wide, a stack 1 high x 3 wide under them (17 degrees, resting on both edges),
+  a 4.9 m gap to a second high stack with the prize, off its end into the yard. You drive on bare container roofs; only the two lips are plywood on pallets. One mesh over one sheet; colliders are a few big
+  boxes of a slippery `steel` material (a nose touching a flat top with the usual friction stops a truck dead). Every truck clears the gap from 11 m/s. Three small helps in its tickers: a slow truck's nose
+  is held up in the air, back wheels are lifted over the far edge, and one that falls short is tipped out sideways. `STACKS.clear` = where nothing loose may start (run-up and landing too).
+  Rivals climb by `g.routes` with `mid` points (bot.js is the garage thread's shared version).
+  `ledge.js` `ledges(g)`: trucks hung on an edge get a hop off after .5 s; call it in any level with drops. Pickup kind `special` (silver dome): ammo full, special ready, and
+  the next two uses have no wait (`loadout.sigFree`). Rivals don't look for it.
+  Tests: project files `dev-tools/height-2026-12-26/`.
+
+- Menu pictures (Pat 2026-12-26: truck menu and title "blurry", "should look reallly really good, first thing people will see"). Causes: the title drew nine to fourteen whole trucks piece by piece (3,600 draw calls, ten
+  times a match), which walked the quality ladder down, and the menus shared the match's rung, so a hard fight left the title at half resolution. Now: `buildMenuRungs` / `ladder('menu' | 'play')` in app.js = two
+  ladders that never see each other's rung (menus start at the full pixels: 2 on High, 1.5 on Medium and phones, 1.25 on Low; step down only under ~38 fps). `weld.js` `weld(roots)` copies things that never move into one mesh per look (colour in
+  the vertices; originals untouched): the court (`court.js`, the nine starter trucks by driver id in `COURT_SPOTS`, never a sealed one) and the garage's workshop set are welded: the title is ~225 draws. The court's shadows are drawn once (`court.fresh` = redraw for that
+  many frames; set it if anything in there changes). Its floor light is a painted `lightMap`, the bulbs' reflections one instanced draw. Order matters for speed: trucks, then the block, floor, sky last (`renderOrder`). `menuBoard` shrinks its letters to fit a narrow board.
 
 ## Conventions
 - Everything is built in code (no external art yet); `MODELS.md` explains how real models would slot in.
