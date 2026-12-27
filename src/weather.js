@@ -7,6 +7,7 @@
 //              gusts that lean on the trucks, water on the camera lens. The frozen lake gets a blizzard instead,
 //              the desert a dust storm, and the Tater Dome (indoors) just hears it on the roof.
 // Everything here is cheap: a few thousand line segments, a few hundred points, no new lights in a storm.
+import { edges } from './bounds.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { sky } from './levels/sky.js';
@@ -249,7 +250,7 @@ function strike(g, W) {
   if (near) { // pick a truck and aim near it: a ring crackles on the ground first, then the bolt lands there
     const live = g.fighters.filter(f => f.truck && !f.truck.dead), f = live[Math.floor(Math.random() * live.length)]; if (!f) return;
     const p = f.truck.center(), a = Math.random() * 6.283, r = Math.random() < .2 ? rnd(1, 4) : rnd(7, 16); p.x += Math.cos(a) * r; p.z += Math.sin(a) * r;
-    const B = g.bounds; p.x = Math.max(-B.x, Math.min(B.x, p.x)); p.z = Math.max(-B.z, Math.min(B.z, p.z)); p.y = g.heightAt(p.x, p.z);
+    const B = edges(g.bounds); p.x = Math.max(B.w, Math.min(B.e, p.x)); p.z = Math.max(B.n, Math.min(B.s, p.z)); p.y = g.heightAt(p.x, p.z);
     W.strike = { p, t: 1.1 }; W.ring.position.set(p.x, p.y + .08, p.z); W.ring.visible = true;
     if (f.isPlayer) g.say('The air smells like pennies. MOVE.', 1.4, '#9ab8ff');
     return;

@@ -484,7 +484,7 @@ export function luggageCart(g, x, z, yaw = 0) {
 export function vendingMachine(g, x, z, yaw = 0, kind = 'cola') {
   if (kind === 'snack') return snackMachine(g, x, z, yaw);
   const front = tex('vend', 256, 512, (c, w, h) => {
-    c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.save(); c.translate(w * .5, h * .25); c.rotate(-.12); stencil(c, 'FRY-COLA', 0, 0, 52, '#fff'); c.restore();
+    c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.save(); c.translate(w * .5, h * .25); c.rotate(-.12); stencil(c, 'FRY-COLA', 0, 0, 46, '#fff'); c.restore();
     c.font = 'italic 700 20px Rubik, Arial'; c.textAlign = 'center'; c.fillStyle = '#ffd84a'; c.fillText('ice cold · extra fizzy', w / 2, h * .34);
     c.fillStyle = '#1a1a22'; c.fillRect(w * .08, h * .42, w * .6, h * .44);
     for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#c4161c', '#ffd84a', '#2f6fb0', '#57a05a'][(r + k) % 4]; c.fillRect(w * .11 + k * 36, h * .45 + r * 54, 26, 40); c.fillStyle = '#fff'; c.fillRect(w * .11 + k * 36, h * .45 + r * 54 + 42, 26, 6); }

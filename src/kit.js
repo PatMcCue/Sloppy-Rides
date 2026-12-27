@@ -32,12 +32,25 @@ export function paintCached(key, fn) {
 }
 // a match has begun: trucks that aren't in it leave the graphics card (their canvases stay, three sends them again when they're next drawn)
 export function paintRest(inUse) { for (const [k, list] of PAINTED) if (!inUse.has(k)) for (const t of list) t?.dispose(); }
+// Lettering too long for its board is drawn smaller, about the point it was placed at, instead of losing letters off the ends
+// (Pat 2026-12-27: "many of the signs on buildings have letters cut off"). Slanted words may bleed off (graffiti), and so may
+// anything more than twice too long: that's a ticker running on. `c.bleed = true` = leave it alone.
+function keepIn(c) {
+  for (const k of ['fillText', 'strokeText']) { const draw = CanvasRenderingContext2D.prototype[k];
+    c[k] = function (t, x, y, mw) {
+      const T = this.getTransform(), W = this.canvas.width, m = !this.bleed && T.a > 0 && Math.abs(T.b) < .02 && this.measureText(t), q = mw && m && m.width > mw ? mw / m.width : 1;
+      if (m) { const X = T.a * x + T.c * y + T.e, L = m.actualBoundingBoxLeft * T.a * q, R = m.actualBoundingBoxRight * T.a * q, pad = W * .03;
+        if (X - L < 0 || X + R > W) { const f = Math.min(1, L > 0 ? (X - pad) / L : 1, R > 0 ? (W - pad - X) / R : 1); if (f > .5) { this.save(); this.translate(x, y); this.scale(f, f); draw.call(this, t, 0, 0, ...(mw ? [mw] : [])); this.restore(); return; } } }
+      return mw ? draw.call(this, t, x, y, mw) : draw.call(this, t, x, y);
+    }; }
+  return c;
+}
 export function paint(w, h, fn) {
   if (scope) {
     const s = scope, k = s.i++, t = s.list[k]; if (t && t.userData.painted === w + 'x' + h) return t;
     scope = null; try { return (s.list[k] = paint(w, h, fn)); } finally { scope = s; }
   }
-  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(keepIn(c.getContext('2d')), w, h);
   // phones: drawn full size, kept small (lowmem.js)
   const t = new THREE.CanvasTexture(shrinkCanvas(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.painted = w + 'x' + h; return t;
 }
