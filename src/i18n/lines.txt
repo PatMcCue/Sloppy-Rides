@@ -1,0 +1,7083 @@
+// Every line of the game in English, Spanish (Latin America) and Chinese (Simplified). Lines starting with // are notes.
+// The English line is the key: it has to match the text in the code exactly. A number is written # and a piece that changes is {}.
+// If the pieces come in another order in a translation, number them: {2} is the second one, #2 the second number.
+// "en*" = put together from pieces while the game runs, so npm run i18n can't find it in the code by itself.
+// After changing English in the game, run `npm run i18n`: it lists what has no translation yet and what is left over.
+
+// ==== src/airtime.js
+
+en: Light and fluffy
+es: Ligero y esponjoso
+zh: 轻盈蓬松
+
+en: Hop to go
+es: Brinco para llevar
+zh: 外带小跳
+
+en: Slightly airborne
+es: Casi en el aire
+zh: 微微离地
+
+en: Speed bump special
+es: Especial del tope
+zh: 减速带特餐
+
+en: Small lift, no tip
+es: Saltito sin propina
+zh: 小跳一下，不收小费
+
+en: In-flight meal
+es: Comida de avión
+zh: 飞机餐
+
+en: Meals off wheels
+es: Comida a domicilio aéreo
+zh: 空中外卖
+
+en: Order up!
+es: ¡Sale la orden!
+zh: 上菜啦！
+
+en: Free-range truck
+es: Camión de corral
+zh: 放养餐车
+
+en: Airmail delivery
+es: Correo aéreo
+zh: 航空速递
+
+en: Shaken, not spilled
+es: Agitado, sin derramar
+zh: 摇而不洒
+
+en: Air fryer
+es: Freidora de aire
+zh: 空气炸锅
+
+en: Cleared for takeout
+es: Listo para despegar y llevar
+zh: 准许起飞，打包带走
+
+en: Frequent fryer
+es: Freidor frecuente
+zh: 常旅客炸鸡卡
+
+en: Tray tables up
+es: Cierren las mesitas
+zh: 请收起小桌板
+
+en: Now serving clouds
+es: Hoy servimos nubes
+zh: 今日供应：云朵
+
+en: Flying saucer
+es: Platillo volador
+zh: 飞碟套餐
+
+en: Low Earth order
+es: Orden en órbita
+zh: 近地轨道订单
+
+en: Houston, we have lunch
+es: Houston, tenemos almuerzo
+zh: 休斯顿，开饭了
+
+en: Sky-high prices
+es: Precios por las nubes
+zh: 价格飞上天
+
+en: Dinner with a view
+es: Cena con vista
+zh: 高空景观餐厅
+
+en: The soup is in orbit
+es: La sopa está en órbita
+zh: 汤已进入轨道
+
+en: Over easy
+es: Vuelta y vuelta
+zh: 双面煎蛋
+
+en: Pancake flip
+es: Panqueque al aire
+zh: 空翻煎饼
+
+en: Flipped like a burger
+es: Volteado como hamburguesa
+zh: 像汉堡肉一样翻面
+
+en: Apple turnover
+es: Tortilla volteada
+zh: 手抓饼翻面
+
+en: Curly fry
+es: Papa rizada
+zh: 旋风薯条
+
+en: Salad spinner
+es: Centrífuga de ensalada
+zh: 沙拉甩干机
+
+en: Rotisserie style
+es: Al estilo rosticero
+zh: 旋转烤鸡
+
+en: Flyover special
+es: Especial de sobrevuelo
+zh: 飞越特餐
+
+en: Overhead costs
+es: Gastos elevados
+zh: 高空成本
+
+en: Went over their heads
+es: Les pasó por encima
+zh: 从他们头顶飞过
+
+en: Upside-down cake
+es: Pastel volteado
+zh: 倒扣蛋糕
+
+en: Open-faced sandwich
+es: Sándwich abierto
+zh: 开口三明治
+
+en: Dropped the order
+es: Se cayó la orden
+zh: 餐打翻了
+
+en: Wrong side down
+es: Al revés volteado
+zh: 装盘装反了
+
+en: Towed
+es: Remolcado
+zh: 被拖车拖走
+
+en: Never landed · go again
+es: No aterrizaste · otra vez
+zh: 没落地 · 再来一次
+
+en: Not enough air
+es: Faltó aire
+zh: 飞得不够久
+
+en: over a rival
+es: sobre un rival
+zh: 飞越对手
+
+en: on the roof doesn't count
+es: en el techo no cuenta
+zh: 车顶着地不算
+
+// ==== src/app.js
+
+en: Enter
+es: Enter
+zh: 回车
+
+en: Esc
+es: Esc
+zh: Esc
+
+en: Space
+es: Espacio
+zh: 空格
+
+en: Shift
+es: Shift
+zh: Shift
+
+en: Tab
+es: Tab
+zh: Tab
+
+en: Special
+es: Especial
+zh: 绝招
+
+en: Flip
+es: Voltear
+zh: 翻正
+
+en: Controller connected
+es: Control conectado
+zh: 手柄已连接
+
+en: Touch controls on. Tap to pick,
+es: Controles táctiles activados. Toca para elegir,
+zh: 已开启触屏操作。点按选择，
+
+en: tap the sign up top to go back.
+es: toca el letrero de arriba para volver.
+zh: 点上方的招牌返回。
+
+en: Drive with W A S D, fire with Space.
+es: Maneja con W A S D, dispara con Espacio.
+zh: W A S D 驾驶，空格开火。
+
+en: Controllers work too: plug one in, press any button.
+es: También sirven controles: conecta uno y aprieta un botón.
+zh: 也支持手柄：接上后按任意键。
+
+en: Gas
+es: Acelerar
+zh: 油门
+
+en: Brake / reverse
+es: Frenar / reversa
+zh: 刹车 / 倒车
+
+en: Steer
+es: Girar
+zh: 转向
+
+en: Look around
+es: Mirar alrededor
+zh: 环顾四周
+
+en: Signature move
+es: Ataque especial
+zh: 绝招
+
+en: Boost (hold)
+es: Turbo (mantener)
+zh: 加速（按住）
+
+en: Handbrake
+es: Freno de mano
+zh: 手刹
+
+en: Flip back over
+es: Volver a poner derecho
+zh: 翻正车身
+
+en: Horn
+es: Bocina
+zh: 喇叭
+
+en: Cab view / chase view
+es: Vista de cabina / exterior
+zh: 驾驶室 / 车外视角
+
+en: Damage report (hold)
+es: Informe de daños (mantener)
+zh: 损伤报告（按住）
+
+en: Pause
+es: Pausa
+zh: 暂停
+
+en: Connected: {}
+es: Conectado: {}
+zh: 已连接：{}
+
+en: No controller detected yet. Plug in or pair one, then press any button on it.
+es: Aún no se detecta ningún control. Conecta uno y aprieta cualquier botón.
+zh: 尚未检测到手柄。请接上或配对一个，然后按任意键。
+
+en: SLOPPY JUNCTION
+es: CRUCE CHATARRA
+zh: 邋遢枢纽
+
+en: Greetings from
+es: Saludos desde
+zh: 来自这里的问候
+
+en: FRYCOOKS HIGH
+es: PREPA FREIDORES
+zh: 炸薯条高中
+
+en: Go Fightin'
+es: ¡Arriba, valientes
+zh: 加油，勇猛的
+
+en: TWIN SPUD
+es: DOBLE PAPA
+zh: 双薯汽车影院
+
+en: Double feature at the
+es: Función doble en el
+zh: 连映两场
+
+en: CRINKLE CUT
+es: PLAZA ONDULADA
+zh: 波浪薯条广场
+
+en: Last-minute shopping at
+es: Compras de última hora en
+zh: 最后一刻的大采购
+
+en: LAKE SCHMALTZ
+es: LAGO SCHMALTZ
+zh: 猪油湖
+
+en: Bundle up at
+es: Abrígate bien en
+zh: 多穿点，这里是
+
+en: TALL TALE LODGE
+es: REFUGIO CUENTAZO
+zh: 吹牛山庄
+
+en: Greetings from camp at
+es: Saludos del campamento
+zh: 夏令营的问候
+
+en: FRY GULCH
+es: CAÑÓN FRITO
+zh: 油炸峡谷
+
+en: TATER DOME
+es: DOMO PAPA
+zh: 土豆巨蛋
+
+en: Monster Mash Sunday at the
+es: Domingo de Monstruos en el
+zh: 怪兽大乱斗星期天
+
+en: CENTRAL SPORK
+es: TENEDOR CENTRAL
+zh: 中央叉勺公园
+
+en: A stroll through
+es: Un paseo por
+zh: 漫步
+
+en: WILLAMETTE U
+es: WILLAMETTE U
+zh: 威拉米特大学
+
+en: VINEGAR PIER
+es: MUELLE VINAGRE
+zh: 老醋码头
+
+en: Salt, vinegar and
+es: Sal, vinagre y
+zh: 盐、醋，还有
+
+en: MUDLICK HOLLOW
+es: VALLE LODAZAL
+zh: 泥巴谷
+
+en: Wish you were muddy at
+es: Ojalá te enlodaras aquí, en
+zh: 真希望你也在这儿滚泥
+
+en: runs on a meter you refill with restock crates
+es: usa un medidor que se recarga con cajas de suministros
+zh: 能量型，捡补给箱回充
+
+en: Lot's own
+es: Propia del lugar
+zh: 场地默认
+
+en: Day
+es: Día
+zh: 白天
+
+en: Sunset
+es: Atardecer
+zh: 日落
+
+en: Night
+es: Noche
+zh: 夜晚
+
+en: Time: {} ▸
+es: Hora: {} ▸
+zh: 时间：{} ▸
+
+en: Storm: {}
+es: Tormenta: {}
+zh: 暴风雨：{}
+
+en: Fix truck
+es: Reparar camión
+zh: 修好餐车
+
+en: Story mode
+es: Modo historia
+zh: 故事模式
+
+en: five drivers, each a bit harder than the last
+es: cinco conductores, cada uno un poco más difícil
+zh: 五位车手，一个比一个难一点
+
+en: New story
+es: Historia nueva
+zh: 新故事
+
+en: Open every story (test copy only)
+es: Abrir todas las historias (solo copia de prueba)
+zh: 解锁全部故事（仅测试版）
+
+en: Finish {}'s story to open this one.
+es: Termina la historia de {} para abrir esta.
+zh: 完成 {} 的故事即可解锁。
+
+en: Finish the story before it to open this one.
+es: Termina la historia anterior para abrir esta.
+zh: 完成前一个故事即可解锁。
+
+en: Open
+es: Abrir
+zh: 打开
+
+en: Finished
+es: Terminada
+zh: 已完成
+
+en: Play it again
+es: Jugar otra vez
+zh: 再玩一遍
+
+en: Start the story
+es: Empezar la historia
+zh: 开始故事
+
+en: Your challenge
+es: Tu reto
+zh: 你的挑战
+
+en: Multiplayer
+es: Multijugador
+zh: 多人游戏
+
+en: Single player
+es: Un jugador
+zh: 单人游戏
+
+en: split screen on one couch · # to # players
+es: pantalla dividida en un solo sofá · de # a # jugadores
+zh: 同一张沙发上分屏 · #-# 名玩家
+
+en: you against the county
+es: tú contra todo el condado
+zh: 你一个人对抗全县
+
+en: Tournament
+es: Torneo
+zh: 锦标赛
+
+en: Story
+es: Historia
+zh: 故事
+
+en: one driver, five short stops, something to settle
+es: un conductor, cinco paradas cortas y una cuenta pendiente
+zh: 一位车手，五个短站，一笔旧账
+
+en: Quick match
+es: Partida rápida
+zh: 快速比赛
+
+en: pick a lot, pick a truck, wreck
+es: elige escenario, elige camión, destroza
+zh: 选场地，选餐车，开撞
+
+en: Players
+es: Jugadores
+zh: 玩家
+
+en: # players
+es: # jugadores
+zh: # 名玩家
+
+en: Side by side. Two controllers, or one controller and the keyboard, or both on the keyboard.
+es: Lado a lado. Dos controles, o un control y el teclado, o los dos en el teclado.
+zh: 左右分屏。两个手柄，或一个手柄加键盘，或两人共用键盘。
+
+en: Three views and a scoreboard in the corner. Plug in enough controllers.
+es: Tres vistas y un marcador en la esquina. Conecta suficientes controles.
+zh: 三个画面，角落里是计分板。手柄要接够。
+
+en: Four-way split. Every truck on the couch is out for blood.
+es: Pantalla en cuatro. Todos los camiones del sofá quieren revancha.
+zh: 四分屏。沙发上的每辆餐车都杀红了眼。
+
+en: Battle settings
+es: Reglas de la batalla
+zh: 对战设置
+
+en: Start
+es: Empezar
+zh: 开始
+
+en: The tournament picks the lots. These rules hold for every round; the rivals get meaner as you go.
+es: El torneo elige los escenarios. Estas reglas valen para cada ronda; los rivales se ponen más bravos sobre la marcha.
+zh: 场地由锦标赛决定。这些规则每一轮都适用；越往后对手越凶。
+
+en: Next: pick a lot, then your truck.
+es: Sigue: elige escenario y luego tu camión.
+zh: 下一步：先选场地，再选餐车。
+
+en: Tap to see the whole card
+es: Toca para ver la tarjeta completa
+zh: 点按查看整张卡
+
+en: See the whole card
+es: Ver la tarjeta completa
+zh: 查看整张卡
+
+en: Connecting…
+es: Conectando…
+zh: 正在连接…
+
+en: Switch # buttons work. For rumble, connect it:
+es: Los botones del Switch # funcionan. Para la vibración, conéctalo:
+zh: Switch # 按键可用。要震动，请连接：
+
+en: Switch # Pro Controller?
+es: ¿Control Pro de Switch #?
+zh: Switch # Pro 手柄？
+
+en: Graphics
+es: Gráficos
+zh: 画质
+
+en: Music
+es: Música
+zh: 音乐
+
+en: Effects
+es: Efectos
+zh: 音效
+
+en: Rumble
+es: Vibración
+zh: 震动
+
+en: Tips
+es: Consejos
+zh: 提示
+
+en: Share stats
+es: Estadísticas
+zh: 分享统计
+
+en: Step # of # · every driver brings their own truck
+es: Paso # de # · cada conductor trae su propio camión
+zh: 第 # 步，共 # 步 · 每位车手自带餐车
+
+en: Step # of #
+es: Paso # de #
+zh: 第 # 步，共 # 步
+
+en: NEW
+es: NUEVO
+zh: 新
+
+en: win a Tournament or finish every story
+es: gana un Torneo o acaba las historias
+zh: 赢锦标赛或通关故事
+
+en: COUNTY MOBILE FOOD VENDOR PERMIT
+es: PERMISO DE COMIDA MÓVIL
+zh: 县流动餐饮经营许可证
+
+en: Sealed
+es: Sellado
+zh: 已封存
+
+en: Operator: [redacted]
+es: Operador: [censurado]
+zh: 经营者：[已涂黑]
+
+en: This permit is under review by the County. The application came in a greasy envelope with no return address and a coupon for a free side.
+es: Este permiso está en revisión por el Condado. La solicitud llegó en un sobre grasiento, sin remitente y con un cupón para un acompañamiento gratis.
+zh: 本许可证正由县政府审核。申请装在一个油乎乎的信封里寄来，没有回信地址，附赠一张免费小食券。
+
+en: To open this file:
+es: Para abrir este expediente:
+zh: 如何解封此档案：
+
+en: Approved-ish
+es: Aprobado (casi)
+zh: 算是批准了
+
+en: Operator: {}
+es: Operador: {}
+zh: 经营者：{}
+
+en: Speed
+es: Velocidad
+zh: 速度
+
+en: Armor
+es: Blindaje
+zh: 装甲
+
+en: Handling
+es: Manejo
+zh: 操控
+
+en: Special:
+es: Especial:
+zh: 绝招：
+
+en: bolted on, or left behind for them
+es: atornillado, o lo dejas atrás para ellos
+zh: 装在车上，或留给后面的人
+
+en: anything that leaves the truck
+es: todo lo que sale volando del camión
+zh: 凡是从车上飞出去的
+
+en: METER
+es: MEDIDOR
+zh: 能量
+
+en: ON LOAN
+es: PRESTADA
+zh: 借用
+
+en: empty: pick a ticket
+es: vacío: elige un boleto
+zh: 空：选一张菜单
+
+en: Tap for sound
+es: Toca para activar el sonido
+zh: 点按开启声音
+
+en: Click or press a key for sound
+es: Haz clic o aprieta una tecla para activar el sonido
+zh: 点击或按任意键开启声音
+
+en: FINAL ROUND. The County Health Inspector is in town, he has a clipboard, and he has come for you. Wreck him before he closes you down.
+es: RONDA FINAL. El Inspector de Sanidad del Condado está en la ciudad, trae su portapapeles y viene por ti. Destrózalo antes de que te clausure.
+zh: 决赛轮。县卫生检查员进城了，他夹着写字板，专程来找你。在他把你查封之前，先把他撞烂。
+
+en: after dark
+es: de noche
+zh: 入夜后
+
+en: blizzard warning
+es: alerta de ventisca
+zh: 暴风雪预警
+
+en: dust storm, visibility: no
+es: tormenta de polvo, visibilidad: ninguna
+zh: 沙尘暴，能见度：没有
+
+en: storm on the roof
+es: tormenta sobre el techo
+zh: 屋顶上风雨大作
+
+en: thunderstorms, scattered lightning
+es: tormentas con relámpagos aislados
+zh: 雷暴，局部闪电
+
+en: BATTLE!
+es: ¡A CHOCAR!
+zh: 开战！
+
+en: No rumble yet. Pause and click "Turn on rumble".
+es: Sin vibración todavía. Pausa y haz clic en "Activar vibración".
+zh: 还没有震动。暂停后点击“开启震动”。
+
+en: OUT
+es: FUERA
+zh: 出局
+
+en: most points wins
+es: gana quien sume más puntos
+zh: 得分最高者获胜
+
+en: last truck standing
+es: último camión en pie
+zh: 最后一辆餐车获胜
+
+en: Free drive
+es: Paseo libre
+zh: 自由驾驶
+
+en: BOOST!
+es: ¡TURBO!
+zh: 加速！
+
+en: REFILLING…
+es: RECARGANDO…
+zh: 回充中…
+
+en: STUCK IN CHEESE
+es: ATRAPADO EN QUESO
+zh: 被芝士粘住
+
+en: CLOSED
+es: CERRADO
+zh: 停业
+
+en: READY
+es: LISTO
+zh: 就绪
+
+en: Ram only
+es: Solo embestir
+zh: 只能撞
+
+en: Ramming only
+es: Solo embestidas
+zh: 纯撞车
+
+en: GOT IT
+es: ¡LOGRADO!
+zh: 搞定！
+
+en: On to the next one
+es: A la que sigue
+zh: 下一站
+
+en: OUT OF TIME
+es: SE ACABÓ EL TIEMPO
+zh: 时间到
+
+en: YOU WIN
+es: GANASTE
+zh: 你赢了
+
+en: Last truck frying
+es: El último camión friendo
+zh: 最后一辆还在炸的餐车
+
+en: Settle it in the parking lot
+es: Arréglenlo en el estacionamiento
+zh: 有事停车场解决
+
+en: {} WINS
+es: GANA {}
+zh: {} 获胜
+
+en: Better luck next service
+es: Mejor suerte en el próximo servicio
+zh: 下一餐祝你好运
+
+en: No lives left. Cheer from the curb.
+es: Sin vidas. A echar porras desde la banqueta.
+zh: 没命了。去路边加油助威吧。
+
+en: WRECKED
+es: DESTROZADO
+zh: 被撞毁
+
+en: Back in it. Debris can't touch you for a moment.
+es: De vuelta. Los escombros no te tocan por un momento.
+zh: 回来了。短时间内碎片伤不到你。
+
+en: FROZEN
+es: CONGELADO
+zh: 冻住了
+
+en: Wiggle the stick!
+es: ¡Mueve la palanca!
+zh: 快晃动摇杆！
+
+en: Damage report
+es: Informe de daños
+zh: 损伤报告
+
+en: Not a scratch. Yet.
+es: Ni un rasguño. Todavía.
+zh: 毫发无损。暂时。
+
+en: You win!
+es: ¡Ganaste!
+zh: 你赢了！
+
+en: {} wins
+es: Gana {}
+zh: {} 获胜
+
+en: The lot is yours. Somebody call a tow truck.
+es: El lugar es tuyo. Que alguien llame a la grúa.
+zh: 这片场子归你了。谁去叫辆拖车。
+
+en: Try this lot again
+es: Intentar este escenario otra vez
+zh: 再试这个场地
+
+en: Quit the tournament
+es: Abandonar el torneo
+zh: 退出锦标赛
+
+en: Next stop: {}. Your truck gets hosed off and the dents knocked out on the way.
+es: Próxima parada: {}. En el camino lavan tu camión y le enderezan las abolladuras.
+zh: 下一站：{}。路上有人替你冲洗餐车、敲平凹坑。
+
+en: On to the next lot
+es: Al siguiente escenario
+zh: 前往下一个场地
+
+en: Tournament champion!
+es: ¡Campeón del torneo!
+zh: 锦标赛冠军！
+
+en: New tournament
+es: Torneo nuevo
+zh: 新的锦标赛
+
+en: Back to the title
+es: Volver al inicio
+zh: 返回标题画面
+
+en: Next match
+es: Siguiente partida
+zh: 下一场
+
+en: Next match: {}
+es: Siguiente partida: {}
+zh: 下一场：{}
+
+en: Next lot: {}
+es: Siguiente escenario: {}
+zh: 下一个场地：{}
+
+en: The County Fryer
+es: La Gaceta Freidora
+zh: 油炸县日报
+
+en: {} at {}, moments after the final horn. (Staff photo; photographer's car is a total loss.)
+es: {} en {}, momentos después de la bocina final. (Foto de nuestro personal; el auto del fotógrafo fue pérdida total.)
+zh: {} 在{}，终场哨刚响。（本报记者摄；记者的车已彻底报废。）
+
+en: Back to the Story
+es: Volver a la Historia
+zh: 返回故事
+
+en: Play this stop again
+es: Jugar esta parada otra vez
+zh: 再玩这一站
+
+en: Try it again
+es: Intentarlo otra vez
+zh: 再试一次
+
+en: The end!
+es: ¡Fin!
+zh: 剧终！
+
+en: Back to the stories
+es: Volver a las historias
+zh: 返回故事列表
+
+en: Open the next story
+es: Abrir la siguiente historia
+zh: 解锁下一个故事
+
+en: Not this time
+es: Esta vez no
+zh: 这次没成
+
+en: Next: {}
+es: Sigue: {}
+zh: 接下来：{}
+
+en: The road goes on without it. Next: {}
+es: El camino sigue sin eso. Sigue: {}
+zh: 路还得往前走。接下来：{}
+
+en: Next stop: {}
+es: Próxima parada: {}
+zh: 下一站：{}
+
+en: Play {}'s story
+es: Jugar la historia de {}
+zh: 玩 {} 的故事
+
+en: Lv
+es: Nv
+zh: 等级
+
+en: points to go
+es: puntos por ganar
+zh: 分即可到达
+
+en: Whole kit unlocked. The titles keep coming.
+es: Kit completo. Los títulos no paran.
+zh: 整套武器已解锁。头衔还会继续来。
+
+en: Next sealed driver:
+es: Próximo conductor sellado:
+zh: 下一位封存车手：
+
+en: New {} weapon · {}
+es: Arma nueva: {} · {}
+zh: 新{}武器 · {}
+
+en: New {} weapon
+es: Arma nueva: {}
+zh: 新{}武器
+
+en: New lot unsealed
+es: Escenario desbloqueado
+zh: 新场地解封
+
+en: New driver unsealed
+es: Conductor desbloqueado
+zh: 新车手解封
+
+en: {} is in the lot.
+es: {} ya está en la pista.
+zh: {} 已进场。
+
+// ==== src/battle.js
+
+en: Match length
+es: Duración
+zh: 比赛时长
+
+en: # min
+es: # min
+zh: # 分钟
+
+en: A lunch rush. In, wreck, out.
+es: Hora pico del almuerzo. Entras, destrozas, sales.
+zh: 午餐高峰。进场，撞，收工。
+
+en: The usual shift.
+es: El turno de siempre.
+zh: 平常的一班。
+
+en: A double. Bring snacks.
+es: Turno doble. Trae botana.
+zh: 连上两班。带点零食。
+
+en: The overnight. Somebody is going to need a new transmission.
+es: El turno de la noche. Alguien va a necesitar otra transmisión.
+zh: 通宵班。总有人得换个变速箱。
+
+en: Weather
+es: Clima
+zh: 天气
+
+en: Randomized
+es: Al azar
+zh: 随机
+
+en: Check the forecast when you get there. About one night in three, it storms.
+es: Mira el pronóstico al llegar. Más o menos una de cada tres noches hay tormenta.
+zh: 到了再看天气预报。大约三晚里有一晚会下暴雨。
+
+en: Stormy
+es: Tormenta
+zh: 暴风雨
+
+en: Sideways rain, lightning that picks favourites, and gusts that shove you around. Roads go shiny. Lens gets wet.
+es: Lluvia de lado, relámpagos con favoritos y ráfagas que te empujan. El pavimento brilla. El lente se moja.
+zh: 横着下的雨，专挑人劈的闪电，还有把你推着走的狂风。路面发亮，镜头挂水。
+
+en: Calm
+es: Tranquilo
+zh: 平静
+
+en: Clear skies. Nothing to blame but your driving.
+es: Cielo despejado. Échale la culpa solo a tu manejo.
+zh: 晴空万里。撞了只能怪自己的车技。
+
+en: Difficulty
+es: Dificultad
+zh: 难度
+
+en: Easy
+es: Fácil
+zh: 简单
+
+en: The rivals are on their lunch break. They miss a lot and forgive more.
+es: Los rivales están en su hora de comida. Fallan mucho y perdonan más.
+zh: 对手正在午休。他们老打不中，也更宽宏大量。
+
+en: Normal
+es: Normal
+zh: 普通
+
+en: Fair fight. Mostly.
+es: Pelea justa. Casi siempre.
+zh: 公平对决。大体上。
+
+en: Hard
+es: Difícil
+zh: 困难
+
+en: They aim, they flank, they hold grudges.
+es: Apuntan, te rodean y guardan rencor.
+zh: 他们会瞄准，会包抄，还会记仇。
+
+en: Rivals
+es: Rivales
+zh: 对手
+
+en: One rival. A duel at high noon, but with deep fryers.
+es: Un rival. Duelo al mediodía, pero con freidoras.
+zh: 一个对手。正午决斗，只不过用的是油炸锅。
+
+en: Two rivals. Somebody gets ganged up on.
+es: Dos rivales. A alguien le van a caer en montón.
+zh: 两个对手。总有人被围殴。
+
+en: Three rivals. The classic.
+es: Tres rivales. El clásico.
+zh: 三个对手。经典配置。
+
+en: Four rivals. Getting crowded.
+es: Cuatro rivales. Se está llenando.
+zh: 四个对手。有点挤了。
+
+en: Five rivals. Wall-to-wall bumper cars.
+es: Cinco rivales. Carritos chocones de pared a pared.
+zh: 五个对手。满场碰碰车。
+
+en: Six rivals. Absolute food court.
+es: Seis rivales. Un patio de comidas total.
+zh: 六个对手。整个美食广场。
+
+en: Seven rivals. Every truck in the county. Pure chaos.
+es: Siete rivales. Todos los camiones del condado. Caos puro.
+zh: 七个对手。全县的餐车都来了。彻底混乱。
+
+en: Win by
+es: Se gana por
+zh: 获胜条件
+
+en: Most wrecks
+es: Más destrozos
+zh: 撞毁最多
+
+en: First to the wreck target wins, or whoever has the most when time runs out.
+es: Gana el primero en llegar a la meta de destrozos, o quien lleve más cuando se acabe el tiempo.
+zh: 先达到撞毁目标者获胜；时间到则撞毁最多者获胜。
+
+en: Last truck standing
+es: Último camión en pie
+zh: 最后一辆餐车
+
+en: Everyone gets a few lives. Run out and you are scrap. Last one rolling wins.
+es: Todos tienen unas cuantas vidas. Si se te acaban, eres chatarra. Gana el último que siga rodando.
+zh: 每人几条命。用光了就是废铁。最后还能开的获胜。
+
+en: Most points
+es: Más puntos
+zh: 得分最高
+
+en: No wreck target. Hits, stunts, smashed stuff and wrecks all score. Top score at the buzzer wins.
+es: Sin meta de destrozos. Golpes, acrobacias, cosas rotas y destrozos: todo suma. Gana quien tenga más al sonar la bocina.
+zh: 没有撞毁目标。命中、特技、砸东西和撞毁都算分。终场时分数最高者获胜。
+
+en: Time of day
+es: Hora del día
+zh: 时段
+
+en: Each lot the way it was built: the school at night, the pier at sunset, the desert at noon.
+es: Cada lugar como fue hecho: la escuela de noche, el muelle al atardecer, el desierto al mediodía.
+zh: 每个场地保持原样：夜晚的学校，日落的码头，正午的沙漠。
+
+en: Broad daylight. Everyone can see you coming.
+es: A plena luz. Todos te ven venir.
+zh: 光天化日。谁都看得见你冲过来。
+
+en: Golden hour, long shadows, everything looks like a postcard right before it explodes.
+es: Hora dorada, sombras largas, todo parece una postal justo antes de explotar.
+zh: 黄金时刻，影子拉长，一切都像明信片，下一秒就炸了。
+
+en: Lights out. Headlights on every truck, and explosions glow for blocks.
+es: Luces apagadas. Faros en cada camión y explosiones que brillan a cuadras.
+zh: 熄灯。每辆餐车都开着大灯，爆炸的火光隔几条街都看得见。
+
+en: Weapons
+es: Armas
+zh: 武器
+
+en: All weapons
+es: Todas las armas
+zh: 全部武器
+
+en: Pick any two off the menu, restock crates on the lot.
+es: Elige dos del menú; hay cajas de suministros por ahí.
+zh: 菜单上任选两样，场地里有补给箱。
+
+en: Big guns only
+es: Solo las grandes
+zh: 只用重武器
+
+en: Rockets, mortars, meatballs, soda geysers, freezer rays, harpoons and saws. No pea-shooters.
+es: Cohetes, morteros, albóndigas, géiseres de soda, rayos congeladores, arpones y sierras. Nada de resorteras.
+zh: 火箭、迫击炮、肉丸、汽水喷泉、冷冻射线、鱼叉和锯子。小打小闹的免谈。
+
+en: No weapons, no specials. Bumpers hit harder, fry oil everywhere. Boost into them.
+es: Sin armas ni especiales. Las defensas pegan más duro y hay aceite por todos lados. Embístelos con turbo.
+zh: 没有武器，没有绝招。保险杠更狠，满地都是炸油。用加速撞他们。
+
+// ==== src/card.js
+
+en: of Sloppy Rides
+es: de Sloppy Rides
+zh: Sloppy Rides 完成度
+
+en: Loyalty card
+es: Tarjeta de cliente
+zh: 集章卡
+
+// ==== src/cardpages.js
+
+en: Comes with the truck
+es: Viene con el camión
+zh: 随车附赠
+
+en: Drivers still sealed
+es: Conductores aún sellados
+zh: 尚未解封的车手
+
+en: Drivers to earn
+es: Conductores por ganar
+zh: 可赢取的车手
+
+en: Here from the start
+es: Aquí desde el principio
+zh: 一开始就在
+
+en: Lots to earn
+es: Escenarios por ganar
+zh: 可赢取的场地
+
+en: Open from the start
+es: Abiertos desde el principio
+zh: 一开始就开放
+
+en: Get to this stop to see the job.
+es: Llega a esta parada para ver el trabajo.
+zh: 到达这一站才能看到任务。
+
+en: ✓ Won
+es: ✓ Ganada
+zh: ✓ 已赢
+
+en: Missed, so far
+es: Fallada, por ahora
+zh: 暂时没成
+
+en: Stories still sealed
+es: Historias aún selladas
+zh: 尚未解封的故事
+
+en: Win the Tournament, or finish all five stories
+es: Gana el Torneo, o termina las cinco historias
+zh: 赢得锦标赛，或完成全部五个故事
+
+en: Finish a story
+es: Termina una historia
+zh: 完成一个故事
+
+// ==== src/cars.js
+
+en: Sedan
+es: Sedán
+zh: 轿车
+
+en: SUV
+es: Camioneta SUV
+zh: 越野车
+
+en: Minivan
+es: Minivan
+zh: 面包车
+
+en: Convertible
+es: Convertible
+zh: 敞篷车
+
+en: Hatchback
+es: Auto de cinco puertas
+zh: 掀背车
+
+en: Station wagon
+es: Vagoneta
+zh: 旅行车
+
+en: Wood-panel wagon
+es: Vagoneta con madera
+zh: 木纹旅行车
+
+en: Pickup
+es: Pickup
+zh: 皮卡
+
+en: Fastback
+es: Fastback
+zh: 溜背跑车
+
+en: City car
+es: Auto compacto
+zh: 小型车
+
+en: Land yacht
+es: Lanchón
+zh: 大轿车
+
+// ==== src/coach.js
+
+en: Hold it down and hose them.
+es: Mantenlo apretado y báñalos.
+zh: 按住不放，扫射他们。
+
+en: They steer themselves at whoever is ahead of you.
+es: Se dirigen solos hacia quien tengas enfrente.
+zh: 会自动追踪你前方的对手。
+
+en: It drops out the back: let them chase you over it.
+es: Cae por atrás: deja que te persigan y pasen por encima.
+zh: 从车尾放下：引他们追过来压上去。
+
+en: It lobs high: good over walls, bad up close.
+es: Dispara alto: buena sobre muros, mala de cerca.
+zh: 打得高：越墙好用，近身不行。
+
+en: Heavy and bouncy: aim straight at them.
+es: Pesadas y saltarinas: apunta derecho.
+zh: 又重又弹：对准了直接打。
+
+en: Hooks a truck and drags it along behind you.
+es: Engancha un camión y lo arrastra detrás de ti.
+zh: 钩住一辆餐车，拖着它跑。
+
+en: Brutal up close, useless far away.
+es: Brutal de cerca, inútil de lejos.
+zh: 贴脸凶猛，远了没用。
+
+en: Hold it. Short range: get right on their bumper.
+es: Mantenlo. Corto alcance: pégate a su defensa.
+zh: 按住。射程短：贴到他们保险杠上。
+
+en: Hold the beam on them to freeze them in place.
+es: Mantén el rayo sobre ellos para congelarlos.
+zh: 用射线一直照着，把他们冻住。
+
+en: Throw them flat. They bounce off walls.
+es: Lánzalos bajito. Rebotan en las paredes.
+zh: 平着扔。撞墙会弹。
+
+en: It bounces twice, then bursts into fire.
+es: Rebota dos veces y revienta en llamas.
+zh: 弹两下，然后炸成一团火。
+
+en: It opens up as it flies: a near miss still wraps them, and cheese slows them down.
+es: Se abre en el aire: aunque falle por poco los envuelve, y el queso los frena.
+zh: 飞行中会张开：擦边也能缠住，芝士会让他们变慢。
+
+en: Lob it. The puddle keeps scalding whoever sits in it.
+es: Lánzala. El charco sigue quemando a quien se quede ahí.
+zh: 抛出去。谁待在汤里谁就一直挨烫。
+
+en: Get right on their bumper, then snap it shut.
+es: Pégate a su defensa y ciérrala de golpe.
+zh: 贴紧他们的保险杠，然后猛地合上。
+
+en: Hoses whatever is in front of you across the lot.
+es: Barre de un chorro lo que tengas enfrente.
+zh: 把你面前的一切冲到场地另一头。
+
+en: Hold it and drive into them.
+es: Mantenla y métete contra ellos.
+zh: 按住，直接开上去。
+
+en: Tap to lunge forward. The spikes make your rams hurt.
+es: Toca para lanzarte al frente. Los picos hacen que tu embestida duela.
+zh: 按一下向前猛冲。尖刺让你撞得更疼。
+
+en: Fire your
+es: Dispara
+zh: 发射
+
+en: Second weapon:
+es: Segunda arma:
+zh: 第二件武器：
+
+en: Yellow brackets
+es: Corchetes amarillos
+zh: 黄色方框
+
+en: = a rival in your sights. They turn red when you land hits.
+es: = un rival en la mira. Se ponen rojos cuando aciertas.
+zh: = 瞄准了对手。命中时会变红。
+
+en: Ram nose-first, at speed.
+es: Embiste de frente y a velocidad.
+zh: 车头对准，全速撞上去。
+
+en: Out of
+es: ¿Sin
+zh: 没有
+
+en: Drive
+es: Maneja
+zh: 驾驶
+
+en: arrow keys
+es: flechas
+zh: 方向键
+
+en: with your left thumb: touch the left side and push up.
+es: con el pulgar izquierdo: toca el lado izquierdo y empuja hacia arriba.
+zh: 用左手拇指：按住屏幕左侧往上推。
+
+en: TIP
+es: CONSEJO
+zh: 提示
+
+// ==== src/critters.js
+
+en: A grizzly
+es: Un oso pardo
+zh: 灰熊
+
+en: A grizzly wandered over to the wreck.
+es: Un oso pardo se acercó a los restos.
+zh: 一头灰熊溜达到残骸旁。
+
+en: Bear. Bear! Big bear.
+es: Oso. ¡Oso! Un osote.
+zh: 熊。熊！好大的熊。
+
+en: A grizzly is checking the wreck for snacks.
+es: Un oso pardo busca botana entre los restos.
+zh: 灰熊在残骸里翻零食。
+
+en: A wolf
+es: Un lobo
+zh: 狼
+
+en: A wolf slunk out of the pines.
+es: Un lobo salió sigiloso de entre los pinos.
+zh: 一匹狼从松林里溜了出来。
+
+en: Something with yellow eyes is circling the wreck.
+es: Algo de ojos amarillos ronda los restos.
+zh: 有个黄眼睛的东西在绕着残骸转。
+
+en: A wolf is sniffing the wreck.
+es: Un lobo olfatea los restos.
+zh: 狼在嗅残骸。
+
+en: A fox
+es: Un zorro
+zh: 狐狸
+
+en: A fox came to see what smells like fries.
+es: Un zorro vino a ver qué huele a papas fritas.
+zh: 狐狸来看看是什么这么香，像薯条。
+
+en: A fox is stealing a hot dog off the wreck.
+es: Un zorro se roba un hot dog de los restos.
+zh: 狐狸从残骸里偷了根热狗。
+
+en: Fox. Tiny. Brave. Hungry.
+es: Zorro. Chiquito. Valiente. Hambriento.
+zh: 狐狸。小小的。勇敢。很饿。
+
+en: Vultures. Of course there are vultures.
+es: Buitres. Claro que hay buitres.
+zh: 秃鹫。当然会有秃鹫。
+
+en: Something is circling the wreck.
+es: Algo da vueltas sobre los restos.
+zh: 有什么在残骸上空盘旋。
+
+en: The buzzards have spotted dinner.
+es: Los zopilotes ya vieron la cena.
+zh: 秃鹫发现晚饭了。
+
+// ==== src/dish.js
+
+en: Complaint Hotline
+es: Línea de Quejas
+zh: 投诉热线
+
+en: The Complaint Hotline is no longer taking calls.
+es: La Línea de Quejas ya no recibe llamadas.
+zh: 投诉热线不再接听来电。
+
+en: The Hotline called in {}.
+es: La Línea llamó a {}.
+zh: 热线叫来了 {}。
+
+// ==== src/dressing.js
+
+en: Hedge trimmed
+es: Seto podado
+zh: 修剪树篱
+
+en: Wooden barrel
+es: Barril de madera
+zh: 木桶
+
+en: Pup tent pancaked
+es: Tiendita aplastada
+zh: 小帐篷压扁
+
+en: Tent flattened
+es: Tienda aplastada
+zh: 帐篷压平
+
+en: Campfire kicked
+es: Fogata pateada
+zh: 踢散篝火
+
+en: Cooler
+es: Hielera
+zh: 保温箱
+
+en: Canoe
+es: Canoa
+zh: 独木舟
+
+en: Firewood rack
+es: Estante de leña
+zh: 柴火架
+
+en: Outhouse
+es: Letrina
+zh: 户外厕所
+
+en: Camper
+es: Casa rodante
+zh: 露营车
+
+en: Bear locker
+es: Caja antiosos
+zh: 防熊柜
+
+en: Lantern
+es: Linterna
+zh: 提灯
+
+en: Laundry day
+es: Día de lavado
+zh: 洗衣日
+
+en: Sign
+es: Letrero
+zh: 招牌
+
+en: Popcorn wagon
+es: Carrito de palomitas
+zh: 爆米花车
+
+// ==== src/endings.js
+
+en: TACO TYRANT CLOSES
+es: CIERRA TACO TIRANO
+zh: 塔可暴君关门大吉
+
+en: Chain cites "a guy in a green truck" and "the salsa thing"
+es: La cadena culpa a "un tipo en un camión verde" y a "lo de la salsa"
+zh: 连锁店归咎于“一个开绿车的家伙”和“那件莎莎酱的事”
+
+en: Ramón Ibarra was offered the prize money, a trophy and a key to the city. He took the money, left the trophy on the hood and asked what the key opened.
+es: A Ramón Ibarra le ofrecieron el premio, un trofeo y la llave de la ciudad. Tomó el dinero, dejó el trofeo en el cofre y preguntó qué abría la llave.
+zh: 拉蒙·伊瓦拉获颁奖金、奖杯和城市钥匙。他收下钱，把奖杯留在引擎盖上，然后问这把钥匙能开什么。
+
+en: By Monday morning the Taco Tyrant across the street had a FOR LEASE sign in the window.
+es: Para el lunes en la mañana, el Taco Tirano de enfrente ya tenía un letrero de SE RENTA.
+zh: 到了周一早上，街对面的塔可暴君橱窗里已经挂出“招租”的牌子。
+
+en: Ibarra has signed the lease. "Mild," he said, to no one, and hung up a menu with a single item on it.
+es: Ibarra firmó el contrato de renta. "No pica", dijo, a nadie en particular, y colgó un menú con un solo platillo.
+zh: 伊瓦拉已经签下租约。“微辣，”他自言自语道，然后挂出一张只有一道菜的菜单。
+
+en: CHIME SONG IDENTIFIED
+es: IDENTIFICAN LA CANCIÓN DEL CARRITO
+zh: 冰淇淋车神曲身份揭晓
+
+en: Musicologists confirm it is "not of this earth"
+es: Musicólogos confirman que "no es de esta Tierra"
+zh: 音乐学家证实它“不属于地球”
+
+en: Dolores Pike accepted her winnings from the roof of her van, still in full clown makeup from #.
+es: Dolores Pike recibió su premio desde el techo de su camioneta, todavía con el maquillaje de payaso de #.
+zh: 多洛雷丝·派克站在车顶上领奖，脸上还是 # 年那套完整的小丑妆。
+
+en: In the crowd, three professors finally recorded the chime song in full. Two have since retired. The third has taken up the accordion and will not discuss it.
+es: Entre el público, tres profesores por fin grabaron la canción completa. Dos ya se jubilaron. El tercero aprendió acordeón y se niega a hablar del tema.
+zh: 人群中，三位教授终于录下了完整的铃声。其中两位已经退休。第三位改学手风琴，拒绝谈论此事。
+
+en: Pike plans to fix the speaker. "Then again," she said, "it brings the kids running. Running from what, I couldn't tell you."
+es: Pike planea arreglar la bocina. "Aunque pensándolo bien", dijo, "hace que los niños lleguen corriendo. De qué huyen, no sabría decirte".
+zh: 派克打算修好喇叭。“不过话说回来，”她说，“它能让孩子们跑过来。至于他们在逃什么，我可说不上来。”
+
+en: BRISKET IS DONE
+es: EL BRISKET ESTÁ LISTO
+zh: 牛腩终于好了
+
+en: Forty-six years. Witnesses describe "a single tear"
+es: Cuarenta y seis años. Testigos describen "una sola lágrima"
+zh: 历时四十六年。目击者称看见“一滴眼泪”
+
+en: Bill Tolliver opened the smoker lid at the final horn for the first time since #. The crowd went silent.
+es: Bill Tolliver abrió la tapa del ahumador con la bocina final, por primera vez desde #. El público enmudeció.
+zh: 终场哨响时，比尔·托利弗掀开了烟熏炉的盖子，这是 # 年以来头一回。全场鸦雀无声。
+
+en: He cut one slice, ate it, nodded once and closed the lid again.
+es: Cortó una rebanada, se la comió, asintió una vez y volvió a cerrar la tapa.
+zh: 他切下一片，吃掉，点了一下头，又把盖子合上。
+
+en: "Low and slow," he said, which our reporter counts as thirty-one words this year. Tolliver then put a new brisket on. He expects it to be ready in #.
+es: "Lento y a fuego bajo", dijo, con lo que nuestro reportero le cuenta treinta y una palabras este año. Luego Tolliver puso otro brisket. Espera tenerlo listo en #.
+zh: “小火慢熏，”他说。据本报记者统计，这是他今年说的第三十一个词。随后托利弗又放上一块新牛腩，预计 # 年出炉。
+
+en: HOLE PUNCH RETURNS
+es: REGRESA LA PERFORADORA
+zh: “打孔机”回归
+
+en: Derby league reinstates Okafor; league regrets it within the hour
+es: La liga de derby readmite a Okafor; se arrepiente en menos de una hora
+zh: 轮滑联盟恢复奥卡福资格，一小时内就后悔了
+
+en: Tamika Okafor collected her winnings in quarters "for the weight" and drove the bus straight to the rink where she was banned in #.
+es: Tamika Okafor cobró su premio en monedas "por el peso" y manejó directo a la pista de la que la vetaron en #.
+zh: 塔米卡·奥卡福要求奖金全换成硬币，“图个分量”，然后直接开车去了 # 年禁止她入内的那家轮滑场。
+
+en: The league let her back in. The rink did not have a door wide enough for the bus. It does now.
+es: La liga la dejó volver. La pista no tenía una puerta tan ancha para el autobús. Ahora sí.
+zh: 联盟让她回来了。轮滑场原本没有一扇门能让巴士开进去。现在有了。
+
+en: Okafor is now the league's official caterer, its top scorer and, after a vote nobody remembers holding, its commissioner.
+es: Okafor es ahora la proveedora oficial de la liga, su máxima anotadora y, tras una votación que nadie recuerda, su comisionada.
+zh: 奥卡福如今是联盟的官方餐饮商、头号得分手，并在一次谁也不记得开过的投票之后，当上了联盟主席。
+
+en: BRINE SAFE OPENED
+es: ABREN LA CAJA DE LA SALMUERA
+zh: 腌料保险箱开启
+
+en: Great-grandmother's recipe read aloud at last
+es: Por fin se lee en voz alta la receta de la bisabuela
+zh: 曾祖母的配方终于公之于众
+
+en: With her winnings, Oksana Brzezinski finally paid the back fees on the safe-deposit box in Buffalo.
+es: Con su premio, Oksana Brzezinski por fin pagó lo que debía de la caja de seguridad en Buffalo.
+zh: 奥克萨娜·布热津斯基用奖金补缴了布法罗那个保险箱拖欠多年的租金。
+
+en: Inside was a single index card in her great-grandmother's handwriting. It reads, in full: "MORE GARLIC. DON'T TELL ANYBODY."
+es: Adentro había una sola tarjeta con la letra de su bisabuela. Dice, completa: "MÁS AJO. NO LE DIGAS A NADIE".
+zh: 里面只有一张卡片，是曾祖母的笔迹。全文如下：“多放蒜。别告诉任何人。”
+
+en: Brzezinski has told everybody. "She'd want them to know," she said. "She'd want them to know she was right."
+es: Brzezinski le ha contado a todo el mundo. "Ella querría que lo supieran", dijo. "Querría que supieran que tenía razón".
+zh: 布热津斯基已经告诉了所有人。“她会希望大家知道的，”她说，“她会希望大家知道她是对的。”
+
+en: BANK SERVERS DOWN AGAIN
+es: SE CAEN OTRA VEZ LOS SERVIDORES DEL BANCO
+zh: 银行服务器又宕机了
+
+en: Former IT man reached for comment in a parking lot
+es: Exempleado de sistemas, localizado en un estacionamiento
+zh: 记者在停车场找到前 IT 员工
+
+en: The morning after his win, the bank that let Desmond Achebe retire called him eleven times. He answered the twelfth.
+es: La mañana después de su victoria, el banco que dejó jubilarse a Desmond Achebe lo llamó once veces. Contestó la número doce.
+zh: 夺冠第二天早上，当初放德斯蒙德·阿切贝退休的那家银行给他打了十一通电话。他接了第十二通。
+
+en: "Have you tried turning it off and on again," he said, and hung up.
+es: "¿Ya probaron apagarlo y volverlo a prender?", dijo, y colgó.
+zh: “试过关机再开机吗？”他说完就挂了。
+
+en: Achebe has since been named the bank's Chief Technology Officer. He works from the van. All meetings are held at the popcorn window. The servers have not gone down once.
+es: Desde entonces, Achebe es director de tecnología del banco. Trabaja desde la camioneta. Todas las juntas son en la ventanilla de las palomitas. Los servidores no se han caído ni una vez.
+zh: 阿切贝随后被任命为银行首席技术官。他在车里办公，所有会议都在爆米花窗口开。服务器至今没有宕过一次。
+
+en: ENGINE NO. # RETURNS
+es: REGRESA LA MÁQUINA N.º #
+zh: # 号消防车归队
+
+en: County buys back its old pumper for one bratwurst
+es: El condado recompra su vieja bomba por una bratwurst
+zh: 县政府用一根德式香肠买回老消防车
+
+en: Gunther Hoffmeyer rang the bell the entire drive home and then, as far as we can tell, for most of the night.
+es: Gunther Hoffmeyer tocó la campana todo el camino a casa y, hasta donde sabemos, casi toda la noche.
+zh: 冈瑟·霍夫迈尔一路敲着铃回家，据我们所知，又敲了大半夜。
+
+en: The county offered to buy the pumper back for its museum. Hoffmeyer named his price. The county paid it. It was one brat, with mustard.
+es: El condado ofreció comprar la bomba para su museo. Hoffmeyer puso precio. El condado pagó. Fue una bratwurst, con mostaza.
+zh: 县政府想买回消防车放进博物馆。霍夫迈尔开了价，县政府照付。价钱是一根香肠，加芥末。
+
+en: He still drives it, though. The museum has a picture of it now. That, he says, was the deal.
+es: Eso sí, la sigue manejando. El museo ahora tiene una foto. Ese, dice, era el trato.
+zh: 不过车还是他在开。博物馆现在有一张它的照片。他说，当初就是这么谈的。
+
+en: SECOND CHANCE FLOATS
+es: LA SEGUNDA OPORTUNIDAD FLOTA
+zh: “第二次机会”号重新下水
+
+en: Thibodeaux returns boat to the water; keeps the truck
+es: Thibodeaux devuelve el barco al agua; se queda con el camión
+zh: 蒂博多让船回到水里，卡车留着
+
+en: Captain Mags Thibodeaux spent the winnings on fiberglass, paint and one very good bilge pump.
+es: La capitana Mags Thibodeaux gastó el premio en fibra de vidrio, pintura y una bomba de achique muy buena.
+zh: 玛格斯·蒂博多船长把奖金花在了玻璃钢、油漆和一台非常好的舱底泵上。
+
+en: The Second Chance went back into the harbor on a Tuesday. It sank on a Thursday, on purpose, to see if the pump worked. It did.
+es: La Segunda Oportunidad volvió al puerto un martes. Se hundió un jueves, a propósito, para ver si la bomba servía. Sirvió.
+zh: “第二次机会”号星期二回到港口，星期四沉了。是故意的，想试试水泵管不管用。管用。
+
+en: She is keeping the truck. "A boat's a boat," she said, handing our reporter a thermos and calling him sternman. "But you can't drive a boat through a mall."
+es: Se queda con el camión. "Un barco es un barco", dijo, mientras le daba un termo a nuestro reportero y le decía marinero de popa. "Pero no puedes manejar un barco por un centro comercial".
+zh: 卡车她要留着。“船就是船，”她说着递给记者一个保温壶，还管他叫“尾舵手”，“可你没法把船开进商场。”
+
+en: KEI TRUCK SETS RECORD
+es: CAMIONCITO IMPONE RÉCORD
+zh: 微型卡车刷新纪录
+
+en: Raman laps the county in under an hour; arrives "exactly when she meant to"
+es: Raman le da la vuelta al condado en menos de una hora; llega "justo cuando quería"
+zh: 拉曼不到一小时绕县一圈，“正好在想到的时候到”
+
+en: Priya Raman did not stay for the trophy. She was clocked leaving the lot at a speed our reporter was asked not to print.
+es: Priya Raman no se quedó por el trofeo. La midieron saliendo del lugar a una velocidad que nos pidieron no publicar.
+zh: 普里娅·拉曼没留下来领奖杯。她离场时的测速结果，有人请我们不要刊登。
+
+en: She turned up forty minutes later at the engineering school she quit, handed in her final project (the truck) and was awarded her degree on the spot.
+es: Cuarenta minutos después apareció en la escuela de ingeniería que abandonó, entregó su proyecto final (el camión) y le dieron el título ahí mismo.
+zh: 四十分钟后，她出现在自己退学的工程学院，交上毕业设计（那辆车），当场拿到了学位。
+
+en: She did not stay for the ceremony either. Her grandmother says she was "not late. Everyone else was early."
+es: Tampoco se quedó a la ceremonia. Su abuela dice que "no llegó tarde. Todos los demás llegaron temprano".
+zh: 毕业典礼她也没留下。她奶奶说她“没有迟到，是别人都来早了”。
+
+en: INSPECTOR PASSES HIMSELF
+es: EL INSPECTOR SE APRUEBA A SÍ MISMO
+zh: 检查员给自己打了合格
+
+en: Grimsby wins the tournament he spent # years trying to shut down; grades it "B, provisionally"
+es: Grimsby gana el torneo que intentó clausurar por # años; lo califica con "B, provisional"
+zh: 格里姆斯比赢下他花了 # 年想取缔的比赛，评分“B，暂定”
+
+en: Harold Grimsby, retired County Health Inspector, wrecked eleven lots of food trucks and then, standing on the hood of his own van, issued every one of them a permit.
+es: Harold Grimsby, inspector de sanidad jubilado, destrozó once lugares llenos de food trucks y luego, parado en el cofre de su camioneta, le dio un permiso a cada uno.
+zh: 退休县卫生检查员哈罗德·格里姆斯比撞烂了十一个场地的餐车，然后站在自己的引擎盖上，给每一辆都发了许可证。
+
+en: "The trucks were clean. Mostly," Grimsby said, clipboard in hand. "The parking lots were a disgrace." He has filed # citations against the parking lots.
+es: "Los camiones estaban limpios. Casi todos", dijo Grimsby, portapapeles en mano. "Los estacionamientos eran una vergüenza". Ha levantado # multas contra los estacionamientos.
+zh: “餐车都很干净。大部分，”格里姆斯比拿着写字板说，“停车场简直丢人。”他已对停车场开出 # 张罚单。
+
+en: Asked whether he had finally eaten at a food truck, Grimsby said "one taco, for scientific purposes," and then asked the reporter to leave. El Jefe has framed the receipt.
+es: Cuando le preguntaron si por fin había comido en un food truck, Grimsby dijo "un taco, con fines científicos" y le pidió al reportero que se fuera. El Jefe enmarcó el recibo.
+zh: 被问到是否终于在餐车上吃过东西，格里姆斯比说“一个塔可，出于科学目的”，随后请记者离开。El Jefe 把收据裱了起来。
+
+en: THUNDER ON MAIN STREET
+es: TRUENOS EN LA CALLE PRINCIPAL
+zh: 主街惊雷
+
+en: Greekish wins it; meteorologists "cannot explain the weather"
+es: Gana Greekish; meteorólogos "no pueden explicar el clima"
+zh: Greekish 夺冠，气象学家“无法解释这天气”
+
+en: Dale Vandersloot took the trophy, put it on the roof next to the gyro and asked if there was a category for best sauce. There was not. He has written to the county about it.
+es: Dale Vandersloot tomó el trofeo, lo puso en el techo junto al gyro y preguntó si había categoría de mejor salsa. No había. Ya le escribió al condado al respecto.
+zh: 戴尔·范德斯卢特接过奖杯，摆在车顶的旋转烤肉旁边，问有没有“最佳酱料奖”。没有。他已就此事致信县政府。
+
+en: Witnesses report three lightning strikes, a smell of garlic that lingered for a week and a very large man in a brown hat shouting "OPA" at the sky.
+es: Hay testigos de tres rayos, un olor a ajo que duró una semana y un hombre enorme de sombrero café que le gritaba "OPA" al cielo.
+zh: 目击者称看到三道闪电，闻到一周不散的蒜味，还有一个戴棕色帽子的大汉对着天空高喊“OPA”。
+
+en: Asked if he was actually Greek, Vandersloot said "ish," handed the reporter a gyro and drove off into a thunderstorm that was not on any forecast.
+es: Cuando le preguntaron si de verdad era griego, Vandersloot dijo "más o menos", le dio un gyro al reportero y se perdió en una tormenta que no estaba en ningún pronóstico.
+zh: 被问到他是不是真的希腊人，范德斯卢特说“差不多吧”，塞给记者一个烤肉卷，便驶入一场哪家天气预报都没提到的雷暴。
+
+en: DOMINO COUPLE TAKE CROWN
+es: PAREJA DEL DOMINÓ SE LLEVA LA CORONA
+zh: 多米诺夫妻摘得桂冠
+
+en: Ferrers win, then argue about which way the podium is
+es: Ganan los Ferrer y luego discuten por dónde queda el podio
+zh: 费雷尔夫妇夺冠，随后为领奖台在哪边吵了起来
+
+en: Rafa and Yoli Ferrer accepted the trophy together, after a short disagreement about which of them was holding it and a longer one about which way to the parking lot.
+es: Rafa y Yoli Ferrer recibieron juntos el trofeo, tras una breve discusión sobre quién lo cargaba y otra más larga sobre por dónde quedaba el estacionamiento.
+zh: 拉法和约莉·费雷尔一起领了奖杯，之前先为谁来拿它小吵了一架，又为停车场往哪走大吵了一架。
+
+en: They fed both semi-finalists, three firefighters and the referee before the confetti landed. Nobody remembers paying.
+es: Les dieron de comer a los dos semifinalistas, a tres bomberos y al árbitro antes de que cayera el confeti. Nadie recuerda haber pagado.
+zh: 彩纸还没落地，他们就喂饱了两位半决赛选手、三名消防员和裁判。没人记得付过钱。
+
+en: The trophy now rides on the dashboard next to the dominoes. Yoli says winning was her idea. Rafa says it was his. The trophy has not been asked.
+es: El trofeo ahora viaja en el tablero junto a las fichas de dominó. Yoli dice que ganar fue idea de ella. Rafa dice que fue de él. Al trofeo no le han preguntado.
+zh: 奖杯现在和多米诺骨牌一起摆在仪表台上。约莉说夺冠是她的主意。拉法说是他的。没人问过奖杯。
+
+en: GRILLED CHEESE FRIDAY RETURNS
+es: VUELVE EL VIERNES DE SÁNDWICH DE QUESO
+zh: 烤芝士星期五回归
+
+en: School board votes # to #; members "did not want any trouble"
+es: El consejo escolar vota # a #; los miembros "no querían problemas"
+zh: 校董会以 # 比 # 通过，成员“不想惹麻烦”
+
+en: Marlene Cheddar drove from the winner's circle straight to the district office, parked across four spaces and asked to see the wellness wrap.
+es: Marlene Cheddar manejó del círculo de ganadores directo a la oficina del distrito, se estacionó en cuatro lugares y pidió ver el wrap saludable.
+zh: 玛琳·切达从冠军领奖处直接开到学区办公室，一车占了四个车位，要求看看那个“健康卷饼”。
+
+en: Nobody could produce one. Nobody could describe one. The vote took ninety seconds.
+es: Nadie pudo mostrar uno. Nadie pudo describir uno. La votación duró noventa segundos.
+zh: 没人拿得出一个。没人说得清它长什么样。投票只用了九十秒。
+
+en: She is back on the serving line, Fridays only. The truck is parked by the bike rack with the griddle on. Students report the line has never been straighter.
+es: Está de vuelta en la línea de servicio, solo los viernes. El camión se estaciona junto al portabicicletas con la plancha prendida. Los alumnos dicen que la fila nunca ha estado tan derecha.
+zh: 她回到了打饭窗口，只在星期五。餐车停在自行车架旁，铁板开着。学生们说，队从来没排得这么直过。
+
+en: A LOVELY SERVICE
+es: UN SERVICIO PRECIOSO
+zh: 一场体面的告别
+
+en: Graves wins, invites the losers to brunch
+es: Graves gana e invita a los perdedores al brunch
+zh: 格雷夫斯夺冠，请输家吃早午餐
+
+en: Mortimer Graves held a short, dignified service for every truck he wrecked, with waffles.
+es: Mortimer Graves ofreció un servicio breve y digno por cada camión que destrozó, con waffles.
+zh: 莫蒂默·格雷夫斯为每一辆被他撞毁的餐车举行了简短而庄重的告别仪式，附赠华夫饼。
+
+en: Attendance was mandatory. Several drivers described it as "the best brunch of my life" and "genuinely upsetting."
+es: La asistencia fue obligatoria. Varios conductores lo describieron como "el mejor brunch de mi vida" y "francamente perturbador".
+zh: 必须出席。几位车手形容它是“这辈子最棒的早午餐”和“真的让人不安”。
+
+en: Graves has reopened the family funeral home as a brunch spot. Reservations are full through spring. He still drives at the back of every procession. "Somebody has to," he says, "and it may as well be someone with syrup."
+es: Graves reabrió la funeraria familiar como local de brunch. Está lleno hasta la primavera. Sigue manejando al final de cada cortejo. "Alguien tiene que hacerlo", dice, "y qué mejor que alguien con miel de maple".
+zh: 格雷夫斯把家里的殡仪馆改成了早午餐店，预订已排到春天。他仍然开在每支送行车队的最后。“总得有人殿后，”他说，“不如让带着枫糖浆的人来。”
+
+// ==== src/gags.js
+
+en: FIELD GOAL
+es: GOL DE CAMPO
+zh: 射门得分
+
+en: IT’S GOOD! Three points for the food truck.
+es: ¡ES BUENO! Tres puntos para el food truck.
+zh: 进了！餐车队得三分。
+
+en: The Trading Post’s fireworks just caught!
+es: ¡Se prendieron los fuegos artificiales del Trading Post!
+zh: 贸易站的烟花着火了！
+
+en: Coaster car
+es: Carro de la montaña rusa
+zh: 过山车车厢
+
+en: A car’s come off The Gullotine!
+es: ¡Se cayó un carro de La Gullotina!
+zh: “海鸥断头台”掉了一节车厢！
+
+en: OFF THE RAILS
+es: FUERA DE LOS RIELES
+zh: 脱轨
+
+en: MILL STREAM DUNK
+es: CLAVADO EN EL ARROYO
+zh: 扣进磨坊溪
+
+// ==== src/gags2.js
+
+en: Car cube
+es: Cubo de auto
+zh: 汽车方块
+
+en: The magnet thinks you’re scrap.
+es: El imán cree que eres chatarra.
+zh: 磁铁以为你是废铁。
+
+en: The magnet’s got {}!
+es: ¡El imán atrapó a {}!
+zh: 磁铁吸住了 {}！
+
+en: Bees! Head for the creek!
+es: ¡Abejas! ¡Al arroyo!
+zh: 蜜蜂！快往小溪跑！
+
+en: Somebody woke the bees.
+es: Alguien despertó a las abejas.
+zh: 有人惹醒了蜜蜂。
+
+en: Beehive
+es: Colmena
+zh: 蜂箱
+
+en: The bees don’t swim.
+es: Las abejas no nadan.
+zh: 蜜蜂不会游泳。
+
+en: The bees gave up at the creek.
+es: Las abejas se rindieron en el arroyo.
+zh: 蜜蜂追到溪边就放弃了。
+
+en: Stung
+es: Picaduras
+zh: 被蜇
+
+en: “Down in front!”
+es: “¡Siéntense, no dejan ver!”
+zh: “前面的别挡！”
+
+en: Security cart
+es: Carrito de seguridad
+zh: 保安车
+
+en: Mall security has been neutralized.
+es: La seguridad del centro comercial quedó neutralizada.
+zh: 商场保安已被制服。
+
+en: Mall security wants a word about your speed.
+es: Seguridad quiere hablar contigo sobre tu velocidad.
+zh: 商场保安想跟你聊聊你的车速。
+
+en: A ticket?!
+es: ¡¿Una multa?!
+zh: 还开罚单？！
+
+en: Ice machine
+es: Pulidora de hielo
+zh: 磨冰车
+
+en: The ice machine is off the ice.
+es: La pulidora de hielo está fuera del hielo.
+zh: 磨冰车离开了冰面。
+
+en: Water balloon fight!
+es: ¡Guerra de globos de agua!
+zh: 水球大战！
+
+en: Somebody in row M threw you some fry oil!
+es: ¡Alguien de la fila M te tiró aceite para freír!
+zh: M 排有人给你扔了一桶炸油！
+
+en: Somebody in row M threw you their snacks!
+es: ¡Alguien de la fila M te tiró su botana!
+zh: M 排有人把零食扔给了你！
+
+en: Pinata pole
+es: Poste de piñata
+zh: 皮纳塔杆
+
+en: PINATA
+es: PIÑATA
+zh: 皮纳塔
+
+en: Happy birthday! Candy everywhere.
+es: ¡Feliz cumpleaños! Dulces por todos lados.
+zh: 生日快乐！满地糖果。
+
+en: Two more ought to do it.
+es: Con otros dos golpes sale.
+zh: 再来两下就行。
+
+en: One more!
+es: ¡Uno más!
+zh: 再来一下！
+
+// ==== src/game.js
+
+en: Coming through, hot!
+es: ¡Abran paso, va caliente!
+zh: 让一让，小心烫！
+
+en: Nitrous and nacho cheese!
+es: ¡Nitro con queso para nachos!
+zh: 氮气加芝士酱！
+
+en: Order up, express lane!
+es: ¡Orden lista, carril exprés!
+zh: 快餐通道，出餐！
+
+en: Sorry! Not sorry!
+es: ¡Perdón! ¡Mentira!
+zh: 抱歉！才怪！
+
+en: Beep beep, comin' in!
+es: ¡Bip bip, ahí voy!
+zh: 嘀嘀，我来了！
+
+en: That's a rush order.
+es: Esa era orden urgente.
+zh: 这单加急。
+
+en: Fast food, baby!
+es: ¡Comida rápida, mi gente!
+zh: 这才叫快餐！
+
+en: BOOST RAM
+es: EMBESTIDA CON TURBO
+zh: 加速撞击
+
+en: {} wrecked {}
+es: {} destrozó a {}
+zh: {} 撞毁了 {}
+
+en: {} wrecked itself
+es: {} se destrozó solo
+zh: {} 把自己撞毁了
+
+en: {} is OUT
+es: {} queda FUERA
+zh: {} 出局
+
+en: Wedged. Towed you back a few feet.
+es: Atascado. Te remolcamos unos metros.
+zh: 卡住了。拖车把你往回拉了几米。
+
+en: Edge of town. Back in the fight.
+es: Fin del pueblo. De vuelta a la pelea.
+zh: 到镇子边上了。回去接着打。
+
+// ==== src/levels/camp.js
+
+en: Pine tree
+es: Pino
+zh: 松树
+
+en: Camp sign
+es: Letrero del campamento
+zh: 营地招牌
+
+en: Porch post
+es: Poste del porche
+zh: 门廊柱
+
+en: Paddles
+es: Remos
+zh: 船桨
+
+en: Camp bell
+es: Campana del campamento
+zh: 营地铃
+
+en: DINNER BELL! Everybody to the mess hall.
+es: ¡CAMPANA DE LA CENA! Todos al comedor.
+zh: 开饭铃！全体去食堂。
+
+en: Dock rules sign
+es: Letrero de reglas del muelle
+zh: 码头守则牌
+
+en: Pontoon boat
+es: Lancha pontón
+zh: 浮筒船
+
+en: Kayak
+es: Kayak
+zh: 皮划艇
+
+en: Kayak rack
+es: Estante de kayaks
+zh: 皮划艇架
+
+en: Lifeguard chair
+es: Silla del salvavidas
+zh: 救生员椅
+
+en: Lifeguard is OFF duty now.
+es: El salvavidas ya terminó su turno.
+zh: 救生员现在下班了。
+
+en: Fire pit
+es: Fogata
+zh: 篝火坑
+
+en: Log bench
+es: Banca de tronco
+zh: 原木长凳
+
+en: Firewood pile
+es: Pila de leña
+zh: 柴堆
+
+en: Flagpole
+es: Asta de bandera
+zh: 旗杆
+
+en: Tetherball pole
+es: Poste de espiro
+zh: 绳球杆
+
+en: Basketball hoop
+es: Canasta de básquet
+zh: 篮球架
+
+en: Archery bale
+es: Blanco de tiro con arco
+zh: 箭靶
+
+en: Tall Tale Lodge
+es: Refugio Cuentazo
+zh: 吹牛山庄
+
+en: Summer camp
+es: Campamento de verano
+zh: 夏令营
+
+en: A sleepaway camp on a Montana lake at the end of a summer day. Log cabins, the mess hall, two fire pits, canoes on the beach and the pontoon at the dock, lily pads in the cove, and the mountain with the Big One, a giant white trout, on top. Wade the shallows if you like. Past the buoys, the lake wins.
+es: Un campamento en un lago de Montana al final de un día de verano. Cabañas de troncos, el comedor, dos fogatas, canoas en la playa y la lancha pontón en el muelle, lirios en la caleta y la montaña con la Grandota, una trucha blanca gigante, en la cima. Métete a lo bajito si quieres. Después de las boyas, gana el lago.
+zh: 夏日将尽，蒙大拿湖畔的一座住宿营地。小木屋、食堂、两个篝火坑，沙滩上的独木舟，码头边的浮筒船，湾里的睡莲，还有山顶那条巨大的白鳟鱼“大家伙”。浅水随便趟。过了浮标，湖说了算。
+
+en: Menu board
+es: Pizarra del menú
+zh: 菜单板
+
+en: Buddy board
+es: Tablero de compañeros
+zh: 结伴牌
+
+en: Boat sign
+es: Letrero de botes
+zh: 船只牌
+
+en: Trail sign
+es: Letrero del sendero
+zh: 步道牌
+
+en: Went swimming
+es: Se fue a nadar
+zh: 下水游泳
+
+en: SWAMPED THE PONTOON
+es: HUNDISTE LA LANCHA PONTÓN
+zh: 掀翻浮筒船
+
+en: The camp pontoon is swamped. Counselor Dave is going to cry.
+es: La lancha pontón del campamento se hundió. El consejero Dave va a llorar.
+zh: 营地的浮筒船进水了。辅导员戴夫要哭了。
+
+// ==== src/levels/campus.js
+
+en: Pole sign
+es: Letrero en poste
+zh: 立柱招牌
+
+en: Adam's Rib's pig is down. Nobody tell Adam.
+es: Cayó el cerdo de Adam's Rib. Que nadie le diga a Adam.
+zh: Adam's Rib 的猪倒了。谁也别告诉亚当。
+
+en: Woodpile
+es: Leñera
+zh: 木柴堆
+
+en: BBQ smoker
+es: Ahumador de barbacoa
+zh: 烧烤熏炉
+
+en: SMOKED! The ribs are airborne.
+es: ¡AHUMADO! Las costillas van volando.
+zh: 熏好了！排骨飞起来了。
+
+en: Crossing signal
+es: Señal de cruce
+zh: 道口信号灯
+
+en: the # freight
+es: el tren de las #
+zh: # 的货运列车
+
+en: Crossing bells on #th Street: freight coming through
+es: Suenan las campanas en la calle #: viene el tren de carga
+zh: # 街道口铃响：货运列车来了
+
+en: Hit by the # freight
+es: Arrollado por el tren de las #
+zh: 被 # 的货车撞飞
+
+en: {} lost an argument with the # freight
+es: {} perdió una discusión con el tren de las #
+zh: {} 和 # 的货运列车争论，输了
+
+en: Kaneko sign
+es: Letrero de Kaneko
+zh: Kaneko 招牌
+
+en: Patio table
+es: Mesa de patio
+zh: 露台桌
+
+en: Sandwich board
+es: Letrero de banqueta
+zh: 人字招牌
+
+en: Plaque
+es: Placa
+zh: 铭牌
+
+en: Bike rack
+es: Portabicicletas
+zh: 自行车架
+
+en: Adirondack chair
+es: Silla de jardín
+zh: 花园木椅
+
+en: News box
+es: Caja de periódicos
+zh: 报纸箱
+
+en: Soccer goal
+es: Portería de fútbol
+zh: 足球门
+
+en: Campus sign
+es: Letrero del campus
+zh: 校园招牌
+
+en: Fire ring
+es: Aro de fogata
+zh: 火圈
+
+en: Tennis net
+es: Red de tenis
+zh: 网球网
+
+en: Willamette U
+es: Willamette U
+zh: 威拉米特大学
+
+en: College campus · Salem, Oregon
+es: Campus universitario · Salem, Oregón
+zh: 大学校园 · 俄勒冈州塞勒姆
+
+en: A bright spring afternoon in Salem. Brick halls, the Mill Stream winding through the middle (wade it, or take a bridge), Kaneko across the tracks, and the # freight that comes down #th Street whether you're on the rails or not. Adam's Rib has the smoker going across State Street. The Capitol is right there. You can't get to it. Don't try.
+es: Una tarde brillante de primavera en Salem. Edificios de ladrillo, el arroyo Mill Stream serpenteando por el medio (crúzalo a pie de llanta o por un puente), Kaneko del otro lado de las vías y el tren de las # que baja por la calle # estés o no en los rieles. Adam's Rib tiene el ahumador prendido en State Street. El Capitolio está ahí nomás. No puedes llegar. Ni lo intentes.
+zh: 塞勒姆一个明媚的春日下午。砖砌的教学楼，磨坊溪从中间蜿蜒而过（可以趟水，也可以走桥），铁轨对面是 Kaneko，# 的货运列车会沿 # 街开过来，不管你在不在铁轨上。State 街对面 Adam's Rib 的熏炉正冒烟。州议会大厦就在那儿。你过不去。别试了。
+
+// ==== src/levels/desert.js
+
+en: Saguaro
+es: Saguaro
+zh: 巨人柱仙人掌
+
+en: Joshua tree
+es: Árbol de Josué
+zh: 短叶丝兰
+
+en: Palo verde tree
+es: Palo verde
+zh: 扁轴木
+
+en: Fry Gulch
+es: Cañón Frito
+zh: 油炸峡谷
+
+en: Desert truck stop
+es: Parador de camiones en el desierto
+zh: 沙漠卡车休息站
+
+en: High noon at a truck stop in the middle of nowhere. Blow up the gas pumps, jump the dry wash and the canyon, topple the saguaros, ride out the dust devils, and stay off the highway when the potato truck comes through. It does not brake.
+es: Pleno mediodía en un parador en medio de la nada. Vuela las bombas de gasolina, salta el arroyo seco y el cañón, tumba los saguaros, aguanta los remolinos y no te metas a la carretera cuando pase el camión de papas. Ese no frena.
+zh: 正午，荒郊野外的卡车休息站。炸掉加油机，飞越干河床和峡谷，撞倒仙人掌，扛住尘卷风。土豆卡车经过时离公路远点。它不刹车。
+
+en: Gas pump
+es: Bomba de gasolina
+zh: 加油机
+
+en: Motel sign
+es: Letrero del motel
+zh: 汽车旅馆招牌
+
+en: NO VACANCY.
+es: NO HAY VACANTES.
+zh: 客满。
+
+en: World's Largest Corn Dog
+es: El Hot Dog Empanizado Más Grande del Mundo
+zh: 世界最大玉米热狗
+
+en: THE WORLD'S LARGEST CORN DOG HAS FALLEN.
+es: HA CAÍDO EL HOT DOG EMPANIZADO MÁS GRANDE DEL MUNDO.
+zh: 世界最大玉米热狗倒下了。
+
+en: Phone pole
+es: Poste de teléfono
+zh: 电线杆
+
+en: Dust devil!
+es: ¡Remolino de polvo!
+zh: 尘卷风！
+
+// ==== src/levels/drivein.js
+
+en: Speaker post
+es: Poste con bocina
+zh: 音箱柱
+
+en: Twin Spud Drive-In
+es: Autocinema Doble Papa
+zh: 双薯汽车影院
+
+en: Drive-in theater
+es: Autocinema
+zh: 汽车影院
+
+en: Midnight double feature. Two giant screens, humped parking rows to launch off, a hundred speaker posts to snap, and a snack shack you are asked very politely not to ram. At midnight the fireworks go up, and not all of them make it: red ring, move.
+es: Función doble de medianoche. Dos pantallas gigantes, filas con lomos para saltar, cien postes con bocina para tronar y una dulcería que te pedimos muy amablemente no embestir. A medianoche lanzan los fuegos artificiales y no todos llegan arriba: aro rojo, muévete.
+zh: 午夜连映两场。两块巨幕，可以起跳的隆起车位，一百根等你撞断的音箱柱，还有一间我们非常礼貌地请你别撞的小吃店。午夜放烟花，不是每一颗都能上天：看到红圈就快跑。
+
+en: Swing set
+es: Columpios
+zh: 秋千架
+
+en: Slide
+es: Resbaladilla
+zh: 滑梯
+
+en: Shade tree
+es: Árbol de sombra
+zh: 遮阴树
+
+// ==== src/levels/gardens.js
+
+en: Garden sign
+es: Letrero del jardín
+zh: 花园招牌
+
+en: The botanical garden is now a sculpture garden
+es: El jardín botánico ahora es jardín de esculturas
+zh: 植物园现在是雕塑园了
+
+en: Raised bed
+es: Jardinera
+zh: 花坛
+
+en: Rose arbor
+es: Arco de rosas
+zh: 玫瑰拱架
+
+en: Stone lantern
+es: Linterna de piedra
+zh: 石灯笼
+
+en: Pruned pine
+es: Pino podado
+zh: 造型松
+
+en: Bridge rail
+es: Barandal del puente
+zh: 桥栏杆
+
+en: Tea house
+es: Casa de té
+zh: 茶屋
+
+en: Tea is cancelled
+es: Se canceló el té
+zh: 今天不喝茶了
+
+en: Bamboo fence
+es: Cerca de bambú
+zh: 竹篱笆
+
+// ==== src/levels/hangout.js
+
+en: Couch
+es: Sofá
+zh: 沙发
+
+en: Milk crate
+es: Caja de leche
+zh: 牛奶箱
+
+en: Boombox
+es: Grabadora
+zh: 手提音响
+
+en: Skateboard
+es: Patineta
+zh: 滑板
+
+// ==== src/levels/highway.js
+
+en: Tater Haul
+es: Papa Express
+zh: 土豆专运
+
+en: Big rig coming down the highway
+es: Viene un tráiler por la carretera
+zh: 公路上有大卡车开过来了
+
+en: Flattened by a potato truck
+es: Aplastado por un camión de papas
+zh: 被土豆卡车碾平
+
+en: {} got Tater Hauled
+es: A {} lo atropelló el camión de papas
+zh: {} 被土豆专车带走了
+
+// ==== src/levels/lake.js
+
+en: Ice shack
+es: Cabaña de pesca
+zh: 冰钓小屋
+
+en: Somebody flattened {}.
+es: Alguien aplastó {}.
+zh: 有人压扁了 {}。
+
+en: Snowmobile
+es: Moto de nieve
+zh: 雪地摩托
+
+en: Lake Schmaltz
+es: Lago Schmaltz
+zh: 猪油湖
+
+en: Frozen lake
+es: Lago congelado
+zh: 冰冻湖面
+
+en: The ice-fishing derby, at noon, in a snowstorm. The ice is slick, so everything slides. Explosions blow holes in it: drive into open water and you go through. Splinter the fish shacks, jump the pressure ridge, and stay away from the fish-fry propane.
+es: El concurso de pesca en hielo, a mediodía, en plena nevada. El hielo resbala, así que todo patina. Las explosiones abren hoyos: métete al agua y te hundes. Haz astillas las cabañas, salta la cresta de presión y aléjate del propano del pescado frito.
+zh: 正午，暴风雪中的冰钓大赛。冰面很滑，什么都在溜。爆炸会炸出冰窟窿：开进水里就掉下去。撞碎钓鱼小屋，飞越冰脊，离炸鱼摊的丙烷远点。
+
+en: Rink boards
+es: Vallas de la pista
+zh: 冰场围板
+
+en: Hockey net
+es: Portería de hockey
+zh: 冰球门
+
+en: He shoots, he... is a food truck.
+es: Tira, anota... es un food truck.
+zh: 他射门，他……是一辆餐车。
+
+en: Thin ice sign
+es: Letrero de hielo delgado
+zh: 薄冰警示牌
+
+en: Fryer
+es: Freidora
+zh: 油炸锅
+
+en: Derby leaderboard
+es: Tabla del concurso
+zh: 比赛排行榜
+
+en: Snowman
+es: Muñeco de nieve
+zh: 雪人
+
+en: Went through the ice
+es: Cayó por el hielo
+zh: 掉进冰窟窿
+
+en: Through the ice. Bracing!
+es: Al agua helada. ¡Qué refrescante!
+zh: 掉冰窟窿里了。真提神！
+
+en: yellow perch
+es: perca amarilla
+zh: 黄鲈
+
+en: northern pike
+es: lucio del norte
+zh: 白斑狗鱼
+
+// ==== src/levels/mall.js
+
+en: Shopping cart
+es: Carrito de compras
+zh: 购物车
+
+en: Cart corral
+es: Corral de carritos
+zh: 购物车回收栏
+
+en: Christmas tree
+es: Árbol de Navidad
+zh: 圣诞树
+
+en: Crinkle Cut Commons
+es: Plaza Ondulada
+zh: 波浪薯条广场
+
+en: Shopping mall
+es: Centro comercial
+zh: 购物中心
+
+en: A dead mall in the December rain. Knock down the lot lights, launch the shopping carts, climb the parking garage, flatten the Christmas-tree lot, and leave the fountain alone (you won't). When the PA chimes, get clear of the doors: Black Friday carts.
+es: Un centro comercial muerto bajo la lluvia de diciembre. Tumba las luminarias, lanza los carritos, sube al estacionamiento, aplasta el lote de árboles de Navidad y deja en paz la fuente (no lo harás). Cuando suene el altavoz, aléjate de las puertas: carritos del Viernes Negro.
+zh: 十二月雨中的一座冷清商场。撞倒停车场灯柱，撞飞购物车，爬上停车楼，压平圣诞树卖场，别动喷泉（你忍不住的）。广播一响就离大门远点：黑色星期五的购物车要冲出来了。
+
+en: Inflatable snowman
+es: Muñeco de nieve inflable
+zh: 充气雪人
+
+en: Frosty has left the building.
+es: Frosty ha salido del edificio.
+zh: 雪人先生已经离场。
+
+en: Ticket booth
+es: Caseta de boletos
+zh: 收费亭
+
+en: Parking gate
+es: Pluma del estacionamiento
+zh: 停车场道闸
+
+en: Tree lot sign
+es: Letrero de los arbolitos
+zh: 圣诞树摊招牌
+
+en: Light pole
+es: Luminaria
+zh: 灯柱
+
+en: Bus shelter
+es: Parada de autobús
+zh: 公交候车亭
+
+en: Street tree
+es: Árbol de la calle
+zh: 行道树
+
+// ==== src/levels/park.js
+
+en: Park tree
+es: Árbol del parque
+zh: 公园的树
+
+en: Topiary
+es: Arbusto esculpido
+zh: 造型灌木
+
+en: NUT HEIST
+es: ASALTO A LAS NUECES
+zh: 坚果大劫案
+
+en: Park lamp
+es: Farol del parque
+zh: 公园路灯
+
+en: Swing set down! Recess is cancelled.
+es: ¡Cayeron los columpios! Se cancela el recreo.
+zh: 秋千倒了！课间休息取消。
+
+en: Slide tower
+es: Torre con resbaladilla
+zh: 滑梯塔
+
+en: The slide tower is coming down!
+es: ¡Se viene abajo la torre de la resbaladilla!
+zh: 滑梯塔要塌了！
+
+en: Glider swing
+es: Columpio de banca
+zh: 摇椅秋千
+
+en: Climbing wall
+es: Muro de escalar
+zh: 攀岩墙
+
+en: Spring rider
+es: Caballito de resorte
+zh: 弹簧摇马
+
+en: Park sign
+es: Letrero del parque
+zh: 公园招牌
+
+en: Court fence
+es: Cerca de la cancha
+zh: 球场围栏
+
+en: Ball machine
+es: Lanzapelotas
+zh: 发球机
+
+en: Hoop dreams: crushed.
+es: Sueños de básquet: aplastados.
+zh: 篮球梦：碎了。
+
+en: Bleacher
+es: Gradas
+zh: 看台
+
+en: Carousel horse
+es: Caballo de carrusel
+zh: 旋转木马
+
+en: A horse has bolted from the Gravy-Go-Round!
+es: ¡Se escapó un caballo del Carrusel de la Salsa!
+zh: 肉汁旋转木马跑掉了一匹马！
+
+en: Utensil Ascending
+es: Utensilio Ascendente
+zh: 《升腾的餐具》
+
+en: Art critic.
+es: Crítico de arte.
+zh: 艺术评论家。
+
+en: Al Dente
+es: Al Dente
+zh: 《弹牙》
+
+en: That's a spicy meatball.
+es: Qué albóndiga tan picosa.
+zh: 好辣的一颗肉丸。
+
+en: Precarious No. #
+es: Precario N.º #
+zh: 《岌岌可危 # 号》
+
+en: Statue of the founder
+es: Estatua del fundador
+zh: 创始人雕像
+
+en: The Colonel has fallen. The pigeon is fine.
+es: El Coronel ha caído. La paloma está bien.
+zh: 上校倒下了。鸽子没事。
+
+en: Frank (#)
+es: Frank (#)
+zh: 《弗兰克》（#）
+
+en: Portal to Lunch
+es: Portal al Almuerzo
+zh: 《午餐之门》
+
+en: The portal is closed.
+es: El portal está cerrado.
+zh: 传送门已关闭。
+
+en: Knot Again
+es: Nudo Otra Vez
+zh: 《又打结了》
+
+en: Drinking fountain
+es: Bebedero
+zh: 饮水台
+
+en: The drinking fountain finally has some pressure.
+es: El bebedero por fin tiene presión.
+zh: 饮水台终于有水压了。
+
+en: Chess table
+es: Mesa de ajedrez
+zh: 棋桌
+
+en: Central Spork
+es: Tenedor Central
+zh: 中央叉勺公园
+
+en: City park
+es: Parque de la ciudad
+zh: 城市公园
+
+en: A gold October afternoon in the big park downtown. Tear up the wood chips, knock the horses off the Gravy-Go-Round, fold up the tennis cage, flatten the hedges on the Mustard Mile, and do not touch the art. The comfort station closes at dusk. So do you.
+es: Una tarde dorada de octubre en el gran parque del centro. Haz volar las astillas, tumba los caballos del Carrusel de la Salsa, dobla la jaula de tenis, aplana los setos de la Milla de la Mostaza y no toques el arte. Los baños cierran al anochecer. Tú también.
+zh: 十月金色的午后，市中心的大公园。碾过木屑，撞下肉汁旋转木马，折叠网球场围网，推平芥末大道的树篱，别碰艺术品。公厕黄昏关门。你也一样。
+
+// ==== src/levels/pier.js
+
+en: Railing
+es: Barandal
+zh: 栏杆
+
+en: Coin viewer
+es: Mirador de monedas
+zh: 投币望远镜
+
+en: Bumper car
+es: Carrito chocón
+zh: 碰碰车
+
+en: Vinegar Pier
+es: Muelle Vinagre
+zh: 老醋码头
+
+en: Boardwalk & pier
+es: Malecón y muelle
+zh: 木栈道与码头
+
+en: Sunset on the boardwalk. Shops, a wooden roller coaster, bumper cars, and a pier on stilts with rails that snap. The ocean is not a wall: shove somebody off the end and they go swimming. So will you, if the fireboat’s water cannon catches you broadside.
+es: Atardecer en el malecón. Tiendas, una montaña rusa de madera, carritos chocones y un muelle sobre pilotes con barandales que truenan. El mar no es una pared: empuja a alguien por la orilla y se va a nadar. Tú también, si el cañón de agua del barco bombero te agarra de lado.
+zh: 日落时分的木栈道。小店、木制过山车、碰碰车，还有一座立在桩子上、栏杆一撞就断的码头。大海可不是墙：把谁推下去，谁就得游泳。要是被消防船的水炮打中侧面，你也一样。
+
+en: Gully the gull
+es: Gully la gaviota
+zh: 海鸥古力
+
+en: GULLY IS DOWN. The gulls will remember this.
+es: CAYÓ GULLY. Las gaviotas no lo van a olvidar.
+zh: 古力倒下了。海鸥们会记住的。
+
+en: "Must be this salty" sign
+es: Letrero "Mínimo así de salado"
+zh: “至少得这么咸”牌子
+
+en: Clawdia the crab
+es: Clawdia la cangreja
+zh: 螃蟹钳蒂亚
+
+en: Clawdia has left her post.
+es: Clawdia abandonó su puesto.
+zh: 钳蒂亚擅离职守。
+
+en: Palm tree
+es: Palmera
+zh: 棕榈树
+
+en: Cypress tree
+es: Ciprés
+zh: 柏树
+
+en: You went swimming.
+es: Te fuiste a nadar.
+zh: 你下海游泳了。
+
+// ==== src/levels/rails.js
+
+en: Switch stand
+es: Palanca de cambio de vía
+zh: 道岔手柄
+
+// ==== src/levels/railyard.js
+
+en: Boxcar
+es: Vagón de carga
+zh: 货运车厢
+
+en: Gasoline tanker
+es: Vagón cisterna de gasolina
+zh: 汽油罐车
+
+en: Locomotive
+es: Locomotora
+zh: 火车头
+
+en: The Fry Express
+es: El Expreso Frito
+zh: 炸薯快车
+
+en: Crossing bells: the Fry Express is coming through on the main line
+es: Suenan las campanas: el Expreso Frito viene por la vía principal
+zh: 道口铃响：炸薯快车正从主线开过来
+
+en: Hit by the Fry Express
+es: Arrollado por el Expreso Frito
+zh: 被炸薯快车撞飞
+
+en: {} met the Fry Express
+es: {} conoció al Expreso Frito
+zh: {} 和炸薯快车见了一面
+
+en: Sloppy Junction
+es: Cruce Chatarra
+zh: 邋遢枢纽
+
+en: Rail yard
+es: Patio de trenes
+zh: 铁路货场
+
+en: Dusk at the switching yard. Thread the gaps between boxcars, drive up the plywood and jump the containers, wreck the depot platform, and do not hit the gasoline tanker. Or do.
+es: Anochecer en el patio de maniobras. Cuélate entre los vagones, sube por las tablas y salta los contenedores, destroza el andén de la estación y no le pegues al vagón de gasolina. O sí.
+zh: 黄昏的调车场。在车厢缝隙间穿梭，开上胶合板飞越集装箱，撞烂车站月台，别碰汽油罐车。碰也行。
+
+en: Cottonwood tree
+es: Álamo
+zh: 三角叶杨
+
+en: Box elder tree
+es: Arce negundo
+zh: 梣叶槭
+
+// ==== src/levels/rally.js
+
+en: Hay bale
+es: Paca de heno
+zh: 干草捆
+
+en: Round bale
+es: Rollo de heno
+zh: 圆草捆
+
+en: Vine maple
+es: Arce enredadera
+zh: 藤枫
+
+en: Root plate
+es: Raíces arrancadas
+zh: 翻起的树根
+
+en: Fence
+es: Cerca
+zh: 围栏
+
+en: Porta-john
+es: Baño portátil
+zh: 移动厕所
+
+en: Grill
+es: Parrilla
+zh: 烤架
+
+en: Corner sign
+es: Letrero de curva
+zh: 弯道标志
+
+en: Pop-up tent
+es: Tienda plegable
+zh: 折叠帐篷
+
+en: Windmill
+es: Molino de viento
+zh: 风车
+
+en: Farm diesel tank
+es: Tanque de diésel de la granja
+zh: 农场柴油罐
+
+en: Mudlick Hollow
+es: Valle Lodazal
+zh: 泥巴谷
+
+en: Rally course
+es: Pista de rally
+zh: 拉力赛道
+
+en: A dirt rally stage through redwood country at golden hour. Crest jumps, a creek ford, hay chicanes, a picnic ground, a barn, a windmill and a forest full of trees that fall over. Watch for the crop duster: when red rings show up, it’s about to drop fertilizer on them.
+es: Una etapa de rally de tierra entre secuoyas a la hora dorada. Saltos en las crestas, un vado, chicanas de heno, un área de picnic, un granero, un molino y un bosque lleno de árboles que se caen. Cuidado con la avioneta fumigadora: cuando salgan aros rojos, ahí va a soltar el fertilizante.
+zh: 黄金时刻，红杉林里的泥地拉力赛。坡顶飞跃、溪流浅滩、草捆弯道、野餐场、谷仓、风车，还有一林子会倒的树。小心喷药飞机：出现红圈，就是要往那儿撒肥料了。
+
+en: Mailbox
+es: Buzón
+zh: 邮箱
+
+en: Federal offense. Probably.
+es: Delito federal. Probablemente.
+zh: 这是联邦罪。大概吧。
+
+// ==== src/levels/school.js
+
+en: School bus
+es: Autobús escolar
+zh: 校车
+
+en: Dumpster
+es: Contenedor de basura
+zh: 大垃圾箱
+
+en: Picnic table
+es: Mesa de picnic
+zh: 野餐桌
+
+en: Tackling dummy
+es: Muñeco de tacleo
+zh: 擒抱假人
+
+en: Fry-Ade cooler
+es: Hielera de Fry-Ade
+zh: Fry-Ade 饮料桶
+
+en: Fry-Ade shower!
+es: ¡Baño de Fry-Ade!
+zh: Fry-Ade 淋浴！
+
+en: Skylight
+es: Tragaluz
+zh: 天窗
+
+en: Goal post
+es: Poste de gol
+zh: 球门柱
+
+en: THE GOAL POSTS ARE COMING DOWN!
+es: ¡SE CAEN LOS POSTES DE GOL!
+zh: 球门柱要倒了！
+
+en: Spuddy the mascot
+es: Spuddy la mascota
+zh: 吉祥物薯哥
+
+en: SPUDDY HAS FALLEN. There will be an assembly about this.
+es: CAYÓ SPUDDY. Habrá una asamblea al respecto.
+zh: 薯哥倒下了。学校会为此开全体大会。
+
+en: School marquee
+es: Marquesina de la escuela
+zh: 学校告示牌
+
+en: HVAC unit
+es: Aire acondicionado
+zh: 空调机组
+
+en: Fightin' Frycooks High
+es: Prepa Los Freidores Valientes
+zh: 勇猛炸薯条高中
+
+en: High school
+es: Preparatoria
+zh: 高中
+
+en: Friday night lights, no game. Drive the running track, launch off the bleachers, drive up the grass banks onto the roof, jump off the gym, and knock Spuddy the mascot off his pedestal. When the field sprinklers kick on, the turf turns into a slip-n-slide.
+es: Luces de viernes por la noche, sin partido. Corre por la pista de atletismo, salta de las gradas, sube por los taludes de pasto hasta el techo, brinca del gimnasio y tumba a Spuddy la mascota de su pedestal. Cuando se prenden los aspersores, el campo se vuelve un tobogán.
+zh: 周五夜晚的灯光，没有比赛。开上田径跑道，从看台起跳，沿草坡开上屋顶，从体育馆跃下，把吉祥物薯哥撞下底座。喷灌一开，草皮就成了滑水道。
+
+en: Blocking sled
+es: Trineo de bloqueo
+zh: 橄榄球推车
+
+en: The principal's car
+es: El auto del director
+zh: 校长的车
+
+en: Driver's ed sign
+es: Letrero de clases de manejo
+zh: 驾校标志
+
+// ==== src/levels/setpieces.js
+
+en: Sprinklers! The field’s about to get slick
+es: ¡Aspersores! El campo se va a poner resbaloso
+zh: 喷灌开了！球场要变滑了
+
+en: Crop duster coming in low. On YOU.
+es: La fumigadora viene bajito. Sobre TI.
+zh: 喷药飞机低空飞来。冲着你。
+
+en: Crop duster coming in low
+es: La fumigadora viene bajito
+zh: 喷药飞机低空飞来
+
+en: DOORBUSTER! Mall doors opening in #…
+es: ¡OFERTÓN! Las puertas se abren en #…
+zh: 开门抢购！商场大门 # 秒后打开…
+
+en: Midnight fireworks! Watch the sky… and the ground
+es: ¡Fuegos artificiales de medianoche! Mira el cielo… y el suelo
+zh: 午夜烟花！看天上……也看地上
+
+en: Misfire! Heads up!
+es: ¡Uno salió mal! ¡Cuidado arriba!
+zh: 哑火了！小心头顶！
+
+en: The fireboat’s lining up its water cannon. Hang on.
+es: El barco bombero está apuntando su cañón de agua. Agárrate.
+zh: 消防船正在瞄准水炮。抓稳了。
+
+// ==== src/levels/snowbank.js
+
+en: SNOWBANK
+es: BANCO DE NIEVE
+zh: 雪堆
+
+// ==== src/levels/stadium.js
+
+en: Exhibit sign
+es: Letrero de exhibición
+zh: 展示牌
+
+en: Pit tent
+es: Carpa de pits
+zh: 维修帐篷
+
+en: OHHHHH! Somebody call their mother!
+es: ¡OHHHHH! ¡Que alguien le hable a su mamá!
+zh: 哦——！谁去给他妈打个电话！
+
+en: That one is gonna leave a mark on the dirt AND the soul!
+es: ¡Ese va a dejar marca en la tierra Y en el alma!
+zh: 这一下，地上留印，心里也留印！
+
+en: Folks, THAT is why we sell earplugs!
+es: ¡Amigos, POR ESO vendemos tapones para los oídos!
+zh: 各位，这就是我们卖耳塞的原因！
+
+en: Section # felt that one in their fillings!
+es: ¡La sección # lo sintió hasta en las muelas!
+zh: # 区的观众连补过的牙都震了！
+
+en: The physics department is CRYING right now!
+es: ¡El departamento de física está LLORANDO!
+zh: 物理系的人现在正在哭！
+
+en: Somebody check if that truck still has a menu!
+es: ¡Que alguien revise si ese camión todavía tiene menú!
+zh: 谁去看看那辆车的菜单还在不在！
+
+en: BIG AIR! BIG, BIG AIR!
+es: ¡QUÉ VUELO! ¡QUÉ VUELO TAN GRANDE!
+zh: 飞得高！飞得真高！
+
+en: Look at the HANG TIME on that lunch wagon!
+es: ¡Miren cuánto dura en el aire esa lonchera!
+zh: 看看那辆饭车的滞空时间！
+
+en: Somebody file a flight plan!
+es: ¡Que alguien registre un plan de vuelo!
+zh: 谁去给它报个飞行计划！
+
+en: That truck has frequent flyer miles now!
+es: ¡Ese camión ya junta millas de viajero!
+zh: 这辆餐车可以攒里程了！
+
+en: TOTALED! Fire crew, you're up!
+es: ¡PÉRDIDA TOTAL! ¡Bomberos, a la pista!
+zh: 彻底报废！消防队，该你们上了！
+
+en: That truck is now a FOOD SALAD!
+es: ¡Ese camión ahora es ENSALADA!
+zh: 那辆餐车现在是沙拉了！
+
+en: Get the extinguishers, boys!
+es: ¡Traigan los extintores, muchachos!
+zh: 伙计们，拿灭火器！
+
+en: Another one bites the GRAVY!
+es: ¡Otro que muerde la SALSA!
+zh: 又一个栽进肉汁里！
+
+en: Put it on the scoreboard! And then put it OUT!
+es: ¡Pónganlo en el marcador! ¡Y luego APÁGUENLO!
+zh: 先上记分牌！然后把火灭了！
+
+en: It's on its ROOF! The crowd is ON ITS FEET!
+es: ¡Quedó de TECHO! ¡El público está DE PIE!
+zh: 车顶着地！观众起立！
+
+en: Wheels up! WHEELS UP!
+es: ¡Llantas arriba! ¡LLANTAS ARRIBA!
+zh: 四轮朝天！四轮朝天！
+
+en: The crowd's doing the wave. Somebody WRECK something!
+es: El público está haciendo la ola. ¡Que alguien DESTROCE algo!
+zh: 观众在玩人浪。谁去撞点什么啊！
+
+en: Wave's going around, folks. Don't make them do it twice.
+es: Ahí va la ola, amigos. No los hagan repetirla.
+zh: 人浪转起来了，各位。别让他们再来第二遍。
+
+en: KA-BOOM! That's coming out of somebody's deposit!
+es: ¡CATAPUM! ¡Eso sale del depósito de alguien!
+zh: 轰隆！这要从谁的押金里扣！
+
+en: Fire marshal says that's FINE. Fire marshal is WRONG!
+es: El jefe de bomberos dice que está BIEN. ¡El jefe de bomberos se EQUIVOCA!
+zh: 消防主管说没事。消防主管错了！
+
+en: Crew member DOWN! He's okay! He's okay!
+es: ¡Cayó uno del equipo! ¡Está bien! ¡Está bien!
+zh: 工作人员倒地！他没事！他没事！
+
+en: Watch the crew, ya maniacs!
+es: ¡Cuidado con el equipo, salvajes!
+zh: 小心工作人员，你们这群疯子！
+
+en: Dive! DIVE! Great form, Doug!
+es: ¡Al suelo! ¡AL SUELO! ¡Qué estilo, Doug!
+zh: 扑！快扑！姿势漂亮，道格！
+
+en: Somebody drove THROUGH the pyro! Medium rare!
+es: ¡Alguien pasó POR la pirotecnia! ¡Término medio!
+zh: 有人从喷火里穿过去了！五分熟！
+
+en: That's not a car wash, buddy!
+es: ¡Eso no es un autolavado, compa!
+zh: 老兄，那可不是洗车房！
+
+en: Flame-broiled! Just like the menu says!
+es: ¡A la parrilla! ¡Como dice el menú!
+zh: 火烤的！跟菜单上写的一样！
+
+en: The pyro guy did NOT plan for that!
+es: ¡El de la pirotecnia NO tenía eso planeado!
+zh: 烟火师可没算到这一出！
+
+en: Ooh, crispy edges!
+es: ¡Uy, orillas crujientes!
+zh: 哟，边都焦脆了！
+
+en: FIRE IN THE HOLE!
+es: ¡FUEGO A LA VISTA!
+zh: 点火！
+
+en: Light 'em UP, Gary!
+es: ¡Préndelos, Gary!
+zh: 点起来，加里！
+
+en: Pyro budget: GONE. Worth it!
+es: Presupuesto de pirotecnia: AGOTADO. ¡Valió la pena!
+zh: 烟火预算：花光了。值！
+
+en: Fire's out! Give it up for the Dome Safety Crew!
+es: ¡Fuego apagado! ¡Un aplauso para el Equipo de Seguridad del Domo!
+zh: 火灭了！掌声送给巨蛋安全队！
+
+en: Extinguished! The crew gets a raise! (They do not.)
+es: ¡Extinguido! ¡Aumento de sueldo para el equipo! (No es cierto.)
+zh: 扑灭了！安全队加薪！（并没有。）
+
+en: Announcer
+es: Locutor
+zh: 解说员
+
+en: The Tater Dome
+es: El Domo Papa
+zh: 土豆巨蛋
+
+en: Indoor arena
+es: Arena techada
+zh: 室内竞技场
+
+en: Monster Mash Sunday at the county arena. Jump the bus row, fly the tabletops, crush the car line, dodge the pyro and make eight thousand fans scream. Get totaled and the Dome Safety Crew runs out to hose you down. Try not to run them over.
+es: Domingo de Monstruos en la arena del condado. Salta la fila de autobuses, vuela las mesetas, aplasta la fila de autos, esquiva la pirotecnia y haz gritar a ocho mil fans. Si te destrozan, el Equipo de Seguridad del Domo sale corriendo a mojarte. Trata de no atropellarlos.
+zh: 县体育馆的怪兽大乱斗星期天。飞越巴士队列，跃过平台，压扁车阵，躲开喷火，让八千名观众尖叫。要是报废了，巨蛋安全队会跑出来给你喷水。尽量别撞到他们。
+
+en: Pyro
+es: Pirotecnia
+zh: 喷火
+
+// ==== src/notes.js
+
+en: Sent
+es: Enviada
+zh: 已发送
+
+en: Seen
+es: Vista
+zh: 已读
+
+en: Fixed
+es: Arreglado
+zh: 已修复
+
+en: Question back
+es: Pregunta de vuelta
+zh: 有问题要问你
+
+en: Left as is
+es: Se queda igual
+zh: 保持原样
+
+en: On this computer
+es: En esta computadora
+zh: 在本机
+
+en: Saving note…
+es: Guardando nota…
+zh: 正在保存…
+
+en: Note sent ✓
+es: Nota enviada ✓
+zh: 留言已发送 ✓
+
+en: Couldn’t send it: kept on this computer, will send later
+es: No se pudo enviar: queda en esta computadora y se enviará después
+zh: 发送失败：已存在本机，稍后再发
+
+en: Note saved on this computer ({} so far)
+es: Nota guardada en esta computadora ({} hasta ahora)
+zh: 留言已存在本机（共 {} 条）
+
+en: Couldn’t save the note
+es: No se pudo guardar la nota
+zh: 无法保存留言
+
+en: Note for the developer
+es: Nota para el desarrollador
+zh: 给开发者的留言
+
+en: Save note ⏎
+es: Guardar nota ⏎
+zh: 保存留言 ⏎
+
+en: Cancel
+es: Cancelar
+zh: 取消
+
+en: All notes
+es: Todas las notas
+zh: 全部留言
+
+en: Notes go straight to the developer. Answers show up in All notes.
+es: Las notas van directo al desarrollador. Las respuestas aparecen en Todas las notas.
+zh: 留言会直接发给开发者。回复会出现在“全部留言”里。
+
+en: Connecting to the notes inbox…
+es: Conectando con el buzón de notas…
+zh: 正在连接留言箱…
+
+en: Offline copy: notes stay on this computer. Use All notes → Download notes to send them.
+es: Copia sin conexión: las notas se quedan en esta computadora. Usa Todas las notas → Descargar notas para enviarlas.
+zh: 离线版：留言只存在本机。用“全部留言 → 下载留言”来发送。
+
+en: Notes for the developer
+es: Notas para el desarrollador
+zh: 给开发者的留言
+
+en: Delete
+es: Borrar
+zh: 删除
+
+en: Waiting to send
+es: Por enviar
+zh: 等待发送
+
+en: Reply:
+es: Respuesta:
+zh: 回复：
+
+en: Drive there
+es: Ir ahí
+zh: 开过去
+
+en: Back to driving
+es: Volver a manejar
+zh: 继续驾驶
+
+en: Back to my note
+es: Volver a mi nota
+zh: 回到我的留言
+
+en: New note
+es: Nota nueva
+zh: 新留言
+
+en: Download notes
+es: Descargar notas
+zh: 下载留言
+
+en: No notes yet. Press N (D-pad down on a controller) while driving to write one.
+es: Aún no hay notas. Aprieta N (cruceta abajo en un control) mientras manejas para escribir una.
+zh: 还没有留言。驾驶时按 N（手柄方向键下）写一条。
+
+// ==== src/pickups.js
+
+en: Fry oil! Dents popped, parts tightened. +#
+es: ¡Aceite para freír! Abolladuras fuera, piezas apretadas. +#
+zh: 炸油！凹坑弹平，零件拧紧。+#
+
+en: Quad espresso. You can hear colors. Boost is bottomless for # seconds.
+es: Espresso cuádruple. Puedes oír los colores. Turbo sin límite por # segundos.
+zh: 四倍浓缩咖啡。你能听见颜色了。加速 # 秒内无限。
+
+en: Caffeinated!
+es: ¡Con cafeína!
+zh: 咖啡上头！
+
+en: Wheel
+es: Rueda
+zh: 车轮
+
+en: Spare tire: wheels tightened, +#
+es: Llanta de refacción: ruedas apretadas, +#
+zh: 备胎：车轮已拧紧，+#
+
+en: {} ×#: three specials, no waiting.
+es: {} ×#: tres especiales, sin esperar.
+zh: {} ×#：连放三次绝招，无需等待。
+
+en: Wrapped in foil: three-quarters off all damage for # seconds.
+es: Envuelto en aluminio: tres cuartos menos de daño por # segundos.
+zh: 裹上锡纸：# 秒内伤害减少四分之三。
+
+en: Restocked. Every weapon topped up.
+es: Reabastecido. Todas las armas recargadas.
+zh: 补给完成。所有武器装满。
+
+// ==== src/progress.js
+
+en: To Go
+es: Para llevar
+zh: 外带
+
+en: Dine In
+es: Para comer aquí
+zh: 堂食
+
+en: Dishwasher
+es: Lavaplatos
+zh: 洗碗工
+
+en: Fry Cook
+es: Freidor
+zh: 炸锅工
+
+en: Line Cook
+es: Cocinero de línea
+zh: 流水线厨师
+
+en: Sous Chef
+es: Subchef
+zh: 副主厨
+
+en: Head Chef
+es: Chef principal
+zh: 主厨
+
+en: Owner-Operator
+es: Dueño y chofer
+zh: 自营老板
+
+en: Local Legend
+es: Leyenda local
+zh: 本地传奇
+
+en: Health Code Violation
+es: Violación sanitaria
+zh: 卫生违规现场
+
+en: Food Critic's Nightmare
+es: Pesadilla de críticos
+zh: 美食评论家的噩梦
+
+en: Folk Hero
+es: Héroe popular
+zh: 民间英雄
+
+en: Showed up
+es: Asistencia
+zh: 到场
+
+en: Mayhem
+es: Caos
+zh: 混乱
+
+en: Won the lot
+es: Ganaste el lugar
+zh: 赢下场地
+
+en: Runner-up
+es: Segundo lugar
+zh: 第二名
+
+en: Third place
+es: Tercer lugar
+zh: 第三名
+
+en: Tournament round
+es: Ronda de torneo
+zh: 锦标赛轮次
+
+en: Story finished
+es: Historia terminada
+zh: 故事完成
+
+// ==== src/props.js
+
+en: Thing
+es: Cosa
+zh: 东西
+
+en: Water drum
+es: Tambo de agua
+zh: 水桶
+
+en: Oil drum
+es: Tambo de aceite
+zh: 油桶
+
+en: Propane tank
+es: Tanque de propano
+zh: 丙烷罐
+
+en: Fire hydrant
+es: Hidrante
+zh: 消防栓
+
+en: Hydrant popped! Drive into the spray.
+es: ¡Reventó el hidrante! Pasa por el chorro.
+zh: 消防栓爆了！开进水柱里。
+
+en: Hot sauce crate
+es: Caja de salsa picante
+zh: 辣酱箱
+
+en: Soda crate
+es: Caja de refrescos
+zh: 汽水箱
+
+en: Crate
+es: Caja
+zh: 木箱
+
+en: Hot sauce crate! Half a restock
+es: ¡Caja de salsa picante! Media recarga
+zh: 辣酱箱！补充一半弹药
+
+en: Fry-Cola! +#
+es: ¡Fry-Cola! +#
+zh: Fry-Cola！+#
+
+en: Pallet
+es: Tarima
+zh: 货板
+
+en: Trash can
+es: Bote de basura
+zh: 垃圾桶
+
+en: Bench
+es: Banca
+zh: 长椅
+
+en: Vending machine
+es: Máquina expendedora
+zh: 自动售货机
+
+en: Snack machine
+es: Máquina de botanas
+zh: 零食机
+
+en: B# finally dropped.
+es: Por fin cayó lo del B#.
+zh: B# 终于掉下来了。
+
+en: Street light
+es: Farola
+zh: 路灯
+
+en: Rail signal
+es: Señal ferroviaria
+zh: 铁路信号灯
+
+en: Container
+es: Contenedor
+zh: 集装箱
+
+en: Smashed
+es: Hecho pedazos
+zh: 砸烂
+
+// ==== src/quirks.js
+
+en: Tube guy deflated
+es: Muñeco de aire desinflado
+zh: 充气人泄气
+
+en: BOING!
+es: ¡BOING!
+zh: 嘣！
+
+en: Mattress launch
+es: Salto de colchón
+zh: 床垫弹射
+
+en: RANG THE BELL
+es: SONÓ LA CAMPANA
+zh: 敲响大钟
+
+en: Test your ram: {}
+es: Prueba tu embestida: {}
+zh: 测测你的撞击力：{}
+
+en: Gumball machine
+es: Máquina de chicles
+zh: 口香糖机
+
+en: Cow tipped
+es: Vaca volcada
+zh: 放倒奶牛
+
+en: Pitching machine
+es: Máquina de lanzar
+zh: 投球机
+
+// ==== src/reveal.js
+
+en: Press any button
+es: Aprieta cualquier botón
+zh: 按任意键
+
+// ==== src/roster.js
+
+en: Thirty-one years with the County Department of Health. Has closed four hundred and twelve food trucks, two county fairs and, once, his own mother's bake sale. Gives himself a C. Nobody has ever seen him eat.
+es: Treinta y un años en el Departamento de Salud del Condado. Ha clausurado cuatrocientos doce food trucks, dos ferias y, una vez, la venta de pasteles de su propia madre. Se pone a sí mismo un 6. Nadie lo ha visto comer jamás.
+zh: 在县卫生局干了三十一年。查封过四百一十二辆餐车、两场县集市，还有一次是自己亲妈的糕点义卖。他给自己打 C。从没有人见过他吃东西。
+
+en: Hairnet
+es: Redecilla
+zh: 发网
+
+en: Temp. Log
+es: Registro de temp.
+zh: 温度记录
+
+en: Rodent
+es: Roedor
+zh: 老鼠
+
+en: Citation
+es: Citatorio
+zh: 罚单
+
+en: Lobs a rubber stamp the size of a hay bale. Whatever it lands on is CLOSED: weapons locked for four and a half seconds.
+es: Lanza un sello de goma del tamaño de una paca de heno. Donde caiga queda CLAUSURADO: armas bloqueadas por cuatro segundos y medio.
+zh: 抛出一枚草捆大小的橡皮章。砸中谁，谁就停业整顿：武器锁定四秒半。
+
+en: Permit revoked.
+es: Permiso revocado.
+zh: 许可证吊销。
+
+en: That's going in the report.
+es: Eso va en el informe.
+zh: 这要写进报告。
+
+en: C minus. Generous.
+es: Un 6. Y soy generoso.
+zh: C 减。已经很宽容了。
+
+en: Have a nice day. Somewhere else.
+es: Que tenga buen día. En otro lado.
+zh: 祝你愉快。去别处愉快。
+
+en: Retired the morning after a food truck beat him at Fry Gulch. Kept the van, kept the stamp, kept the clipboard. Says he is "conducting a long-term field inspection." Has eaten one taco. Will not discuss it.
+es: Se jubiló la mañana después de que un food truck lo venciera en el Cañón Frito. Se quedó con la camioneta, con el sello y con el portapapeles. Dice que está "realizando una inspección de campo a largo plazo". Se ha comido un taco. No piensa hablar de eso.
+zh: 在油炸峡谷输给一辆餐车，第二天早上就退休了。车留着，章留着，写字板也留着。自称在“进行长期实地检查”。吃过一个塔可。拒绝谈论。
+
+en: Late Fee
+es: Recargo
+zh: 滞纳金
+
+en: Ran the best taco truck in three counties until a chain called Taco Tyrant opened across the street. He is not here for the prize money. He is here because someone said his salsa was "mild."
+es: Tenía el mejor camión de tacos de tres condados hasta que la cadena Taco Tirano abrió enfrente. No vino por el premio. Vino porque alguien dijo que su salsa "no pica".
+zh: 他的塔可车曾是方圆三县最好的，直到连锁店“塔可暴君”开到了街对面。他不是为奖金来的。他来，是因为有人说他的莎莎酱“微辣”。
+
+en: Al Pastor
+es: Al Pastor
+zh: 旋烤猪肉塔可
+
+en: Carne Asada
+es: Carne Asada
+zh: 炭烤牛肉塔可
+
+en: Burrito "Jefe"
+es: Burrito "Jefe"
+zh: “老大”卷饼
+
+en: Triple Salsa
+es: Triple Salsa
+zh: 三重莎莎
+
+en: Three homing hot-sauce rockets at once. Verde, roja, and the one in the unlabeled bottle.
+es: Tres cohetes de salsa picante teledirigidos a la vez. Verde, roja y la de la botella sin etiqueta.
+zh: 同时发射三枚追踪辣酱火箭。绿的、红的，还有没贴标签的那瓶。
+
+en: ¡Que pique!
+es: ¡Que pique!
+zh: 辣起来！
+
+en: That was mild.
+es: Y esa no picaba.
+zh: 这还只是微辣。
+
+en: ¡Ándale!
+es: ¡Ándale!
+zh: 快点儿！
+
+en: Extra salsa for you, amigo.
+es: Salsa extra para ti, amigo.
+zh: 朋友，多送你一份辣酱。
+
+en: You want lime with that?
+es: ¿Con limón?
+zh: 要加青柠吗？
+
+en: Twenty-two years as a rodeo clown, nine as an ice cream lady, zero days off. The chime song was supposed to be "Turkey in the Straw." Something went wrong with the speaker in # and now it is something else.
+es: Veintidós años de payasa de rodeo, nueve vendiendo helados, cero días libres. La canción del carrito iba a ser "Turkey in the Straw". Algo le pasó a la bocina en # y ahora es otra cosa.
+zh: 当了二十二年牛仔竞技小丑，九年冰淇淋阿姨，一天没休过。车上的铃声本来是《稻草里的火鸡》。# 年喇叭出了点毛病，现在它是别的什么东西了。
+
+en: Rocket Pop
+es: Paleta Cohete
+zh: 火箭冰棍
+
+en: Brain Freeze
+es: Cerebro Congelado
+zh: 冻脑门
+
+en: Sprinkle Surprise
+es: Sorpresa de Chispas
+zh: 彩针惊喜
+
+en: A snowball of pure freezer burn. Whoever it hits is stuck in a block of ice for three seconds.
+es: Una bola de nieve de puro frío de congelador. A quien le pegue queda atrapado en un bloque de hielo por tres segundos.
+zh: 纯正冰柜寒气凝成的雪球。砸中谁，谁就在冰块里冻三秒。
+
+en: Brain freeze, sugar!
+es: ¡Cerebro congelado, corazón!
+zh: 冻脑门喽，宝贝！
+
+en: Chill out.
+es: Refréscate.
+zh: 冷静冷静。
+
+en: No refunds!
+es: ¡No hay reembolsos!
+zh: 概不退款！
+
+en: Sprinkles on top!
+es: ¡Con chispas arriba!
+zh: 多撒点彩针！
+
+en: You dropped your cone.
+es: Se te cayó el cono.
+zh: 你的甜筒掉了。
+
+en: Has been smoking the same brisket since #. Nobody has ever seen it done. Speaks maybe forty words a year, and thirty of them are "low and slow." Will ram you at exactly the speed limit.
+es: Lleva ahumando el mismo brisket desde #. Nadie lo ha visto terminado. Dice unas cuarenta palabras al año, y treinta son "lento y a fuego bajo". Te va a embestir exactamente al límite de velocidad.
+zh: 从 # 年起一直在熏同一块牛腩。没人见它熏好过。一年大概说四十个词，其中三十个是“小火慢熏”。撞你的时候会严格按限速来。
+
+en: Brisket /lb
+es: Brisket /lb
+zh: 牛腩 /磅
+
+en: Burnt Ends
+es: Puntas Quemadas
+zh: 焦边牛肉
+
+en: Sauce
+es: Salsa
+zh: 酱
+
+en: NO.
+es: NO.
+zh: 没有。
+
+en: Smokestack
+es: Chimenea
+zh: 大烟囱
+
+en: Opens the firebox. A ring of hickory fire scorches everything nearby and sets it burning.
+es: Abre la caja de fuego. Un anillo de fuego de nogal chamusca todo lo cercano y lo deja ardiendo.
+zh: 打开炉膛。一圈山核桃木火焰烤焦附近的一切，并点燃它们。
+
+en: Low. And. Slow.
+es: Lento. Y. A fuego bajo.
+zh: 小火。慢。熏。
+
+en: Mm.
+es: Mm.
+zh: 嗯。
+
+en: Low and slow.
+es: Lento y a fuego bajo.
+zh: 小火慢熏。
+
+en: Ain't done yet.
+es: Todavía no está.
+zh: 还没好。
+
+en: Sauce is for amateurs.
+es: La salsa es para novatos.
+zh: 外行才蘸酱。
+
+en: Former roller derby jammer (stage name: Hole Punch). Opened a donut shop, got bored, put the donut shop on wheels, put the wheels on lifts. Runs on coffee and grudges, in that order.
+es: Exanotadora de roller derby (nombre artístico: La Perforadora). Abrió una tienda de donas, se aburrió, le puso ruedas a la tienda y suspensión alta a las ruedas. Funciona con café y rencor, en ese orden.
+zh: 前轮滑德比得分手（艺名：打孔机）。开了家甜甜圈店，觉得无聊，给店装上了轮子，又给轮子升高了底盘。全靠咖啡和记仇活着，按这个顺序。
+
+en: Maple Bacon Bar
+es: Barra de Maple y Tocino
+zh: 枫糖培根条
+
+en: Apple Fritter
+es: Buñuelo de Manzana
+zh: 苹果油炸饼
+
+en: Dozen, Mixed
+es: Docena Surtida
+zh: 什锦一打
+
+en: Sugar Rush
+es: Subidón de Azúcar
+zh: 糖分冲击
+
+en: Eats a dozen donuts in one breath. Patches up the truck and doubles the engine for four seconds.
+es: Se come una docena de donas de un respiro. Repara el camión y duplica el motor por cuatro segundos.
+zh: 一口气吃下一打甜甜圈。修补餐车，引擎动力翻倍四秒。
+
+en: SUGAR RUSH!
+es: ¡SUBIDÓN DE AZÚCAR!
+zh: 糖分冲击！
+
+en: Hole punched!
+es: ¡Perforado!
+zh: 打个孔！
+
+en: Glazed and confused?
+es: ¿Mareado como dona?
+zh: 转晕了吧？
+
+en: Get rolled!
+es: ¡A rodar!
+zh: 滚蛋吧！
+
+en: Fresh hot!
+es: ¡Recién hechas!
+zh: 新鲜出炉！
+
+en: Fourth generation of Brzezinski picklers out of Buffalo. Her great-grandmother's brine recipe is in a safe-deposit box; her great-grandmother's temper is in the driver's seat. Has never once said "kosher dill" without air quotes.
+es: Cuarta generación de los Brzezinski, encurtidores de Buffalo. La receta de salmuera de su bisabuela está en una caja de seguridad; el carácter de su bisabuela va en el asiento del conductor. Jamás ha dicho "pepinillo gourmet" sin hacer comillas con los dedos.
+zh: 布法罗布热津斯基腌菜世家第四代传人。曾祖母的腌料配方锁在保险箱里，曾祖母的脾气坐在驾驶座上。每次说“精品腌黄瓜”都要用手比个引号。
+
+en: Full Sour
+es: Agrio Total
+zh: 全酸黄瓜
+
+en: Fried Spears
+es: Pepinillos Fritos
+zh: 炸酸黄瓜条
+
+en: Pickle-Back
+es: Trago de Salmuera
+zh: 酸黄瓜汁
+
+en: Brine Bomb
+es: Bomba de Salmuera
+zh: 腌汁炸弹
+
+en: Lobs a barrel of brine over her shoulder. It bursts into a slick that sends anyone driving through it spinning.
+es: Lanza un barril de salmuera por encima del hombro. Revienta en un charco que hace girar a quien pase.
+zh: 把一桶腌汁越过肩膀往后抛。炸开后一地湿滑，谁开过去谁打转。
+
+en: Get pickled!
+es: ¡A encurtirse!
+zh: 给我腌起来！
+
+en: Kind of a big dill.
+es: Soy el pepinillo mayor.
+zh: 本人可是大“瓜”。
+
+en: You're in a pickle.
+es: Estás en salmuera.
+zh: 你这下腌透了。
+
+en: Dill with it.
+es: Un trago agrio, ¿no?
+zh: 吃瓜吧你。
+
+en: Brined and fined!
+es: ¡Encurtido y multado!
+zh: 又酸又爽！
+
+en: Spent nineteen years keeping a bank's mainframe alive. On the morning of his retirement party, the servers went down one last time and he walked out to the parking lot without saying a word. Bought the van that afternoon. Still answers the phone "have you tried turning it off and on again."
+es: Pasó diecinueve años manteniendo vivo el servidor de un banco. La mañana de su fiesta de jubilación, el sistema se cayó una última vez y él salió al estacionamiento sin decir palabra. Compró la camioneta esa tarde. Todavía contesta el teléfono con "¿ya probó apagarlo y volverlo a prender?".
+zh: 他让一家银行的主机苟活了十九年。退休派对那天早上，服务器最后一次宕机，他一言不发地走进了停车场。当天下午就买了这辆车。接电话时开口还是那句“您试过关机再开机吗”。
+
+en: BUTTER.EXE
+es: MANTEQUILLA.EXE
+zh: 黄油.EXE
+
+en: Blue Screen
+es: Pantalla Azul
+zh: 蓝屏
+
+en: Ctrl+Alt+Salt
+es: Ctrl+Alt+Sal
+zh: Ctrl+Alt+盐
+
+en: Kernel Panic
+es: Kernel Panic
+zh: Kernel Panic
+
+en: The popper overheats. A dozen exploding kernels rain down all around him for a second and a half.
+es: La palomera se sobrecalienta. Una docena de granos explosivos llueve a su alrededor por segundo y medio.
+zh: 爆米花机过热。一打会爆炸的玉米粒在他四周下一秒半的雨。
+
+en: FATAL EXCEPTION!
+es: ¡ERROR FATAL!
+zh: 致命错误！
+
+en: Have you tried rebooting?
+es: ¿Ya probaste reiniciar?
+zh: 你重启过了吗？
+
+en: Error #: your bumper.
+es: Error #: defensa no encontrada.
+zh: 错误 #：找不到你的保险杠。
+
+en: That's a feature.
+es: No es un error, es una función.
+zh: 这不是 bug，是特性。
+
+en: Buffering...
+es: Cargando...
+zh: 缓冲中……
+
+en: Thirty-one years with Engine Company No. #, the last eleven as the guy who cooked at the station. When the county auctioned off the old pumper, he was the only bidder. He still rings the bell at every intersection. He still slides down a pole to get to work; he installed one in his kitchen.
+es: Treinta y un años en la Compañía de Bomberos N.º #, los últimos once como cocinero de la estación. Cuando el condado subastó la vieja bomba, fue el único que ofertó. Todavía toca la campana en cada cruce. Todavía baja por un tubo para ir a trabajar; instaló uno en su cocina.
+zh: 在第 # 消防队干了三十一年，最后十一年负责给全队做饭。县里拍卖那辆老消防车时，只有他一个人出价。如今每过一个路口还要敲铃，上班还要滑杆子下去：他在自家厨房装了一根。
+
+en: Bratwurst
+es: Bratwurst
+zh: 德式香肠
+
+en: Currywurst
+es: Currywurst
+zh: 咖喱香肠
+
+en: Pretzel (Head-Size)
+es: Pretzel (tamaño cabeza)
+zh: 椒盐卷饼（脑袋大小）
+
+en: Wiener Takes All
+es: Ariete Bávaro
+zh: 香肠攻城锤
+
+en: Fires the spare bratwurst off the ladder like a battering ram. Whatever it hits gets blown up and shoved across the lot.
+es: Dispara la bratwurst de repuesto desde la escalera como un ariete. Lo que golpea vuela y termina al otro lado.
+zh: 从云梯上射出备用大香肠，像攻城锤一样。撞上什么，什么就被炸飞到场地另一头。
+
+en: WIENER TAKES ALL!
+es: ¡AHÍ VA EL ARIETE!
+zh: 攻城锤来啦！
+
+en: Stop, drop and roll!
+es: ¡Alto, al suelo y a rodar!
+zh: 停下、趴下、打滚！
+
+en: You're toast. Grilled toast.
+es: Estás tostado. A la parrilla.
+zh: 你烤焦了。两面都焦。
+
+en: Mustard? No? Too late.
+es: ¿Mostaza? ¿No? Ya es tarde.
+zh: 要芥末吗？不要？晚了。
+
+en: Engine Nine, on scene!
+es: ¡Máquina Nueve, en la escena!
+zh: 九号车，已到现场！
+
+en: Hauled traps out of Stonington for twenty-six years until the boat sprang a leak she could not afford to fix. So she put the boat on a truck instead. She calls every other driver "sternman," does not explain it, and has never once been seen without a thermos of chowder.
+es: Sacó trampas de langosta en Stonington por veintiséis años, hasta que al barco le salió una fuga que no podía pagar. Así que puso el barco sobre un camión. A todos los demás les dice "marinero de popa", no explica por qué, y nadie la ha visto jamás sin su termo de sopa de almejas.
+zh: 在斯托宁顿捞了二十六年龙虾笼，直到船漏了，她又修不起。于是她把船搬到了卡车上。她管所有车手都叫“尾舵手”，从不解释；从没有人见过她不带那壶蛤蜊浓汤。
+
+en: Lobster Roll
+es: Rollo de Langosta
+zh: 龙虾卷
+
+en: Chowda
+es: Sopa de Almejas
+zh: 蛤蜊浓汤
+
+en: Butter (Cup)
+es: Mantequilla (vaso)
+zh: 黄油（杯装）
+
+en: Pinch & Pull
+es: Pinza y Jala
+zh: 夹住就拉
+
+en: Fires a giant claw on a line. Whatever it grabs gets reeled in hard, then squeezed.
+es: Dispara una pinza gigante con cuerda. Lo que agarra lo jala con fuerza y luego lo aprieta.
+zh: 射出一只带绳的巨钳。夹住什么就猛地拽过来，再狠狠一夹。
+
+en: Get over here, sternman!
+es: ¡Ven para acá, marinero!
+zh: 给我过来，尾舵手！
+
+en: You're in hot water now.
+es: Ya estás en agua hirviendo.
+zh: 你下锅了。
+
+en: Shell-shocked!
+es: ¡Te rompí el caparazón!
+zh: 壳都给你敲开！
+
+en: Pinch me, I'm winning.
+es: Pellízcame, voy ganando.
+zh: 掐我一下，我居然赢了。
+
+en: Back to the bottom with you.
+es: De vuelta al fondo contigo.
+zh: 回海底去吧你。
+
+en: Former Formula Student team captain who quit engineering school one semester short to sell her grandmother's vindaloo out of a #cc kei truck she tuned herself. Has a lap time for every parking lot in the county. Has never once been on time, and has never once been late either.
+es: Excapitana del equipo de Formula Student que dejó ingeniería a un semestre de terminar para vender el vindaloo de su abuela en un camioncito de # cc que ella misma afinó. Tiene un tiempo de vuelta para cada estacionamiento del condado. Nunca ha llegado puntual, y tampoco ha llegado tarde.
+zh: 前大学生方程式车队队长，差一学期毕业时退学，开着自己调校的 # cc 微型卡车卖奶奶的文达卢咖喱。全县每个停车场她都有圈速纪录。从来没准时过，也从来没迟到过。
+
+en: Butter Chicken
+es: Pollo a la Mantequilla
+zh: 黄油咖喱鸡
+
+en: Vindaloo (Waiver)
+es: Vindaloo (firma aquí)
+zh: 文达卢咖喱（需签免责书）
+
+en: Mango Lassi
+es: Lassi de Mango
+zh: 芒果酸奶
+
+en: Ghost Pepper
+es: Chile Fantasma
+zh: 魔鬼椒
+
+en: Two and a half seconds of fire breath. A long cone that sets everything in front of her alight.
+es: Dos segundos y medio de aliento de fuego. Un cono largo que prende todo lo que tenga enfrente.
+zh: 两秒半的喷火。长长一道火焰，点燃她面前的一切。
+
+en: EXTRA HOT!
+es: ¡EXTRA PICANTE!
+zh: 特辣！
+
+en: Too spicy for you?
+es: ¿Muy picante para ti?
+zh: 太辣了？
+
+en: Hurry up!
+es: ¡Apúrate!
+zh: 快点！
+
+en: Lap record.
+es: Récord de vuelta.
+zh: 单圈纪录。
+
+en: You're cooked.
+es: Ya estás cocido.
+zh: 你熟透了。
+
+en: Forty years as the town's funeral director, always the last car in the procession. Retired, kept the hearse, and discovered he had opinions about waffles. Speaks softly, drives slowly until he doesn't, and calls every wreck "a lovely service."
+es: Cuarenta años como director de la funeraria del pueblo, siempre el último auto del cortejo. Se jubiló, se quedó con la carroza y descubrió que tenía opiniones sobre los waffles. Habla bajito, maneja despacio hasta que ya no, y a cada destrozo le dice "un servicio precioso".
+zh: 在镇上当了四十年殡仪馆馆长，永远是送行车队的最后一辆。退休后留下了灵车，并发现自己对华夫饼颇有见解。说话轻声细语，开车慢条斯理，直到突然不慢。每撞毁一辆车，他都说“真是一场体面的告别”。
+
+en: Belgian Waffle
+es: Waffle Belga
+zh: 比利时华夫饼
+
+en: Chicken & Waffles
+es: Pollo con Waffles
+zh: 炸鸡华夫饼
+
+en: The Mourning After
+es: El Luto Mañanero
+zh: 哀悼早餐
+
+en: Waffle Iron
+es: Waflera
+zh: 华夫饼铁夹
+
+en: Lobs a cast-iron waffle iron at whoever is ahead. It slams shut on landing and pins them in place.
+es: Lanza una waflera de hierro fundido a quien vaya adelante. Al caer se cierra de golpe y lo deja clavado en su sitio.
+zh: 把一只铸铁华夫饼夹抛向前方的对手。落地时猛然合上，把人夹在原地。
+
+en: My condolences.
+es: Mis condolencias.
+zh: 节哀顺变。
+
+en: A lovely service.
+es: Un servicio precioso.
+zh: 真是一场体面的告别。
+
+en: Rest in pieces.
+es: Descanse en piezas.
+zh: 愿你安息，碎成一地。
+
+en: Brunch is served.
+es: El brunch está servido.
+zh: 早午餐好了。
+
+en: I'll see you at the end.
+es: Nos vemos al final.
+zh: 终点见。
+
+en: Grew up on a wheat farm in North Dakota, where the spiciest thing in the county was ranch. Twenty years in Detroit introduced him to garlic sauce and he has not been the same man since. Moved to the mountains with a rotisserie, a beard you could lose a pita in, and a nickname he gave himself. Insists the "-ish" is doing a lot of work.
+es: Creció en una granja de trigo en Dakota del Norte, donde lo más picante del condado era el aderezo ranch. Veinte años en Detroit le presentaron la salsa de ajo y no ha vuelto a ser el mismo. Se mudó a las montañas con un asador vertical, una barba donde se pierde un pan pita y un apodo que se puso él solo. Insiste en que el "-ish" hace mucho trabajo.
+zh: 在北达科他的麦田农场长大，那里全县最辣的东西是沙拉酱。底特律二十年让他认识了蒜蓉酱，从此判若两人。他带着一台旋转烤肉炉搬进山里，胡子浓得能藏一张皮塔饼，外号是自己取的。他坚称店名里那个“-ish”（差不多）非常关键。
+
+en: Greek Gyro
+es: Gyro Griego
+zh: 希腊烤肉卷
+
+en: Shawarma
+es: Shawarma
+zh: 沙威玛
+
+en: Zeus Fries
+es: Papas de Zeus
+zh: 宙斯薯条
+
+en: Calls down the thunder. Three lightning bolts walk onto the nearest rival: whatever gets struck is singed and its weapons fried for a second and a half.
+es: Invoca al trueno. Tres rayos caminan hacia el rival más cercano: lo que tocan queda chamuscado y con las armas fritas por segundo y medio.
+zh: 召唤雷霆。三道闪电一步步劈向最近的对手：被劈中的会烤焦，武器失灵一秒半。
+
+en: Opa!
+es: ¡Opa!
+zh: Opa！
+
+en: You got sauced.
+es: Te bañé en salsa.
+zh: 给你浇上酱了。
+
+en: Garlic sauce is not optional.
+es: La salsa de ajo no es opcional.
+zh: 蒜蓉酱不是可选项。
+
+en: That was Greek-ish to me.
+es: Eso me sonó medio griego.
+zh: 这对我来说是半句希腊语。
+
+en: Met on a dance floor in Miami and have been arguing happily about directions ever since: he drives, she navigates, and neither has conceded a turn since #. Brought her abuela's ropa vieja, and his tío's # sedan, then welded a kitchen to the back of it. Feed everybody, take nobody's lane.
+es: Se conocieron en una pista de baile en Miami y desde entonces discuten felices por el camino: él maneja, ella navega y ninguno ha cedido una vuelta desde #. Trajeron la ropa vieja de la abuela de ella y el sedán # del tío de él, y le soldaron una cocina atrás. Denle de comer a todos, no le cedan el carril a nadie.
+zh: 两人在迈阿密的舞池相识，从此为了怎么走路快快乐乐地吵到今天：他开车，她指路，从 # 年起谁都没在拐弯上让过步。带上她外婆的古巴炖牛肉丝和他叔叔的 # 年老轿车，再往车尾焊了个厨房。人人管饱，寸道不让。
+
+en: Ropa Vieja
+es: Ropa Vieja
+zh: 古巴炖牛肉丝
+
+en: Cubano
+es: Cubano
+zh: 古巴三明治
+
+en: Mariquitas
+es: Mariquitas
+zh: 炸大蕉片
+
+en: Tostón Storm
+es: Tormenta de Tostones
+zh: 大蕉风暴
+
+en: Two fans of razor-crisp plantain chips, flung like throwing stars. One stings. Eighteen of them is a different conversation.
+es: Dos abanicos de chips de plátano filosas como navajas, lanzadas como estrellas ninja. Una pica. Dieciocho ya son otra conversación.
+zh: 两排锋利如刀的炸大蕉片，像飞镖一样甩出去。一片有点疼。十八片就是另一回事了。
+
+en: ¡Wepa!
+es: ¡Wepa!
+zh: 哇哦！
+
+en: Too slow, mi amor.
+es: Muy lento, mi amor.
+zh: 太慢啦，亲爱的。
+
+en: Now you're ropa vieja. Old clothes.
+es: Ahora sí eres ropa vieja.
+zh: 现在你就是炖牛肉丝了。撕得碎碎的。
+
+en: The '# says hi.
+es: El '# te manda saludos.
+zh: '# 年老爷车向你问好。
+
+en: Cheddar is her married name. She says that is not why she married him, and she says it fast. Twenty-six years as a school lunch lady, until the district swapped Grilled Cheese Friday for something called a wellness wrap. She walked out with the griddle, the ladle and the hairnet. Cuts on the diagonal. Will not be taking questions about squares.
+es: Cheddar es su apellido de casada. Dice que no se casó por eso, y lo dice muy rápido. Veintiséis años sirviendo el almuerzo escolar, hasta que el distrito cambió el Viernes de Sándwich de Queso por algo llamado wrap saludable. Se fue con la plancha, el cucharón y la redecilla. Corta en diagonal. No acepta preguntas sobre los cuadrados.
+zh: 切达是夫姓。她说自己不是为了这个姓才嫁的，而且说得很快。当了二十六年学校食堂阿姨，直到学区把“烤芝士星期五”换成了什么“健康卷饼”。她带着铁板、汤勺和发网走了。三明治只切对角。关于切方块的问题，一概不答。
+
+en: The Classic
+es: El Clásico
+zh: 经典款
+
+en: Gold Rush
+es: Fiebre del Oro
+zh: 淘金热
+
+en: Tomato Soup
+es: Sopa de Tomate
+zh: 番茄汤
+
+en: The Big Cheese
+es: El Gran Queso
+zh: 芝士大佬
+
+en: Rolls a whole wheel of cheddar off the roof. It goes after the nearest rival, flattens anything on the way, bounces off walls and leaves everyone it hits stuck in cheese.
+es: Suelta del techo una rueda entera de cheddar. Persigue al rival más cercano, aplasta lo que encuentra, rebota en las paredes y deja atrapados en queso a todos los que golpea.
+zh: 从车顶滚下一整轮切达芝士。它会追着最近的对手跑，压平沿途的一切，撞墙反弹，把撞到的人全粘在芝士里。
+
+en: Single file, please.
+es: En una sola fila, por favor.
+zh: 请排成一队。
+
+en: The crusts stay on.
+es: La orilla del pan se come.
+zh: 面包边不许剩。
+
+en: You're toast.
+es: Estás tostado.
+zh: 你烤焦了。
+
+en: No running in my cafeteria.
+es: En mi cafetería no se corre.
+zh: 食堂里不许跑。
+
+// ==== src/stamps.js
+
+en: Full tank
+es: Tanque lleno
+zh: 加满油
+
+en: Blow up all three gasoline tankers in one match.
+es: Vuela los tres vagones de gasolina en una partida.
+zh: 一场比赛中炸掉全部三节汽油罐车。
+
+en: Express delivery
+es: Entrega exprés
+zh: 特快专递
+
+en: Knock a rival into the path of the Fry Express.
+es: Empuja a un rival frente al Expreso Frito.
+zh: 把一个对手撞到炸薯快车前面。
+
+en: Going up
+es: Va para arriba
+zh: 电梯上行
+
+en: Stop under the scrapyard’s magnet crane and let it pick you up.
+es: Detente bajo la grúa del imán del deshuesadero y deja que te levante.
+zh: 停在废料场的磁力吊车下面，让它把你吊起来。
+
+en: Crate expectations
+es: Todo en cajas
+zh: 开箱大吉
+
+en: Smash ten crates in one match. Any kind will do.
+es: Rompe diez cajas en una partida. De cualquier tipo.
+zh: 一场比赛中撞碎十个箱子。什么箱子都行。
+
+en: Spring chicken
+es: Pollito de resorte
+zh: 弹簧小鸡
+
+en: Bounce off the old mattress in the scrapyard.
+es: Rebota en el colchón viejo del deshuesadero.
+zh: 在废料场的旧床垫上弹一下。
+
+en: It’s good!
+es: ¡Es bueno!
+zh: 射门得分！
+
+en: Boost up a ramp on the football field and jump between the goal posts.
+es: Sube con turbo una rampa del campo de fútbol y salta entre los postes.
+zh: 在橄榄球场上加速冲上坡道，从球门柱之间飞过去。
+
+en: Mascot down
+es: Mascota al suelo
+zh: 吉祥物倒地
+
+en: Knock over Spuddy, the giant french fry out front.
+es: Tumba a Spuddy, la papa frita gigante de la entrada.
+zh: 撞倒门口的巨型薯条“薯哥”。
+
+en: Slip and slide
+es: Piso mojado
+zh: 小心地滑
+
+en: Wreck a rival while the field sprinklers are running.
+es: Destroza a un rival mientras riegan el campo.
+zh: 球场喷灌时撞毁一个对手。
+
+en: Go to the principal
+es: A la dirección
+zh: 去校长室
+
+en: Wreck the principal’s car. The seniors parked it on the school roof.
+es: Destroza el auto del director. Los de último año lo estacionaron en el techo de la escuela.
+zh: 撞毁校长的车。毕业班把它停到了教学楼顶上。
+
+en: Drop in for lunch
+es: Caer a almorzar
+zh: 从天而降的午餐
+
+en: Drive up the grass banks to the school roof and smash three skylights in one match.
+es: Sube por los taludes de pasto al techo de la escuela y rompe tres tragaluces en una partida.
+zh: 沿草坡开上教学楼顶，一场比赛中压碎三扇天窗。
+
+en: Wind down
+es: Sin viento a favor
+zh: 风停了
+
+en: Bring down the farm windmill.
+es: Derriba el molino de viento de la granja.
+zh: 撞倒农场的风车。
+
+en: Tip your server
+es: Vaca y viene
+zh: 推牛高手
+
+en: Tip three cows in one match.
+es: Vuelca tres vacas en una partida.
+zh: 一场比赛中放倒三头奶牛。
+
+en: Bee gone
+es: Abeja la próxima
+zh: 蜂紧扯呼
+
+en: Get chased by the farm’s bees, then lose them in the creek.
+es: Haz que te persigan las abejas de la granja y piérdelas en el arroyo.
+zh: 被农场的蜜蜂追着跑，然后在溪水里甩掉它们。
+
+en: Hay fever
+es: Fiebre del heno
+zh: 草到成功
+
+en: Plow through twelve hay bales in one match.
+es: Atraviesa doce pacas de heno en una partida.
+zh: 一场比赛中撞穿十二个草捆。
+
+en: Sack lunch
+es: Almuerzo en costal
+zh: 袋装午餐
+
+en: When the crop duster dives, park in its red rings and catch a sack of feed.
+es: Cuando la fumigadora baje en picada, párate en sus aros rojos y atrapa un costal de alimento.
+zh: 喷药飞机俯冲时，停在红圈里接住一袋饲料。
+
+en: Off the rails
+es: Descarrilado
+zh: 脱轨
+
+en: Knock a car off The Gullotine with a blast, or by ramming the track as the train goes over.
+es: Tira un carro de La Gullotina con una explosión, o embistiendo la vía cuando pase el tren.
+zh: 用爆炸把“海鸥断头台”的一节车厢震下来，或在列车经过时猛撞轨道支架。
+
+en: Man overboard
+es: Hombre al agua
+zh: 有人落水
+
+en: Send a rival into the ocean.
+es: Manda a un rival al mar.
+zh: 把一个对手送进大海。
+
+en: Seafood platter
+es: Mariscada
+zh: 海鲜拼盘
+
+en: Topple Gully the gull and Clawdia the crab in one match.
+es: Tumba a Gully la gaviota y a Clawdia la cangreja en una partida.
+zh: 一场比赛中撞倒海鸥古力和螃蟹钳蒂亚。
+
+en: Ding ding ding
+es: Din din din
+zh: 叮叮叮
+
+en: Boost into the strongman game hard enough to ring the bell.
+es: Embiste con turbo el juego de fuerza hasta que suene la campana.
+zh: 加速猛撞大力士游戏机，把钟敲响。
+
+en: Hosed down
+es: Manguerazo
+zh: 冲个凉
+
+en: Drive through the fireboat’s water cannon while it sprays the pier.
+es: Atraviesa el chorro del barco bombero mientras rocía el muelle.
+zh: 消防船向码头喷水时，从水柱里开过去。
+
+en: Turn it down
+es: Bájale al volumen
+zh: 小点儿声
+
+en: Run over twenty speaker posts in one match.
+es: Atropella veinte postes con bocina en una partida.
+zh: 一场比赛中撞倒二十根音箱柱。
+
+en: Grand finale
+es: Gran final
+zh: 压轴大戏
+
+en: Wreck a rival during the midnight fireworks.
+es: Destroza a un rival durante los fuegos artificiales de medianoche.
+zh: 午夜烟花期间撞毁一个对手。
+
+en: Down in front
+es: ¡Agáchense los de adelante!
+zh: 前排的坐下
+
+en: Block the screen for three parked cars in one match. The ones that honk have people in them.
+es: Tápale la pantalla a tres autos estacionados en una partida. Los que tocan el claxon tienen gente adentro.
+zh: 一场比赛中挡住三辆停着的车看电影。会按喇叭的车里有人。
+
+en: Extra butter
+es: Mantequilla extra
+zh: 多加黄油
+
+en: Wreck the popcorn wagon outside the Snack Shack.
+es: Destroza el carrito de palomitas afuera de la dulcería.
+zh: 撞毁小吃店外的爆米花车。
+
+en: Recess is over
+es: Se acabó el recreo
+zh: 下课结束
+
+en: Flatten the playground’s swing set and slide in one match.
+es: Aplasta los columpios y la resbaladilla del patio en una partida.
+zh: 一场比赛中压平游乐场的秋千架和滑梯。
+
+en: Timber!
+es: ¡Árbol va!
+zh: 树倒啦！
+
+en: Knock down twelve Christmas trees in one match.
+es: Tumba doce árboles de Navidad en una partida.
+zh: 一场比赛中撞倒十二棵圣诞树。
+
+en: Let the air out
+es: Se desinfló
+zh: 漏气了
+
+en: Pop the giant inflatable snowman.
+es: Revienta el muñeco de nieve inflable gigante.
+zh: 扎破巨型充气雪人。
+
+en: License and registration
+es: Licencia y registro
+zh: 驾照和行驶证
+
+en: Speed around the parking lot until the security cart gives you a ticket.
+es: Corre por el estacionamiento hasta que el carrito de seguridad te ponga una multa.
+zh: 在停车场超速飙车，直到保安车给你开罚单。
+
+en: Doorbuster
+es: Ofertón
+zh: 开门抢购
+
+en: Get hit by two runaway shopping carts in one match. Wait by the mall doors for the sale.
+es: Que te golpeen dos carritos desbocados en una partida. Espera la oferta junto a las puertas.
+zh: 一场比赛中被两辆失控购物车撞到。在商场门口等开抢。
+
+en: No jumping
+es: Prohibido saltar
+zh: 禁止跳楼
+
+en: Drive off the side of the parking garage roof and land on your wheels.
+es: Sal volando por el costado del techo del estacionamiento y cae sobre las llantas.
+zh: 从停车楼顶侧面开出去，并四轮着地。
+
+en: Gone fishing
+es: Me fui de pesca
+zh: 钓鱼去了
+
+en: Flatten five ice shacks in one match.
+es: Aplasta cinco cabañas de pesca en una partida.
+zh: 一场比赛中压扁五间冰钓小屋。
+
+en: Ice bath
+es: Baño de hielo
+zh: 冰浴
+
+en: Put a rival through the ice.
+es: Hunde a un rival por el hielo.
+zh: 让一个对手掉进冰窟窿。
+
+en: Off the ice
+es: Fuera del hielo
+zh: 离开冰面
+
+en: Knock over the ice machine that’s lapping the rink.
+es: Tumba la máquina de hielo que da vueltas a la pista.
+zh: 撞倒绕着冰场转圈的磨冰车。
+
+en: Empty net
+es: Portería vacía
+zh: 空门
+
+en: Flatten both hockey nets in one match.
+es: Aplasta las dos porterías de hockey en una partida.
+zh: 一场比赛中压扁两个冰球门。
+
+en: Trail closed
+es: Sendero cerrado
+zh: 雪道关闭
+
+en: Wreck four snowmobiles in one match.
+es: Destroza cuatro motos de nieve en una partida.
+zh: 一场比赛中撞毁四辆雪地摩托。
+
+en: Off the stick
+es: Se cayó del palito
+zh: 从棍上掉了
+
+en: Topple the World’s Largest Corn Dog.
+es: Tumba el Hot Dog Empanizado Más Grande del Mundo.
+zh: 撞倒世界最大玉米热狗。
+
+en: Everything must go
+es: Liquidación total
+zh: 清仓大甩卖
+
+en: Set off the fireworks at the Trading Post. Fire or a good blast will do it.
+es: Enciende los fuegos artificiales del Trading Post. Con fuego o una buena explosión basta.
+zh: 引爆贸易站的烟花。点火或来一次够猛的爆炸都行。
+
+en: Hot potato
+es: Papa caliente
+zh: 烫手山芋
+
+en: Knock a rival in front of the potato truck.
+es: Empuja a un rival frente al camión de papas.
+zh: 把一个对手撞到土豆卡车前面。
+
+en: Fill ’er up
+es: Lleno, por favor
+zh: 师傅，加满
+
+en: Blow up all four gas pumps in one match.
+es: Vuela las cuatro bombas de gasolina en una partida.
+zh: 一场比赛中炸掉全部四台加油机。
+
+en: Spin cycle
+es: Centrifugado
+zh: 脱水模式
+
+en: Drive into the middle of a dust devil.
+es: Métete al centro de un remolino de polvo.
+zh: 开进尘卷风的正中心。
+
+en: Water fight
+es: Guerra de agua
+zh: 打水仗
+
+en: Ring the camp bell, then get hit by three water balloons.
+es: Toca la campana del campamento y recibe tres globos de agua.
+zh: 撞响营地铃，然后被三个水气球砸中。
+
+en: Swim test
+es: Prueba de nado
+zh: 游泳测试
+
+en: Sink the pontoon boat by the dock with a few blasts.
+es: Hunde la lancha pontón del muelle con unas cuantas explosiones.
+zh: 用几次爆炸炸沉码头边的浮筒船。
+
+en: Off duty
+es: Fuera de turno
+zh: 下班了
+
+en: Knock over the lifeguard’s chair.
+es: Tumba la silla del salvavidas.
+zh: 撞倒救生员椅。
+
+en: Bullseye
+es: En el blanco
+zh: 正中靶心
+
+en: Smash four archery targets in one match.
+es: Destroza cuatro blancos de tiro con arco en una partida.
+zh: 一场比赛中撞碎四个箭靶。
+
+en: Occupied
+es: Ocupado
+zh: 有人
+
+en: Knock over both outhouses in one match.
+es: Tumba las dos letrinas en una partida.
+zh: 一场比赛中撞倒两间旱厕。
+
+en: Skipped the bus
+es: Me salté el autobús
+zh: 错过班车
+
+en: Clear the whole row of buses in one jump and land on your wheels.
+es: Salta toda la fila de autobuses de un brinco y cae sobre las llantas.
+zh: 一次飞跃整排巴士，并四轮着地。
+
+en: Barrel of laughs
+es: Barril de risas
+zh: 桶气冲天
+
+en: Wreck ten oil drums in one match.
+es: Destroza diez tambos de aceite en una partida.
+zh: 一场比赛中撞毁十个油桶。
+
+en: Crowd pleaser
+es: El favorito del público
+zh: 全场焦点
+
+en: Get the crowd so loud that a fan throws you something, and pick it up.
+es: Emociona tanto al público que un fan te lance algo, y recógelo.
+zh: 让观众嗨到有人给你扔东西，然后捡起来。
+
+en: Compact cars
+es: Autos compactos
+zh: 紧凑型轿车
+
+en: Crush three cars in the car line in one match.
+es: Aplasta tres autos de la fila en una partida.
+zh: 一场比赛中压扁车阵里的三辆车。
+
+en: Flame-broiled
+es: A la llama
+zh: 火烤风味
+
+en: Drive through one of the flame cannons while it’s firing.
+es: Atraviesa un lanzallamas mientras está disparando.
+zh: 在喷火装置喷火时从中间穿过去。
+
+en: Art critic
+es: Crítico de arte
+zh: 艺术评论家
+
+en: Topple four of the park’s sculptures in one match.
+es: Tumba cuatro esculturas del parque en una partida.
+zh: 一场比赛中撞倒公园里的四座雕塑。
+
+en: Party crasher
+es: Colado en la fiesta
+zh: 不请自来
+
+en: Burst the giant piñata near the bounce house. It takes three good hits.
+es: Revienta la piñata gigante junto al castillo inflable. Aguanta tres buenos golpes.
+zh: 撞破充气城堡旁的巨型皮纳塔。得狠狠撞三下。
+
+en: Hold your horses
+es: Para tus caballos
+zh: 悬崖勒马
+
+en: Knock three horses off the Gravy-Go-Round in one match.
+es: Tira tres caballos del Carrusel de la Salsa en una partida.
+zh: 一场比赛中撞下肉汁旋转木马的三匹马。
+
+en: Lunch rush
+es: Hora pico del almuerzo
+zh: 午餐高峰
+
+en: Wreck all four street vendor carts in one match.
+es: Destroza los cuatro carritos de vendedores en una partida.
+zh: 一场比赛中撞毁全部四辆街头小吃车。
+
+en: Winter is cancelled
+es: Se cancela el invierno
+zh: 冬天取消了
+
+en: Plow through the squirrels’ acorn pile.
+es: Atraviesa el montón de bellotas de las ardillas.
+zh: 撞散松鼠的橡果堆。
+
+en: Mill Stream dunk
+es: Remojón en el arroyo
+zh: 磨坊溪泡澡
+
+en: Knock a rival into the Mill Stream.
+es: Empuja a un rival al Mill Stream.
+zh: 把一个对手撞进磨坊溪。
+
+en: Freight charges
+es: Cargos por flete
+zh: 运费到付
+
+en: Knock a rival in front of the # freight.
+es: Empuja a un rival frente al tren de las #.
+zh: 把一个对手撞到 # 的货运列车前面。
+
+en: Smoke break
+es: Se hizo humo
+zh: 烟消云散
+
+en: Smash the barbecue smoker.
+es: Destroza el ahumador de barbacoa.
+zh: 撞毁烧烤熏炉。
+
+en: Stop the presses
+es: ¡Paren las prensas!
+zh: 停印！停印！
+
+en: Knock over four news boxes in one match.
+es: Tumba cuatro cajas de periódicos en una partida.
+zh: 一场比赛中撞倒四个报纸箱。
+
+en: Ruffled feathers
+es: Plumas revueltas
+zh: 鸭飞狗跳
+
+en: Scare three ducks off the Mill Stream in one match.
+es: Espanta tres patos del Mill Stream en una partida.
+zh: 一场比赛中惊飞磨坊溪上的三只鸭子。
+
+en: Stamps
+es: Sellos
+zh: 印章
+
+en: Drivers
+es: Conductores
+zh: 车手
+
+en: Lots
+es: Escenarios
+zh: 场地
+
+en: Stories
+es: Historias
+zh: 故事
+
+// ==== src/story.js
+
+en: Who said mild?
+es: ¿Quién dijo que no pica?
+zh: 谁说是微辣？
+
+en: Somebody told the whole county his salsa was mild. Ramón wants a name.
+es: Alguien le contó a todo el condado que su salsa no pica. Ramón quiere un nombre.
+zh: 有人告诉全县他的辣酱是“微辣”。拉蒙要一个名字。
+
+en: Somebody in this county said "mild." I start here.
+es: Alguien en este condado dijo "no pica". Empiezo aquí.
+zh: 这个县里有人说了“微辣”。我从这儿查起。
+
+en: Wreck # trucks
+es: Destroza # camiones
+zh: 撞毁 # 辆餐车
+
+en: Wrecks
+es: Destrozos
+zh: 撞毁
+
+en: The potato saw everything. The potato is not talking.
+es: La papa lo vio todo. La papa no quiere hablar.
+zh: 薯哥什么都看见了。薯哥什么都不说。
+
+en: Knock down Spuddy and wreck a truck
+es: Tumba a Spuddy y destroza un camión
+zh: 撞倒薯哥，并撞毁一辆餐车
+
+en: Spuddy
+es: Spuddy
+zh: 薯哥
+
+en: The lobster lady put it in a chowder. She said it "needed help."
+es: La señora de las langostas le echó mi salsa a una sopa. Dijo que "le faltaba algo".
+zh: 卖龙虾的那位把它倒进了浓汤里。她说它“还差点意思”。
+
+en: Wreck Big Claw
+es: Destroza a Big Claw
+zh: 撞毁 Big Claw
+
+en: Big Claw
+es: Big Claw
+zh: Big Claw
+
+en: There is a dish by the lake. It is telling the whole county I am mild.
+es: Hay una antena junto al lago. Le está diciendo a todo el condado que no pico.
+zh: 湖边有个大锅天线。它正在告诉全县我是微辣。
+
+en: Smash the Complaint Hotline before it calls in another truck
+es: Destroza la Línea de Quejas antes de que llame a otro camión
+zh: 在投诉热线叫来下一辆餐车前砸了它
+
+en: Hotline
+es: Línea
+zh: 热线
+
+en: It was on a form. Line nine. "Salsa: mild." Signed, H. Grimsby.
+es: Estaba en un formulario. Renglón nueve. "Salsa: no pica." Firma: H. Grimsby.
+zh: 写在一张表格上。第九行：“辣酱：微辣。”签名：H·格里姆斯比。
+
+en: Wreck Grimsby
+es: Destroza a Grimsby
+zh: 撞毁格里姆斯比
+
+en: Grimsby
+es: Grimsby
+zh: 格里姆斯比
+
+en: One more bout
+es: Una ronda más
+zh: 再战一局
+
+en: The county condemned her roller rink. Tamika is lacing up again.
+es: El condado clausuró su pista de patinaje. Tamika se vuelve a amarrar los patines.
+zh: 县里查封了她的旱冰场。塔米卡重新系紧鞋带。
+
+en: Sign says no donuts in the lot. Watch me.
+es: El letrero dice: prohibidas las donas en el estacionamiento. Mírame.
+zh: 牌子上写着停车场禁止甜甜圈。看我的。
+
+en: They said get back on skates. This is close enough.
+es: Me dijeron que volviera a patinar. Esto se parece bastante.
+zh: 他们叫我重新滑冰。这也差不多。
+
+en: Flatten # ice shacks
+es: Aplasta # cabañas de pesca
+zh: 压扁 # 间冰钓小屋
+
+en: Ice shacks
+es: Cabañas
+zh: 冰钓小屋
+
+en: A jammer scores by going through people. Remember that.
+es: Una anotadora suma puntos pasando por encima de la gente. Que no se te olvide.
+zh: 得分手靠从人堆里冲过去得分。记住这点。
+
+en: Land # boost rams
+es: Conecta # embestidas con turbo
+zh: 用加速冲撞命中 # 次
+
+en: Boost rams
+es: Embestidas
+zh: 加速冲撞
+
+en: Eight thousand fans. I have played smaller rooms and louder ones.
+es: Ocho mil fans. He estado en lugares más chicos y más ruidosos.
+zh: 八千名观众。更小的场子我去过，更吵的也去过。
+
+en: Score # points before the horn
+es: Haz # puntos antes de la bocina
+zh: 终场哨响前拿到 # 分
+
+en: Points
+es: Puntos
+zh: 分数
+
+en: He is the one who condemned my rink. Lace up, Harold.
+es: Ese es el que clausuró mi pista. Amárrate los patines, Harold.
+zh: 就是他查封了我的旱冰场。系好鞋带，哈罗德。
+
+en: She said left
+es: Ella dijo izquierda
+zh: 她说了往左
+
+en: Rafa and Yoli are late to cater a party. He drives, she navigates.
+es: Rafa y Yoli van tarde a servir una fiesta. Él maneja, ella navega.
+zh: 拉法和约莉要给派对送餐，已经迟到了。他开车，她指路。
+
+en: Yoli: I said left. Rafa: Left is the ocean.
+es: Yoli: Dije izquierda. Rafa: A la izquierda está el mar.
+zh: 约莉：我说了往左。拉法：左边是大海。
+
+en: Yoli: It is a shortcut. Rafa: It is a hill.
+es: Yoli: Es un atajo. Rafa: Es una loma.
+zh: 约莉：这是近路。拉法：这是一座山。
+
+en: Land # jumps off the ramps, at full speed
+es: Aterriza # saltos en las rampas, a toda velocidad
+zh: 全速冲坡，成功落地 # 次
+
+en: Jumps
+es: Saltos
+zh: 飞跃
+
+en: Rafa: I will ask for directions. Yoli: You will not.
+es: Rafa: Voy a pedir indicaciones. Yoli: Ni se te ocurra.
+zh: 拉法：我去问个路。约莉：你敢。
+
+en: Blow up # gas pumps and wreck # trucks
+es: Vuela # bombas de gasolina y destroza # camiones
+zh: 炸掉 # 台加油机，并撞毁 # 辆餐车
+
+en: Gas pumps
+es: Bombas
+zh: 加油机
+
+en: Yoli: Dale says he knows the way. Rafa: Dale is from North Dakota.
+es: Yoli: Dale dice que conoce el camino. Rafa: Dale es de Dakota del Norte.
+zh: 约莉：戴尔说他认路。拉法：戴尔是北达科他人。
+
+en: Wreck Greekish
+es: Destroza a Greekish
+zh: 撞毁 Greekish
+
+en: Greekish
+es: Greekish
+zh: Greekish
+
+en: Yoli: We are here! Rafa: Who invited the inspector?
+es: Yoli: ¡Ya llegamos! Rafa: ¿Quién invitó al inspector?
+zh: 约莉：我们到啦！拉法：谁把检查员请来了？
+
+en: Smash the Complaint Hotline and wreck Grimsby
+es: Destroza la Línea de Quejas y destroza a Grimsby
+zh: 砸掉投诉热线，并撞毁格里姆斯比
+
+en: Eight seconds
+es: Ocho segundos
+zh: 八秒钟
+
+en: Grimsby filed a complaint about her chime song. Dolores is filing one back.
+es: Grimsby puso una queja por la canción de su carrito. Dolores va a poner otra de vuelta.
+zh: 格里姆斯比投诉了她的车载铃声。多洛雷丝要投诉回去。
+
+en: Eighty speakers, and not one of them plays my song.
+es: Ochenta bocinas y ni una toca mi canción.
+zh: 八十个喇叭，没一个放我的歌。
+
+en: Knock down # speaker posts
+es: Tumba # postes con bocina
+zh: 撞倒 # 根音箱柱
+
+en: Speakers
+es: Bocinas
+zh: 音箱
+
+en: He gave my spot to a cart. A cart! With an umbrella.
+es: Le dio mi lugar a un carrito. ¡Un carrito! Con sombrilla.
+zh: 他把我的位子给了一辆小推车。小推车！还撑着伞。
+
+en: Smash the ice cream cart and wreck # trucks
+es: Destroza el carrito de helados y # camiones
+zh: 撞毁冰淇淋小车和 # 辆餐车
+
+en: Ice cream cart
+es: Carrito de helados
+zh: 冰淇淋小车
+
+en: I ran at bulls for twenty-two years. Trucks are slower.
+es: Corrí frente a toros veintidós años. Los camiones son más lentos.
+zh: 我跟公牛周旋了二十二年。卡车可慢多了。
+
+en: Ice, and nobody buying ice cream. I will make my own fun.
+es: Puro hielo y nadie compra helado. Me voy a divertir yo sola.
+zh: 遍地是冰，却没人买冰淇淋。我自己找点乐子。
+
+en: Last time I was in an arena the bull lost. Hello, Harold.
+es: La última vez que estuve en una arena, perdió el toro. Hola, Harold.
+zh: 上次我进竞技场，输的是公牛。你好啊，哈罗德。
+
+en: Wreck Grimsby twice
+es: Destroza a Grimsby dos veces
+zh: 撞毁格里姆斯比两次
+
+en: Off and on again
+es: Apagar y prender
+zh: 关机再开机
+
+en: The Complaint Hotline runs on code Desmond wrote in #. He would like to turn it off.
+es: La Línea de Quejas funciona con código que Desmond escribió en #. Le gustaría apagarla.
+zh: 投诉热线跑的是德斯蒙德 # 年写的代码。他想把它关掉。
+
+en: These machines have been frozen since #. I know a fix.
+es: Estas máquinas están congeladas desde #. Conozco un remedio.
+zh: 这些机器从 # 年就卡死了。我知道怎么修。
+
+en: Smash # arcade cabinets
+es: Destroza # maquinitas
+zh: 砸掉 # 台街机
+
+en: Arcade cabinet
+es: Maquinita
+zh: 街机
+
+en: Arcade cabinets
+es: Maquinitas
+zh: 街机
+
+en: That brisket has been loading since #. Force quit.
+es: Ese brisket lleva cargando desde #. Forzar salida.
+zh: 那块牛腩从 # 年加载到现在。强制退出。
+
+en: Wreck Brisket Bill's twice
+es: Destroza a Brisket Bill's dos veces
+zh: 撞毁 Brisket Bill's 两次
+
+en: Brisket Bill
+es: Brisket Bill
+zh: Brisket Bill
+
+en: Three tickets open. I would like to close three tickets.
+es: Tres tickets abiertos. Me gustaría cerrar tres tickets.
+zh: 三张工单未处理。我想关掉三张工单。
+
+en: That is only the backup. There is always a backup.
+es: Ese es solo el respaldo. Siempre hay un respaldo.
+zh: 那只是备份。总会有备份。
+
+en: Smash the Complaint Hotline before it calls in more trucks
+es: Destroza la Línea de Quejas antes de que llame a más camiones
+zh: 在投诉热线叫来更多餐车前砸了它
+
+en: And that one is the original. Have you tried turning it off, Harold?
+es: Y ese es el original. ¿Ya probaste apagarlo, Harold?
+zh: 这台才是主机。你试过关掉它吗，哈罗德？
+
+en: Too slow · get a run-up, or boost
+es: Muy lento · toma vuelo, o usa turbo
+zh: 太慢了 · 助跑一段，或用加速
+
+en: Jump
+es: Salto
+zh: 飞跃
+
+// ==== src/switch2.js
+
+en: Sloppy Rides · controller helper
+es: Sloppy Rides · ayudante del control
+zh: Sloppy Rides · 手柄助手
+
+en: Switch # controller helper
+es: Ayudante del control Switch #
+zh: Switch # 手柄助手
+
+en: The game sits inside a page that isn't allowed USB or Bluetooth. This little window is, so it connects the controller for the game.
+es: El juego vive dentro de una página que no puede usar USB ni Bluetooth. Esta ventanita sí puede, así que conecta el control por el juego.
+zh: 游戏所在的页面不允许使用 USB 或蓝牙。这个小窗口可以，由它替游戏连接手柄。
+
+en: USB-C cable
+es: Cable USB-C
+zh: USB-C 线
+
+en: Bluetooth
+es: Bluetooth
+zh: 蓝牙
+
+en: USB-C:
+es: USB-C:
+zh: USB-C：
+
+en: plug it in, click
+es: conéctalo, haz clic en
+zh: 插上线，点击
+
+en: , pick the controller (Chrome may ask twice).
+es: , elige el control (Chrome puede preguntar dos veces).
+zh: ，选择手柄（Chrome 可能会问两次）。
+
+en: Bluetooth:
+es: Bluetooth:
+zh: 蓝牙：
+
+en: hold the small round button on top until the lights run, click
+es: mantén el botoncito redondo de arriba hasta que corran las luces, haz clic en
+zh: 按住顶部的小圆键直到指示灯流动，点击
+
+en: , pick it from the list.
+es: , elígelo de la lista.
+zh: ，从列表中选择它。
+
+en: Keep this window open while you play. You can put it behind the game.
+es: Deja esta ventana abierta mientras juegas. Puedes ponerla detrás del juego.
+zh: 玩的时候别关这个窗口。可以把它放到游戏后面。
+
+en: Nintendo Switch # Pro Controller ({}, Vendor: #e Product: #)
+es: Nintendo Switch # Pro Controller ({}, Vendor: #e Product: #)
+zh: Nintendo Switch # Pro Controller ({}, Vendor: #e Product: #)
+
+en: This browser has no USB access. Use Chrome or Edge.
+es: Este navegador no tiene acceso a USB. Usa Chrome o Edge.
+zh: 此浏览器无法使用 USB。请用 Chrome 或 Edge。
+
+en: Click USB-C again and pick the controller.
+es: Haz clic en USB-C otra vez y elige el control.
+zh: 再点一次 USB-C 并选择手柄。
+
+en: No controller picked. Plug it in with a USB-C cable and try again.
+es: No elegiste ningún control. Conéctalo con un cable USB-C e intenta de nuevo.
+zh: 没有选择手柄。用 USB-C 线插上后再试。
+
+en: Connected.
+es: Conectado.
+zh: 已连接。
+
+en: Nearly there. Click USB-C once more and pick the controller again to wake it up.
+es: Ya casi. Haz clic en USB-C una vez más y elige el control de nuevo para despertarlo.
+zh: 快好了。再点一次 USB-C 并重新选择手柄来唤醒它。
+
+en: This page blocks USB. Try Bluetooth, or play the downloaded Sloppy Rides.html in Chrome.
+es: Esta página bloquea el USB. Prueba Bluetooth, o juega el Sloppy Rides.html descargado en Chrome.
+zh: 此页面禁用了 USB。请试试蓝牙，或在 Chrome 中玩下载版 Sloppy Rides.html。
+
+en: Another tab or app (Steam?) is using the controller. Close it and try again.
+es: Otra pestaña o app (¿Steam?) está usando el control. Ciérrala e intenta de nuevo.
+zh: 另一个标签页或应用（Steam？）正在使用手柄。关闭后再试。
+
+en: Could not connect:
+es: No se pudo conectar:
+zh: 无法连接：
+
+en: This browser has no Bluetooth access. Use Chrome or Edge on a computer.
+es: Este navegador no tiene acceso a Bluetooth. Usa Chrome o Edge en una computadora.
+zh: 此浏览器无法使用蓝牙。请在电脑上用 Chrome 或 Edge。
+
+en: No controller picked. Hold the small round button on top of the controller until the lights run, then try again.
+es: No elegiste ningún control. Mantén el botoncito redondo de arriba hasta que corran las luces e intenta de nuevo.
+zh: 没有选择手柄。按住手柄顶部的小圆键直到指示灯流动，然后再试。
+
+en: Bluetooth is off, or Chrome is not allowed to use it (Mac: System Settings > Privacy > Bluetooth).
+es: El Bluetooth está apagado, o Chrome no tiene permiso de usarlo (Mac: Configuración del Sistema > Privacidad > Bluetooth).
+zh: 蓝牙已关闭，或 Chrome 没有权限（Mac：系统设置 > 隐私 > 蓝牙）。
+
+en: This page blocks Bluetooth. Play the downloaded Sloppy Rides.html in Chrome instead.
+es: Esta página bloquea el Bluetooth. Mejor juega el Sloppy Rides.html descargado en Chrome.
+zh: 此页面禁用了蓝牙。请在 Chrome 中玩下载版 Sloppy Rides.html。
+
+en: Connecting by Bluetooth…
+es: Conectando por Bluetooth…
+zh: 正在通过蓝牙连接…
+
+en: Connected by Bluetooth.
+es: Conectado por Bluetooth.
+zh: 已通过蓝牙连接。
+
+en: Linked by Bluetooth. Press a button.
+es: Enlazado por Bluetooth. Aprieta un botón.
+zh: 蓝牙已配对。按任意键。
+
+en: Bluetooth link failed:
+es: Falló el enlace Bluetooth:
+zh: 蓝牙连接失败：
+
+en: . Hold the round button on top and try again.
+es: . Mantén el botón redondo de arriba e intenta de nuevo.
+zh: 。按住顶部圆键再试一次。
+
+en: Bluetooth link lost. Reconnecting…
+es: Se perdió el Bluetooth. Reconectando…
+zh: 蓝牙断开。正在重连…
+
+en: Bluetooth link lost. Press Connect again.
+es: Se perdió el Bluetooth. Aprieta Conectar otra vez.
+zh: 蓝牙断开。请再点一次连接。
+
+en: The browser blocked the helper window. Allow pop-ups for this site and click again, or play the downloaded Sloppy Rides.html.
+es: El navegador bloqueó la ventana de ayuda. Permite ventanas emergentes en este sitio y haz clic otra vez, o juega el Sloppy Rides.html descargado.
+zh: 浏览器拦截了助手窗口。请允许本站弹窗后再点一次，或玩下载版 Sloppy Rides.html。
+
+en: Could not open the helper window here. Play the downloaded Sloppy Rides.html in Chrome instead.
+es: No se pudo abrir la ventana de ayuda aquí. Mejor juega el Sloppy Rides.html descargado en Chrome.
+zh: 无法在此打开助手窗口。请在 Chrome 中玩下载版 Sloppy Rides.html。
+
+en: Pick how the controller is connected.
+es: Elige cómo está conectado el control.
+zh: 选择手柄的连接方式。
+
+en: Looking for the controller…
+es: Buscando el control…
+zh: 正在寻找手柄…
+
+en: Connected. Go back to the game (keep this window open).
+es: Conectado. Vuelve al juego (deja esta ventana abierta).
+zh: 已连接。回到游戏吧（别关这个窗口）。
+
+en: The helper window was closed, so the controller let go. Click USB-C or Bluetooth again.
+es: Se cerró la ventana de ayuda y el control se soltó. Haz clic en USB-C o Bluetooth otra vez.
+zh: 助手窗口被关闭，手柄断开了。请再点一次 USB-C 或蓝牙。
+
+en: Finish connecting in the small window that just opened (keep it open while you play).
+es: Termina de conectar en la ventanita que se abrió (déjala abierta mientras juegas).
+zh: 请在刚打开的小窗口里完成连接（玩的时候别关它）。
+
+en: Waking the controller…
+es: Despertando el control…
+zh: 正在唤醒手柄…
+
+en: Woken up.
+es: Despierto.
+zh: 已唤醒。
+
+en: Another app (Steam?) is using the controller. Quit it and try again.
+es: Otra app (¿Steam?) está usando el control. Ciérrala e intenta de nuevo.
+zh: 另一个应用（Steam？）正在使用手柄。退出后再试。
+
+en: Could not wake the controller:
+es: No se pudo despertar el control:
+zh: 无法唤醒手柄：
+
+en: USB
+es: USB
+zh: USB
+
+en: Connected. Press a button.
+es: Conectado. Aprieta un botón.
+zh: 已连接。按任意键。
+
+en: Listening… plug it in by USB-C.
+es: Escuchando… conéctalo por USB-C.
+zh: 等待中… 请用 USB-C 插上。
+
+en: Unplugged.
+es: Desconectado.
+zh: 已拔出。
+
+// ==== src/touch.js
+
+en: Drag to drive
+es: Arrastra para manejar
+zh: 拖动驾驶
+
+en: II
+es: II
+zh: II
+
+en: Fire #
+es: Disparo #
+zh: 开火 #
+
+en: Boost
+es: Turbo
+zh: 加速
+
+en: Drift
+es: Derrape
+zh: 漂移
+
+en: Turn it sideways
+es: Ponlo de lado
+zh: 把手机横过来
+
+en: A food truck doesn't fit the tall way. Neither does this game.
+es: Un food truck no cabe parado. Este juego tampoco.
+zh: 餐车竖着放不下。这个游戏也是。
+
+// ==== src/truck.js
+
+en: Truck
+es: Camión
+zh: 餐车
+
+en: Burned
+es: Quemado
+zh: 烧伤
+
+en: Shot
+es: Disparo
+zh: 中弹
+
+en: Hit the ground
+es: Golpe contra el suelo
+zh: 撞到地面
+
+en: Rammed
+es: Embestida
+zh: 被撞
+
+en: Mine
+es: Mina
+zh: 地雷
+
+en: Explosion
+es: Explosión
+zh: 爆炸
+
+en: {} shattered
+es: Se hizo añicos: {}
+zh: {}碎了
+
+en: {} ripped off
+es: Se soltó: {}
+zh: {}被扯掉
+
+en: Front-left
+es: delantera izquierda
+zh: 左前
+
+en: Front-right
+es: delantera derecha
+zh: 右前
+
+en: Rear-left
+es: trasera izquierda
+zh: 左后
+
+en: Rear-right
+es: trasera derecha
+zh: 右后
+
+en: Spare wheel bolted on
+es: Llanta de refacción instalada
+zh: 备胎已装上
+
+en: TOTALED
+es: PÉRDIDA TOTAL
+zh: 彻底报废
+
+en: Hard landing
+es: Aterrizaje forzoso
+zh: 硬着陆
+
+// ==== src/vendor.js
+
+en: Hot dog cart
+es: Carrito de hot dogs
+zh: 热狗车
+
+en: Frank is going to be so upset.
+es: Frank se va a poner muy triste.
+zh: 弗兰克会很伤心的。
+
+en: Hot dogs! Get your hot dogs! Off the ground!
+es: ¡Hot dogs! ¡Lleve sus hot dogs! ¡Del suelo!
+zh: 热狗！卖热狗喽！地上捡的！
+
+en: Relish the moment.
+es: Un final con mucha mostaza.
+zh: 好好“酱”个道理。
+
+en: That was all beef. Now it is all lawn.
+es: Eran cien por ciento res. Ahora son cien por ciento pasto.
+zh: 本来是纯牛肉。现在是纯草地。
+
+en: Nut cart
+es: Carrito de nueces
+zh: 坚果车
+
+en: The squirrels have been waiting years for this.
+es: Las ardillas llevaban años esperando esto.
+zh: 松鼠们等这一天等了好多年。
+
+en: You went nuts.
+es: ¡Qué nuez-cedad!
+zh: 你可真“坚果”。
+
+en: Honey roasted. Truck toasted.
+es: Nueces garapiñadas. Camión acaramelado.
+zh: 坚果是蜜烤的。餐车是碳烤的。
+
+en: Sal had that cart since #.
+es: Sal tenía ese carrito desde #.
+zh: 萨尔从 # 年起就推着那辆车。
+
+en: Pretzel cart
+es: Carrito de pretzels
+zh: 椒盐卷饼车
+
+en: That one was knot your average hit.
+es: Eso sí que estuvo enredado.
+zh: 这一下，撞得真“结”实。
+
+en: Twisted.
+es: Qué retorcido.
+zh: 真够拧巴的。
+
+en: Pretzels everywhere. Salt in the wound.
+es: Pretzels por todos lados. Y sal en la herida.
+zh: 卷饼满地。伤口上还撒了盐。
+
+en: Brain freeze.
+es: Cerebro congelado.
+zh: 冻脑门。
+
+en: Soft serve, hard landing.
+es: Helado suave, aterrizaje duro.
+zh: 软冰淇淋，硬着陆。
+
+en: That is a lot of sprinkles.
+es: Esas son muchas chispas.
+zh: 好多彩针啊。
+
+// ==== src/weapons.js
+
+en: Fry Cannon
+es: Cañón de Papas
+zh: 薯条机炮
+
+en: Twin-barrel spud gun. Hold to spray crinkle-cuts.
+es: Pistola de papas de doble cañón. Mantén apretado para rociar papas onduladas.
+zh: 双管土豆枪。按住喷射波浪薯条。
+
+en: Hot Sauce Rockets
+es: Cohetes de Salsa Picante
+zh: 辣酱火箭
+
+en: Homing chili rockets. Big boom, small aim required.
+es: Cohetes de chile teledirigidos. Mucho bum, poca puntería.
+zh: 自动追踪的辣椒火箭。爆炸大，瞄准随意。
+
+en: Grease Mines
+es: Minas de Grasa
+zh: 热油地雷
+
+en: Drop a pan of hot grease. Anything heavy rolls over it: boom.
+es: Suelta una charola de grasa hirviendo. Si algo pesado le pasa encima: bum.
+zh: 丢下一盘热油。重东西一压上去：轰。
+
+en: Popcorn Mortar
+es: Mortero de Palomitas
+zh: 爆米花迫击炮
+
+en: Lobs a shell that bursts into popping kernels. Hits things behind cover.
+es: Lanza un proyectil que revienta en granos de maíz. Alcanza lo que se esconde.
+zh: 抛出一枚炮弹，炸成满天爆米花。能打到躲在掩体后面的东西。
+
+en: Meatball Launcher
+es: Lanza-albóndigas
+zh: 肉丸发射器
+
+en: Heavy bouncing meatballs. Real physics, real dents.
+es: Albóndigas pesadas que rebotan. Física de verdad, abolladuras de verdad.
+zh: 沉甸甸、会弹跳的肉丸。真实物理，真实凹坑。
+
+en: Corn Dog Harpoon
+es: Arpón de Hot Dog Empanizado
+zh: 玉米热狗鱼叉
+
+en: Skewers whatever it hits and drags it along behind you.
+es: Ensarta lo que golpea y te lo llevas arrastrando.
+zh: 叉住打中的东西，拖在车后面走。
+
+en: Waffle Discs
+es: Discos de Waffle
+zh: 华夫飞盘
+
+en: Waffles flung flat and fast. They bounce off walls and keep going.
+es: Waffles lanzados bajo y rápido. Rebotan en las paredes y siguen.
+zh: 又平又快的华夫饼。撞墙反弹，继续飞。
+
+en: Jalapeño Poppers
+es: Jalapeños Rellenos
+zh: 墨西哥辣椒弹
+
+en: Lobs a stuffed pepper. It bounces twice, then bursts into flaming cheese.
+es: Lanza un chile relleno. Rebota dos veces y revienta en queso en llamas.
+zh: 抛出一颗酿辣椒。弹两下，然后炸成燃烧的芝士。
+
+en: Chili Shotgun
+es: Escopeta de Chiles
+zh: 辣椒霰弹枪
+
+en: Nine chili peppers at once. Brutal up close, useless far away.
+es: Nueve chiles a la vez. Brutal de cerca, inútil de lejos.
+zh: 一次九根辣椒。近距离凶残，远了没用。
+
+en: Flame Grill
+es: Parrilla Lanzallamas
+zh: 喷火烤炉
+
+en: A propane grill with a nozzle. Sets things on fire. Fuel meter.
+es: Una parrilla de propano con boquilla. Prende fuego a las cosas. Medidor de gas.
+zh: 装了喷嘴的丙烷烤炉。点燃一切。有燃料槽。
+
+en: Freezer Ray
+es: Rayo Congelador
+zh: 冷冻射线
+
+en: An ice-cream freezer that shoots its cold. Shatters what it freezes. Charge meter.
+es: Un congelador de helados que dispara frío. Hace añicos lo que congela. Medidor de carga.
+zh: 会发射寒气的冰淇淋柜。冻住什么就震碎什么。有充能槽。
+
+en: Soda Geyser
+es: Géiser de Refresco
+zh: 汽水喷泉
+
+en: Shakes a two-ton Fry-Cola, pops the cap and hoses whatever is in front of you clear across the lot. Soaked trucks skid.
+es: Agita una Fry-Cola de dos toneladas, le vuela la tapa y arrastra a chorros lo que tenga enfrente hasta el otro lado. Los camiones empapados derrapan.
+zh: 摇晃一瓶两吨重的 Fry-Cola，弹开瓶盖，把前面的东西一路冲到场地另一头。湿透的餐车会打滑。
+
+en: Cheese Pull
+es: Queso Estirado
+zh: 芝士拉丝
+
+en: A grilled cheese that pulls apart in the air. The halves whirl round a rope of hot cheddar and wrap up whoever they catch: half speed, no boost.
+es: Un sándwich de queso que se separa en el aire. Las mitades giran unidas por una cuerda de cheddar caliente y envuelven a quien agarren: media velocidad, sin turbo.
+zh: 一份在空中拉开的烤芝士三明治。两半绕着热切达拉丝旋转，缠住谁算谁：速度减半，不能加速。
+
+en: Soup of the Day
+es: Sopa del Día
+zh: 今日例汤
+
+en: Lobs a bucket of boiling tomato soup. It scalds whoever it lands on, then the puddle keeps simmering for anyone who drives in.
+es: Lanza una cubeta de sopa de tomate hirviendo. Quema a quien le caiga, y luego el charco sigue hirviendo para quien pase.
+zh: 抛出一桶滚烫的番茄汤。砸中谁烫谁，之后地上的汤还会继续烫开进来的人。
+
+en: Panini Press
+es: Prensa de Panini
+zh: 帕尼尼压机
+
+en: A red-hot sandwich press bolted to the bumper. Snap it shut on a tailgate: it bites, holds on, sizzles, then spits them out with grill marks.
+es: Una prensa de sándwiches al rojo vivo atornillada a la defensa. Ciérrala sobre un camión: muerde, aprieta, chisporrotea y lo escupe con marcas de parrilla.
+zh: 装在保险杠上的烧红三明治压机。对准车尾一夹：咬住，不放，滋滋作响，再带着烤纹吐出来。
+
+en: Tortilla Saw
+es: Sierra de Tortilla
+zh: 玉米饼电锯
+
+en: A spinning steel comal on the bumper. Hold to spin; carves anything it touches. Blade meter.
+es: Un comal de acero girando en la defensa. Mantén apretado para girar; corta todo lo que toca. Medidor de filo.
+zh: 保险杠上飞转的钢制烤饼盘。按住旋转，碰到什么切什么。有刀刃槽。
+
+en: Rotisserie Ram
+es: Ariete Rosticero
+zh: 烤架冲角
+
+en: A spit-roast spike plow. Doubles ram damage, shields your nose. Tap to charge forward.
+es: Un arado con picos de rosticero. Duplica el daño al embestir y protege tu trompa. Toca para lanzarte.
+zh: 烤肉铁钎做的撞角。撞击伤害翻倍，保护车头。点按向前冲锋。
+
+en: {} is stuck in cheese
+es: {} quedó atrapado en queso
+zh: {} 被芝士粘住了
+
+en: Stuck in cheese. Keep your foot down!
+es: Atrapado en queso. ¡No sueltes el acelerador!
+zh: 被芝士粘住了。油门别松！
+
+en: {} got pressed
+es: {} salió prensado
+zh: {} 被压扁了
+
+en: PRESSED. Extra crispy.
+es: PRENSADO. Extra crujiente.
+zh: 压扁了。特别酥脆。
+
+en: {} met the Big Cheese
+es: {} conoció al Gran Queso
+zh: {} 见识了芝士大佬
+
+en: Hit by a wheel of cheese. It happens.
+es: Te golpeó una rueda de queso. Pasa.
+zh: 被一轮芝士撞了。常有的事。
+
+en: {} got fizzed
+es: {} quedó empapado de refresco
+zh: {} 被汽水喷了
+
+en: FIZZED. No grip!
+es: EMPAPADO. ¡Sin agarre!
+zh: 湿透了！没有抓地力！
+
+en: {} is frozen solid
+es: {} se congeló por completo
+zh: {} 冻成冰块了
+
+en: {} has {} by the bumper
+es: {} tiene a {} de la defensa
+zh: {} 夹住了 {} 的保险杠
+
+en: {} got waffled
+es: {} quedó hecho waffle
+zh: {} 被夹成华夫饼
+
+en: Struck by lightning. Your weapons are fried.
+es: Te cayó un rayo. Tus armas están fritas.
+zh: 被闪电劈中。武器都烤糊了。
+
+en: {} got Zeus Fried
+es: {} quedó frito por Zeus
+zh: {} 被宙斯炸熟了
+
+en: CITED. Your weapons are closed for inspection.
+es: CITATORIO. Tus armas están cerradas por inspección.
+zh: 收到罚单。你的武器停业接受检查。
+
+en: {} got CLOSED
+es: {} quedó CLAUSURADO
+zh: {} 被勒令停业
+
+en: Skewered: {}
+es: Ensartado: {}
+zh: 叉住了：{}
+
+// ==== src/weather.js
+
+en: The air smells like pennies. MOVE.
+es: El aire huele a monedas. MUÉVETE.
+zh: 空气里一股硬币味。快跑。
+
+en: ZAP! The sky picked you.
+es: ¡ZAP! El cielo te eligió.
+zh: 滋啦！老天爷点了你的名。
+
+en: Sand in everything. Hold the wheel.
+es: Arena por todos lados. Agarra bien el volante.
+zh: 到处都是沙子。握紧方向盘。
+
+en: Big gust. Hold on to your napkins.
+es: Ráfaga fuerte. Agarra tus servilletas.
+zh: 大风来了。按住你的餐巾纸。
+
+// ==== index.html
+
+en: Heating the fryer…
+es: Calentando la freidora…
+zh: 油锅预热中…
+
+en: a food truck demolition derby
+es: food trucks a puro choque
+zh: 餐车碰碰大乱斗
+
+en: to start your engines
+es: para encender motores
+zh: 启动引擎
+
+en: Play now
+es: Jugar ya
+zh: 马上开玩
+
+en: # to #, split screen
+es: de # a #, pantalla dividida
+zh: #–# 人分屏
+
+en: no fights, rivals parked · N leaves a note for the developer
+es: sin peleas, rivales estacionados · N deja una nota al desarrollador
+zh: 不打架，对手都停着 · 按 N 给开发者留言
+
+en: Controls & controller check
+es: Controles y prueba de control
+zh: 操作说明与手柄测试
+
+en: USB-C
+es: USB-C
+zh: USB-C
+
+en: Back
+es: Atrás
+zh: 返回
+
+en: pick
+es: elegir
+zh: 选择
+
+en: back
+es: atrás
+zh: 返回
+
+en: one driver, five short stops
+es: un conductor, cinco paradas cortas
+zh: 一位车手，五个小站
+
+en: drive
+es: manejar
+zh: 出发
+
+en: House rules
+es: Reglas de la casa
+zh: 本店规矩
+
+en: tonight's specials, chalked fresh
+es: los especiales de hoy
+zh: 今日特餐，粉笔刚写的
+
+en: change
+es: cambiar
+zh: 更改
+
+en: next option
+es: siguiente opción
+zh: 下一项
+
+en: start
+es: empezar
+zh: 开始
+
+en: Pick your lot
+es: Elige tu escenario
+zh: 选择场地
+
+en: Step # of # · where tonight's wreck happens
+es: Paso # de # · dónde será el desastre de hoy
+zh: 第 # 步，共 # 步 · 今晚在哪儿撞
+
+en: Pick your driver
+es: Elige tu conductor
+zh: 选择车手
+
+en: This one
+es: Este
+zh: 就这辆
+
+en: / ↑ ↓ pick a truck
+es: / ↑ ↓ elige un camión
+zh: / ↑ ↓ 选餐车
+
+en: choose
+es: elegir
+zh: 选定
+
+en: Pick your weapons
+es: Elige tus armas
+zh: 选择武器
+
+en: Fire it up
+es: A la parrilla
+zh: 开火！
+
+en: bolt on
+es: instalar
+zh: 装上
+
+en: surprise me
+es: sorpréndeme
+zh: 随便来
+
+en: fire it up
+es: a la parrilla
+zh: 开火
+
+en: skip
+es: saltar
+zh: 跳过
+
+en: Click to drive
+es: Haz clic para manejar
+zh: 点击开始驾驶
+
+en: Paused: your keys aren't reaching the game.
+es: En pausa: tus teclas no llegan al juego.
+zh: 已暂停：游戏收不到你的按键。
+
+en: Paused
+es: En pausa
+zh: 已暂停
+
+en: Keep wrecking
+es: Seguir destrozando
+zh: 继续撞
+
+en: Restart
+es: Reiniciar
+zh: 重新开始
+
+en: Turn on rumble (USB-C)
+es: Activar vibración (USB-C)
+zh: 开启震动（USB-C）
+
+en: More
+es: Más
+zh: 更多
+
+en: Quit to menu
+es: Salir al menú
+zh: 退出到菜单
+
+en: Controls
+es: Controles
+zh: 操作说明
+
+en: Press buttons and they light up here. Any controller the browser sees as a gamepad works: Xbox, PlayStation, and Switch Pro controllers over USB or Bluetooth.
+es: Aprieta botones y se iluminan aquí. Sirve cualquier control que el navegador reconozca: Xbox, PlayStation y los Switch Pro por USB o Bluetooth.
+zh: 按下按键，这里会亮起来。浏览器能识别的手柄都能用：Xbox、PlayStation，以及通过 USB 或蓝牙连接的 Switch Pro 手柄。
+
+en: Switch # Pro Controller
+es: Switch # Pro Controller
+zh: Switch # Pro 手柄
+
+en: (Chrome or Edge on a computer): it needs one click the first time.
+es: (Chrome o Edge en una computadora): la primera vez necesita un clic.
+zh: （电脑上的 Chrome 或 Edge）：第一次需要点一下。
+
+en: : plug it in, click it, pick the controller (it may ask twice, once for buttons and rumble and once to wake it); after that it connects by itself whenever it's plugged in.
+es: : conéctalo, haz clic, elige el control (puede preguntar dos veces: una por los botones y la vibración, otra para despertarlo); después se conecta solo cada vez que lo enchufes.
+zh: ：插上线，点击它，选择手柄（可能会问两次，一次是按键和震动，一次是唤醒）；之后每次插上都会自动连接。
+
+en: : hold the small round button on top until the lights run, click it, pick the controller from the list. On game sites that block this (CrazyGames, itch) a small helper window opens to do it: keep it open while you play.
+es: : mantén el botoncito redondo de arriba hasta que corran las luces, haz clic, elige el control de la lista. En los sitios que lo bloquean (CrazyGames, itch) se abre una ventanita para hacerlo: déjala abierta mientras juegas.
+zh: ：按住顶部的小圆键直到指示灯流动，点击它，从列表中选择手柄。在禁用此功能的游戏网站（CrazyGames、itch）上会打开一个小助手窗口：玩的时候别关它。
+
+en: Multiplayer (# to #):
+es: Multijugador (# a #):
+zh: 多人游戏（#–# 人）：
+
+en: with a controller each, everyone gets one. One controller short, player # takes the keyboard. With two players and no controllers, player # drives with W A S D (Space, E, F, Tab) and player # with the arrow keys (
+es: con un control cada quien, todos tienen el suyo. Si falta uno, el jugador # usa el teclado. Con dos jugadores y sin controles, el jugador # maneja con W A S D (Espacio, E, F, Tab) y el jugador # con las flechas (
+zh: 每人一个手柄，各用各的。少一个手柄时，玩家 # 用键盘。两人都没有手柄时，玩家 # 用 W A S D（空格、E、F、Tab），玩家 # 用方向键（
+
+en: to fire, Right Shift to handbrake,
+es: para disparar, Shift derecho para el freno de mano,
+zh: 开火，右 Shift 手刹，
+
+en: for the damage report).
+es: para el reporte de daños).
+zh: 查看损伤报告）。
+
+en: Anonymous stats:
+es: Estadísticas anónimas:
+zh: 匿名统计：
+
+en: to make the game better we count things like which lots and trucks get played, how long matches last, how smooth they run, and players' languages, time zones and countries. No names, no cookies, no IP addresses: just a random number for this copy of the game, so repeat plays can be counted. Switch
+es: para mejorar el juego contamos cosas como qué escenarios y camiones se usan, cuánto duran las partidas, qué tan fluidas van, y los idiomas, zonas horarias y países de los jugadores. Sin nombres, sin cookies, sin direcciones IP: solo un número al azar para esta copia del juego, para contar las visitas repetidas. Apaga
+zh: 为了改进游戏，我们会统计哪些场地和餐车被使用、比赛时长、运行是否流畅，以及玩家的语言、时区和国家。没有姓名，没有 cookie，没有 IP 地址：只有代表这份游戏的一个随机数，用来统计重复游玩。关闭
+
+en: off and nothing is sent.
+es: y no se envía nada.
+zh: 后，什么都不会发送。
+
+en: Switch #: USB-C
+es: Switch #: USB-C
+zh: Switch #：USB-C
+
+en: Switch #: Bluetooth
+es: Switch #: Bluetooth
+zh: Switch #：蓝牙
+
+en: collect the whole menu
+es: colecciona todo el menú
+zh: 集齐整份菜单
+
+en: Results
+es: Resultados
+zh: 比赛结果
+
+en: Score
+es: Puntos
+zh: 得分
+
+en: Rematch
+es: Revancha
+zh: 再来一局
+
+en: Change it up
+es: Cambiar algo
+zh: 换换口味
+
+en: Same match again
+es: La misma partida otra vez
+zh: 同样的比赛再来一次
+
+en: Pick my lot & truck
+es: Elegir mi escenario y camión
+zh: 自己选场地和餐车
+
+// ==== put together while the game runs
+
+en*: # of # sec · hit it faster, or boost
+es: # de # s · llega más rápido o usa turbo
+zh: #/# 秒 · 冲快点，或用加速
+
+en*: # sec air
+es: # s en el aire
+zh: 滞空 # 秒
+
+en*: #° spin
+es: giro de #°
+zh: 旋转 #°
+
+en*: # flips
+es: # volteretas
+zh: 空翻 # 圈
+
+en*: flip
+es: voltereta
+zh: 空翻
+
+en*: Jump # of #
+es: Salto # de #
+zh: 第 # 跳，共 # 跳
+
+en*: Left stick
+es: Palanca izq.
+zh: 左摇杆
+
+en*: Right stick
+es: Palanca der.
+zh: 右摇杆
+
+en*: D-pad ↑
+es: Cruceta ↑
+zh: 方向键 ↑
+
+en*: D-pad ↓
+es: Cruceta ↓
+zh: 方向键 ↓
+
+en*: D-pad →
+es: Cruceta →
+zh: 方向键 →
+
+en*: Tap
+es: Toca
+zh: 点按
+
+en*: Stick ↑
+es: Palanca ↑
+zh: 摇杆 ↑
+
+en*: Stick ↓
+es: Palanca ↓
+zh: 摇杆 ↓
+
+en*: Stick ← →
+es: Palanca ← →
+zh: 摇杆 ← →
+
+en*: Fire
+es: Disparo
+zh: 开火
+
+en*: Weapon #
+es: Arma #
+zh: 武器 #
+
+en*: opens at level # with {}
+es: se abre en el nivel # con {}
+zh: 用 {} 升到 # 级解锁
+
+en*: # more points. Every match with {} counts, win or lose.
+es: Faltan # puntos. Cada partida con {} cuenta, ganes o pierdas.
+zh: 还差 # 分。用 {} 打的每一场都算，输赢都行。
+
+en*: bolts on the {}
+es: va montada en: {}
+zh: 安装位置：{}
+
+en*: ammo, starts with #, max #
+es: munición: empiezas con #, máximo #
+zh: 弹药型，初始 #，上限 #
+
+en*: roof
+es: techo
+zh: 车顶
+
+en*: front
+es: frente
+zh: 车头
+
+en*: rear
+es: parte trasera
+zh: 车尾
+
+en*: Back to {}
+es: Volver a: {}
+zh: 返回：{}
+
+en*: Title
+es: Inicio
+zh: 标题画面
+
+en*: Game Mode
+es: Modo de juego
+zh: 游戏模式
+
+en*: Level Select
+es: Elegir escenario
+zh: 选择场地
+
+en*: Driver Select
+es: Elegir conductor
+zh: 选择车手
+
+en*: Player #'s Driver
+es: Conductor del jugador #
+zh: 玩家 # 的车手
+
+en*: # of # stops
+es: # de # paradas
+zh: # / # 站
+
+en*: Continue: stop # of #
+es: Continuar: parada # de #
+zh: 继续：第 # 站，共 # 站
+
+en*: # on the clock
+es: # en el reloj
+zh: 限时 #
+
+en*: # lots in a row, together: any of you wins, you all go on
+es: # escenarios seguidos, juntos: si uno gana, todos avanzan
+zh: 连闯 # 个场地，并肩作战：一人获胜，全队晋级
+
+en*: # lots in a row, one driver, no take-backs
+es: # escenarios seguidos, un conductor, sin arrepentirse
+zh: 连闯 # 个场地，一位车手，不许反悔
+
+en*: Tournament, # lots
+es: Torneo, # escenarios
+zh: 锦标赛，# 个场地
+
+en*: Language
+es: Idioma
+zh: 语言
+
+en*: Graphics: High
+es: Gráficos: Alto
+zh: 画质：高
+
+en*: Graphics: Medium
+es: Gráficos: Medio
+zh: 画质：中
+
+en*: Graphics: Low
+es: Gráficos: Bajo
+zh: 画质：低
+
+en*: Rumble: On
+es: Vibración: Sí
+zh: 震动：开
+
+en*: Rumble: Light
+es: Vibración: Suave
+zh: 震动：弱
+
+en*: Rumble: Off
+es: Vibración: No
+zh: 震动：关
+
+en*: Tips: On
+es: Consejos: Sí
+zh: 提示：开
+
+en*: Tips: Off
+es: Consejos: No
+zh: 提示：关
+
+en*: Share stats: On
+es: Estadísticas: Sí
+zh: 分享统计：开
+
+en*: Share stats: Off
+es: Estadísticas: No
+zh: 分享统计：关
+
+en*: Storm: On
+es: Tormenta: Sí
+zh: 暴风雨：开
+
+en*: Storm: Off
+es: Tormenta: No
+zh: 暴风雨：关
+
+en*: Player # of #
+es: Jugador # de #
+zh: 玩家 #，共 # 人
+
+en*: # lots, one driver, no take-backs
+es: # escenarios, un conductor, sin arrepentirse
+zh: # 个场地，一位车手，不许反悔
+
+en*: Lv #
+es: Nv #
+zh: # 级
+
+en*: No. #
+es: N.º #
+zh: 编号 #
+
+en*: AMMO ×#
+es: MUNICIÓN ×#
+zh: 弹药 ×#
+
+en*: Lv # {}
+es: Nv # {}
+zh: # 级 {}
+
+en*: # points to level #
+es: faltan # puntos para el nivel #2
+zh: 还差 # 分升到 #2 级
+
+en*: FIRE WITH {}
+es: DISPARA CON {}
+zh: 开火键 {}
+
+en*: SLOT #
+es: PUESTO #
+zh: # 号位
+
+en*: Stop # of #
+es: Parada # de #
+zh: 第 # 站，共 # 站
+
+en*: Round # of #
+es: Ronda # de #
+zh: 第 # 轮，共 # 轮
+
+en*: Quit to {}
+es: Salir
+zh: 退出到：{}
+
+en*: Quit to the Story
+es: Volver a la Historia
+zh: 退出到故事
+
+en*: midday
+es: mediodía
+zh: 正午
+
+en*: sundown
+es: atardecer
+zh: 日落时分
+
+en*: Hold
+es: Mantén
+zh: 按住
+
+en*: damage report
+es: informe de daños
+zh: 查看损伤报告
+
+en*: You
+es: Tú
+zh: 你
+
+en*: first to #
+es: gana el primero en llegar a #
+zh: 先到 # 者胜
+
+en*: leave a note for the developer
+es: dejar una nota al desarrollador
+zh: 给开发者留言
+
+en*: BOOST
+es: TURBO
+zh: 加速
+
+en*: BOTTOMLESS #s
+es: SIN LÍMITE #s
+zh: 无限 # 秒
+
+en*: FOIL #s
+es: ALUMINIO #s
+zh: 锡纸 # 秒
+
+en*: CITED #s
+es: CLAUSURADO #s
+zh: 被查封 # 秒
+
+en*: score
+es: puntos
+zh: 分
+
+en*: # wrecked
+es: # destrozados
+zh: 撞毁 #
+
+en*: # lost
+es: # perdidos
+zh: 损失 #
+
+en*: P# WINS
+es: GANA J#
+zh: 玩家 # 获胜
+
+en*: back on the road in #
+es: vuelves a la calle en #
+zh: # 秒后重新上路
+
+en*: by {}
+es: por {}
+zh: 撞毁你的是 {}
+
+en*: # life left
+es: queda # vida
+zh: 剩 # 条命
+
+en*: # lives left
+es: quedan # vidas
+zh: 剩 # 条命
+
+en*: Stuck? Tap
+es: ¿Atorado? Aprieta
+zh: 卡住了？按
+
+en*: to get towed free
+es: para que te remolquen
+zh: 叫拖车
+
+en*: Player #: plug in a controller
+es: Jugador #: conecta un control
+zh: 玩家 #：请接上手柄
+
+en*: OK
+es: BIEN
+zh: 完好
+
+en*: LOOSE
+es: SUELTO
+zh: 松动
+
+en*: CRACKED
+es: AGRIETADO
+zh: 开裂
+
+en*: GONE
+es: PERDIDO
+zh: 没了
+
+en*: Player # wins!
+es: ¡Gana el jugador #!
+zh: 玩家 # 获胜！
+
+en*: The lot is yours. Somebody call a tow truck. Win a Tournament with {} to read how their story ends.
+es: El lugar es tuyo. Que alguien llame a la grúa. Gana un Torneo con {} para leer cómo termina su historia.
+zh: 这片场子归你了。谁去叫辆拖车。用 {} 赢得锦标赛，就能读到故事的结局。
+
+en*: Knocked out in round #
+es: Eliminado en la ronda #
+zh: 第 # 轮出局
+
+en*: Round # of #: cleared
+es: Ronda # de #: superada
+zh: 第 # 轮，共 # 轮：通过
+
+en*: # lots. Nobody left to fight. Read all about it.
+es: # escenarios. Ya no queda nadie con quien pelear. Lee la noticia completa.
+zh: # 个场地。再也没有对手。详情请看报道。
+
+en*: # lots. Nobody left to fight. Read all about it. New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.
+es: # escenarios. Ya no queda nadie con quien pelear. Lee la noticia completa. Conductor nuevo: el Inspector de Sanidad se jubiló y quiere hablar con todos ustedes.
+zh: # 个场地。再也没有对手。详情请看报道。新车手解锁：卫生检查员退休了，他想跟你们每个人谈谈。
+
+en*: Vol. LXII
+es: Año LXII
+zh: 第六十二卷
+
+en*: #¢
+es: #¢
+zh: # 美分
+
+en*: Extra Crispy
+es: Extra crujiente
+zh: 特脆版
+
+en*: {}: # wrecked, # times towed. Story continues on A#.
+es: {}: # destrozados, # veces remolcado. Sigue en la página A#.
+zh: {}：撞毁 # 辆，被拖走 # 次。下转 A# 版。
+
+en*: New stamp:
+es: Sello nuevo:
+zh: 新印章：
+
+en*: New stamps:
+es: Sellos nuevos:
+zh: 新印章：
+
+en*: Loyalty Card #%
+es: Tarjeta de cliente #%
+zh: 集章卡 #%
+
+en*: {}: all # stops. Read all about it.
+es: {}: las # paradas. Lee la noticia completa.
+zh: {}：# 站全部完成。详情请看报道。
+
+en*: {}: all # stops. Read all about it. {}'s story is open.
+es: {}: las # paradas. Lee la noticia completa. Se abrió la historia de {}.
+zh: {}：# 站全部完成。详情请看报道。{} 的故事已解锁。
+
+en*: Stop # of #: done
+es: Parada # de #: lista
+zh: 第 # 站，共 # 站：完成
+
+en*: {} He is still out there.
+es: {} Él sigue por ahí.
+zh: {}他还在外面晃悠。
+
+en*: {} One more go, then the road moves on.
+es: {} Un intento más y el camino sigue.
+zh: {}再试一次，然后继续上路。
+
+en*: # of # done
+es: # de # listas
+zh: 已完成 # / #
+
+en*: # short stops
+es: # paradas cortas
+zh: # 个短站
+
+en*: Next ? at Lv #:
+es: Próximo ? en Nv #:
+zh: 下一个 ? 在 # 级：
+
+en*: {} Lv # with {}.
+es: {} Nv # con {}.
+zh: {} {2}达到 # 级。
+
+en*: # of #
+es: # de #
+zh: # / #
+
+en*: # of # stamps
+es: # de # sellos
+zh: # / # 枚印章
+
+en*: {} to open this lot
+es: {} para abrir este escenario
+zh: {}即可解锁此场地
+
+en*: # weapons to earn, once this driver is yours.
+es: # armas por ganar cuando este conductor sea tuyo.
+zh: 拥有这位车手后，有 # 件武器可解锁。
+
+en*: level #, {}
+es: nivel #, {}
+zh: # 级，{}
+
+en*: Reach level # with {}. # more points.
+es: Llega al nivel # con {}. Faltan # puntos.
+zh: 用 {} 升到 # 级。还差 # 分。
+
+en*: ✓ Reach level #
+es: ✓ Nivel # alcanzado
+zh: ✓ 已达到 # 级
+
+en*: Stop #
+es: Parada #
+zh: 第 # 站
+
+en*: ✓ Win the Tournament, or finish all five stories
+es: ✓ Ganaste el Torneo o las cinco historias
+zh: ✓ 已赢得锦标赛或完成五个故事
+
+en*: ✓ Finish a story
+es: ✓ Terminaste una historia
+zh: ✓ 已完成一个故事
+
+en*: with
+es: con
+zh: ，按
+
+en*: on
+es: con
+zh: ，按
+
+en*: Whoever brings the speed takes the least damage.
+es: Quien trae la velocidad recibe menos daño. Con
+zh: 速度快的一方受伤最轻。按
+
+en*: boosts you into them.
+es: usas el turbo contra ellos.
+zh: 加速撞过去。
+
+en*: is your special.
+es: es tu especial. Con
+zh: 是你的绝招。按
+
+en*: fires it, then it recharges.
+es: lo lanzas y luego se recarga.
+zh: 发动，之后会重新充能。
+
+en*: ? Drive through the glowing crates for more.
+es: ? Pasa por las cajas brillantes para recargar.
+zh: 了？开过发光的箱子补充。
+
+en*: or the
+es: o las
+zh: 或
+
+en*: , brake with
+es: , frena con
+zh: ，刹车
+
+en*: , steer with
+es: , gira con
+zh: ，转向
+
+en*: Somebody was napping in that.
+es: Alguien dormía la siesta ahí.
+zh: 有人正在里面打盹。
+
+en*: Check-out time is #.
+es: La salida es a las #.
+zh: 退房时间是 # 点。
+
+en*: That one had a rainfly. Had.
+es: Esa tenía toldo para la lluvia. Tenía.
+zh: 那顶本来有防雨罩。本来。
+
+en*: Somebody was in there.
+es: Había alguien ahí.
+zh: 里面有人啊。
+
+en*: It said OCCUPIED.
+es: Decía OCUPADO.
+zh: 上面写着“有人”。
+
+en*: Nobody saw anything.
+es: Nadie vio nada.
+zh: 谁都没看见。
+
+en*: Butter extra.
+es: La mantequilla se cobra aparte.
+zh: 黄油另收费。
+
+en*: Free refills!
+es: ¡Relleno gratis!
+zh: 免费续杯！
+
+en*: Snack bar is now closed.
+es: La dulcería ya cerró.
+zh: 小吃部打烊了。
+
+en*: Ticketed! # in a #.
+es: ¡Multa! Ibas a # en zona de #.
+zh: 罚单！限速 #2，你开到 #1。
+
+en*: Ticketed! No signal, no headlights, no shame.
+es: ¡Multa! Sin direccional, sin luces, sin vergüenza.
+zh: 罚单！不打灯，不开灯，不害臊。
+
+en*: Ticketed! It’s your copy. The yellow one.
+es: ¡Multa! Tu copia es la amarilla.
+zh: 罚单！这联是你的。黄色那张。
+
+en*: {} +# (#× combo)
+es: {} +# (combo ×#)
+zh: {} +#（#× 连击）
+
+en*: {} +#
+es: {} +#
+zh: {} +#
+
+en*: WRECKED {}
+es: DESTROZASTE A {}
+zh: 撞毁 {}
+
+en*: “{}”
+es: “{}”
+zh: “{}”
+
+en*: WRECKED!
+es: ¡DESTROZADO!
+zh: 撞毁！
+
+en*: Aspen
+es: Álamo temblón
+zh: 白杨
+
+en*: Ponderosa pine
+es: Pino ponderosa
+zh: 西黄松
+
+en*: Larch
+es: Alerce
+zh: 落叶松
+
+en*: Spruce
+es: Abeto
+zh: 云杉
+
+en*: Alder
+es: Aliso
+zh: 桤木
+
+en*: Bigleaf maple
+es: Arce de hoja grande
+zh: 大叶枫
+
+en*: LIFEGUARD: "OUT OF THE DEEP END!"
+es: SALVAVIDAS: "¡FUERA DE LO HONDO!"
+zh: 救生员：“离开深水区！”
+
+en*: LIFEGUARD: "BUDDY CHECK! Where is your buddy?"
+es: SALVAVIDAS: "¡REVISIÓN! ¿Dónde está tu compañero?"
+zh: 救生员：“点名！你的同伴呢？”
+
+en*: LIFEGUARD: "Trucks need a swim test first!"
+es: SALVAVIDAS: "¡Los camiones primero hacen la prueba de nado!"
+zh: 救生员：“餐车要先考游泳！”
+
+en*: # notes
+es: # notas
+zh: # 条留言
+
+en*: # open
+es: # pendientes
+zh: # 条未处理
+
+en*: Spare tire! Wheel back on, +#
+es: ¡Llanta de refacción! Rueda en su lugar, +#
+zh: 备胎！车轮装回去了，+#
+
+en*: Spare tire! # wheels back on, +#
+es: ¡Llantas de refacción! # ruedas en su lugar, +#
+zh: 备胎！装回 # 个车轮，+#
+
+en*: Folk Hero {}
+es: Héroe popular {}
+zh: 民间英雄 {}
+
+en*: Play # match (# of #)
+es: Juega # partida (# de #)
+zh: 玩 # 场比赛（#/#）
+
+en*: Play # matches (# of #)
+es: Juega # partidas (# de #)
+zh: 玩 # 场比赛（#/#）
+
+en*: Win # match (# of #)
+es: Gana # partida (# de #)
+zh: 赢 # 场比赛（#/#）
+
+en*: Win # matches (# of #)
+es: Gana # partidas (# de #)
+zh: 赢 # 场比赛（#/#）
+
+en*: Wreck # trucks (# of #)
+es: Destroza # camiones (# de #)
+zh: 撞毁 # 辆餐车（#/#）
+
+en*: Play # match
+es: Juega # partida
+zh: 玩 # 场比赛
+
+en*: Play # matches
+es: Juega # partidas
+zh: 玩 # 场比赛
+
+en*: Win # match
+es: Gana # partida
+zh: 赢 # 场比赛
+
+en*: Win # matches
+es: Gana # partidas
+zh: 赢 # 场比赛
+
+en*: (# of #)
+es: (# de #)
+zh: （#/#）
+
+en*: ✓ Play # match
+es: ✓ # partida jugada
+zh: ✓ 已玩 # 场
+
+en*: ✓ Play # matches
+es: ✓ # partidas jugadas
+zh: ✓ 已玩 # 场
+
+en*: ✓ Win # match
+es: ✓ # partida ganada
+zh: ✓ 已赢 # 场
+
+en*: ✓ Win # matches
+es: ✓ # partidas ganadas
+zh: ✓ 已赢 # 场
+
+en*: ✓ Wreck # trucks
+es: ✓ # camiones destrozados
+zh: ✓ 已撞毁 # 辆
+
+en*: play #
+es: juega #
+zh: 玩 # 场
+
+en*: win #
+es: gana #
+zh: 赢 # 场
+
+en*: wreck #
+es: destroza #
+zh: 撞毁 # 辆
+
+en*: Sealed lot: {}
+es: Escenario sellado: {}
+zh: 封存的场地：{}
+
+en*: {}, coming soon
+es: {}, muy pronto
+zh: {}，即将推出
+
+en*: # wreck
+es: # destrozo
+zh: 撞毁 # 辆
+
+en*: # wrecks
+es: # destrozos
+zh: 撞毁 # 辆
+
+en*: {} (burned down)
+es: {} (quemado)
+zh: {}（烧毁）
+
+en*: HERO
+es: HÉROE
+zh: 英雄
+
+en*: STRONGMAN
+es: FORZUDO
+zh: 大力士
+
+en*: BRUISER
+es: RUDO
+zh: 猛汉
+
+en*: NOT BAD
+es: NADA MAL
+zh: 还不错
+
+en*: MEH
+es: EQUIS
+zh: 一般般
+
+en*: TOASTER
+es: TOSTADORA
+zh: 烤面包机
+
+en*: PICKLE
+es: PEPINILLO
+zh: 酸黄瓜
+
+en*: WIMP
+es: DEBILUCHO
+zh: 弱鸡
+
+en*: Cow
+es: Vaca
+zh: 奶牛
+
+en*: Steee-rike!
+es: ¡Es-traaaik!
+zh: 好——球！
+
+en*: Beaned by the pitching machine
+es: Pelotazo de la máquina de lanzar
+zh: 被投球机砸中
+
+en*: Fastball, low and inside
+es: Recta, baja y adentro
+zh: 快速球，内角偏低
+
+en*: BY ZEUS!
+es: ¡POR ZEUS!
+zh: 宙斯在上！
+
+en*: Order up! Extra crispy!
+es: ¡Sale la orden! ¡Extra crujiente!
+zh: 上菜！特脆！
+
+en*: Mythically delicious!
+es: ¡Un sabor mitológico!
+zh: 神话级美味！
+
+en*: OPA!
+es: ¡OPA!
+zh: OPA！
+
+en*: ¡Azúcar!
+es: ¡Azúcar!
+zh: 加糖！
+
+en*: ¡Con cariño!
+es: ¡Con cariño!
+zh: 满满的爱！
+
+en*: Mariquitas, mi amor!
+es: ¡Mariquitas, mi amor!
+zh: 大蕉片，亲爱的！
+
+en*: Say cheese!
+es: ¡Digan queso!
+zh: 说“茄子”！不对，说“芝士”！
+
+en*: Heads up! Aged eighteen months!
+es: ¡Cuidado! ¡Añejado dieciocho meses!
+zh: 小心！熟成十八个月！
+
+en*: Lunch is SERVED.
+es: El almuerzo está SERVIDO.
+zh: 开饭了。
+
+en*: Who wants seconds?
+es: ¿Quién quiere repetir?
+zh: 谁要再来一份？
+
+en*: You're CLOSED.
+es: Está CLAUSURADO.
+zh: 你停业了。
+
+en*: That's a violation.
+es: Eso es una infracción.
+zh: 这属于违规。
+
+en*: Where is your permit?
+es: ¿Dónde está su permiso?
+zh: 你的许可证呢？
+
+en*: I'll need to see a temperature log.
+es: Necesito ver el registro de temperaturas.
+zh: 请出示温度记录。
+
+en*: smash the {}
+es: destroza: {}
+zh: 砸毁{}
+
+en*: wreck {}
+es: destroza a {}
+zh: 撞毁 {}
+
+en*: smash
+es: destroza
+zh: 砸毁
+
+en*: wreck
+es: destroza
+zh: 撞毁
+
+en*: {}: # of #
+es: {}: # de #
+zh: {}：#/#
+
+en*: {} # of #
+es: {} # de #
+zh: {} #/#
+
+en*: {} ✓
+es: {} ✓
+zh: {} ✓
+
+en*: Hubcap FL
+es: Tapón delantero izq.
+zh: 左前轮毂盖
+
+en*: Hubcap FR
+es: Tapón delantero der.
+zh: 右前轮毂盖
+
+en*: Hubcap RL
+es: Tapón trasero izq.
+zh: 左后轮毂盖
+
+en*: Hubcap RR
+es: Tapón trasero der.
+zh: 右后轮毂盖
+
+en*: {} wheel came off
+es: Se salió la rueda {}
+zh: {}轮掉了
+
+en*: Wheel bolted back on
+es: Rueda atornillada de nuevo
+zh: 车轮装回去了
+
+en*: Bear sign
+es: Letrero del oso
+zh: 熊出没牌
+
+en*: Campground sign
+es: Letrero del campamento
+zh: 营地招牌
+
+en*: Washing machine
+es: Lavadora
+zh: 洗衣机
+
+en*: Laundry basket
+es: Cesto de ropa
+zh: 洗衣篮
+
+en*: Diner booth
+es: Asiento de cafetería
+zh: 餐馆卡座
+
+en*: Stool
+es: Banquito
+zh: 凳子
+
+en*: Record crate
+es: Caja de discos
+zh: 唱片箱
+
+en*: Display rack
+es: Exhibidor
+zh: 陈列架
+
+en*: Boxes
+es: Cajas de cartón
+zh: 纸箱
+
+en*: TV display
+es: Teles en exhibición
+zh: 电视展示架
+
+en*: Shelf
+es: Estante
+zh: 货架
+
+en*: Table
+es: Mesa
+zh: 桌子
+
+en*: Camera tripod
+es: Tripié de cámara
+zh: 相机三脚架
+
+en*: Potted plant
+es: Planta en maceta
+zh: 盆栽
+
+en*: Counter
+es: Mostrador
+zh: 柜台
+
+en*: Santa's throne
+es: El sillón de Santa
+zh: 圣诞老人的宝座
+
+en*: Presents
+es: Regalos
+zh: 礼物
+
+en*: Ladder
+es: Escalera
+zh: 梯子
+
+en*: Paint cans
+es: Botes de pintura
+zh: 油漆桶
+
+en*: Desk
+es: Escritorio
+zh: 办公桌
+
+en*: Filing cabinet
+es: Archivero
+zh: 文件柜
+
+en*: Drinks cooler
+es: Refrigerador de bebidas
+zh: 饮料冰柜
+
+en*: Tire stack
+es: Pila de llantas
+zh: 轮胎堆
+
+en*: Motel bed
+es: Cama de motel
+zh: 旅馆的床
+
+en*: Barrel
+es: Barril
+zh: 木桶
+
+en*: Shop window
+es: Vitrina
+zh: 橱窗
+
+en*: Grille
+es: Rejilla
+zh: 格栅
+
+en*: Steer skull
+es: Cráneo de res
+zh: 牛头骨
+
+en*: Bull bar
+es: Tumbaburros
+zh: 前杠护栏
+
+en*: Smoker barrel
+es: Barril ahumador
+zh: 熏烤桶
+
+en*: Firebox
+es: Caja de fuego
+zh: 炉膛
+
+en*: Hickory rack
+es: Leña de nogal
+zh: 山核桃木架
+
+en*: Chalkboard menu
+es: Menú de pizarra
+zh: 黑板菜单
+
+en*: Roof lights
+es: Luces del techo
+zh: 车顶灯
+
+en*: Giant waffle
+es: Waffle gigante
+zh: 巨型华夫饼
+
+en*: Wreath
+es: Corona de flores
+zh: 花圈
+
+en*: Hood ornament
+es: Adorno del cofre
+zh: 车头立标
+
+en*: Candelabra
+es: Candelabro
+zh: 烛台
+
+en*: Tailpipe
+es: Escape
+zh: 排气管
+
+en*: Toaster slots
+es: Ranuras de la tostadora
+zh: 烤面包机插槽
+
+en*: Toaster trim
+es: Moldura de la tostadora
+zh: 烤面包机饰条
+
+en*: Toaster lever
+es: Palanca de la tostadora
+zh: 烤面包机拉杆
+
+en*: Left toast
+es: Pan tostado izquierdo
+zh: 左吐司
+
+en*: Right toast
+es: Pan tostado derecho
+zh: 右吐司
+
+en*: Griddle grille
+es: Rejilla de plancha
+zh: 铁板格栅
+
+en*: Giant grilled cheese
+es: Sándwich de queso gigante
+zh: 巨型烤芝士三明治
+
+en*: Roof fan
+es: Ventilador del techo
+zh: 车顶风扇
+
+en*: Hanging sign
+es: Letrero colgante
+zh: 吊牌
+
+en*: Soup can
+es: Lata de sopa
+zh: 汤罐头
+
+en*: Gingham awning
+es: Toldo de cuadritos
+zh: 格纹遮阳篷
+
+en*: Clearance lamps
+es: Luces de gálibo
+zh: 示廓灯
+
+en*: Cheese drips
+es: Chorros de queso
+zh: 芝士滴
+
+en*: Left windshield
+es: Parabrisas izquierdo
+zh: 左挡风玻璃
+
+en*: Right windshield
+es: Parabrisas derecho
+zh: 右挡风玻璃
+
+en*: Wipers
+es: Limpiaparabrisas
+zh: 雨刷
+
+en*: Tiffin tower
+es: Torre de loncheras
+zh: 饭盒塔
+
+en*: Pressure cooker
+es: Olla de presión
+zh: 高压锅
+
+en*: Marigold garland
+es: Guirnalda de cempasúchil
+zh: 万寿菊花环
+
+en*: Chilli strings
+es: Ristras de chiles
+zh: 辣椒串
+
+en*: Roof sign
+es: Letrero del techo
+zh: 车顶招牌
+
+en*: Giant pickle
+es: Pepinillo gigante
+zh: 巨型酸黄瓜
+
+en*: Brine barrels
+es: Barriles de salmuera
+zh: 腌汁桶
+
+en*: Garlic braid
+es: Trenza de ajo
+zh: 大蒜辫
+
+en*: Awning
+es: Toldo
+zh: 遮阳篷
+
+en*: Windshield
+es: Parabrisas
+zh: 挡风玻璃
+
+en*: Left door
+es: Puerta izquierda
+zh: 左车门
+
+en*: Right door
+es: Puerta derecha
+zh: 右车门
+
+en*: Front bumper
+es: Defensa delantera
+zh: 前保险杠
+
+en*: Rear bumper
+es: Defensa trasera
+zh: 后保险杠
+
+en*: Left headlight
+es: Faro izquierdo
+zh: 左大灯
+
+en*: Right headlight
+es: Faro derecho
+zh: 右大灯
+
+en*: Left taillight
+es: Calavera izquierda
+zh: 左尾灯
+
+en*: Right taillight
+es: Calavera derecha
+zh: 右尾灯
+
+en*: Left mirror
+es: Espejo izquierdo
+zh: 左后视镜
+
+en*: Right mirror
+es: Espejo derecho
+zh: 右后视镜
+
+en*: Left mud flap
+es: Lodera izquierda
+zh: 左挡泥板
+
+en*: Right mud flap
+es: Lodera derecha
+zh: 右挡泥板
+
+en*: Left propane tank
+es: Tanque de propano izquierdo
+zh: 左丙烷罐
+
+en*: Right propane tank
+es: Tanque de propano derecho
+zh: 右丙烷罐
+
+en*: Left column
+es: Columna izquierda
+zh: 左立柱
+
+en*: Right column
+es: Columna derecha
+zh: 右立柱
+
+en*: Left buoys
+es: Boyas izquierdas
+zh: 左浮标
+
+en*: Right buoys
+es: Boyas derechas
+zh: 右浮标
+
+en*: Left front fender
+es: Salpicadera delantera izquierda
+zh: 左前翼子板
+
+en*: Right front fender
+es: Salpicadera delantera derecha
+zh: 右前翼子板
+
+en*: Left fender skirt
+es: Faldón izquierdo
+zh: 左轮罩
+
+en*: Right fender skirt
+es: Faldón derecho
+zh: 右轮罩
+
+en*: Front left fender flare
+es: Cantonera delantera izquierda
+zh: 左前轮眉
+
+en*: Front right fender flare
+es: Cantonera delantera derecha
+zh: 右前轮眉
+
+en*: Rear left fender flare
+es: Cantonera trasera izquierda
+zh: 左后轮眉
+
+en*: Rear right fender flare
+es: Cantonera trasera derecha
+zh: 右后轮眉
+
+en*: Giant taco
+es: Taco gigante
+zh: 巨型塔可
+
+en*: Exhaust stack
+es: Chimenea de escape
+zh: 排气烟囱
+
+en*: Roof A/C
+es: Aire del techo
+zh: 车顶空调
+
+en*: License plate
+es: Placa
+zh: 车牌
+
+en*: HOT NOW sign
+es: Letrero RECIÉN HECHAS
+zh: “现炸”灯牌
+
+en*: Roof rack
+es: Portaequipaje
+zh: 车顶架
+
+en*: Giant donut
+es: Dona gigante
+zh: 巨型甜甜圈
+
+en*: Spare tyre
+es: Llanta de refacción
+zh: 备胎
+
+en*: Fryer propane
+es: Propano de la freidora
+zh: 炸锅丙烷罐
+
+en*: Gyro spit
+es: Trompo de gyro
+zh: 旋转烤肉柱
+
+en*: Taverna awning
+es: Toldo de taberna
+zh: 小酒馆遮阳篷
+
+en*: Tzatziki tank
+es: Tanque de tzatziki
+zh: 青瓜酸奶酱罐
+
+en*: Evil-eye charms
+es: Ojos turcos
+zh: 蓝眼睛挂饰
+
+en*: Hood
+es: Cofre
+zh: 引擎盖
+
+en*: Toothy grille
+es: Rejilla dientona
+zh: 大牙格栅
+
+en*: Plantains
+es: Plátanos
+zh: 大蕉
+
+en*: Dominoes
+es: Fichas de dominó
+zh: 多米诺骨牌
+
+en*: Bumper bullet
+es: Bala de la defensa
+zh: 保险杠凸锥
+
+en*: Armor plate L#
+es: Placa blindada izq. #
+zh: 左装甲板 #
+
+en*: Armor plate R#
+es: Placa blindada der. #
+zh: 右装甲板 #
+
+en*: Giant rubber stamp
+es: Sello de goma gigante
+zh: 巨型橡皮章
+
+en*: Light bar
+es: Barra de luces
+zh: 警灯条
+
+en*: Clipboard sign
+es: Letrero de portapapeles
+zh: 写字板招牌
+
+en*: Thermometer antenna
+es: Antena termómetro
+zh: 温度计天线
+
+en*: Cone rack
+es: Porta-conos
+zh: 甜筒架
+
+en*: Nose cone
+es: Cono de la trompa
+zh: 车头甜筒
+
+en*: Popcorn cabinet
+es: Vitrina de palomitas
+zh: 爆米花柜
+
+en*: Marquee arrow
+es: Flecha de marquesina
+zh: 灯箱箭头
+
+en*: Butter tank
+es: Tanque de mantequilla
+zh: 黄油罐
+
+en*: Stake rails
+es: Barandal de madera
+zh: 木栏板
+
+en*: Steamers
+es: Vaporeras
+zh: 蒸锅
+
+en*: Lobster boat
+es: Barco langostero
+zh: 龙虾船
+
+en*: Lobster traps
+es: Trampas de langosta
+zh: 龙虾笼
+
+en*: Fiberglass lobster
+es: Langosta de fibra de vidrio
+zh: 玻璃钢龙虾
+
+en*: Tailpipe stack
+es: Escapes apilados
+zh: 叠排气管
+
+en*: Giant soft-serve
+es: Helado suave gigante
+zh: 巨型软冰淇淋
+
+en*: Chime speaker
+es: Bocina de la canción
+zh: 铃声喇叭
+
+en*: Freezer unit
+es: Congelador
+zh: 冷冻机组
+
+en*: Rear window
+es: Medallón
+zh: 后窗
+
+en*: Grill stack
+es: Chimenea de la parrilla
+zh: 烤炉烟囱
+
+en*: Brass bell
+es: Campana de bronce
+zh: 黄铜铃
+
+en*: Giant bratwurst
+es: Bratwurst gigante
+zh: 巨型烤肠
+
+en*: Mustard reel
+es: Carrete de mostaza
+zh: 芥末卷盘
+
+en*: Tater Dome
+es: Domo Papa
+zh: 土豆巨蛋
+
+en*: Fightin' Frycooks
+es: Prepa Freidores
+zh: 炸薯条高中
+
+en*: Crinkle Cut
+es: Plaza Ondulada
+zh: 波浪薯条广场
+
+en*: Twin Spud
+es: Doble Papa
+zh: 双薯影院
+
+en*: Tall Tale
+es: Refugio Cuentazo
+zh: 吹牛山庄
+
+en: The Health Inspector
+es: El Inspector de Sanidad
+zh: 卫生检查员
+
+en: Inspector Harold Grimsby
+es: Inspector Harold Grimsby
+zh: 检查员哈罗德·格里姆斯比
+
+en: Controllers are blocked on this page:
+es: Los controles están bloqueados en esta página:
+zh: 此页面禁止使用手柄：
+
+en: USB link
+es: Enlace USB
+zh: USB 连接
+
+en: Bluetooth link
+es: Enlace Bluetooth
+zh: 蓝牙连接
+
+en: helper window
+es: ventana de ayuda
+zh: 助手窗口
+
+en*: Previous driver
+es: Conductor anterior
+zh: 上一位车手
+
+en*: Next driver
+es: Conductor siguiente
+zh: 下一位车手
+
+en*: of # stamps
+es: de # sellos
+zh: / # 枚印章
+
+en: New stamp on your Loyalty Card
+es: Sello nuevo en tu Tarjeta de cliente
+zh: 集章卡新盖一章

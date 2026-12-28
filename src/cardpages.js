@@ -5,6 +5,7 @@ import { STORIES, storyAt, storyOpen, PRIZES } from './story.js';
 import { portraitURL, silhouetteURL } from './portraits.js';
 import { weaponById } from './weapons.js';
 import * as PG from './progress.js';
+import { lang, tr } from './i18n.js';
 
 const { line, P, cut, C, dot, R, bar } = draw;
 // ---------- weapon pictures: same rules as the stamps' (details of class d vanish in the silhouette) ----------
@@ -33,13 +34,13 @@ const wpnSVG = (id, done) => `<div class="ic"><svg viewBox="0 0 64 64" class="${
 const face = (id, open) => `<div class="face"><img alt="" src="${open ? portraitURL(id) : silhouetteURL(id)}"></div>`;
 const cards = new Map(); // postcards, small, painted once
 function postcard(L, sealed, paintSealed) {
-  const key = L.id + (sealed ? '?' : ''); if (cards.has(key)) return cards.get(key);
+  const key = L.id + (sealed ? '?' : '') + lang(); if (cards.has(key)) return cards.get(key);
   const big = document.createElement('canvas'); big.width = 600; big.height = 400; const g = big.getContext('2d'); sealed ? paintSealed(g, 600, 400, L) : L.art(g, 600, 400);
   const c = document.createElement('canvas'); c.width = 300; c.height = 200; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, 300, 200); big.width = big.height = 0;
   const html = `<div class="post"><img alt="" src="${c.toDataURL('image/jpeg', .85)}"></div>`; cards.set(key, html); return html;
 }
 // the first sentence or two, enough to say something without filling the card
-function opening(text, room = 125) { let out = ''; for (const s of text.split(/(?<=(?<!\bNo)[.!?]["']?\s)/)) { if (out && out.length + s.length > room) break; out += s; } return out.trim(); }
+function opening(text, room = 125) { text = tr(text); if (lang() === 'zh') room = 60; let out = ''; for (const s of text.split(/(?<=(?<!\bNo)[.!?]["']?\s)|(?<=[。！？]”?)(?!”)/)) { if (out && out.length + s.length > room) break; out += s; } return out.trim(); }
 const tally = s => s.replace(/(\d+) of (\d+)\)/, '$1\u00a0of\u00a0$2)'); // "(9 of 15)" never breaks across lines
 const did = hint => '✓ ' + hint.replace(/ \(.*\)$/, '');
 

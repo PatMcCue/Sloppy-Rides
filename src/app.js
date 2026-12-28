@@ -57,6 +57,7 @@ import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
 import { audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
+import { _missing, LANGS, lang, langTag, onLang, setLang, tr } from './i18n.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
 import { paintCard, cardChip } from './card.js';
@@ -573,9 +574,11 @@ function parkModel(m) {
 // ---------- postcards for the level select ----------
 function sky(g, w, h, stops) { const gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 function postcardTitle(g, w, h, big, small, fill, stroke) {
+  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (lang() === 'zh' ? .85 : 1.5));
+  if (lang() !== 'en') { g.font = `400 ${size}px Bungee, Impact, sans-serif`; size *= Math.min(1, w * .92 / g.measureText(big).width); } // wide letters like M and A run longer than the count says
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 italic 26px Georgia, serif'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#000a'; g.lineWidth = 5; g.strokeText(small, w / 2, h * .16); g.fillText(small, w / 2, h * .16);
-  g.font = `400 ${Math.min(96, w / big.length * 1.5)}px Bungee, Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = stroke; g.strokeText(big, w / 2, h * .34); g.fillStyle = fill; g.fillText(big, w / 2, h * .34);
+  g.font = `400 ${size}px Bungee, Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = stroke; g.strokeText(big, w / 2, h * .34); g.fillStyle = fill; g.fillText(big, w / 2, h * .34);
   g.restore();
 }
 function paintRailyard(g, w, h) {
@@ -872,6 +875,8 @@ $('mStory').onclick = () => go('story');
 if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>five drivers, each a bit harder than the last</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
 // ---------- story mode (story.js): one driver, five short matches, a goal each ----------
 const lotIx = id => LEVELS.findIndex(L => L.id === id), driverIx = id => ROSTER.findIndex(c => c.id === id);
+const first = s => tr(s).split(lang() === 'zh' ? '。' : '. ')[0].replace(/\.$/, '') + (lang() === 'zh' ? '。' : '.'); // a blurb's first sentence, cut after translating it
+const shortLot = name => name.replace(/^The /, '').split(' ').slice(0, 2).join(' '); // two words: lines.txt has these short forms too
 const stopLot = o => LEVELS[lotIx(o.lot)].name.replace(/^The /, '');
 let storyAll = false; // the test copy's shortcut past the silhouettes
 const storyIn = id => storyAll || storyOpen(id), storyNext = () => STORIES.find(S => storyIn(S.id) && !storyAt(S.id).done);
@@ -1062,9 +1067,9 @@ function paintSw2Title() {
   // with no click, but Chrome can't rumble it. Only the game's own link (one click) can, so say that rather than nothing.
   const raw = !sw2.live && input.pads.some(p => p.raw);
   const ask = raw ? 'Switch 2 buttons work. For rumble, connect it:' : 'Switch 2 Pro Controller?';
-  if ($('sw2Ask').textContent !== ask) $('sw2Ask').textContent = ask;
+  if (paintSw2Title.ask !== ask) $('sw2Ask').textContent = paintSw2Title.ask = ask; // compared with what was put there: the page may show it in another language
   $('tSw2Usb').style.display = sw2.supported ? '' : 'none'; $('tSw2Bt').style.display = sw2.btSupported && !raw ? '' : 'none';
-  if ($('sw2TStatus').textContent !== sw2.status) $('sw2TStatus').textContent = sw2.status;
+  if (paintSw2Title.status !== sw2.status) $('sw2TStatus').textContent = paintSw2Title.status = sw2.status;
 }
 
 // ---------- settings: graphics preset and volumes, kept between visits ----------
@@ -1083,7 +1088,7 @@ const SET = Object.assign({ gfx: gfxDefault, music: .18, sfx: 1, rumble: 1, tips
 if (!SET.mus30) { if (SET.music === .3) SET.music = .18; SET.mus30 = 1; }
 if (SET.gfx === 'high' && !LOWMEM) softShadows(); // before the first shader is built. Phones, Medium and Low never carry the code (picking High later in a visit gets it on the next one)
 const GFX = { high: { pr: 2, bloom: true, shadow: 4096, fx: 5200, rich: true }, medium: { pr: 1.25, bloom: true, shadow: 1024, fx: 4000 }, low: { pr: 1, bloom: false, shadow: 0, fx: 2200 } };
-setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, input: padKind(), pads: input.pads.filter(Boolean).length }));
+setBase(() => ({ gfx: SET.gfx, diff: BATTLE.diff, ui_lang: lang(), input: padKind(), pads: input.pads.filter(Boolean).length }));
 function applySettings() {
   const q = GFX[SET.gfx] || GFX.high; setShapeQuality(SET.gfx);
   if (res.preset !== SET.gfx) { res.preset = SET.gfx; res.richFails = 0; }
@@ -1099,15 +1104,16 @@ function applySettings() {
   // the setting buttons are made once and relabelled after that: rebuilding them used to throw the selection back to
   // the first one (the new button under a resting mouse pointer grabbed focus), so confirm can now cycle one setting
   const pct = v => Math.round(v * 100) + '%', cap = v => v[0].toUpperCase() + v.slice(1);
-  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', VOL.music], ['Effects', 'sfx', VOL.sfx], ['Rumble', 'rumble', [1, .5, 0], v => v >= 1 ? 'On' : v > 0 ? 'Light' : 'Off'], ['Tips', 'tips', [true, false], v => v ? 'On' : 'Off'], ['Share stats', 'stats', [true, false], v => v ? 'On' : 'Off']];
+  const SETS = [['Graphics', 'gfx', ['high', 'medium', 'low'], cap], ['Music', 'music', VOL.music], ['Effects', 'sfx', VOL.sfx], ['Rumble', 'rumble', [1, .5, 0], v => v >= 1 ? 'On' : v > 0 ? 'Light' : 'Off'], ['Tips', 'tips', [true, false], v => v ? 'On' : 'Off'], ['Share stats', 'stats', [true, false], v => v ? 'On' : 'Off'], ['Language', 'lang', Object.keys(LANGS), v => LANGS[v]]];
   document.querySelectorAll('.sets').forEach(row => {
     if (!row.children.length) for (const [label, key, opts] of SETS) {
+      if (key === 'lang' && row.closest('#pause')) continue; // the pause menu is full: Language is on the Controls page
       if (!Array.isArray(opts)) { row.appendChild(volSlider(label, key, opts)); continue; } // volumes: a slider (a streamer asked: 50% or 100% was no choice)
       const b = document.createElement('button'); b.dataset.nav = ''; b.dataset.set = key;
-      b.onclick = () => { const i = opts.indexOf(SET[key]); SET[key] = opts[(i + 1) % opts.length]; applySettings(); if (key === 'rumble') { rumble.level = SET.rumble; rumble.test(); } };
+      b.onclick = () => { const i = opts.indexOf(key === 'lang' ? lang() : SET[key]); SET[key] = opts[(i + 1) % opts.length]; if (key === 'lang') setLang(SET.lang); applySettings(); if (key === 'rumble') { rumble.level = SET.rumble; rumble.test(); } };
       row.appendChild(b);
     }
-    for (const b of [...row.children]) { const def = SETS.find(x => x[1] === b.dataset.set); if (!def) { b.remove(); continue; } const [label, key, opts, show] = def; if (!Array.isArray(opts)) paintVol(b); else b.textContent = `${label}: ${show(SET[key])}`; }
+    for (const b of [...row.children]) { const def = SETS.find(x => x[1] === b.dataset.set); if (!def) { b.remove(); continue; } const [label, key, opts, show] = def; if (!Array.isArray(opts)) paintVol(b); else b.textContent = `${label}: ${show(key === 'lang' ? SET.lang || lang() : SET[key])}`; }
   });
 }
 // Volume sliders: drag or click the track, or left/right on a pad or the arrow keys (5% a step). Stored as the gain
@@ -1171,6 +1177,7 @@ function paintLots() {
   });
 }
 const paintPostcards = () => { LEVELS.forEach(L => (L.painted = null)); paintLots(); };
+onLang(() => { applySettings(); if (court) paintPostcards(); }); // court = past the boot's own painting
 
 // ---------- driver select ----------
 const CHILI = on => `<svg class="chili${on ? '' : ' off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7c3-1 9 0 12 6 2 5-1 9-4 8-4-1-4-6-6-8S3 9 7 7z" fill="#d8352a"/><path d="M7 7c-1-2 0-4 2-5" stroke="#2e8b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -1263,7 +1270,7 @@ function buildLoadoutScreen() {
         b.onclick = () => { sfx.horn(); shake(b); };
       } else {
         const w = o.w; b.className = 'ticket' + (o.ok ? '' : ' off'); b.disabled = !o.ok;
-        b.innerHTML = `<span class="kind">${w.kind === 'ammo' ? `AMMO ×${w.start}` : 'METER'} · ${w.where.toUpperCase()}</span><b>${w.name}</b>${w.blurb.split('. ')[0]}.${o.loan ? '<i class="new loan">ON LOAN</i>' : PG.weaponIsNew(id, o.id) ? '<i class="new">NEW</i>' : ''}`;
+        b.innerHTML = `<span class="kind">${w.kind === 'ammo' ? `AMMO ×${w.start}` : 'METER'} · ${w.where.toUpperCase()}</span><b>${w.name}</b>${first(w.blurb)}${o.loan ? '<i class="new loan">ON LOAN</i>' : PG.weaponIsNew(id, o.id) ? '<i class="new">NEW</i>' : ''}`;
         b.onclick = () => togglePick(o.id);
       }
       T.append(b);
@@ -1798,7 +1805,7 @@ function results() {
   $('rLine').textContent = g.over.winner.isPlayer ? 'The lot is yours. Somebody call a tow truck.' : `${g.over.winner.char.driver}: “${g.over.winner.char.taunts[0]}”`;
   const won = g.over.winner.isPlayer, T = st.tour, final = T && T.round === TOUR.length - 1, S = st.story, SS = S && storyOf(S.id), sLast = S && S.stop === SS.stops.length - 1, end = won && (final || sLast) && ENDINGS[g.over.winner.char.id];
   // the buttons and the progress strip depend on whether this is a one-off or a round of the tournament
-  $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${LEVELS[li].name.replace(/^The /, '').split(' ').slice(0, 2).join(' ')}</span>`).join('') : '';
+  $('rTour').innerHTML = T ? TOUR.map((li, k) => `<span class="${k < T.round || (k === T.round && won) ? 'done' : k === T.round ? 'lost' : ''}">${shortLot(LEVELS[li].name)}</span>`).join('') : '';
   if (!T) {
     rAction = { again: () => newGame(), menu: () => quit() }; // (a story stop puts its own words on them, below)
     if (won && !g.player2) $('rLine').textContent += ` Win a Tournament with ${g.over.winner.char.driver.split(' ')[0]} to read how their story ends.`;
@@ -1826,7 +1833,7 @@ function results() {
   if (end) {
     let photo = ''; try { comp.render(); photo = R.domElement.toDataURL('image/jpeg', .82); } catch (e) { /* no photo, then */ }
     const me = g.over.winner, esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    const day = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    const day = new Date().toLocaleDateString(langTag(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     $('rPaper').innerHTML = `<div class="mast">The County Fryer</div>
       <div class="dl"><span>Vol. LXII · No. ${me.kills * 7 + 3}</span><span>${day}</span><span>25¢ · Extra Crispy</span></div>
       <h3>${esc(end.head)}</h3><p class="deck">${esc(end.deck)}</p>
@@ -1857,7 +1864,7 @@ function storyPrize(res, last) { if (last && STORIES.every(S => S.id === st.stor
 function storyResults(S, SS, won, last) {
   S.tries = won ? 0 : (S.tries || 0) + 1; const sealed = STORIES.filter(x => x.id !== S.id && !storyOpen(x.id)), on = won || (S.tries >= 2 && !last), stop = SS.stops[S.stop], next = SS.stops[S.stop + 1];
   const at = on ? clearStop(S.id, S.stop, won) : storyAt(S.id), again = () => startStory(S.id, S.stop), go_ = () => startStory(S.id, S.stop + 1);
-  $('rTour').innerHTML = SS.stops.map((o, k) => `<span class="${k === S.stop ? (won ? 'done' : 'lost') : at.best[k] === 'won' ? 'done' : at.best[k] ? 'lost' : ''}">${stopLot(o).split(' ').slice(0, 2).join(' ')}</span>`).join('');
+  $('rTour').innerHTML = SS.stops.map((o, k) => `<span class="${k === S.stop ? (won ? 'done' : 'lost') : at.best[k] === 'won' ? 'done' : at.best[k] ? 'lost' : ''}">${shortLot(stopLot(o))}</span>`).join('');
   const opens = sealed.find(x => storyOpen(x.id)) || (STORY_TEST && won && last ? STORIES[STORIES.indexOf(SS) + 1] : null); // the test copy shows the opening every time
   $('rMenu').textContent = 'Back to the Story'; $('rAgain').textContent = won ? 'Play this stop again' : 'Try it again'; rAction = { again, menu: () => quit() };
   if (won && last) { $('rTitle').textContent = 'The end!'; $('rLine').textContent = `${SS.name}: all ${SS.stops.length} stops. Read all about it.${opens ? ` ${ROSTER[driverIx(opens.id)].truck}'s story is open.` : ''}`; $('rAgain').textContent = 'Back to the stories'; rAction.again = () => quit(); if (opens) { opening = opens.id; $('rAgain').hidden = true; startAuto('Open the next story', () => quit(), 15); } return; } // long enough to read the paper
@@ -1928,7 +1935,7 @@ async function tally(res) {
     el.innerHTML = `<div class="mbox">${mbox}</div><div class="reveal"><small>${kicker}</small><b>${name}</b><span>${line}</span></div>`; un.append(el); return el;
   }
   function weaponCard(c, w) {
-    const W = weaponById(w.id), kicker = `New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}`, line = W.blurb.split('. ')[0] + '.';
+    const W = weaponById(w.id), kicker = `New ${PG.SLOTS[w.slot].name} weapon · ${c.truck}`, line = first(W.blurb);
     const art = document.createElement('div'); art.className = 'rv-wpn'; art.innerHTML = `<img alt="" src="${portraitURL(c.id)}"><em>${PG.SLOTS[w.slot].name}</em>`;
     return { el: stackCard('', c.color, '<i>?</i>', kicker, W.name, line), item: { kind: 'weapon', color: c.color, kicker: `New ${PG.SLOTS[w.slot].name} weapon`, name: W.name, line: `${line} Lv ${w.level} with ${c.truck}.`, art } };
   }
@@ -1937,7 +1944,7 @@ async function tally(res) {
     const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
     const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
     el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
-    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${L.name}. ${L.blurb.split('. ')[0]}.`, art } };
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${tr(L.name)}${lang() === 'zh' ? '。' : '. '}${first(L.blurb)}`, art } };
   }
   function driverCard(id) {
     const c = ROSTER.find(x => x.id === id); if (!c) return null;
@@ -2112,12 +2119,14 @@ perfHud.on = /[?&]perf\b/.test(location.search);
 addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote') { perfHud.on = !perfHud.on; if (!perfHud.on) perfHud.el?.remove(); e.preventDefault(); } });
 
 // ---------- boot ----------
+const langReady = Promise.race([setLang(SET.lang), new Promise(r => setTimeout(r, 4000))]); // a slow line never holds the game up: the words follow when they're here
 { const s = document.querySelector('#ldTruck svg'); if (s) $('mload').querySelector('.rig').append(s.cloneNode(true)); } // the boot loader's truck drives the match loader too
 (async () => {
   // the boot runs in steps with a bar under "Heating the fryer": each step gets a frame to show its progress
   const total = 9; let done = 0;
   const step = async (w, fn) => { try { await fn(); } catch (e) { console.warn('boot step', e); } done += w; window.__load?.(done / total); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
   await step(2, () => Promise.race([Promise.all(['400 40px Bungee', '400 40px "Bungee Shade"', '700 20px Rubik', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {})); // fonts are a nice-to-have
+  await langReady; // the postcards are painted with their lettering on
   await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
   await step(3, () => buildShowroom());
   await step(1, () => { court = buildCourt(envTex, Object.fromEntries(showTrucks.map(s => [s.c.id, s.m.root])), { rich: closeUps(), low: LOWMEM }); paintPostcards(); });
@@ -2130,4 +2139,4 @@ addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote'
   requestAnimationFrame(frame);
 })();
 applySettings();
-window.__fh = { trees: { KINDS: TREE_KINDS, plantTree, PLANTS, planting }, stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
+window.__fh = { i18n: { missing: _missing, set: setLang }, trees: { KINDS: TREE_KINDS, plantTree, PLANTS, planting }, stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };
