@@ -59,6 +59,12 @@ export function cycleBattle(B, key, dir = 1) {
 export const battleOpt = (B, key) => BATTLE_ROWS.find(r => r[0] === key)[2].find(o => o[0] === B[key]);
 
 // what one match plays by: the screen's choices turned into numbers, with the randomized weather rolled now
+// A one-off match on your own, Easy or Normal (Pat 2026-12-27). PostHog, Dec 22-27: players won 20 of 81 finished ones, 2 of 26 against
+// four rivals or more and 0 of 15 on points. The rivals hit you softer (`you`) and each other softer (`them`, so they don't run away with
+// the count), take more from you (`hits`), look at you less often (heat: see story.js HEAT) and need `extra` more wrecks than you to end it; a tie is yours. Hard, the
+// Tournament and split screen are as they were.
+export const FAIR = { you: .4, them: .5, hits: 1.35, extra: 1, heat: { chase: 1.3, gang: 1 } };
+export const fairRules = rules => Object.assign(rules, { fair: FAIR, heat: FAIR.heat });
 export function matchRules(B) {
   const t = B.time;
   return {

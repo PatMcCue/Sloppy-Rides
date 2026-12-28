@@ -9,7 +9,8 @@ import { Box, Cyl, Ball, Cone, pineTier } from '../shape.js';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, chrome, paint, addOutline, deformable } from '../kit.js';
-import { surf, roofUV } from './mats.js';
+import { surf } from './mats.js';
+import { Build, logCabin, logGable, chimney, nameSigns, LOGS, GREEN } from './cabins.js';
 import * as P from '../props.js';
 import { Breakable } from '../props.js';
 import { sfx } from '../fx.js';
@@ -35,14 +36,14 @@ const SUMMIT = { x: -20, z: -330 }; // far enough back that it sits in the frame
 // Laid out with room to drive (Pat, 2026-12-12: the camp felt cramped): the mess hall sits back off a wide lawn, cabins
 // and the court spread out toward the woods, and the trees thin out.
 export const MESS = { x: 0, z: -21 }, COURT = { x: -48, z: -77.2 }, ARCHERY = { x: 81.6, z: -74.8 }, SUNDOWN = { x: 28.8, z: -65 }, COUNCIL = { x: -36, z: 18 };
-export const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, colour of the trim
-  ['BEAR', -48, -12.7, Math.PI / 2 - .2, 'LIGHTS OUT 9:30 · WE MEAN IT', '#c4161c'],
-  ['WILDCAT', -76.8, -26, Math.PI / 2, 'NO FOOD IN CABINS (LOOKING AT YOU, TYLER)', '#e8a020'],
-  ['COYOTE', -55.2, -47.9, Math.PI / 2 + .3, 'HOWL QUIETLY', '#2f6fb0'],
-  ['MARMOT', -96, -55.2, Math.PI / 3, 'WHISTLE IF YOU NEED US', '#5a8a3a'],
-  ['ELK', 48, -15.9, -Math.PI / 2 + .2, 'BUGLE PRACTICE CANCELLED', '#7a3a8a'],
-  ['OSPREY', 86.4, -9.3, -Math.PI / 2, 'SHOES OFF · FISH OUTSIDE', '#1c6a7a'],
-  ['WOLVERINE', 100.8, -43, -Math.PI / 2 - .3, 'CABIN OF THE WEEK (WEEK 2)', '#3a3a40'],
+export const CABINS = [ // name, x, z, yaw (front faces local +z), sign line, kind of front (cabins.js)
+  ['BEAR', -48, -12.7, Math.PI / 2 - .2, 'LIGHTS OUT 9:30 · WE MEAN IT', 'screened'],
+  ['WILDCATS', -76.8, -26, Math.PI / 2, 'NO FOOD IN CABINS (LOOKING AT YOU, TYLER)', 'open'],
+  ['COYOTE', -55.2, -47.9, Math.PI / 2 + .3, 'HOWL QUIETLY', 'screened'],
+  ['MARMOT', -96, -55.2, Math.PI / 3, 'WHISTLE IF YOU NEED US', 'open'],
+  ['ELK', 48, -15.9, -Math.PI / 2 + .2, 'BUGLE PRACTICE CANCELLED', 'open'],
+  ['OSPREY', 86.4, -9.3, -Math.PI / 2, 'SHOES OFF · FISH OUTSIDE', 'screened'],
+  ['WOLVERINE', 100.8, -43, -Math.PI / 2 - .3, 'CABIN OF THE WEEK (WEEK 2)', 'open'],
 ];
 export const GOATS = { x: 63, z: 15, yaw: Math.PI + .25 }; // Goat's Nest: up on the knoll over the swim beach, porch facing the water
 const FLATS = [[MESS.x, MESS.z, 22], [COURT.x, COURT.z, 18], [ARCHERY.x, ARCHERY.z, 14], [SUNDOWN.x, SUNDOWN.z, 12], [COUNCIL.x, COUNCIL.z, 9], [GOATS.x, GOATS.z, 8],
@@ -91,7 +92,8 @@ function groundTex() {
         col = mix(MEADOW, DRY, smooth(-.4, 1.2, n) * .45);
         const edge = Math.max(Math.abs(x) - 104, -z - 86, 0); col = mix(col, NEEDLES, smooth(0, 14, edge) * .8); // forest floor round the edge
         if (h > WY + 8) col = mix(col, MTN, smooth(WY + 8, WY + 30, h)); if (h > WY + 42) col = mix(col, ROCK, smooth(WY + 42, WY + 62, h) * .85); // bare rock up top
-        const beach = Math.exp(-(((x - 50) / 22) ** 4)) * smooth(-9, -3, d); col = mix(col, SAND, Math.max(beach, smooth(-2.2, -.4, d) * .85));
+        const beach = Math.exp(-(((x - 50) / 22) ** 4)) * smooth(-9, -3, d); col = mix(col, SAND, Math.max(beach, smooth(-2.2, -.4, d) * .85 * (z > 120 ? 1 - smooth(WY + .35, WY + .8, h) : 1))); // (sand along camp's own shore; across the lake grass and pines come down to the water)
+        if (z > 120) col = mix(col, MTN, smooth(WY + .8, WY + 3, h) * .75);
       }
       const k = (j * lw + i) * 4; D[k] = col[0]; D[k + 1] = col[1]; D[k + 2] = col[2]; D[k + 3] = 255;
     }
@@ -184,11 +186,6 @@ function signpost(g, x, z, yaw, lines, o = {}) {
 }
 
 // ---------- buildings ----------
-function gable(w, d, h, m) { // a pitched roof, ridge along local x, eaves overhanging
-  const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(0, h); sh.lineTo(d / 2, 0); sh.lineTo(-d / 2, 0);
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: true, bevelThickness: .08, bevelSize: .08, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(Math.PI / 2);
-  const r = new THREE.Mesh(roofUV(geo), m); addOutline(r, .03); return r;
-}
 const LOG = {}; // shared log-wall materials per colour
 function logMat(col) {
   return LOG[col] || (LOG[col] = (() => {
@@ -196,74 +193,37 @@ function logMat(col) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.6, 1); return toon('#fff', { map: t });
   })());
 }
-function cabinFront(name, line, trim, w, h) {
-  return paint(512, Math.round(512 * h / w), (c, W, H) => {
-    c.clearRect(0, 0, W, H);
-    // door in the middle, a window either side with gingham curtains, a towel or two drying on the rail
-    c.fillStyle = trim; c.fillRect(W * .42 - 6, H * .3 - 6, W * .16 + 12, H * .7 + 6); c.fillStyle = '#4a2e1a'; c.fillRect(W * .42, H * .3, W * .16, H * .7);
-    c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = H * .34; y < H; y += 18) c.fillRect(W * .42, y, W * .16, 3); c.fillStyle = '#d8b04a'; c.beginPath(); c.arc(W * .555, H * .66, 5, 0, 7); c.fill();
-    for (const x of [W * .1, W * .7]) {
-      c.fillStyle = trim; c.fillRect(x - 6, H * .3 - 6, W * .2 + 12, H * .32 + 12); const gr = c.createLinearGradient(0, H * .3, 0, H * .62); gr.addColorStop(0, '#ffe7a8'); gr.addColorStop(1, '#e8a860'); c.fillStyle = gr; c.fillRect(x, H * .3, W * .2, H * .32);
-      c.fillStyle = 'rgba(200,40,40,.85)'; c.fillRect(x, H * .3, W * .06, H * .32); c.fillRect(x + W * .14, H * .3, W * .06, H * .32); c.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 6; k++) { c.fillRect(x, H * .3 + k * H * .055, W * .06, H * .02); c.fillRect(x + W * .14, H * .3 + k * H * .055, W * .06, H * .02); }
-      c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x + W * .1 - 2, H * .3, 4, H * .32);
-    }
-    if (Math.random() < .7) { c.fillStyle = pick(['#ffd84a', '#ff7aa8', '#7fd6ff', '#9ae07a']); c.fillRect(W * .72, H * .66, W * .14, H * .12); } // a beach towel over the rail
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '700 16px "Permanent Marker", cursive'; c.textAlign = 'center'; c.fillText(line, W / 2, H * .94);
-  });
-}
-function cabin(g, x, z, yaw, name, line, trim, { w = 9, d = 6.4, h = 3.2, roof = '#5f7d57', big = false } = {}) {
-  const y0 = g.heightAt(x, z), grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; g.add(grp);
-  const lm = logMat(big ? '#8a5530' : pick(['#7a4a2a', '#83542e', '#6a3e22'])), fr = cabinFront(name, line, trim, w, h);
-  const walls = PO(new THREE.Mesh(new Box(w, h, d), lm), 0, h / 2 + .3, 0); addOutline(walls, .04); grp.add(walls);
-  const front = PO(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshToonMaterial({ map: fr, transparent: true, alphaTest: .05 })), 0, h / 2 + .3, d / 2 + .02); grp.add(front);
-  const stone = surf('stone', 1, 2.5, '#c4beb0'); grp.add(PO(new THREE.Mesh(new Box(w + .3, .5, d + .3), surf('stone', 6, .4, '#c4beb0')), 0, .1, 0)); // the foundation
-  for (const s of [-1, 1]) for (const e of [-1, 1]) grp.add(PO(new THREE.Mesh(new Cyl(.2, .2, h + .2, 8), lm), s * (w / 2 + .05), h / 2 + .35, e * (d / 2 + .05))); // log ends at the corners
-  const rm = surf('shakes', 1, 1, roof), r = gable(w + 1.4, d + 2.6, h * .62, rm); r.position.y = h + .3; grp.add(r);
-  const gableT = paint(256, 128, (c, W, H) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 14) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 2, H); } });
-  for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(0, h * .6); tri.lineTo(d / 2, 0); const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), toon('#fff', { map: gableT, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * w / 2, h + .3, 0); grp.add(gm); }
-  // porch: a low deck, posts, a rail, and the name on a carved board under the eave
-  const deck = toon('#8a6a48'); grp.add(PO(new THREE.Mesh(new Box(w, .16, 2.2), surf('boards', 1, 1, '#b08a60')), 0, .38, d / 2 + 1.1));
-  const posts = [-w / 2 + .2, -1.2, 1.2, w / 2 - .2].map(px => { const p = PO(new THREE.Mesh(new Cyl(.1, .12, h, 8), lm), px, h / 2 + .4, d / 2 + 2.05); grp.add(p); return p; });
-  const rails = [-1, 1].map(s => { const r = PO(new THREE.Mesh(new Box(w / 2 - 1.6, .1, .1), deck), s * (w / 4 + .7), 1.25, d / 2 + 2.05); grp.add(r); return r; });
-  const sign = paint(512, 128, (c, W, H) => { c.fillStyle = '#4a2e1a'; c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 30); c.fill(); c.strokeStyle = trim; c.lineWidth = 6; c.stroke(); words(c, name, W / 2, H / 2 + 4, name.length > 9 ? 58 : 70, '#f4e4b8', 'rgba(0,0,0,.5)', '"Permanent Marker", Bungee, cursive', 400); });
-  grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(3.6, .9), toon('#fff', { map: sign })), 0, h + .5, d / 2 + 2.12));
-  const chim = PO(new THREE.Mesh(new Box(.9, 2.4, .9), stone), w / 2 - 1.4, h + 1.4, -d / 4); addOutline(chim, .03); grp.add(chim); grp.updateMatrixWorld(true); g.smokers.push(grp.localToWorld(V(w / 2 - 1.4, h + 2.8, -d / 4)));
-  shadow(grp);
-  g.solid(null, [[w / 2 + .1, h / 2 + .3, d / 2 + .1, V(0, h / 2 + .3, 0)]], { pos: grp.position, quat: grp.quaternion });
-  // the porch posts and rails aren't load-bearing in this game: a truck clipping the porch knocks them flying
-  grp.updateMatrixWorld(true);
-  posts.forEach((p, i) => { const at = p.getWorldPosition(V(0, 0, 0)), rail = i === 0 ? rails[0] : i === 3 ? rails[1] : null;
-    P.snapOff(g, [p, rail], { x: at.x, z: at.z, r: .45, y: y0, name: 'Porch post', points: 15, mass: 6 }); });
-  return grp;
-}
 // Goat's Nest: the waterfront cabin, two storeys of logs with a sleeping loft up under a steep roof, a goat weathervane,
 // a deck looking over the swim beach, and paddles and life jackets hung all over the porch
-function goatsNest(g) {
-  const { x, z, yaw } = GOATS, grp = cabin(g, x, z, yaw, "GOAT'S NEST", 'WATERFRONT STAFF · KNOCK, THEN WAIT', '#e8e0cc', { w: 10, d: 7, h: 5.4, roof: '#a8463a', big: true });
-  const loft = paint(256, 128, (c, W, H) => { c.fillStyle = '#ffe2a0'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(W / 2 - 3, 0, 6, H); c.fillRect(0, H / 2 - 3, W, 6); });
-  grp.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(1.8, .9), new THREE.MeshBasicMaterial({ map: loft })), 0, 6.6, 3.55));
-  const vane = new THREE.Group(); vane.position.set(0, 9.4, 0); const blk = toon('#1c1c1c');
+function goatsNest(g, sign) {
+  const { x, z, yaw } = GOATS, grp = logCabin(g, { x, z, yaw, sign, w: 10, d: 7, h: 5.4, tint: LOGS[0], loft: true });
+  const vane = new THREE.Group(); vane.position.set(0, 9.8, 0); const blk = toon('#1c1c1c');
   vane.add(PO(new THREE.Mesh(new Cyl(.04, .04, 1.4, 6), blk), 0, -.7, 0)); const goat = new THREE.Group(); vane.add(goat);
   goat.add(PO(new THREE.Mesh(new Box(.9, .4, .25), blk), 0, .2, 0), PO(new THREE.Mesh(new Box(.3, .35, .22), blk), .55, .45, 0));
   for (const s of [-1, 1]) goat.add(PO(new THREE.Mesh(new Cone(.05, .35, 5), blk), .6, .75, s * .07)); for (const lx of [-.35, .35]) goat.add(PO(new THREE.Mesh(new Box(.08, .35, .2), blk), lx, -.15, 0));
   goat.add(PO(new THREE.Mesh(new Box(.6, .03, .03), blk), 0, -.45, 0)); grp.add(vane); g.vane = goat; g.noBake.push(vane);
   // paddles leaning on the porch, life jackets on hooks
   const paddles = []; for (let k = 0; k < 5; k++) { const p = new THREE.Group(); paddles.push(p); p.position.set(-4.4 + k * .35, 0, 4.4); p.rotation.set(.25, 0, rnd(-.1, .1)); p.add(PO(new THREE.Mesh(new Cyl(.03, .03, 1.7, 6), toon('#c8a070')), 0, 1.25, 0), PO(new THREE.Mesh(new Box(.2, .55, .03), toon(pick(['#c8a070', '#c4161c', '#2a2a2a']))), 0, .4, 0)); grp.add(p); }
-  for (let k = 0; k < 4; k++) grp.add(PO(new THREE.Mesh(new Box(.5, .6, .15), toon(pick(['#ff6a1a', '#ff8a1a', '#ffd21a']))), 2 + k * .6, 2, 3.65));
+  for (let k = 0; k < 4; k++) grp.add(PO(new THREE.Mesh(new Box(.5, .6, .15), toon(pick(['#ff6a1a', '#ff8a1a', '#ffd21a']))), 2 + k * .6, 2, 3.95));
   shadow(grp);
   grp.updateMatrixWorld(true); const pa = grp.localToWorld(V(-3.7, 0, 4.4)); P.snapOff(g, paddles, { x: pa.x, z: pa.z, r: .9, y: grp.position.y, name: 'Paddles', points: 15, mass: 2 }); // clatter everywhere
 }
 function messHall(g) {
   // the big log hall: crash in through the chow line or the canteen, the bell outside, the menu on the board
-  building(g, { x: MESS.x, z: MESS.z, w: 30, d: 14, floors: 0, gh: 5.2, wall: 'log', color: '#7a4a2a', trim: '#3a2412', roof: '#3e5a3a', parapet: false, cornice: false, rooftop: false, lit: .8, sideWindows: true,
+  building(g, { x: MESS.x, z: MESS.z, w: 30, d: 14, floors: 0, gh: 5.2, wall: 'log', color: '#96482a', trim: GREEN, roof: '#8e2f22', parapet: false, cornice: false, rooftop: false, lit: .8, sideWindows: true,
     shops: [{ name: 'CHOW LINE', sub: 'SLOPPY JOES · BUG JUICE', col: '#f4e4b8', theme: 'messhall', band: '#3a2412' }, { name: 'CANTEEN', sub: 'CANDY · STAMPS · BUG SPRAY', col: '#ffd84a', theme: 'canteen', band: '#3a2412' }] });
-  const y0 = g.heightAt(MESS.x, MESS.z), rm = surf('shakes', 1, 1, '#5f7d57'), r = gable(32, 17, 5.5, rm); r.position.set(MESS.x, y0 + 5.2, MESS.z); g.add(r);
-  const gt = paint(512, 256, (c, W, H) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 16) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, 0, 3, H); } words(c, 'EST. 1915', W / 2, H * .62, 46, '#f4e4b8', 'rgba(0,0,0,.4)'); });
-  for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-7, 0); tri.lineTo(0, 5.4); tri.lineTo(7, 0); const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), toon('#fff', { map: gt, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(MESS.x + s * 15, y0 + 5.2, MESS.z); g.add(gm); }
+  // the same red metal roof, green edges, log gables and brick as the cabins
+  const y0 = g.heightAt(MESS.x, MESS.z), B = new Build(), ex = 16, ez = 8.6, ey = 5.15, ry = 10.6;
+  for (const s of [-1, 1]) B.roof(V(-s * ex, ey, s * ez), V(s * ex * 2, 0, 0), V(0, ry - ey, -s * ez));
+  B.beam(V(-ex, ry + .06, 0), V(ex, ry + .06, 0), .5, .1); B.col(GREEN);
+  for (const s of [-1, 1]) { for (const e of [-1, 1]) B.beam(V(e * ex, ey - .08, s * ez), V(e * ex, ry - .06, 0), .12, .36); B.beam(V(-ex, ey - .08, s * ez), V(ex, ey - .08, s * ez), .12, .36); }
+  for (const s of [-1, 1]) logGable(B, 14, 4.7, 5.2, 15, LOGS[0], s * Math.PI / 2);
+  const tops = [-1, 1].map(s => chimney(B, s * 3, 15, 11.4, s * Math.PI / 2, 1.3)); // up each gable end
+  const hall = B.mesh(); hall.position.set(MESS.x, y0, MESS.z); g.add(hall);
   const ms = paint(1024, 200, (c, W, H) => { c.fillStyle = '#3a2412'; c.fillRect(0, 0, W, H); c.strokeStyle = '#c8a070'; c.lineWidth = 8; c.strokeRect(8, 8, W - 16, H - 16); words(c, 'MESS HALL', W / 2, H * .42, 84, '#f4e4b8', 'rgba(0,0,0,.4)'); words(c, 'CLEAN PLATE CLUB MEETS DAILY', W / 2, H * .8, 26, '#ffd84a', null, 'Rubik, Arial', 800); });
   g.add(PO(new THREE.Mesh(new THREE.PlaneGeometry(10, 2), toon('#fff', { map: ms })), MESS.x, y0 + 7.2, MESS.z + 7.6));
-  // chimney at each end
-  for (const s of [-1, 1]) { const ch = PO(new THREE.Mesh(new Box(1.6, 9, 1.6), surf('stone', 1.5, 7, '#c4beb0')), MESS.x + s * 14, y0 + 4.5, MESS.z - 3); addOutline(ch, .04); g.add(ch); g.smokers.push(V(MESS.x + s * 14, y0 + 9.2, MESS.z - 3)); }
+  for (const t of tops) g.smokers.push(t.add(hall.position));
+  g.solid(null, [-1, 1].map(s => [.55, 5, 1.2, V(s * 15.5, 5, -3)]), { pos: hall.position, quat: hall.quaternion });
 }
 // the camp bell on its frame by the mess hall door: ring it with your bumper
 function campBell(g, x, z) {
@@ -487,7 +447,7 @@ function archeryTarget(g, x, z) {
 function latrine(g, x, z, yaw) {
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; const lm = logMat('#7a4a2a');
   const door = paint(128, 256, (c, w, h) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x, 0, 2, h); } c.fillStyle = '#ffe28a'; c.beginPath(); c.moveTo(64, 30); for (let k = 1; k <= 10; k++) { const a = -Math.PI / 2 + k / 10 * Math.PI * 2, r = k % 2 ? 9 : 22; c.lineTo(64 + Math.cos(a) * 22 * (r / 22), 52 + Math.sin(a) * r); } c.fill(); c.fillStyle = '#f4e4b8'; c.font = '900 18px "Permanent Marker", cursive'; c.textAlign = 'center'; c.fillText('THE', 64, 120); c.fillText('THRONE', 64, 142); c.fillText('ROOM', 64, 164); });
-  grp.add(PO(new THREE.Mesh(new Box(1.5, 2.4, 1.5), [lm, lm, lm, lm, toon('#fff', { map: door }), lm]), 0, 1.2, 0), PO(new THREE.Mesh(new Box(1.9, .12, 1.9), toon('#3e5a3a')), 0, 2.5, 0).rotateX(.15));
+  grp.add(PO(new THREE.Mesh(new Box(1.5, 2.4, 1.5), [lm, lm, lm, lm, toon('#fff', { map: door }), lm]), 0, 1.2, 0), PO(new THREE.Mesh(new Box(1.9, .12, 1.9), toon('#96402e')), 0, 2.5, 0).rotateX(.15));
   shadow(grp);
   const b = new CANNON.Body({ mass: 140, material: g.mats.prop }); b.addShape(new CANNON.Box(new CANNON.Vec3(.75, 1.2, .75)), new CANNON.Vec3(0, 1.2, 0)); b.position.set(x, 0, z); b.quaternion.setFromEuler(0, yaw, 0); b.allowSleep = true; g.dynamic(grp, b);
   const br = new Breakable(g, { obj: grp, body: b, hp: 1e9, name: 'Outhouse', points: 200, size: 1, mat: 'wood', centerOff: V(0, 1.1, 0), onRelease() {} });
@@ -557,19 +517,22 @@ export const camp = {
     g.danger = (x, z) => isLake(x, z) && g.heightAt(x, z) < WY - 1.1; // rivals stay out of their depth
 
     // ---------- the lake: one sheet at the waterline (waterkit.js). Clear over the sand so the swim area shows, dark
-    // and mirror-like out deep with the mountain in it, a lapping foam line all round the shore ----------
+    // and mirror-like out deep with the mountain in it, no surf. Pat, 2026-12-28, from a photo of Salmon Lake:
+    // calm slate water with the tree line standing on its head in it, ruffled in bands where a breeze touches down ----------
     const depth = bedTexture({ bed: heightFn, y: WY, rect: [-200, -6, 200, 220], res: 512, max: 10 });
-    const water = waterSheet(900, 700, waterMaterial({ deep: '#082830', shallow: '#5a9a86', depth, scale: 1.1, strength: .8, foam: .55, alpha: [.18, .93], clarity: .4 }));
-    water.position.set(0, WY, 150); g.add(water); g.waterMesh = water;
-    g.addWater({ mesh: water, y: WY, test: isLake, envAt: V(10, WY + 2.5, 70) });
+    const water = waterSheet(900, 700, waterMaterial({ deep: '#14262b', shallow: '#5c6e58', depth, scale: 1.1, strength: .36, foam: .12, alpha: [.3, .97], clarity: .7,
+      mirror: { box: [-270, 8, 270, 180], at: V(22, WY + 2, 62), tree: '#34523e' } }));
+    water.position.set(0, WY, 150); water.receiveShadow = false; g.add(water); g.waterMesh = water; // (a shadow hardly shows on a mirror, and looking it up costs more than the mirror does)
+    g.addWater({ mesh: water, y: WY, test: isLake });
 
     // ---------- waterfront ----------
     dock(g); pontoon(g); swimArea(g); lilyPads(g); loons(g);
     arch(g); summitFish(g);
     // ---------- buildings ----------
     messHall(g);
-    for (const [name, x, z, yaw, line, trim] of CABINS) cabin(g, x, z, yaw, name, line, trim);
-    goatsNest(g);
+    const sign = nameSigns([...CABINS.map(c => [c[0], c[4]]), ["GOAT'S NEST", 'WATERFRONT STAFF · KNOCK, THEN WAIT']]);
+    CABINS.forEach(([, x, z, yaw, , style], i) => logCabin(g, { x, z, yaw, style, sign: () => sign(i), tint: LOGS[i % 3] }));
+    goatsNest(g, () => sign(7));
     firePit(g, COUNCIL.x, COUNCIL.z, { benches: 7, r: 4.4, name: ['COUNCIL RING', 'SONGS NIGHTLY', 'NO MARSHMALLOW FIGHTS'] });
     firePit(g, SUNDOWN.x, SUNDOWN.z, { faceYaw: Math.PI + .05, r: 4, name: ['SUNDOWN CIRCLE', 'FACE THE BIG ONE', 'BUG SPRAY RECOMMENDED'] });
 

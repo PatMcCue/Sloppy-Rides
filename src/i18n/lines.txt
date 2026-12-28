@@ -1934,9 +1934,9 @@ en: Camp sign
 es: Letrero del campamento
 zh: 营地招牌
 
-en: Porch post
-es: Poste del porche
-zh: 门廊柱
+en: Cabin porch
+es: Porche de cabaña
+zh: 木屋门廊
 
 en: Paddles
 es: Remos

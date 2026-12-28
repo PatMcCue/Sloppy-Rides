@@ -91,6 +91,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Rivals between floors (`g.floorOf`, `g.routes`, bot.js): a route can be a list of routes (nearest foot wins). They join at the furthest waypoint they can see at bumper height, steer onto a ramp's centre line, and rejoin
   if they end up beside it. On a slope no step between waypoints may climb more than 2.4 m (the rival thinks it fell off and starts over). Put the last flat waypoint 13+ m before a ramp's foot, plus one off to each side. `mid: true` on a waypoint = part of a run-up, never a place to join (mall garage).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
+- Camp cabins (`levels/cabins.js`, Pat 2026-12-28, from photos of the real ones): round red-brown logs crossed at the corners, red standing-seam roofs, green trim, stepped brick chimneys. `style` 'open' (gable front, pole rails, name
+  under the eave) or 'screened' (roof runs on over a screened porch). `Build` writes logs, boards, roofs and brick straight into one geometry on one painted sheet (`CELL`) with one material, so all cabins and the mess hall roof weld together. Porches have no collider: each half is knocked off (`snapOff`).
+  Windows have one level sash bar and no upright (content rule: no crossing bars).
+- Camp lake = a mirror (`mirror` option of `waterMaterial`, waterkit.js; Pat 2026-12-28, from a photo of Salmon Lake; this lake only). The lot is shot once into a sharp cube (512, Medium 256) instead of the blurred reflection map; the shader follows each ray to the shores (`box`) so trees stand on their
+  own reflections, and bands of breeze show pale sky. Phones / Low: a tree line worked out from noise. Its cost is paid for by leaving shadows and the soft reflection lookup off that water: keep them off.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
@@ -342,6 +347,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Easier regular matches (Pat 2026-12-27; players won 20 of 81 finished ones): `FAIR` in battle.js, set as `rules.fair` for one player on Easy or Normal outside the Tournament, stories and the warm-up. Rivals hit you x.4 and each
+  other x.5, take x1.35 from you, go for you one at a time, need one more wreck than you, and a tie on wrecks is yours. Play now rolls 2-4 rivals (was 2-6). Hard, Tournament, split screen: unchanged.
+  An automated beginner (project files `dev-tools/fair-2026-12-27/`) won 9 of 36 before, like real players, and 22 of 36 after.
 - First visit (2026-12-22): `firstVisit()` / `straightIn()` in app.js send a new browser from the boot loader into the warm-up match,
   no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
   keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:
@@ -474,7 +482,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Story mode (`story.js`, Pat 2026-12-22; five stories since 2026-12-24): `STORIES` = five stops per driver (El Jefe, Glaze Daze, Habana 406, Mister Sprinkles,
   Kernel Panic), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
   Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
-  (`offerStory`, stat `story_press`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
+  (`offerStory`, stat `story_press`; a won match with that driver counts as stop 1). After the warm-up the two buttons swap (Pat 2026-12-27): the story has the clock, the next regular match is second; `story_press` then carries `main`, and `auto` if the clock pressed it. `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
   `sloppy.story`. Stories open in order (`storyOpen`; a silhouette until then). Difficulty = `HEAT`: a small step up per story, "none of them all that hard" (Pat 2026-12-24);
   each miss in a row quietly eases the next go (`heatOf(id, tries)`). A named rival comes looking for you (`bot.wanted`). `StoryRun.onWreck` is called from `Game.wrecked`:
   that call once sat behind a comment for a day and no named rival could be beaten, so play a `wreck` stop after touching it.

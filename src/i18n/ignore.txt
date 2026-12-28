@@ -55,7 +55,7 @@
 # #px Rubik, sans-serif
 # #px Rubik,sans-serif
 # && bu.x
-# && bu.y < #) { vec# bt = texture#D(uBed, bu); wDepth = bt.r * bt.r * uBedMax; edge = bt.g; } else wDepth = uBedMax; // past the map: open water #endif float brk = a.w * # + b.w * #; // wave height breaks foam into lace float lap = # + # * sin(wDepth / max(uFoamW, #) * # - t * # + c.w * #); // lines that wash in and out float shore = (# - smoothstep(#, uFoamW, wDepth)) * lap; wFoam = clamp((shore + edge * (# + # * sin(t * # + c.w * #)) + rf) * smoothstep(#, #, brk + (shore + rf) * #), #, #); }
+# && bu.y < #) { vec# bt = texture#D(uBed, bu); wDepth = bt.r * bt.r * uBedMax; edge = bt.g; } else wDepth = uBedMax; // past the map: open water #endif float brk = a.w * # + b.w * #; // wave height breaks foam into lace float lap = # + # * sin(wDepth / max(uFoamW, #) * # - t * # + c.w * #); // lines that wash in and out float shore = (# - smoothstep(#, uFoamW, wDepth)) * lap{}; wFoam = clamp((shore + edge * (# + # * sin(t * # + c.w * #)) + rf) * smoothstep(#, #, brk + (shore + rf) * #), #, #); }
 # && dist
 # && front
 # && gUp > # && gDist
@@ -226,6 +226,7 @@
 #aaa
 #aab#be
 #ac#a#a
+#ae#
 #b#aa
 #b#ab#
 #b#ac#
@@ -427,6 +428,7 @@
 #eae#d#
 #eaffd#
 #eaffea
+#ecd#b#
 #ecd#bc
 #ece#d#
 #ecebe#
@@ -641,6 +643,7 @@ $# · CASH · NO REFUNDS
 (this is his own grade)
 (we counted)
 ({}× combo)
+* vec#(#, #)
 + meat on fries
 , one driver, no take-backs
 , resuming
@@ -1800,7 +1803,7 @@ WE'LL GET YOU OUT OF A JAM (OR BRINE)
 WEBGL_debug_renderer_info
 WHISTLE IF YOU NEED US
 WIDE SIZES
-WILDCAT
+WILDCATS
 WILLAMETTE UNIVERSITY
 WINTER FUND: #
 WIRED & TIRED
@@ -3028,6 +3031,7 @@ scoop
 score · {} wrecked · {} lost
 scrape
 screen
+screened
 script
 scrub
 sdk init timeout
@@ -3217,6 +3221,8 @@ texture upload
 texture#D( gradientMap, coord ).r
 texture#D(wearMap, p.{})
 textureGrad(wearMap, p.{}, wearX.{} * k.{}, wearD.{} * k.{})
+textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) )
+textureLod( envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD )
 textureLod( gradientMap, coord, # ).r
 the
 the Story
@@ -3319,6 +3325,7 @@ uniform sampler#D tDiffuse, tGlow; uniform float k; varying vec# vUv; #ifndef sa
 uniform sampler#D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec# vUv; {} void main(){ ivec# last = textureSize(tDiffuse, #) - #; vec# p = vUv * vec#(last + #) - #, f = fract(p); ivec# a = ivec#(floor(p)), b = min(a + #, last); a = max(a, ivec#(#)); vec# t = mix(mix(scrub(texelFetch(tDiffuse, a, #)), scrub(texelFetch(tDiffuse, ivec#(b.x, a.y), #)), f.x), mix(scrub(texelFetch(tDiffuse, ivec#(a.x, b.y), #)), scrub(texelFetch(tDiffuse, b, #)), f.x), f.y); gl_FragColor = t * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(t.rgb)); }
 uniform sampler#D wet; uniform vec# texel; uniform float fog; uniform float useQ; uniform vec# q[#]; float H(vec# p){ return texture#D(wet, p).r; } float side(vec# a, vec# b){ vec# d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), #e-#); } vec# lens(){ vec# hm = texture#D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .#), #., #.), snow = clamp(hm.b / max(h, .#), #., #.); // G/R: how much of it is mud, B/R: snow vec# base = pic(vUv); float glassM = #.; if (useQ > .#) { glassM = smoothstep(#., .#, min(min(side(q[#], q[#]), side(q[#], q[#])), min(side(q[#], q[#]), side(q[#], q[#])))); if (glassM
 uniform samplerCube paintEnv;
+uniform samplerCube uMirror; uniform float uMirrorOn; uniform vec# uMirBox; uniform vec# uMirAt; uniform vec# uMirTree;
 uniform vec# air, grit; varying vec# vP; varying float vA, vG; void main(){ float e = (# - vP.x * vP.x) * (# - vP.y * vP.y); gl_FragColor = vec#(mix(air, grit, vG), vA * e); #include
 uniform vec# mudT[{}]; flat varying vec# vMud;{}
 uniform vec# mudU;
@@ -3370,7 +3377,7 @@ varying vec# vStone; varying float vUp; uniform sampler#D stoneMap;
 varying vec# vUv; varying vec# vN; varying vec# vV; void main() { vUv = uv; vec# mv = modelViewMatrix * vec#(position, #); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }
 varying vec# vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec#(position, #); }
 varying vec# vWPos;
-varying vec# vWPos; {} uniform sampler#D uWave; uniform sampler#D uBed; uniform vec# uBedRect; uniform float uBedMax; uniform float uConstDepth; uniform vec# uShallow; uniform vec# uAlpha; uniform float uScale; uniform float uStr; uniform vec# uFlow; uniform float uFoamW; uniform float uClarity; uniform vec# uRip[{}]; uniform int uRipN; uniform float uRain; vec# wN; float wFoam; float wDepth; float wFade; float wHash(vec# p) { return fract(sin(dot(p, vec#(#, #))) * #); } void waterCalc() { vec# p = vWPos.xz; float t = uTime; float dist = length(cameraPosition - vWPos); wFade = # / (# + dist * #); // wavelets: three scales, three headings, drifting with the flow vec# fl = uFlow * t; vec# a = texture#D(uWave, (p - fl) * # * uScale + vec#(t * #, t * #)); vec# b = texture#D(uWave, mat#(#, -#, #, #) * (p - fl * #) * # * uScale - vec#(t * #, -t * #)); vec# c = texture#D(uWave, mat#(-#, #, -#, -#) * (p - fl * #) * # * uScale + vec#(t * #, t * #)); vec# g = (a.xy * # - #) * # + (b.xy * # - #) * # * (# + # * wFade) + (c.xy * # - #) * #; g *= # * uStr * (# + # * wFade); // real wind ripples: a mean slope of about .# {} // rings: wakes, splashes, things landing float rf = #; for (int i = #; i
+varying vec# vWPos; {} uniform sampler#D uWave; uniform sampler#D uBed; uniform vec# uBedRect; uniform float uBedMax; uniform float uConstDepth; uniform vec# uShallow; uniform vec# uAlpha; uniform float uScale; uniform float uStr; uniform vec# uFlow; uniform float uFoamW; uniform float uClarity; uniform vec# uRip[{}]; uniform int uRipN; uniform float uRain; {} vec# wN; float wFoam; float wDepth; float wFade; float wHash(vec# p) { return fract(sin(dot(p, vec#(#, #))) * #); } void waterCalc() { vec# p = vWPos.xz{}; float t = uTime; // (a calm lake's ripples lie in long lines along the shore) float dist = length(cameraPosition - vWPos); wFade = # / (# + dist * #); // wavelets: three scales, three headings, drifting with the flow vec# fl = uFlow * t; vec# a = texture#D(uWave, (p - fl) * # * uScale + vec#(t * #, t * #)); vec# b = texture#D(uWave, mat#(#, -#, #, #) * (p - fl * #) * # * uScale - vec#(t * #, -t * #)); vec# c = texture#D(uWave, mat#(-#, #, -#, -#) * (p - fl * #) * # * uScale + vec#(t * #, t * #)); vec# g = (a.xy * # - #) * # + (b.xy * # - #) * # * (# + # * wFade) + (c.xy * # - #) * {}; g *= # * uStr * (# + # * wFade); // real wind ripples: a mean slope of about .# {} // rings: wakes, splashes, things landing float rf = #; p = vWPos.xz; for (int i = #; i
 varying vec# vWearP; varying vec# vWearN; varying float vWearY; varying float vWearUp; varying vec# vWearXZ;
 varying vec# vWearP; varying vec# vWearN; varying float vWearY; varying float vWearUp; varying vec# vWearXZ; uniform sampler#D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec# wetSky; {} {} {}uniform vec# siteDry; uniform float siteDryTop; vec# wearX, wearD; // how fast vWearP changes across the screen (wearD: down it) {}
 vault
@@ -3418,7 +3425,7 @@ water env
 water shader failed; using plain water
 waterCalc(); float wk = # - exp(-wDepth * uClarity); diffuseColor.rgb = mix(uShallow, diffuseColor.rgb, wk); diffuseColor.a *= mix(uAlpha.x, uAlpha.y, # - exp(-wDepth * #)); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #), wFoam * #); diffuseColor.a = max(diffuseColor.a, wFoam * #);
 watertower
-water{}_{}_{}
+water{}_{}_{}_{}
 wave
 we won't stop, but we appreciate it
 weapon
@@ -3482,10 +3489,11 @@ yucca
 yz
 zap
 zh-CN
-{ float fr = pow(# - saturate(dot(normal, normalize(vViewPosition))), #); diffuseColor.a = mix(diffuseColor.a, #, fr * (# - wFoam)); } #include
+{ float fr = pow(# - saturate(dot(normal, normalize(vViewPosition))), #); diffuseColor.a = mix(diffuseColor.a, #, fr * (# - wFoam)); } {} #include
 { float pt = floor(color.r * #. + .#); vColor.rgb = pt < .# ? iShirt : pt < # ? iSkin : pt < # ? iPants : iHair; }
 { float stU = smoothstep(#, #, vUp);{} {} diffuseColor.rgb *= sC * (# + sG * #); }
 { vec# iV = normalize(cameraPosition - vec#(vGrainW.x, #, vGrainW.y)); vec# iP = iV.xz / max(iV.y, #); float iN = # - smoothstep(#, #, length(vViewPosition)); float c# = # - smoothstep(#, #, texture#D(detailMap, vGrainW * vec#(#, #)).r), c# = # - smoothstep(#, #, texture#D(detailMap, (vGrainW + iP * #) * # + #).r); vec# iD = texture#D(detailMap, (vGrainW + iP * #) * # + #); float iB = smoothstep(#, #, iD.g) * smoothstep(#, #, iD.a); diffuseColor.rgb *= # - c# * # * (# + # * iN); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #), clamp(c# * # + iB * # * iN, #, #)); iSnow = smoothstep(#, #, texture#D(grainMap, vGrainW * vec#(#, #) + #).r + (gA - #) * # + (gB - #) * #); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #) * (# + gA * #), iSnow * #); }
+{ vec# mV = normalize(cameraPosition - vWPos); vec# mp = vWPos.xz; float mD = length(cameraPosition - vWPos); float br = texture#D(uWave, mp * vec#(#, #) + vec#(uTime * #, uTime * #)).a; float ruff = max(smoothstep(#, #, br) * smoothstep(#, #, mD), uRain * #); vec# mR = reflect(-mV, normalize(vec#(wN.x * #, #, wN.z))); mR.y = max(abs(mR.y), #) + ruff * #; mR = normalize(mR); vec# mT = (mix(uMirBox.xy, uMirBox.zw, step(#, mR.xz)) - mp) / (mR.xz + sign(mR.xz) * #e-#); float mL = max(#, min(mT.x, mT.y)); vec# hit = vWPos + mR * mL; vec# mC; if (uMirrorOn > #) mC = textureLod(uMirror, hit - uMirAt, ruff * #).rgb; else { vec# sk = vec#(#, #, #); #ifdef USE_FOG sk = fogColor; #endif float along = hit.x + hit.z, up = (hit.y - vWPos.y) / (# + # * sin(along * #) + # * sin(along * # + #) + # * abs(sin(along * #))); mC = mix(uMirTree * (# + # * dot(sk, vec#(#, #, #))), sk, smoothstep(#, #, up)); } #ifdef USE_FOG mC = mix(mC, fogColor, smoothstep(#, #, mR.y) * # + ruff * #); // the haze over the lake: overhead sky comes back silver #endif float mY = dot(mC, vec#(#, #, #)); mC = min(mix(mC, mY * vec#(#, #, #), #) * #, vec#(#)); // silver, not swimming-pool blue float mF = # + # * pow(# - saturate(mV.y), #); mF *= # - wFoam; outgoingLight = mix(outgoingLight, mC, mF); diffuseColor.a = mix(diffuseColor.a, #, mF); }
 { vec# sP = texture#D(sheetMap, vAoMapUv); sheetA = sP.a; diffuseColor.rgb = mix(diffuseColor.rgb, sP.rgb, sheetA); }
 {} ({} of {})
 {} Lv {} with {}.
