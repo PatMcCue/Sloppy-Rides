@@ -89,6 +89,11 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Rivals between floors (`g.floorOf`, `g.routes`, bot.js): a route can be a list of routes (nearest foot wins). They join at the furthest waypoint they can see at bumper height, steer onto a ramp's centre line, and rejoin
   if they end up beside it. On a slope no step between waypoints may climb more than 2.4 m (the rival thinks it fell off and starts over). Put the last flat waypoint 13+ m before a ramp's foot, plus one off to each side. `mid: true` on a waypoint = part of a run-up, never a place to join (mall garage).
 - Camp: lake surface `WY` = 2.2 on terrain; `g.isWater(x, z)` marks the lake (detail/quirks skip it); deep water drags trucks to shore and hurts.
+- Camp cabins (`levels/cabins.js`, Pat 2026-12-28, from photos of the real ones): round red-brown logs crossed at the corners, red standing-seam roofs, green trim, stepped brick chimneys. `style` 'open' (gable front, pole rails, name
+  under the eave) or 'screened' (roof runs on over a screened porch). `Build` writes logs, boards, roofs and brick straight into one geometry on one painted sheet (`CELL`) with one material, so all cabins and the mess hall roof weld together. Porches have no collider: each half is knocked off (`snapOff`).
+  Windows have one level sash bar and no upright (content rule: no crossing bars).
+- Camp lake = a mirror (`mirror` option of `waterMaterial`, waterkit.js; Pat 2026-12-28, from a photo of Salmon Lake; this lake only). The lot is shot once into a sharp cube (512, Medium 256) instead of the blurred reflection map; the shader follows each ray to the shores (`box`) so trees stand on their
+  own reflections, and bands of breeze show pale sky. Phones / Low: a tree line worked out from noise. Its cost is paid for by leaving shadows and the soft reflection lookup off that water: keep them off.
 - Wrap `input.poll` (don't replace it) to script driving.
 - `__fh.freeCam = { pos: [x, y, z], look: [x, y, z] }` parks the game camera (set to null to hand it back): use it for close-up screenshots.
 - Look at screenshots; numbers alone have misled before (e.g. the rally start banner filling the camera).
