@@ -345,6 +345,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   `bait` (45% health, no weapons, drives at you; ordinary once wrecked), rivals hit you x.35 and each other x.45, a
   rival needs 5 wrecks, a timeout tied on wrecks goes to you. `?nostarter` = off. match_end now carries player one's
   kills/deaths/dealt/taken/first_hit/first_wreck/first_death/live_secs (also on a closed tab) and `starter`.
+- Easier regular matches (Pat 2026-12-27; players won 20 of 81 finished ones): `FAIR` in battle.js, set as `rules.fair` for one player on Easy or Normal outside the Tournament, stories and the warm-up. Rivals hit you x.4 and each
+  other x.5, take x1.35 from you, go for you one at a time, need one more wreck than you, and a tie on wrecks is yours. Play now rolls 2-4 rivals (was 2-6). Hard, Tournament, split screen: unchanged.
+  An automated beginner (project files `dev-tools/fair-2026-12-27/`) won 9 of 36 before, like real players, and 22 of 36 after.
 - First visit (2026-12-22): `firstVisit()` / `straightIn()` in app.js send a new browser from the boot loader into the warm-up match,
   no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
   keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:
@@ -477,7 +480,7 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Story mode (`story.js`, Pat 2026-12-22; five stories since 2026-12-24): `STORIES` = five stops per driver (El Jefe, Glaze Daze, Habana 406, Mister Sprinkles,
   Kernel Panic), each with a lot, rivals, seconds and `goals` (wrecks, smash, wreck a named rival, dish, boost, air, points); all lines are placeholders for
   Pat to rewrite. Picked, never forced: menu Single player -> Story, or the `rStory` button beside the countdown on a drop-in results card
-  (`offerStory`, stat `story_press`; a won match with that driver counts as stop 1). `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
+  (`offerStory`, stat `story_press`; a won match with that driver counts as stop 1). After the warm-up the two buttons swap (Pat 2026-12-27): the story has the clock, the next regular match is second; `story_press` then carries `main`, and `auto` if the clock pressed it. `st.story` = { id, stop, tries }, borrows BATTLE (`endStory` gives it back), saved in
   `sloppy.story`. Stories open in order (`storyOpen`; a silhouette until then). Difficulty = `HEAT`: a small step up per story, "none of them all that hard" (Pat 2026-12-24);
   each miss in a row quietly eases the next go (`heatOf(id, tries)`). A named rival comes looking for you (`bot.wanted`). `StoryRun.onWreck` is called from `Game.wrecked`:
   that call once sat behind a comment for a day and no named rival could be beaten, so play a `wreck` stop after touching it.
