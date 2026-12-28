@@ -22,3 +22,4 @@ export const css = [
   face('Permanent Marker', 400, markerL, LATIN), face('Permanent Marker', 400, marker, VI),
 ].join('\n');
 export const names = ['400 20px Bungee', '400 20px "Bungee Shade"', '400 20px Rubik', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '400 20px "Permanent Marker"'];
+export const sample = 'aếữđ';

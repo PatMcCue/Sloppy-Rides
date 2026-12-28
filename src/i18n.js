@@ -2,13 +2,16 @@
 // looking each piece up in i18n/lines.txt by its English. A line that isn't in there (new, or reworded in English) simply shows in English.
 // English players never load the lines and nothing watches the page for them.
 // Text drawn on a canvas (hitfx.js, the postcards) can't be swapped afterwards: it goes through tr() before it's drawn.
-export const LANGS = { en: 'English', es: 'Español', zh: '中文', id: 'Bahasa Indonesia', vi: 'Tiếng Việt', ja: '日本語' };
-const TAG = { en: 'en', es: 'es', zh: 'zh-CN', id: 'id', vi: 'vi', ja: 'ja' }, DATES = { en: 'en-US', es: 'es-MX', zh: 'zh-CN', id: 'id-ID', vi: 'vi-VN', ja: 'ja-JP' };
+export const LANGS = { en: 'English', es: 'Español', zh: '中文', id: 'Bahasa Indonesia', vi: 'Tiếng Việt', ja: '日本語', pt: 'Português', tr: 'Türkçe' };
+const TAG = { en: 'en', es: 'es', zh: 'zh-CN', id: 'id', vi: 'vi', ja: 'ja', pt: 'pt-BR', tr: 'tr' }, DATES = { en: 'en-US', es: 'es-MX', zh: 'zh-CN', id: 'id-ID', vi: 'vi-VN', ja: 'ja-JP', pt: 'pt-BR', tr: 'tr-TR' };
 // one download per language (scripts/langbook.mjs cuts it out of lines.txt); the paths have to be written out for Vite to see them
 const BOOKS = {
   es: () => import('./i18n/lines.txt?book=es'), zh: () => import('./i18n/lines.txt?book=zh'), id: () => import('./i18n/lines.txt?book=id'),
-  vi: () => import('./i18n/lines.txt?book=vi'), ja: () => import('./i18n/lines.txt?book=ja'),
+  vi: () => import('./i18n/lines.txt?book=vi'), ja: () => import('./i18n/lines.txt?book=ja'), pt: () => import('./i18n/lines.txt?book=pt'),
+  tr: () => import('./i18n/lines.txt?book=tr'),
 };
+// lettering the game's own fonts lack
+const FONTS = { vi: () => import('./i18n/fonts-vi.js'), tr: () => import('./i18n/fonts-tr.js') };
 
 const guess = () => { // the browser's own list of languages, best first
   for (const l of navigator.languages || [navigator.language || 'en']) { const c = l.split('-')[0].toLowerCase(), k = c === 'in' ? 'id' : c; if (LANGS[k]) return k; } // 'in' = Indonesian on older Androids
@@ -19,6 +22,7 @@ export const lang = () => cur;
 export const langTag = () => DATES[cur];
 const cjk = k => k === 'zh' || k === 'ja';
 export const dense = () => cjk(cur); // Chinese and Japanese: no spaces between words, full-width stops, twice the meaning per letter
+export const upper = s => cur === 'tr' ? s.toLocaleUpperCase('tr') : s.toUpperCase(); // capitals of a translated line: Turkish i becomes İ, not I
 export const onLang = fn => onSwitch.push(fn); // after a change: repaint what's drawn rather than written
 
 // ---------- the book ----------
@@ -26,7 +30,7 @@ const NUM = /\d+(?:[.,:]\d+)*/g, LETTERS = /\p{L}{2}/u;
 export const norm = s => s.replace(NUM, '#');
 class Book {
   constructor(lines, to) { // lines: [english, translation]
-    this.to = to; this.wide = cjk(to); this.map = new Map(); this.low = new Map(); this.memo = new Map(); this.miss = new Set(); const pats = [];
+    this.to = to; this.wide = cjk(to); this.up = s => s.toLocaleUpperCase(TAG[to]); this.down = s => s.toLocaleLowerCase(TAG[to]); this.map = new Map(); this.low = new Map(); this.memo = new Map(); this.miss = new Set(); const pats = [];
     for (const [en, v] of lines) if (en.includes('{}')) pats.push([en, v]); else { this.map.set(en, v); const k = en.toLowerCase(); if (!this.low.has(k)) this.low.set(k, v); }
     // a line with a changing piece becomes a pattern; the most specific ones are tried first
     const lit = s => s.replace(/\{\}|#/g, '').length;
@@ -37,13 +41,13 @@ class Book {
     const k = norm(s), nums = s.match(NUM) || [];
     let v = this.map.get(s) ?? this.map.get(k); if (v != null) return this.fill(v, nums, []);
     v = this.low.get(k.toLowerCase()); if (v == null) return;
-    v = this.fill(v, nums, []); return s === s.toUpperCase() ? v.toUpperCase() : s === s.toLowerCase() && !this.wide ? v[0].toLowerCase() + v.slice(1) : v;
+    v = this.fill(v, nums, []); return s === s.toUpperCase() ? this.up(v) : s === s.toLowerCase() && !this.wide ? this.down(v[0]) + v.slice(1) : v;
   }
   pattern(s, dot) {
     for (const any of [0, 1]) for (const p of this.pats) { // as written first, then whatever the capitals
       if (p.dot !== dot) continue; const m = p.re[any].exec(s); if (!m) continue;
       const nums = [], bits = []; p.slots.forEach((x, i) => x === '#' ? nums.push(m[i + 1]) : bits.push(this.say(m[i + 1])));
-      const v = this.fill(p.v, nums, bits); return s === s.toUpperCase() && LETTERS.test(p.v) ? v.toUpperCase() : v;
+      const v = this.fill(p.v, nums, bits); return s === s.toUpperCase() && LETTERS.test(p.v) ? this.up(v) : v;
     }
   }
   say(s) { // any text, with whatever part of it is known put into the other language
@@ -71,13 +75,22 @@ export const _missing = () => [...(book?.miss || [])]; // test hook: English sho
 export const tr = s => book && s ? book.say(s) : s;
 
 // ---------- the page ----------
+// Turkish has two letters i. Bungee draws every small i as a capital without its dot (that's the other letter), so a Turkish line set in Bungee gets
+// İ written out; truck names stay English and undotted, also where the stylesheet turns a line into capitals. One style lookup per element
+const NAMES = /Mister Sprinkles|Brisket Bill's|(?:The )?Big Dill|Kernel Panic|Greekish|Wurst Case Scenario|Sloppy Rides/g, look = new WeakMap();
+const inBungee = s => { let o = '', at = 0; for (const m of s.matchAll(NAMES)) { o += s.slice(at, m.index).replace(/i/g, 'İ') + m[0]; at = m.index + m[0].length; } return o + s.slice(at).replace(/i/g, 'İ'); };
+function caps(el, s, english) {
+  if (!el || !s.includes('i')) return s; let k = look.get(el);
+  if (k === undefined) { const c = getComputedStyle(el); if (!c.fontFamily) return s; look.set(el, k = c.textTransform === 'uppercase' ? 1 : /^"?Bungee/.test(c.fontFamily) ? 2 : 0); }
+  return k === 1 ? s.replace(NAMES, m => m.replace(/i/g, 'I')) : k === 2 && !english ? inBungee(s) : s;
+}
 const was = new WeakMap(); // text node -> { src, out }
 const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'], SKIP = /^(SCRIPT|STYLE|TEXTAREA)$/;
 function text(n) {
   const d = n.data, old = was.get(n); if (old && old.out === d) return; // our own change coming back
   if (SKIP.test(n.parentNode?.nodeName)) return;
   const t = d.replace(/\s+/g, ' ').trim(); if (!LETTERS.test(t)) { if (old) was.delete(n); return; }
-  const r = book.say(t); if (r === t) { if (old) was.delete(n); return; }
+  let r = book.say(t); if (book.to === 'tr') r = caps(n.parentElement, r, r === t); if (r === t) { if (old) was.delete(n); return; }
   const out = (/^\s/.test(d) ? ' ' : '') + r + (/\s$/.test(d) ? ' ' : ''); was.set(n, { src: d, out }); n.data = out;
 }
 function attr(el, a) { const d = el.getAttribute(a); if (!d) return; const m = el._en ||= {}; if (m[a]?.out === d) return; const r = book.say(d); if (r !== d) { m[a] = { src: d, out: r }; el.setAttribute(a, r); } else delete m[a]; }
@@ -95,13 +108,13 @@ export async function setLang(want) { // a key of LANGS, or nothing = follow the
   let next = null, font = null;
   if (to !== 'en') {
     try { next = new Book((await BOOKS[to]()).default, to); } catch (e) { console.warn('language', e); return; }
-    if (to === 'vi') font = await import('./i18n/fonts-vi.js').catch(() => null);
+    font = await FONTS[to]?.().catch(() => null);
     if (my !== turn) return;
   }
   faces?.remove(); faces = null;
   if (font) { // last in the page, so these win over the faces in index.html; what's painted on canvases waits for them, but not for long
     faces = document.createElement('style'); faces.textContent = font.css; document.body.append(faces);
-    await Promise.race([Promise.allSettled(font.names.map(f => document.fonts.load(f, 'aếữđ'))), new Promise(r => setTimeout(r, 2500))]); if (my !== turn) return;
+    await Promise.race([Promise.allSettled(font.names.map(f => document.fonts.load(f, font.sample))), new Promise(r => setTimeout(r, 2500))]); if (my !== turn) return;
   }
   watcher?.disconnect(); if (book) walk(document.body, back, backAttr);
   cur = to; book = next; document.documentElement.lang = TAG[to];

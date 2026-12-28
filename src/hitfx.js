@@ -9,7 +9,7 @@
 //  - speech bubbles: rivals' taunts pop out of their cabs (Pat's idea; `pops.bubbles = false` turns them off).
 // game.js feeds it (onDamaged / addScore / wrecked / shout); app.js calls draw() once a frame after rendering.
 import * as THREE from 'three';
-import { dense, tr } from './i18n.js';
+import { dense, tr, upper } from './i18n.js';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const HOT = [[0, '#fff3c4', '#000'], [120, '#ffd23a', '#5a2a00'], [300, '#ff8a1e', '#4a1200'], [600, '#ff3b1f', '#2a0000'], [1000, '#ff2a6a', '#22000c']];
@@ -108,7 +108,7 @@ export const pops = {
           const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 8) * (fight ? .6 : 1), dimmed = fight ? .75 : 1, sz = (22 + Math.min(20, p.pts / 12)) * dimmed * u * (1 + p.bump * .4) * Math.max(.75, Math.min(1.15, 20 / s[2]));
           const y = room(s[0], s[1] - (24 + t * 55) * u, sz * Math.max(4, p.what.length * .3), sz * 1.7) + sz * .35;
           this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
-          this.text(c, (p.n > 1 ? `${p.n}× ` : '') + tr(p.what).toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
+          this.text(c, (p.n > 1 ? `${p.n}× ` : '') + upper(tr(p.what)), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
         } else if (p.kind === 'air') this.airStamp(c, p, rx + rw * .5, ry + rh * .72, u * (fight ? .68 : .8));
         else if (p.kind === 'card') { if (p.age >= 0) this.cardStamp(c, p, rx + rw * .5, ry + rh * .3, u * (v.rect[3] < innerHeight * .6 ? .8 : 1)); }
         else if (p.kind === 'stamp') {
@@ -116,7 +116,7 @@ export const pops = {
           const s = proj(W.copy(p.at).setY(p.at.y + 1.5)); if (!s) continue;
           const t = p.age, slam = t < .14 ? 2.4 - t / .14 * 1.4 : 1 + Math.max(0, .08 - (t - .14)) * 2, a = Math.min(1, (p.life - t) / .4);
           const sz = 58 * u * slam; c.save(); c.translate(s[0], s[1] - 30 * u); c.rotate(-.09);
-          this.text(c, tr(p.text), 0, 0, sz, p.color, '#3a0000', a, 0); if (p.sub) this.text(c, tr(p.sub), 0, sz * .78, sz * .36, '#fff8e8', '#000', a * Math.min(1, t * 4), 0, 'Rubik'); c.restore();
+          this.text(c, upper(tr(p.text)), 0, 0, sz, p.color, '#3a0000', a, 0); if (p.sub) this.text(c, tr(p.sub), 0, sz * .78, sz * .36, '#fff8e8', '#000', a * Math.min(1, t * 4), 0, 'Rubik'); c.restore();
         }
       }
       c.restore();
@@ -158,7 +158,7 @@ export const pops = {
   // small notes that show at 85% of the height ("Back in it" comes up after every roof landing)
   airStamp(c, p, x, y, u) {
     const t = p.age, a = Math.min(1, (p.life - t) / .35, t * 14) * .94, slam = t < .11 ? 1.55 - t / .11 * .55 : 1 + Math.max(0, .04 - (t - .11) * .5), col = p.miss ? '#ff8f7a' : AIR_INK[p.tier];
-    const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = tr(p.line).toUpperCase(), did = tr(p.did), pts = p.pts ? `+${p.pts}` : '';
+    const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = upper(tr(p.line)), did = tr(p.did), pts = p.pts ? `+${p.pts}` : '';
     c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.lineJoin = 'round'; c.textBaseline = 'middle'; c.textAlign = 'left';
     const f1 = `400 ${fs}px Bungee, sans-serif`, f2 = `700 ${ss}px Rubik, sans-serif`; c.font = f1; const wl = c.measureText(line).width, wp = pts ? c.measureText(pts).width + fs * .7 : 0; c.font = f2; const wd = c.measureText(did).width;
     const tw = wl + wp, w = Math.max(tw, wd) + fs * 1.5, h = fs * 1.25 + ss * 1.35 + fs * .55, r = fs * .35;
@@ -169,7 +169,7 @@ export const pops = {
     c.font = f2; c.textAlign = 'center'; c.fillStyle = '#fff8e8'; c.fillText(did, 0, y1 + fs * .62 + ss * .62); c.restore();
   },
   cardStamp(c, p, x, y, u) {
-    const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 12), slam = t < .13 ? 2 - t / .13 : 1 + Math.max(0, .06 - (t - .13) * .5), r = 52 * u, ink = '#ffd23a', name = tr(p.name).toUpperCase();
+    const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 12), slam = t < .13 ? 2 - t / .13 : 1 + Math.max(0, .06 - (t - .13) * .5), r = 52 * u, ink = '#ffd23a', name = upper(tr(p.name));
     c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.textBaseline = 'middle'; c.textAlign = 'center';
     c.font = `700 ${11.5 * u}px Rubik, sans-serif`; const sub = tr('New stamp on your Loyalty Card'), ws = c.measureText(sub).width; c.font = `400 ${20 * u}px Bungee, sans-serif`; const w = Math.max(c.measureText(name).width, ws) + 28 * u;
     c.fillStyle = '#140d18d8'; c.beginPath(); c.arc(0, -14 * u, r, 0, 7); c.fill(); c.beginPath(); c.roundRect(-w / 2, 22 * u, w, 46 * u, 7 * u); c.fill();
