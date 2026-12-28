@@ -79,6 +79,38 @@ const ENV_CHUNK = () => _env || (_env = THREE.ShaderChunk.envmap_physical_pars_f
   'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ); reflectVec.y = max(abs(reflectVec.y), 0.03);')
   .replaceAll('return envMapColor.rgb * envMapIntensity;', 'return min(envMapColor.rgb, vec3(0.95)) * envMapIntensity;')); // no blinding hot spots
 
+// ---------- a calm lake: the far shore upside down in the water ----------
+// o.mirror = { box: [x0, z0, x1, z1] of the shores, at: where the lake is photographed from, tree: colour }. The lake is captured
+// once into a sharp cube (captureWaterEnv) in place of the blurred reflection map other water reads. A cube alone only holds good at
+// the spot it was taken from, so a ray is followed to the shore line (the box) and looked up from there: trees stand on their own
+// reflections from anywhere on the beach. Bands of breeze ruffle it: there the water shows pale sky instead. Phones and Low
+// have no capture and get a tree line worked out from noise.
+const MIRROR_ENV = () => THREE.ShaderChunk.envmap_physical_pars_fragment.replace('textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) )', 'vec4(0.0)'); // MIRROR_LIGHT does this part
+const MIRROR_LIGHT = `{
+          vec3 mV = normalize(cameraPosition - vWPos); vec2 mp = vWPos.xz;
+          float mD = length(cameraPosition - vWPos);
+          float br = texture2D(uWave, mp * vec2(0.0011, 0.0062) + vec2(uTime * 0.0006, uTime * 0.0011)).a * 0.65 + texture2D(uWave, mp * vec2(0.0037, 0.021) - vec2(uTime * 0.0013, 0.0)).a * 0.35;
+          float ruff = max(smoothstep(0.5, 0.62, br) * smoothstep(6.0, 30.0, mD), uRain * 0.7);
+          vec3 mR = reflect(-mV, normalize(vec3(wN.x * 0.6, 1.0, wN.z))); mR.y = max(abs(mR.y), 0.012) + ruff * 0.22; mR = normalize(mR);
+          vec2 mT = (mix(uMirBox.xy, uMirBox.zw, step(0.0, mR.xz)) - mp) / (mR.xz + sign(mR.xz) * 1e-4); float mL = max(4.0, min(mT.x, mT.y)); vec3 hit = vWPos + mR * mL;
+          vec3 mC;
+          if (uMirrorOn > 0.5) mC = textureLod(uMirror, hit - uMirAt, ruff * 2.5).rgb;
+          else {
+            vec3 sk = vec3(0.6, 0.72, 0.8);
+            #ifdef USE_FOG
+              sk = fogColor;
+            #endif
+            float along = hit.x + hit.z, up = (hit.y - vWPos.y) / (36.0 + 9.0 * sin(along * 0.023) + 4.0 * sin(along * 0.11 + 1.0) + 7.0 * abs(sin(along * 0.31)));
+            mC = mix(uMirTree * (0.25 + 1.1 * dot(sk, vec3(0.3, 0.5, 0.2))), sk, smoothstep(0.85, 1.1, up));
+          }
+          #ifdef USE_FOG
+            mC = mix(mC, fogColor, smoothstep(0.16, 0.55, mR.y) * 0.62 + ruff * 0.2); // the haze over the lake: overhead sky comes back silver
+          #endif
+          float mY = dot(mC, vec3(0.25, 0.6, 0.15)); mC = min(mix(mC, mY * vec3(0.96, 1.01, 1.06), 0.62) * 1.06, vec3(0.92)); // silver, not swimming-pool blue
+          float mF = 0.03 + 0.95 * pow(1.0 - saturate(mV.y), 2.4); mF *= 1.0 - wFoam;
+          outgoingLight = mix(outgoingLight, mC, mF); diffuseColor.a = mix(diffuseColor.a, 1.0, mF);
+        }`;
+
 // ---------- the material ----------
 // o: deep / shallow colours, alpha [shallow, deep], depth (from bedTexture) or constDepth, scale (wave size, 1 = lake),
 // strength (wave steepness), flow [x, z] in m/s, foam (shore foam width in metres), swell (ocean swell height, m),
@@ -86,15 +118,17 @@ const ENV_CHUNK = () => _env || (_env = THREE.ShaderChunk.envmap_physical_pars_f
 export function waterMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.deep || '#0f3d4c', roughness: o.roughness ?? .05, metalness: 0, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: o.env ?? 1 });
   m.userData.noBake = true; m.userData.noRelief = true; m.userData.noWear = true; m.userData.water = true;
-  const dep = o.depth, N = nrip(), swell = o.swell ? 1 : 0;
+  const dep = o.depth, N = nrip(), swell = o.swell ? 1 : 0, mir = o.mirror;
   const U = m.userData.u = {
     uWave: { value: waveTex() }, uBed: { value: dep?.tex || null }, uBedRect: { value: new THREE.Vector4(...(dep?.rect || [0, 0, 1, 1])) },
     uBedMax: { value: dep ? dep.max : 0 }, uConstDepth: { value: o.constDepth ?? 6 }, uShallow: { value: new THREE.Color(o.shallow || '#3f8a86') },
     uAlpha: { value: new THREE.Vector2(...(o.alpha || [.25, .93])) }, uScale: { value: o.scale ?? 1 }, uStr: { value: o.strength ?? 1 },
     uFlow: { value: new THREE.Vector2(...(o.flow || [0, 0])) }, uFoamW: { value: o.foam ?? .9 }, uSwell: { value: o.swell || 0 }, uClarity: { value: o.clarity ?? .35 },
     uTime: W.time, uRip: W.rip, uRipN: W.ripN, uRain: wetK,
+    ...(mir ? { uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirBox: { value: new THREE.Vector4(...mir.box) }, uMirAt: { value: mir.at.clone() }, uMirTree: { value: new THREE.Color(mir.tree) } } : {}),
   };
-  m.customProgramCacheKey = () => `water${N}_${dep ? 1 : 0}_${swell}`;
+  if (mir) m.userData.mirror = mir;
+  m.customProgramCacheKey = () => `water${N}_${dep ? 1 : 0}_${swell}_${mir ? 1 : 0}`;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.defines = { ...(sh.defines || {}), NRIP: N, ...(dep ? { WATER_BED: 1 } : {}), ...(swell ? { WATER_SWELL: 1 } : {}) };
@@ -114,28 +148,29 @@ export function waterMaterial(o = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (swell ? 'transformed.y += swellAt((modelMatrix * vec4(transformed, 1.0)).xz).x;' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <envmap_physical_pars_fragment>', ENV_CHUNK())
+      .replace('#include <envmap_physical_pars_fragment>', mir ? MIRROR_ENV() : ENV_CHUNK())
       .replace('#include <common>', `#include <common>
       varying vec3 vWPos;
       ${swell ? swellFn : 'uniform float uTime;'}
       uniform sampler2D uWave; uniform sampler2D uBed; uniform vec4 uBedRect; uniform float uBedMax; uniform float uConstDepth;
       uniform vec3 uShallow; uniform vec2 uAlpha; uniform float uScale; uniform float uStr; uniform vec2 uFlow; uniform float uFoamW;
       uniform float uClarity; uniform vec4 uRip[${NRIP_MAX}]; uniform int uRipN; uniform float uRain;
+      ${mir ? 'uniform samplerCube uMirror; uniform float uMirrorOn; uniform vec4 uMirBox; uniform vec3 uMirAt; uniform vec3 uMirTree;' : ''}
       vec3 wN; float wFoam; float wDepth; float wFade;
       float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void waterCalc() {
-        vec2 p = vWPos.xz; float t = uTime;
+        vec2 p = vWPos.xz${mir ? ' * vec2(0.42, 1.0)' : ''}; float t = uTime; // (a calm lake's ripples lie in long lines along the shore)
         float dist = length(cameraPosition - vWPos); wFade = 1.0 / (1.0 + dist * 0.025);
         // wavelets: three scales, three headings, drifting with the flow
         vec2 fl = uFlow * t;
         vec4 a = texture2D(uWave, (p - fl) * 0.085 * uScale + vec2(t * 0.011, t * 0.007));
         vec4 b = texture2D(uWave, mat2(0.8, -0.6, 0.6, 0.8) * (p - fl * 1.2) * 0.21 * uScale - vec2(t * 0.019, -t * 0.013));
         vec4 c = texture2D(uWave, mat2(-0.5, 0.87, -0.87, -0.5) * (p - fl * 0.8) * 0.034 * uScale + vec2(t * 0.004, t * 0.006));
-        vec2 g = (a.xy * 2.0 - 1.0) * 0.55 + (b.xy * 2.0 - 1.0) * 0.4 * (0.4 + 0.6 * wFade) + (c.xy * 2.0 - 1.0) * 0.7;
+        vec2 g = (a.xy * 2.0 - 1.0) * 0.55 + (b.xy * 2.0 - 1.0) * 0.4 * (0.4 + 0.6 * wFade) + (c.xy * 2.0 - 1.0) * ${mir ? '0.3' : '0.7'};
         g *= 0.3 * uStr * (0.45 + 0.55 * wFade); // real wind ripples: a mean slope of about .15
         ${swell ? 'g -= swellAt(p).yz * 1.4;' : ''}
         // rings: wakes, splashes, things landing
-        float rf = 0.0;
+        float rf = 0.0; p = vWPos.xz;
         for (int i = 0; i < NRIP; i++) {
           if (i >= uRipN) break; // only as far as the last live ring: with calm water the loop costs nothing
           vec4 r = uRip[i]; if (r.w <= 0.0) continue;
@@ -165,7 +200,7 @@ export function waterMaterial(o = {}) {
         #endif
         float brk = a.w * 0.6 + b.w * 0.4; // wave height breaks foam into lace
         float lap = 0.55 + 0.45 * sin(wDepth / max(uFoamW, 0.01) * 6.0 - t * 1.7 + c.w * 4.0); // lines that wash in and out
-        float shore = (1.0 - smoothstep(0.0, uFoamW, wDepth)) * lap;
+        float shore = (1.0 - smoothstep(0.0, uFoamW, wDepth)) * lap${mir ? ' * 0.2' : ''};
         wFoam = clamp((shore + edge * (0.7 + 0.3 * sin(t * 2.0 + c.w * 6.0)) + rf) * smoothstep(0.25, 0.6, brk + (shore + rf) * 0.35), 0.0, 1.0);
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -184,6 +219,7 @@ export function waterMaterial(o = {}) {
         reflectedLight.directSpecular = min(reflectedLight.directSpecular * 0.6, vec3(2.5)); // sun glitter, not a welding arc`)
       .replace('#include <opaque_fragment>', `
         { float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0); diffuseColor.a = mix(diffuseColor.a, 1.0, fr * (1.0 - wFoam)); }
+        ${mir ? MIRROR_LIGHT : ''}
         #include <opaque_fragment>`);
   };
   return m;
@@ -242,6 +278,12 @@ export function captureWaterEnv(g, R) {
   if (!mats.length) return null;
   if (gfx() === 'low' || touch.on) return null; // phones: keep the stock reflections; the capture isn't worth the memory there
   const at = g.waters.find(w => w.envAt)?.envAt || mats[0].getWorldPosition(V()).add(V(0, 2, 0));
+  const lake = mats.find(o => o.material.userData.mirror);
+  if (lake) { // the sharp one (see MIRROR_LIGHT). Nothing nearer than the far side of the dock belongs on the far shore
+    const M = lake.material.userData.mirror, J = cubeShot(g, R, M.at, gfx() === 'medium' ? 256 : 512, true, { near: 12, blur: false }), u = lake.material.userData.u;
+    J.mats = mats; J.ready = () => { u.uMirror.value = J.rt.texture; u.uMirrorOn.value = 1; }; g._envJob = J;
+    (g.cleanups || (g.cleanups = [])).push(() => { u.uMirror.value = null; u.uMirrorOn.value = 0; J.rt.dispose(); }); return J.rt.texture;
+  }
   const size = gfx() === 'medium' ? 64 : 128;
   const J = cubeShot(g, R, at, size); J.mats = mats; const env = J.target.texture;
   for (const o of mats) { o.material.envMap = env; o.material.needsUpdate = true; }
@@ -251,20 +293,21 @@ export function captureWaterEnv(g, R) {
 }
 // a photograph of the level from one spot: the cube it is drawn into and the blurred reflection map made from it, both
 // cleared to the sky's colour for now. mips: the cube itself will be sampled too (truck paint, paint.js)
-export function cubeShot(g, R, at, size, mips = false) {
+export function cubeShot(g, R, at, size, mips = false, { near = .5, blur = true } = {}) { // blur: false = the cube only
   // 8-bit sRGB on purpose: reflections are clamped below white anyway, and a half-float capture can hold an Inf (the
   // sun's disc, a hot emissive) that the blur behind rough foam smears into NaN, which shows up as black holes
   const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, generateMipmaps: mips, minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
-  const cc = new THREE.CubeCamera(.5, 700, rt); cc.position.copy(at); cc.updateMatrixWorld(true);
+  const cc = new THREE.CubeCamera(near, blur ? 700 : 1600, rt); cc.position.copy(at); cc.updateMatrixWorld(true);
   const sky = (g.S.fog?.color || g.S.background?.isColor && g.S.background || new THREE.Color('#9ab8d0')).clone();
   const prevRT = R.getRenderTarget(), prevC = R.getClearColor(new THREE.Color()), prevA = R.getClearAlpha();
   R.setClearColor(sky, 1); for (let i = 0; i < 6; i++) { R.setRenderTarget(rt, i); R.clear(); } R.setRenderTarget(prevRT); R.setClearColor(prevC, prevA);
+  if (!blur) return { rt, cc, mats: [], face: 0, wait: 2 };
   const pm = new THREE.PMREMGenerator(R), target = pm.fromCubemap(rt.texture);
   return { rt, cc, pm, target, mats: [], face: 0, wait: 2 };
 }
 // one cube face per call; then the blur into the reflection map (same render target, so no shader changes)
 export function tickWaterEnv(g, R) {
-  const J = g._envJob; if (J && shootFace(g, R, J)) { J.rt.dispose(); J.pm.dispose(); g._envJob = null; }
+  const J = g._envJob; if (J && shootFace(g, R, J)) { if (J.ready) J.ready(); else { J.rt.dispose(); J.pm.dispose(); } g._envJob = null; }
 }
 // draws the shot's next face, leaving out the trucks and `skip`; true once the last is in and the blurred copy is made (or it failed)
 export function shootFace(g, R, J, skip = []) {
@@ -280,7 +323,7 @@ export function shootFace(g, R, J, skip = []) {
   try {
     if (J.face < 6) { if (J.cc.coordinateSystem !== R.coordinateSystem) { J.cc.coordinateSystem = R.coordinateSystem; J.cc.updateCoordinateSystem(); }
       R.setRenderTarget(J.rt, J.face); R.render(g.S, J.cc.children[J.face]); J.face++; }
-    else { J.pm.fromCubemap(J.rt.texture, J.target); done = true; }
+    else { J.pm?.fromCubemap(J.rt.texture, J.target); done = true; }
   } catch (e) { console.warn('reflection', e); done = true; }
   finally { R.setRenderTarget(prevRT); R.xr.enabled = xr; R.shadowMap.autoUpdate = shadowsWere; for (const o of hidden) o.visible = true; }
   return done;
