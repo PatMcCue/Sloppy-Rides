@@ -58,7 +58,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { Y8, away, startY8, watchAway } from './y8.js';
 import { hush, audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
-import { _missing, LANGS, dense, lang, langTag, onLang, setLang, tr } from './i18n.js';
+import { _missing, LANGS, dense, lang, langTag, onLang, setLang, tr, upper } from './i18n.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
 import { paintCard, cardChip } from './card.js';
@@ -575,7 +575,7 @@ function parkModel(m) {
 // ---------- postcards for the level select ----------
 function sky(g, w, h, stops) { const gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 function postcardTitle(g, w, h, big, small, fill, stroke) {
-  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (dense() ? .85 : 1.5));
+  big = upper(tr(big)); small = tr(small); let size = Math.min(96, w / big.length * (dense() ? .85 : 1.5));
   if (lang() !== 'en') { g.font = `400 ${size}px Bungee, Impact, sans-serif`; size *= Math.min(1, w * .92 / g.measureText(big).width); } // wide letters like M and A run longer than the count says
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 italic 26px Georgia, serif'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#000a'; g.lineWidth = 5; g.strokeText(small, w / 2, h * .16); g.fillText(small, w / 2, h * .16);

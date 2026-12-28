@@ -658,10 +658,13 @@ $# · CASH · NO REFUNDS
 ./app.js
 ./audio.js
 ./engine/**/*.ogg
+./i#n/fonts-tr.js
 ./i#n/fonts-vi.js
 ./i#n/lines.txt?book=es
 ./i#n/lines.txt?book=id
 ./i#n/lines.txt?book=ja
+./i#n/lines.txt?book=pt
+./i#n/lines.txt?book=tr
 ./i#n/lines.txt?book=vi
 ./i#n/lines.txt?book=zh
 ./music/*.{ogg,mp#,m#a}
@@ -1508,6 +1511,7 @@ Player {}: plug in a controller
 Please do not hug at more than # mph.
 Please do not touch, climb, or ram the art.
 Please keep your voice down.
+Português
 Priya "Ghost Pepper" Raman
 Prune
 Pulled Pork Sammy
@@ -1768,6 +1772,7 @@ Tournament · Round {} of {} ·
 Tournament · {} lots, one driver, no take-backs
 Tournament, {} lots
 Two hearts. One booth. No refills.
+Türkçe
 UNIT #
 UNIVERSITY HALL · #
 UNTIL SHOWTIME
@@ -1931,7 +1936,6 @@ audio clock stalled
 autumn
 away
 awn
-aếữđ
 bGo
 bHead
 bNote
@@ -2887,6 +2891,7 @@ propaneL
 propaneR
 proud
 ps
+pt-BR
 pts
 puddle
 pumper
@@ -3276,6 +3281,8 @@ tower
 townAsph
 townLine
 townWalk
+tr
+tr-TR
 trading
 transformed.y += swellAt((modelMatrix * vec#(transformed, #)).xz).x;
 translate(-#%,#) scale(.#)

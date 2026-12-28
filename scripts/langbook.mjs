@@ -2,7 +2,7 @@
 // English -> one language, as [english, translation] pairs, so each language is a download of its own (i18n.js BOOKS).
 import { readFileSync } from 'node:fs';
 
-export const CODES = ['es', 'zh', 'id', 'vi', 'ja'];
+export const CODES = ['es', 'zh', 'id', 'vi', 'ja', 'pt', 'tr'];
 export function parseLines(txt) { // -> [{ en, es, zh, ..., made }]
   const out = [], line = new RegExp(`^(en\\*?|${CODES.join('|')}): (.*)$`); let e = null;
   for (const l of txt.split('\n')) { const m = line.exec(l); if (!m) continue; if (m[1].startsWith('en')) out.push(e = { en: m[2], made: m[1] === 'en*' }); else e[m[1]] = m[2]; }
