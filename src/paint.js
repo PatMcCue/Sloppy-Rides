@@ -59,9 +59,11 @@ function scratchTex() {
 }
 
 export function paintUniforms(sh) { sh.uniforms.richK = rich; sh.uniforms.paintEnv = paintEnv; sh.uniforms.scratchMap = { value: scratchTex() }; }
-export const PAINT_VERT = 'attribute vec3 dentK; varying vec3 vDentK; varying vec3 vWearV;';
+// vSoot: how scorched the metal is, from the panel's own colours alone. In a batch vColor also carries the paint's colour, and navy or black read as burnt
+export const PAINT_VERT = 'attribute vec3 dentK; varying vec3 vDentK; varying vec3 vWearV; varying float vSoot;';
+export const SOOT = '\n#ifdef USE_COLOR\nvSoot = color.g;\n#else\nvSoot = 1.0;\n#endif\n';
 export const PAINT_VIEW = 'vWearV = transpose(mat3(wearM)) * ((wearM * vec4(transformed, 1.0)).xyz - cameraPosition);'; // which way you're looking, in the truck's own space
-export const LITE_PARS = 'varying vec3 vDentK; varying vec3 vWearV;';
+export const LITE_PARS = 'varying vec3 vDentK; varying vec3 vWearV; varying float vSoot;';
 // the split in the skin and what's behind it. Expects wA/wB/wC (grain) and wW (which way the face points) from surface.js
 const TEAR = `
         float pHole = 0.0;
@@ -92,10 +94,10 @@ export const LITE_COLOR = `
 // fire takes the colour out of paint: past a certain blackness it's ash, char and rust, whatever it was painted
 export const CHAR = `
         #ifdef USE_COLOR
-        { float cK = 1.0 - smoothstep(0.1, 0.3, vColor.g);
+        { float cK = 1.0 - smoothstep(0.1, 0.3, vSoot);
           if (cK > 0.0) { float cL = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)); vec3 cC = mix(vec3(cL) * vec3(0.95, 0.88, 0.8), vec3(0.085, 0.034, 0.014), smoothstep(0.5, 0.62, wB) * 0.8) + vec3(0.05) * smoothstep(0.55, 0.75, wA); diffuseColor.rgb = mix(diffuseColor.rgb, cC, cK * 0.92); } }
         #endif`;
-export const PAINT_PARS = `varying vec3 vDentK; varying vec3 vWearV; uniform float richK; uniform samplerCube paintEnv; uniform sampler2D scratchMap;`;
+export const PAINT_PARS = `varying vec3 vDentK; varying vec3 vWearV; varying float vSoot; uniform float richK; uniform samplerCube paintEnv; uniform sampler2D scratchMap;`;
 // after the grime, before the mud: what's left of the paint. pNear fades it all out with distance; pBare = bare steel, pH = height of the surface
 export const PAINT_COLOR = `
         float pNear = richK > 0.5 ? 1.0 - smoothstep(32.0, 46.0, length(vViewPosition)) : 0.0, pBare = 0.0, pGloss = 1.0 - wDirt * 0.7;
@@ -118,7 +120,7 @@ export const PAINT_COLOR = `
 export const PAINT_LIGHT = `
       if (pNear > 0.0) {
         vec3 pV = normalize(vViewPosition), pR = inverseTransformDirection(reflect(-pV, normal), viewMatrix);
-        float pF = pow(1.0 - clamp(dot(normal, pV), 0.0, 1.0), 4.0), pSoot = smoothstep(0.1, 0.7, vColor.g);
+        float pF = pow(1.0 - clamp(dot(normal, pV), 0.0, 1.0), 4.0), pSoot = smoothstep(0.1, 0.7, vSoot);
         vec3 pE = textureLod(paintEnv, pR, 1.0 + length(vViewPosition) * 0.05 + pBare * 4.0).rgb;
         float pK = pGloss * pSoot * pNear;
         outgoingLight = outgoingLight * (1.0 - 0.45 * pF * pK) + pE * (0.09 + 0.6 * pF) * pK;           // clear coat over the paint
