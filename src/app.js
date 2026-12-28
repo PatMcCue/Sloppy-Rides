@@ -491,8 +491,14 @@ let showTrucks = [], turntable, showLights = {}, court = null, trucksIn = '';
 // the title screens play out in the food truck court (its own welded copy of the trucks, court.js); picking a driver and weapons
 // happens in the garage. Coming back to the court: nothing rides on a truck's roof mounts, and its shadows are drawn afresh, once.
 function placeTrucks(where) {
-  if (trucksIn === where) return; trucksIn = where;
+  if (trucksIn === where) return; trucksIn = where; if (where === 'court') ensureCourt();
   if (where === 'court') { showTrucks.forEach(clearMounts); court.fresh = 3; } else showTrucks.forEach(s => { s.m.root.visible = s === showTrucks[st.driver]; });
+}
+// The court and the lots' postcards. Made while the game starts, except on a first visit: that goes straight into a match, so they wait
+// until somebody comes out to the menus (PostHog 2026-12-28: more new players were leaving on the loading screen)
+function ensureCourt() {
+  if (court) return; showTrucks.forEach(clearMounts);
+  court = buildCourt(envTex, Object.fromEntries(showTrucks.map(s => [s.c.id, s.m.root])), { rich: closeUps(), low: LOWMEM }); paintPostcards(); sharpen(court.scene);
 }
 function buildShowroom() {
   show.add(new THREE.HemisphereLight('#9c94cc', '#4a3022', .8)); show.environmentIntensity = .36;
@@ -2001,6 +2007,7 @@ const keysLost = { on: false, since: 0,
   } };
 function frame(ts) {
   requestAnimationFrame(frame); if (away.on) { clock.update(ts); clock.getDelta(); return; } // Y8 only
+  if (!court && !game && (loadCover.on || sidewaysUp())) return; // a first visit: nothing to see behind the loading card (or the turn-your-phone card) yet
   if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
@@ -2147,10 +2154,10 @@ const langReady = Promise.race([setLang(SET.lang), new Promise(r => setTimeout(r
   await langReady; // the postcards are painted with their lettering on
   await step(2, () => { grain(); groundDetail(); markTexture(); }); // the ground's close-up detail and the tyre-mark prints, made once for every match
   await step(3, () => buildShowroom());
-  await step(1, () => { court = buildCourt(envTex, Object.fromEntries(showTrucks.map(s => [s.c.id, s.m.root])), { rich: closeUps(), low: LOWMEM }); paintPostcards(); });
-  await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); sharpen(court.scene); });
+  const first = firstVisit(); await step(1, () => { if (!first) ensureCourt(); });
+  await step(1, () => { if (closeUps()) { garageEnv(R); dressTruck(showTrucks.map(s => s.m.root)); } sharpen(show); });
   rp.scene = show; rp.camera = menuCam; bloom.threshold = 1.35;
-  const first = firstVisit(); primeAudio(first ? null : 'menu');
+  primeAudio(first ? null : 'menu');
   show_('title'); refreshGlyphs(); renderControls(); cgLoaded(); if (sidewaysUp()) track('rotate_prompt');
   if (first) { straightIn(); $('loading')?.remove(); } // the match loader takes over from the boot loader
   else (window.__loadDone?.() || Promise.resolve()).then(() => $('loading')?.remove()); // the truck finishes its run over the title
