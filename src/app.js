@@ -22,6 +22,7 @@ const noCull = t => { t.m.root.traverse(o => { o.userData.noCull = true; }); for
 import { collapseGroups } from './bake.js';
 import { persist, onCloudChange, cloud, cgLoaded, cgPlaying, cgHappy } from './cloudsave.js';
 import { TruckBatch, batchStats } from './truckbatch.js';
+import './fastray.js';
 import { mudT } from './mud.js';
 import { pops } from './hitfx.js';
 import { Coach, resetCoach } from './coach.js';
@@ -1363,6 +1364,7 @@ const drawn = { scene: null, geo: new Map(), mat: new Map(), now: 0, next: 0 };
 { const rbd = R.renderBufferDirect.bind(R);
   R.renderBufferDirect = (cam, scene, geo, mat, obj, grp) => {
     if (drawn.scene && (scene === drawn.scene || (scene === null && obj.parent))) { drawn.geo.set(geo, drawn.now); if (scene) drawn.mat.set(mat, drawn.now); }
+    if (obj._multiDrawCount === 0 && obj.isBatchedMesh) return; // a batch with nothing in view: three would still set everything up to draw nothing
     return rbd(cam, scene, geo, mat, obj, grp);
   }; }
 function texturesOf(m, out) {
@@ -1405,6 +1407,13 @@ function releaseMenus() {
   for (const t of tex) if (t !== envTex && !t.isRenderTargetTexture && !used.has(t)) t.dispose();
   for (const g of geo) g.dispose();
   for (const S of [show, court?.scene]) S?.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+}
+// pictures that are drawn from a sheet (sheets.js) by every piece that wears them: no need to have them on the graphics card twice
+function onSheets(g) {
+  const laid = new Set(), alone = new Set();
+  g.S.traverse(o => { if (!o.isMesh || o.isBatchedMesh || o.userData.lodProxy) return; /* shadow stand-ins never look at the picture */ const h = g.truckBatch?.hosts.get(o) || g.propBatch?.hosts.get(o);
+    [].concat(o.material || []).forEach(m => { const e = h && h.ents.find(x => x.w.m === m), to = e?.B?.mat.map?.isDataArrayTexture ? laid : alone; for (const k of ['map', 'bumpMap', 'emissiveMap']) if (m[k]) to.add(m[k]); }); });
+  for (const t of alone) laid.delete(t); return laid;
 }
 function batchTick(dt) { const T = game.truckBatch, P = game.propBatch; T?.tick(dt); P?.tick(dt); batchStats.hosts = (T?.hosts.size || 0) + (P?.hosts.size || 0); batchStats.batches = (T?.batches.size || 0) + (P?.batches.size || 0); }
 // (rAction and the story button's handler were made inside results(), so they hold on to the match that card was for: left
@@ -1482,13 +1491,13 @@ function buildMatch() {
   try { if (closeUps()) capturePaintEnv(game, R); for (const t of game.trucks) tearable(truckRoots(t)); } catch (e) { console.warn('paint', e); }
   if (SET.gfx !== 'low' && !/[?&]nogoo/.test(location.search)) { game.goo = new Goo(game, { drip: SET.gfx === 'high' }); R.initTexture(game.goo.tex); for (const t of game.trucks) gooReady(t); } // food that sticks to trucks (?nogoo = off, for comparison)
   dirtK.value = game.terrainBody ? 0 : 1; game.groupsSaved = collapseGroups(game.S); slimGlow(game.S); sharpen(game.S); relief(game.S, { strength: SET.gfx === 'low' ? 0 : 1 });
-  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)), mud: game.mud?.length ? mudT : null }); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
+  lighten(game.S, { far: true, bounds: game.bounds }); enableShadowLayer(game.S); cabShadowLayers(game.S); cabOn.fill(false); cabOn[0] = !!SET.cab; game.shadowBatch = new ShadowBatch(game.S); game.fighters.forEach(f => noCull(f.truck)); addCull(game.S, game.S); try { releaseMenus(); } catch (e) { console.warn('release menus', e); } /* first what only the menus use: the sheets need the room */ game.truckBatch = new TruckBatch(game.S, { wear: m => { if (game.goo) m.userData.goo = true; return surfaceK.value > 0 && wear(m); }, goo: game.goo && (t => game.goo.slotOf(t)), mud: game.mud?.length ? mudT : null, renderer: R }); game.truckBatch.layOut(game.fighters.flatMap(f => truckRoots(f.truck))); game.fighters.forEach(f => game.truckBatch.adopt(f.truck)); game.truckBatch.tick(0); // every stand-in in one multi-draw // simplified stand-ins for the shadow and outline passes (lod.js)
   try { buildSolidMap(game, R); } catch (e) { console.warn('solid map', e); game.solidMap = null; } // where the cameras mustn't go (camguard.js)
   if (SET.gfx !== 'low') try { buildSiteMap(game); bakeGlow(game); } catch (e) { console.warn('site map', e); } // shade at the foot of buildings, ruts and stains (sitemap.js)
   try { setupWetLights(game); } catch (e) { console.warn('wet lights', e); } // signs and headlights on wet ground, High only (wetlights.js; needs the solid map)
   try { captureWaterEnv(game, R); } catch (e) { console.warn('water env', e); } // the level, once, for the water to reflect (waterkit.js)
   // the level's loose pieces, batched like the trucks (after the two captures above, which look at the pieces themselves)
-  try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
+  try { const skip = new Set(); for (const t of game.trucks) { skip.add(t.m.root); for (const w of t.m.wheels) skip.add(w.group); } game.S.updateMatrixWorld(); game.propBatch = new TruckBatch(game.S, { wear: m => surfaceK.value > 0 && wear(m), props: true, renderer: R }); game.propBatch.adoptLevel(skip, game.S.userData.lodList); } catch (e) { console.warn('prop batch', e); game.propBatch?.dispose(); game.propBatch = null; }
   paintRest(new Set(game.fighters.map(f => f.char.build)));
   applySettings();
   paletteScene(); rps.forEach(r => { r.scene = game.S; }); rp.camera = gameCam; paused = false; camStates = []; blooms.forEach(b => { b.threshold = (c.level.bloom || 1.05) * atmo.bloom; }); layout(false); // snow and sand sit near white: they get a higher bar
@@ -1513,7 +1522,7 @@ function buildMatch() {
   for (const k of ['blastAt', 'wrecked']) { const f = game[k].bind(game); game[k] = (...a) => { crumbLog(k); return f(...a); }; } // for the crash note
   // and every texture goes up to the graphics card now too, behind the same card: otherwise each one uploads the first
   // time it comes into view, a hitch every time you turn toward a new sign or storefront
-  const upload = () => { if (game !== me) return; const seen = new Set(); try { me.S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t?.isTexture && !seen.has(t) && !t.isRenderTargetTexture) { seen.add(t); R.initTexture(t); } } }); } catch (e) { console.warn('texture upload', e); } me.texUploaded = seen.size; };
+  const upload = () => { if (game !== me) return; const seen = new Set(), laid = onSheets(me); try { me.S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t?.isTexture && !seen.has(t) && !t.isRenderTargetTexture) { seen.add(t); if (laid.has(t)) t.dispose(); else R.initTexture(t); } } }); } catch (e) { console.warn('texture upload', e); } me.texUploaded = seen.size; };
   warmed.then(upload, upload);
   warmed.then(go_, go_); setTimeout(go_, 10000);
   window.__fh.game = game;
