@@ -384,8 +384,8 @@ export class Game {
     // home-cooking: rivals hit you a bit softer than they hit each other and your hits land a bit harder, so a 1-on-3
     // free-for-all is winnable. Fades out as difficulty (skillBoost: easy -.18, hard +.15, late tournament rounds) rises.
     // Pat 2026-12-19: "make the game 20% easier to win" -> rivals' hits on you went from x.8 to x.64 (20% softer).
-    const sb = this.skillBoost || 0, toHuman = this.rules.starter ? .35 : Math.max(this.rules.story ? .3 : .45, Math.min(1, .64 + sb)), toBot = Math.max(1, Math.min(1.3, 1.2 - sb * .5));
-    const botBot = this.rules.starter || this.rules.story ? .45 : 1; // starter matches: rivals rarely wreck each other, so they don't race you to the wreck target
+    const sb = this.skillBoost || 0, toHuman = this.rules.starter ? .35 : Math.min(this.rules.fair?.you ?? 1, Math.max(this.rules.story ? .3 : .45, Math.min(1, .64 + sb))), toBot = this.rules.fair?.hits ?? Math.max(1, Math.min(1.3, 1.2 - sb * .5));
+    const botBot = this.rules.starter || this.rules.story ? .45 : this.rules.fair?.them ?? 1; // starter matches: rivals rarely wreck each other, so they don't race you to the wreck target
     t.dmgScale = by => !by?.isTruck || by === t ? 1 : t.isPlayer && !by.isPlayer ? toHuman : !t.isPlayer && by.isPlayer ? toBot : !t.isPlayer && !by.isPlayer ? botBot : 1;
     if (this.rules.weapons === 'ram') t.truckHitScale = 1.5;
     // every dent you put in someone counts, in every mode and for bots too (10 points per point of damage, so wrecking a
@@ -421,7 +421,7 @@ export class Game {
       this.say(`${killer.char.truck} wrecked ${name}`, 3.5, killer.char.color, killer.human || f.human ? 3 : 2);
       if (Math.random() < .6) this.shout(killer.truck, killer.char.taunts[Math.floor(Math.random() * killer.char.taunts.length)]);
       if (killer.isPlayer) { this.addScore(0, 'WRECKED ' + name.toUpperCase(), null, killer); if (killer.human) { const k = killer.human - 1; if (f.truck) pops.stamp('WRECKED!', `+1,000 · ${name}`, f.truck, k); if (this.players.length === 1) this.slowT = .9; rumble.hit(k, .5, .8, 140, 1, 120); rumble.hit(k, .7, 1, 220, 1.3, 330); } } // ba-BUMP: you got one
-      if (killer.kills >= this.fragLimit + ((this.rules.starter || this.rules.story) && !killer.isPlayer ? 2 : 0) && !this.rules.lives) { /* starter matches and stories: a rival needs two more than you */ this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
+      if (killer.kills >= this.fragLimit + ((this.rules.starter || this.rules.story) && !killer.isPlayer ? 2 : !killer.isPlayer && this.rules.fair?.extra || 0) && !this.rules.lives) { /* starter matches and stories: a rival needs two more than you */ this.end(killer); if (f.truck) { this.over.pos = f.truck.center().clone(); this.over.victim = f; } } // the finishing blow gets a slow-motion replay angle
     } else { f.score = Math.max(0, f.score - 250); this.say(`${name} wrecked itself`, 3, f.char.color, f.human ? 3 : 2); }
     if (f.human) rumble.hit(f.human - 1, 1, .8, 1100, .9); // your truck goes up: a long shudder
     // last truck standing: out of lives means out of the match
@@ -660,7 +660,7 @@ export class Game {
     this.dish?.update(dt); this.story?.tick(dt);
     let busy = false; for (const f of this.fighters) if (f.kit && !f.kit.made && this.time >= f.kit.at && !busy && !this.over) { busy = true; const r = f.kit.steps.next(); if (r.done) f.kit.made = r.value; else f.kit.at = this.time + .3; }
     for (const f of this.fighters) { if (f.away) continue; this.boundary(f, dt); if (f.respawnAt && this.time >= f.respawnAt && !this.over) { if (f.leaving) { this.wrecks.push({ truck: f.truck, t: 8 }); this.leave(f); continue; } this.spawnFighter(f); if (f === this.bait) this.softenBait(f.truck); } }
-    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end(this.rules.starter && !this.story?.goals.length && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match tied on wrecks goes to you
+    if (!this.over && this.time >= this.timeLimit) { const L = this.story ? this.story.timeUp() : this.leader(), me = this.player; this.end((this.rules.starter || this.rules.fair) && !this.story?.goals.length && !this.rules.lives && this.rules.win !== 'points' && me.kills >= L.kills ? me : L); } // a starter match, or any fair one (battle.js), tied on wrecks goes to you
     if (this.tickers) for (const f of this.tickers) f(dt);
     this.level.update?.(this, dt);
   }
