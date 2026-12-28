@@ -328,6 +328,10 @@ html.narrow .paper .cols{columns:1}
 #loading{position:fixed;inset:0;z-index:20;overflow:hidden;background:radial-gradient(ellipse 70% 55% at 50% 30%,#ff9a3a26,#ff9a3a00 70%),linear-gradient(#140d18 0 58%,#0d0910);font:400 22px Bungee,Impact,sans-serif;color:var(--cream)}
 #loading .lw{position:absolute;left:50%;top:50%;width:1000px;display:grid;justify-items:center;gap:6px;transform:translate(-50%,-50%) scale(var(--k,1))}
 #loading .ldName{font:400 58px/1 "Bungee Shade",Bungee,Impact,sans-serif;color:var(--mustard);transform:rotate(-2deg);text-shadow:0 0 22px #ff8a2a77;margin-bottom:22px}
+/* Chinese comes from the player's own fonts: bold, as thin strokes get lost on the game's signs. Bungee has the one weight, so it's told not to fake another */
+:lang(zh) #ui :not(p,span,small,i),:lang(zh) #loading .ldMsg{font-weight:700!important}:lang(zh){font-synthesis:none;line-break:strict}
+:lang(es) .wslot .nm{font-size:9px;line-height:1.05;white-space:normal} /* Spanish weapon names run longer: two small lines, not an ellipsis */
+:lang(es) #touchKit .tb:not(.big,.boost){font-size:9px}:lang(es) #touchKit .tb.flip{font-size:7.5px}#hCoach .coach>:first-child{flex:none}
 #loading .ldMsg{color:var(--cream);letter-spacing:.06em;text-shadow:0 2px 0 var(--ketchup);margin-top:4px;animation:ldBlink 1.4s ease-in-out infinite}
 @keyframes ldBlink{50%{opacity:.55}}
 #ldRoad{position:relative;width:760px;height:180px}
@@ -543,6 +547,9 @@ html.short .chalk{top:calc(50% + 30px);max-height:calc(100% - 100px)} /* phones:
 // the truck's front is the progress. __load(f) takes the game's boot progress (0-1), __loadDone() finishes the run.
 (() => {
   const W = 760, FRONT = 170, $ = id => document.getElementById(id);
+  // the one line that shows before the game's code (and i18n.js) is here
+  let own; try { own = JSON.parse(localStorage.getItem('fryhard.settings'))?.lang; } catch (e) {}
+  const l = own || (navigator.languages || []).map(x => x.slice(0, 2).toLowerCase()).find(x => /^(en|es|zh)$/.test(x)); if (l === 'es' || l === 'zh') { document.documentElement.lang = l === 'es' ? 'es' : 'zh-CN'; document.querySelector('#loading .ldMsg').textContent = l === 'es' ? 'Calentando la freidora…' : '油锅预热中…'; }
   const wrap = $('ldWrap'), road = $('ldRoad'), truck = $('ldTruck'), clip = $('ldTrailClip'), trail = $('ldTrail'), pct = $('ldPct'), foodsEl = $('ldFoods');
   const fit = () => wrap.style.setProperty('--k', Math.min(1.6, innerWidth / 960, innerHeight / 470).toFixed(3));
   fit(); addEventListener('resize', fit);

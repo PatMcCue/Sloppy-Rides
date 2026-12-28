@@ -160,7 +160,7 @@ let placed = false; addEventListener('resize', () => { placed = false; });
 function placePause() { const hp = document.querySelector('#hud > .hp')?.getBoundingClientRect(); if (!btns.pause || !hp?.width) return; Object.assign(btns.pause.style, { left: hp.right + 10 + 'px', top: hp.top + 'px', marginLeft: '0' }); placed = true; }
 touch.read = () => { if (touch.shown && !placed) placePause(); touch.tap = tapped; tapped = false; return touch.shown ? S : null; };
 // weapon names and ammo on the fire buttons (the desktop weapon panel is hidden on touch)
-touch.label = (k, text, empty) => { const b = btns[k]; if (!b) return; const s = b.querySelector('small'); if (s && s.textContent !== text) s.textContent = text; b.classList.toggle('empty', !!empty); };
+touch.label = (k, text, empty) => { const b = btns[k]; if (!b) return; const s = b.querySelector('small'); if (s && b._label !== text) s.textContent = b._label = text; b.classList.toggle('empty', !!empty); };
 
 // ---------- fit the UI ----------
 // The menus and HUD are laid out for a laptop screen. On a phone they're drawn at a virtual size of at least

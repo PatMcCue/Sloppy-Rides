@@ -1,0 +1,3547 @@
+"...Marjorie?"
+"...That's not what I meant."
+"...We made it."
+"...moo?"
+"Arial Rounded MT Bold", Rubik, sans-serif
+"Brush Script MT", "Segoe Script", cursive
+"Check, please!"
+"Comic Sans MS", "Chalkboard SE", Rubik, Arial
+"Comic Sans MS", "Chalkboard SE", Rubik, sans-serif
+"Courier New", monospace
+"Draw, partner."
+"He's headed for the diner!"
+"Hold on to your milkshake!"
+"I said DRAW."
+"Is that... tuna noodle?"
+"Let's split up and look around."
+"MOO."
+"Moo."
+"Permanent Marker", "Comic Sans MS", cursive
+"Permanent Marker", Bungee, cursive
+"Permanent Marker", cursive
+"Rest. Refresh. Return."
+"SOMEBODY GET THE SALT!"
+"THE THESIS DEFENSE"
+"Table for one, Captain?"
+"The water's FINE, Marjorie!"
+"They're on our tail!"
+"WHY," ASKS DEAN
+"Wanna split a fry?"
+"We're not gonna make it!"
+"You got a little sauce... right there."
+# #px "Arial Black", Impact, sans-serif
+# #px "Bungee Shade"
+# #px "Comic Sans MS", Rubik, Arial
+# #px "Comic Sans MS", cursive
+# #px "Courier New"
+# #px "Courier New", monospace
+# #px "Courier Prime"
+# #px "Courier Prime", monospace
+# #px "Courier Prime",monospace
+# #px "Permanent Marker"
+# #px "Permanent Marker", cursive
+# #px Bungee
+# #px Bungee, Impact
+# #px Bungee, Impact, "Arial Black", sans-serif
+# #px Bungee, Impact, sans-serif
+# #px Bungee, sans-serif
+# #px Bungee,sans-serif
+# #px Georgia
+# #px Georgia, serif
+# #px Impact
+# #px Rubik
+# #px Rubik, Arial
+# #px Rubik, Arial, sans-serif
+# #px Rubik, sans-serif
+# #px Rubik,sans-serif
+# && bu.x
+# && bu.y < #) { vec# bt = texture#D(uBed, bu); wDepth = bt.r * bt.r * uBedMax; edge = bt.g; } else wDepth = uBedMax; // past the map: open water #endif float brk = a.w * # + b.w * #; // wave height breaks foam into lace float lap = # + # * sin(wDepth / max(uFoamW, #) * # - t * # + c.w * #); // lines that wash in and out float shore = (# - smoothstep(#, uFoamW, wDepth)) * lap; wFoam = clamp((shore + edge * (# + # * sin(t * # + c.w * #)) + rf) * smoothstep(#, #, brk + (shore + rf) * #), #, #); }
+# && dist
+# && front
+# && gUp > # && gDist
+# && sum > # ) { float far = #; for ( int i = #; i < #; i ++ ) { vec# o = sR[ i ] * sW; float z = {}; far += ( # - texture( shadowMap, vec#( shadowCoord.xy + o, z - {} ) ) ) * # + ( # - texture( shadowMap, vec#( shadowCoord.xy + o, z - {} ) ) ) * #; } vec# w = texelSize * mix( #, sMax, clamp( far / shade, #, # ) ); float fine = #; for ( int i = #; i < #; i ++ ) { vec# o = vogelDiskSample( i, #, # ) * w; fine += texture( shadowMap, vec#( shadowCoord.xy + o, {} ) ); } shadow = mix( shadow, fine / #, smoothstep( #, #, min( shade, sum ) ) ); } } else {
+# ) glow += albedo * c.rgb * ( c.a * a.w * b.z * front * max( L.y, # ) / ( d# * d# + # ) ); // light spilled on the ground float k = - dot( Rr.xz, n ); if ( wet
+# + # = FRY
+# ? # : b.w < # ? # : # ) * fres * cover * // a lamp is far brighter than the white it is painted with exp( - ( su * su + sv * sv * # ) / m# ) ); } return glow; }
+# ? texture#D(detailMap, vGrainW * # + #) : vec#(#); // the finest layer is gone by # m float crack = wHard > # ? (# - smoothstep(#, #, texture#D(detailMap, vGrainW * #).r)) * fMid : #, // only blacktop pays for the crack lookup agg = (dC.g - #) * fNear + (dB.g - #) * # * fMid; float gM = #; gM *= # + wHard * (agg * # - crack * #); // stone aggregate, hairline cracks gM *= # + wGrass * ((dC.b - #) * # * fNear + (dB.b - #) * # * fMid); // a mat of blades gM *= # + wDirt * (agg * # + (gB - #) * # * fMid); // pebbles, damp patches gM *= # + wSnow * ((dB.a - #) * # * fMid); // wind-packed drifts {} diffuseColor.rgb *= mix(#, gM, gUp); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec#(#, #, #), wGrass * clamp(dC.b - #, #, #) * # * fNear); // sunlit tips go yellow-green gSpark = wSnow * step(#, dC.a) * fNear; // snow glints, added after lighting }{}{}
+# L · NOT FOR SALADS
+# LB
+# LBS OF FROZEN CRINKLE CUT · HOW'S MY DRIVING?
+# LBS OF RUSSETS · WE DO NOT BRAKE FOR FRIES
+# italic #px Georgia, serif
+# {}px "Courier Prime", monospace
+# {}px "Permanent Marker", "Comic Sans MS", cursive
+# {}px "Permanent Marker", Impact
+# {}px Bungee, Impact
+# {}px Bungee, Impact, "Arial Black", sans-serif
+# {}px Bungee, Impact, sans-serif
+# {}px Bungee, sans-serif
+# {}px Georgia, serif
+# {}px Impact
+# {}px Rubik, Arial
+# {}px Rubik, Arial, sans-serif
+# {}px Rubik, sans-serif
+# {}px {}
+# · DO NOT STAND IN FRONT OF
+##a#a#aa
+##a#a#ecc
+##a#aa#
+##a#ab#
+##a#ac#
+##a#ad#
+##a#ae#
+##a#aff
+##a#cae
+##a#cd#
+##a#ea#
+##a#ed#
+##a#fa#
+##a#ff
+##a#fff
+##aa
+##aa#
+##aa#a
+##aa#a#
+##aa#aa
+##aa#ae
+##aa#b#
+##aa#c
+##aa#c#
+##aa#d#
+##aa#e
+##aa#e#
+##aa#ff
+##aaa#
+##aaab#
+##aac#
+##ab#
+##ab#a
+##ab#c
+##ab#c#
+##ab#cc
+##ab#d#
+##ab#e#
+##ab#ff
+##abc#
+##ac#a
+##ac#c
+##ac#c#
+##ac#d#
+##ac#e#
+##ac#f#
+##ac#ff
+##acbc
+##ad#
+##ad#a
+##ad#f#
+##ad#ff
+##ad#ff#
+##ae#a
+##ae#ff
+##af#
+##af#a
+##af#ff
+##aff#a
+##ba#a#
+##bb#a#
+##bbd#
+##bc#
+##be#a
+##be#ff
+##c#aa#
+##c#cc
+##c#cff
+##ca#
+##cb#
+##cc#c
+##ccbe#
+##cd#f#
+##d#ad#
+##d#ca#
+##d#fd#
+##da#
+##ea#
+##ea#b#
+##ea#ff
+##f#a#cc#
+##f#aa#
+##f#ab#
+##f#bc
+##f#bff
+##f#ee#
+##f#fb#
+##f#fd#
+##fa#
+##fa#a
+##fa#a#
+##fa#b#
+##fa#c#
+##fae#
+##fb#a#
+##fb#c#
+##fb#d#
+##fb#e
+##fb#e#
+##fb#ff
+##fd#a#
+##fd#ff
+##fe#c#
+##fe#d#
+##fe#f#
+##fe#ff
+##ff
+##ff#a
+#) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own) vec# wUp = normalize((viewMatrix * vec#(#, #, #, #)).xyz); float wU = clamp(dot(normal, wUp), #, #); float wF = pow(# - clamp(dot(normal, normalize(vViewPosition)), #, #), #); outgoingLight = outgoingLight * (# - # * wetHere * wU) + wetSky * wetHere * wU * (# + # * wF) * (# + # * wPud); } {} if (glowK > #) outgoingLight += diffuseColor.rgb * SITE_GLOW(vGrainW) * # * (# - smoothstep(siteTop + #, siteTop + #, vGrainY)); // not up on a deck over the lamps outgoingLight += vec#(#, #, #) * gSpark * #; #include
+#) { gT = GOO(vGooP.zy, gN.x > # ? {} : {}); gC += gT.rgb * gT.a * gW.x; gH += gT.a * gW.x; } if (gW.y > #) { gT = GOO(vGooP.zx, {}); gC += gT.rgb * gT.a * gW.y; gH += gT.a * gW.y; } if (gW.z > #) { gT = GOO(vGooP.xy, gN.z > # ? {} : {}); gC += gT.rgb * gT.a * gW.z; gH += gT.a * gW.z; } if (gH > #) { gC /= gH; gC *= gC; // stored brighter than it is (roughly sRGB), to keep the dark foods smooth float gE = max(#, fwidth(gH) * #), gK = gH + (wC - #) * #; float body = smoothstep(# - gE, # + gE, gK), film = smoothstep(#, #, gK) * #; // the blob, and the thin smear round it gooT = body * clamp((gH - #) * #, #, #); gooA = max(body * (# + # * gooT), film); diffuseColor.rgb = mix(diffuseColor.rgb, gC * (# - # * gooT), gooA); if (gooRich > #) { vec# gP = gW.y > # ? vGooP.zx : gW.x > # ? vGooP.zy : vGooP.xy; vec# gR = gW.y > # ? {} : gW.x > # ? (gN.x > # ? {} : {}) : gN.z > # ? {} : {}; const vec# gO = vec#(# / {}.#, #); vec# gD = vec#(gooTap(gooMap, gP + gO, gR, gL).a - gooTap(gooMap, gP - gO, gR, gL).a, gooTap(gooMap, gP + gO.yx, gR, gL).a - gooTap(gooMap, gP - gO.yx, gR, gL).a) * {}.# * body; gooG = gW.y > # ? vec#(gD.y, #, gD.x) : gW.x > # ? vec#(#, gD.y, gD.x) : vec#(gD, #); } } }
+#-# · FOUNDER · NEVER SAID NO TO SECONDS
+#-#-TACOS
+#-digit
+#. "BIG" ARNE
+#. A BOOT
+#. B. LINDQVIST
+#. Carousel riders must be under # in.
+#. Do not feed the pigeons gravy.
+#. Dogs on leash. Owners also on leash.
+#. FATHER TIM
+#. FOOD TRUCK?
+#. No skateboarding on the Colonel.
+#. No vehicles. This means you, food trucks.
+#. Park closes at dusk. Dusk is negotiable.
+#/# WOULD CRASH
+#: ATTACK OF THE # FT FRY
+#: INTERMISSION (EXTENDED CUT)
+#UP
+#a#aaa#
+#a#ac#
+#a#acb#
+#a#aeb#
+#a#b#bc
+#a#bcb#
+#a#be#
+#a#c#ea
+#a#cce#
+#a#ff#a
+#a#ff#b
+#aa#a#
+#aaa
+#aab#be
+#ac#a#a
+#b#aa
+#b#ab#
+#b#ac#
+#b#ac#e
+#b#aca#
+#b#ad#c
+#b#ae#c
+#b#aea#
+#b#af#
+#b#b#aa
+#b#b#ac
+#b#b#bb
+#b#b#bd
+#b#ba#
+#b#bc#
+#b#bca#
+#b#bcae
+#b#bcbe
+#b#bcc#
+#b#bdbd
+#b#c#cc
+#b#cce#
+#b#cfea
+#b#cff
+#b#dcec
+#ba#
+#bab#a#
+#bba#
+#bbb
+#bcb#a#
+#bcb#aa
+#bcd#ec
+#bcd#ff
+#bd#
+#bd#a#
+#bdb#a#
+#bdb#ac
+#bdb#b#
+#bfe#e#
+#bfe#ff
+#bff#ff
+#c#a#ff
+#c#ab#
+#c#ac#
+#c#ad#
+#c#ae#c
+#c#af#d-#-#e#-#f#-#f#bd#
+#c#aff
+#c#b#dc
+#c#bc#
+#c#bca#
+#c#beb#
+#c#bfb#
+#c#bff
+#c#c#ae
+#c#c#bc
+#c#c#be
+#c#c#cc
+#c#c#ce
+#c#c#ff
+#c#cad#
+#c#cca#
+#c#ccd#
+#c#ced#
+#c#d#da
+#c#d#ea
+#c#d#ff
+#c#dcea
+#c#dcec
+#c#e#ff
+#c#f#ff
+#c-ec#e-#-#-#ffcc#f#
+#cbbfa#
+#cc
+#cc#
+#ccc
+#cdList
+#cdSum
+#cdb#
+#cdbf#
+#cdc#a#
+#cdf#fb
+#cf#
+#cf#d#
+#cf#f#c
+#cfa#e
+#cfc#a#
+#cfc#aa
+#cfc#b#
+#cfc#bc
+#cfcabc
+#cfd#ff
+#cfdde#
+#cfdfec
+#cfe#a#
+#cfe#e#
+#cfe#f#
+#cfe#ff
+#ch
+#ctlLive dt
+#d#aa
+#d#aa#
+#d#ab#
+#d#ac#-#eb#-#e#c-af#-#ea#fe#f#
+#d#ad#
+#d#ae#
+#d#bc#
+#d#be#
+#d#c#cf
+#d#c#ff
+#d#cabc
+#d#cc#
+#d#cc#a
+#d#ccb#
+#d#ccbf
+#d#cdb#
+#d#cdc#
+#d#cfc#
+#d#d#bc
+#d#d#ca
+#d#d#cc
+#d#d#da
+#d#d#dc
+#d#d#de
+#d#dae#
+#d#dcd#
+#d#dce#
+#d#dcff
+#d#dde#
+#d#dfe#
+#d#e#ee
+#d#e#ff
+#d#ecf#
+#d#eef#
+#d#f#ff
+#dba#a#
+#dbe#e#
+#dbe#f#
+#dc#c#
+#dcb#aa
+#dcbd#a
+#dcc#
+#dccf#
+#dcd#c#
+#dcd#cc
+#dcdccc
+#dce#f#
+#dce#ff
+#dcefff
+#dda#c
+#ddd
+#ddd#c#
+#dddcd#
+#dde#e#
+#define MUD_INK vColor.rgb
+#dfe#e#
+#dfe#f#
+#dff#ff
+#e#aa#
+#e#ac#
+#e#bc#e
+#e#cc#
+#e#cf#
+#e#cf#c
+#e#cfa#
+#e#d#bc
+#e#d#be
+#e#d#ff
+#e#dc#
+#e#dc#a
+#e#dcc#
+#e#dccd
+#e#dfb#
+#e#dfc#
+#e#dfd#
+#e#e#cc
+#e#e#da
+#e#e#dc
+#e#e#de
+#e#e#ec
+#e#e#ee
+#e#ebf#
+#e#ecee
+#e#ecef
+#e#ecf#
+#e#edf#
+#e#eedc
+#e#eef#
+#e#eeff
+#e#eff#
+#e#f#fa
+#e#f#fb
+#e#f#ff
+#e#ff#a
+#eaa#
+#eab#c
+#eadff#
+#eae#d#
+#eaffd#
+#eaffea
+#ecd#bc
+#ece#d#
+#ecebe#
+#ee#
+#eee
+#eee#de
+#eeeae#
+#eef#e#
+#eef#f#
+#eef#fa
+#eef#fc
+#eef#ff
+#efc#a#
+#efdcb#
+#efe#c#
+#efe#d#
+#efe#dc
+#efebe#
+#efece#
+#efede#
+#f#a#dc
+#f#ab#
+#f#abc
+#f#cc#
+#f#cdb#
+#f#cf#
+#f#d#dc
+#f#da#
+#f#dc#a#
+#f#dca#
+#f#dcae
+#f#dcb#
+#f#dcc#
+#f#dccb
+#f#dfae
+#f#dfb#
+#f#dfbe
+#f#e#cc
+#f#ead#
+#f#ecb#
+#f#ecc#
+#f#ecd#
+#f#ecd#aa
+#f#ecdc
+#f#ecdf
+#f#ece#
+#f#ede#
+#f#eee#
+#f#efd#
+#f#efe#
+#f#efea
+#f#f#ea
+#f#f#ec
+#f#f#ee
+#f#f#fa
+#f#f#fc
+#f#f#ff
+#f#fafd
+#f#faff
+#f#fbff
+#f#fcff
+#fbe#a#d
+#fbe#c#
+#fbefd#
+#fbf#e#
+#fbf#ea
+#fbf#ee
+#fbf#ef
+#fbfaf#
+#fbfdff
+#fdfcf#
+#ff#
+#ff#a#
+#ff#a#a
+#ff#a#a#
+#ff#a#acc
+#ff#a#c
+#ff#a#e
+#ff#aa#
+#ff#ab#
+#ff#ac#
+#ff#ad#
+#ff#af#
+#ff#b#b
+#ff#b#f
+#ff#f#a
+#ff#f#b
+#ff#f#bcc
+#ff#fa#
+#ff#fb#
+#ffa#
+#ffab#
+#ffac#c
+#ffae#
+#ffae#e
+#ffb#
+#ffb#a
+#ffb#a#
+#ffb#d#
+#ffb#e
+#ffb#e#
+#ffbd#
+#ffbe#c
+#ffc#
+#ffc#a
+#ffc#a#
+#ffc#e
+#ffcf#
+#ffcf#a
+#ffcfb#
+#ffd#
+#ffd#a
+#ffd#a#
+#ffd#b#
+#ffd#c
+#ffd#c#
+#ffd#e#
+#ffd#ec
+#ffd#f
+#ffd#f#
+#ffdc#
+#ffdca#
+#ffdf#
+#ffe#
+#ffe#a
+#ffe#a#
+#ffe#a#a
+#ffe#a#d
+#ffe#ae
+#ffe#b#
+#ffe#c#
+#ffe#cc
+#ffe#e
+#ffeacc#
+#ffedb#
+#ffeeb#
+#fff
+#fff#
+#fff#a
+#fff#a#
+#fff#b#
+#fff#c#
+#fff#c#d
+#fff#cc
+#fff#cf
+#fff#d#
+#fff#d#aa
+#fff#d#d#
+#fff#dc
+#fff#de
+#fff#e#
+#fff#ea
+#fff#ec
+#fff#f#
+#fffaec
+#fffaf#
+#fffbe#
+#fffbea
+#fffef#
+#ffffff
+#ffffff#
+#ffffff#c
+#ffffffd#
+#hud > .hp
+#ifdef USE_BATCHING mat# olMV = modelViewMatrix * batchingMatrix; // a batched truck piece (truckbatch.js): its own matrix is per instance #elif defined(USE_INSTANCING) mat# olMV = modelViewMatrix * instanceMatrix; #else mat# olMV = modelViewMatrix; #endif float olDist = max(#, -(olMV * vec#(transformed, #)).z), olScale = max(#e-#, length(olMV[#].xyz)); transformed += outlineNormal * max(OUTLINE, olDist * outlinePx / olScale);
+#ifdef USE_BATCHING mat# wearM = modelMatrix * batchingMatrix; #else mat# wearM = modelMatrix; #endif vWearP = transformed; vWearN = objectNormal; vec# wearW = (wearM * vec#(transformed, #)).xyz; vWearY = wearW.y; vWearXZ = wearW.xz; vWearUp = abs(normalize(mat#(wearM) * objectNormal).y);
+#ifdef USE_BATCHING_COLOR vGooS = floor(vColor.a - #); vColor.a = #; #else vGooS = gooSlot; #endif vGooP = vec#(#); vGooN = vec#(#, #, #); if (vGooS > #) { mat# gm = gooM[int(vGooS + #) - #] * wearM; vGooP = (gm * vec#(transformed, #)).xyz; vGooN = mat#(gm) * objectNormal; }
+#ifdef USE_COLOR { float cK = # - smoothstep(#, #, vColor.g); if (cK > #) { float cL = dot(diffuseColor.rgb, vec#(#, #, #)); vec# cC = mix(vec#(cL) * vec#(#, #, #), vec#(#, #, #), smoothstep(#, #, wB) * #) + vec#(#) * smoothstep(#, #, wA); diffuseColor.rgb = mix(diffuseColor.rgb, cC, cK * #); } } #endif
+#include
+#ldTruck svg
+#nBody
+#nCloud
+#nFree
+#nTitle
+#nWhere
+#notes{position:fixed;inset:#;z-index:#;display:flex;align-items:center;justify-content:center;background:##;font:#px/# Rubik,system-ui,sans-serif;color:#f#ecd#} #notes[hidden]{display:none} #notes .card{width:min(#px,#vw);max-height:#vh;display:flex;flex-direction:column;gap:#px;padding:#px #px;box-sizing:border-box;background:##b#f#;border:#px solid #ffc#;border-radius:#px;box-shadow:# #px #px ##c} #notes h#{margin:#;font:# #px Bungee,sans-serif;color:#ffc#;display:flex;gap:#px;align-items:baseline;flex-wrap:wrap} #notes h# small{font:# #px Rubik,sans-serif;color:#f#ecd#aa;letter-spacing:.#em} #notes .shot{width:#%;aspect-ratio:#/#;max-height:#vh;object-fit:contain;background:##;border-radius:#px;border:#px solid #fff#} #notes textarea{width:#%;min-height:#px;box-sizing:border-box;resize:vertical;padding:#px #px;font:#px/# Rubik,sans-serif;color:##d#;background:#efe#c#;border:#;border-radius:#px;outline:#px solid transparent} #notes textarea:focus{outline-color:#ffc#} #notes .row{display:flex;gap:#px;flex-wrap:wrap;align-items:center} #notes button{font:# #px Rubik,sans-serif;padding:#px #px;border-radius:#px;border:#px solid #f#ecd#;background:##a#d#;color:#f#ecd#;cursor:pointer} #notes button:hover{border-color:#ffc#} #notes button.ngo{background:#d#a;border-color:#ffc#} #notes .grow{flex:#} #notes .hint{font-size:#px;opacity:.#} #notes .list{overflow:auto;display:flex;flex-direction:column;gap:#px;padding-right:#px} #notes .item{display:grid;grid-template-columns:#px #fr;gap:#px;padding:#px;border-radius:#px;background:#ffffff#d} #notes .item img{width:#px;aspect-ratio:#/#;object-fit:cover;border-radius:#px;background:##;cursor:zoom-in} #notes .item .meta{font-size:#px;opacity:.#} #notes .item .txt{white-space:pre-wrap;margin:#px # #px} #notes .item .reply{white-space:pre-wrap;margin:#px #;padding:#px #px;border-left:#px solid ##e#a;background:##e#a#;border-radius:#px} #notes .nchip{display:inline-block;font:# #px Rubik,sans-serif;padding:#px #px;border-radius:#px;background:#ffffff#f;margin-right:#px} #notes .nchip.fixed{background:##e#b#a}#notes .nchip.question{background:#b#a}#notes .nchip.seen{background:##b#fb#}#notes .nchip.local,#notes .nchip.unsent{background:##a#a#a} #notes .item .row button{padding:#px #px;font-size:#px} #notes .big{position:fixed;inset:#;z-index:#;background:##e;display:flex;align-items:center;justify-content:center;cursor:zoom-out} #notes .big img{max-width:#vw;max-height:#vh} #notesToast{position:fixed;left:#%;top:#px;transform:translate(-#%,-#px);opacity:#;z-index:#;padding:#px #px;border-radius:#px;background:##b#ee;border:#px solid #ffc#;color:#f#ecd#;font:# #px Rubik,sans-serif;transition:.#s;pointer-events:none} #notesToast.on{opacity:#;transform:translate(-#%,#)}
+#pause
+#px
+#px "Permanent Marker", cursive
+#px #px
+#px monospace
+#px sans-serif
+#px/# ui-monospace, Menlo, monospace
+#rosterBar
+#tPlay,#tSingle,#tMulti,#mQuick,#mTour
+#touchKit{position:fixed;inset:#;z-index:#;display:none;touch-action:none;-webkit-touch-callout:none;pointer-events:none} #touchKit.on{display:block} #touchKit .tzone{position:absolute;left:#;top:#%;bottom:#;width:#%;pointer-events:auto;touch-action:none} #touchKit .tbase{position:absolute;width:{}px;height:{}px;margin:-{}px # # -{}px;border-radius:#%; background:radial-gradient(circle,## #%,#f#ecd# #%,#f#ecd# #%);border:#px solid #f#ecd#;left:calc(env(safe-area-inset-left) + #px);top:calc(#% - #px);opacity:.#;transition:opacity .#s} #touchKit .tzone.used:not(.live) .tbase{opacity:#} #touchKit .tzone.live .tbase{opacity:#;transition:none} #touchKit .tnub{position:absolute;left:#%;top:#%;width:#px;height:#px;margin:-#px # # -#px;border-radius:#%;background:#f#ecd#dd;box-shadow:# #px #px ##,inset # -#px # ##} #touchKit .thelp{position:absolute;left:calc(env(safe-area-inset-left) + #px);bottom:#px;transform:translateX(-#%);font:# #px Rubik,sans-serif;color:#f#ecd#aa;text-shadow:# #px #px ##;white-space:nowrap} #touchKit .tzone.used .thelp{display:none} #touchKit .tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:#%;width:#px;height:#px;display:grid;place-content:center;text-align:center; background:##d#aa;border:#px solid #f#ecd#;color:#f#ecd#;font:# #px/# Bungee,sans-serif;box-shadow:# #px #px ##;-webkit-tap-highlight-color:transparent} #touchKit .tb small{display:block;margin:#px auto #;font:# #px/# Rubik,sans-serif;opacity:.#;max-width:#px;max-height:#em;overflow:hidden} #touchKit .tb.big small{max-width:#px} #touchKit .tb.down{background:#ffc#cc;color:##d#;border-color:#fff#c#;transform:scale(.#)} #touchKit .tb.empty{opacity:.#} #touchKit .tb.big{width:#px;height:#px;font-size:#px;border-color:#d#a;background:##a#bb;right:calc(env(safe-area-inset-right) + #px);bottom:#px} #touchKit [data-k=fire#]{right:calc(env(safe-area-inset-right) + #px);bottom:#px;border-color:#d#a} #touchKit .tb.sig{right:calc(env(safe-area-inset-right) + #px);bottom:#px;border-color:#ff#a#a} #touchKit .tb.boost{right:calc(env(safe-area-inset-right) + #px);bottom:#px;border-color:##bb#a#;width:#px;height:#px} #touchKit .tb.drift{right:calc(env(safe-area-inset-right) + #px);bottom:#px;width:#px;height:#px;font-size:#px} #touchKit .tb.flip{right:calc(env(safe-area-inset-right) + #px);bottom:#px;width:#px;height:#px;font-size:#px;opacity:.#} #touchKit .tpause{left:#%;top:max(#px,env(safe-area-inset-top));margin-left:-#px;width:#px;height:#px;font:# #px Rubik,sans-serif;border-radius:#px;opacity:.#} html.touch #hud .wpn{display:none} html.touch #hud .rhint:not(.ping){display:none} html.touch #hud .scr{left:#px;top:#px;bottom:auto;font-size:#px}html.touch #hud .rhint{top:#px}html.touch #hud .scr small{display:none} /* clear of the drive stick */ html.touch .hints{display:none} html.lots# #levels .cards{top:calc(#% + #px);gap:#px #px} html.lots# .postcard{width:min(calc(#*var(--vw)),calc((#*var(--vh) - #px) * .#),#px);padding:#px #px #px} html.lots# .postcard canvas{aspect-ratio:#/#;object-fit:cover} html.lots# .postcard h#{font-size:#px;margin-top:#px} html.lots# .postcard p{display:none}html.lots# .postcard p.need{display:block;font-size:#px;margin-top:#px} html.short .postcard{padding:#px #px #px} html.short .postcard h#{font-size:#px;margin-top:#px} html.short .postcard p{display:none} html.short #pause .board{width:min(#px,calc(#*var(--vw)));padding:#px #px}html.short #pause .ctl{grid-template-columns:auto #fr auto #fr}html.short #pause h#{margin-bottom:#px} html.short .chalk{max-height:calc(#*var(--vh));padding:#px #px #px}html.short .chalk h#{margin-bottom:#px}html.short .chalk .rule{min-height:#px;padding:#px #px}html.short .chalk .note{min-height:#;margin:#px #px #px} html.short .tickets{width:min(#px,calc(#*var(--vw) - #px));grid-template-columns:repeat(#,minmax(#fr));gap:#px} html.touch .plank.tback{pointer-events:auto;cursor:pointer} html.touch .plank.tback::before{content:'‹ ';opacity:.#} #rotate{display:none;position:fixed;inset:#;z-index:#;background:##d#;color:#f#ecd#;place-content:center;text-align:center;padding:#px;font:# #px/# Rubik,sans-serif} #rotate b{display:block;font:# #px/# Bungee,sans-serif;color:#ffc#;margin:#px # #px} #rotate .ph{width:#px;height:#px;margin:# auto;border:#px solid #f#ecd#;border-radius:#px;animation:turn #s ease-in-out infinite} @keyframes turn{#%,#%{transform:rotate(#)}#%,#%{transform:rotate(-#deg)}} @media (orientation:portrait) and (max-width:#px){html.touch #rotate{display:grid}}
+#tzStick
+#¢ · Extra Crispy
+$# A CARLOAD · TRUCKS PAY FOR THE DAMAGE
+$# of $#)
+$# · CASH · NO REFUNDS
+& DAUGHTERS
+& MART
+& SEED
+&& rK < #
+(DO NOT LICK) · EST. #
+(EXCEPT GARLIC)
+(EXCEPT THE TRUCKS)
+(FOREVER)
+(I'M WATCHING TOO)
+(LOL)
+(NO)
+(PROBABLY FINE)
+(authentic-ish)
+(browser holds # fps)
+(burned down)
+(do not jump)
+(orientation:portrait) and (max-width:#px)
+(pointer: coarse)
+(pointer: fine)
+(prefers-reduced-motion: reduce)
+(this is his own grade)
+(we counted)
+({}× combo)
++ meat on fries
+, one driver, no take-backs
+, resuming
+, together: any of you wins, you all go on
+--vh
+--vw
+-ISH
+.#) c.a *= # - f; else c.rgb = mix(c.rgb, fogColor, f); if (c.a
+.#) { // fogged up after a snowbank: a cold, milky blur, thickest round the edges, clearing from the middle out vec# cc = vUv - .#; float edge = smoothstep(.#, .#, length(cc * vec#(#, #.))); float f = clamp(fog * (.# + .# * edge), #., .#) * glassM; vec# o = vec#(.#, .#) * (#. + #. * f); vec# bl = (pic(vUv + o).rgb + pic(vUv - o).rgb + pic(vUv + vec#(o.y, -o.x)).rgb + pic(vUv - vec#(o.y, -o.x)).rgb) * .#; base.rgb = mix(base.rgb, mix(bl, vec#(.#, .#, .#), .#), f); } if (h
+.#) { // mud: opaque and lumpy, dark and glossy where it's thick, drying to a pale crust where it's thin (it doesn't bead away) float thick = smoothstep(.#, .#, h), mv = smoothstep(.#, .#, h); float grit = fract(sin(dot(floor(vUv / texel * .#), vec#(#, #))) * #); vec# mc = mix(vec#(.#, .#, .#), vec#(.#, .#, .#), thick) * (.# + .# * grit); // linear colour: pale crust to dark wet brown mc *= clamp(#. + dot(g * #. + G * #., vec#(-.#, .#)), .#, #); // lit from above-left: lumps and ridges mc += spec * thick * .#; col = mix(col, mc, mud * mv * mix(.#, .#, thick)); } if (snow > .#) { // powder snow: white, opaque and crystalline where it's packed, a blue translucent slush where it's thin and melting float thick = smoothstep(.#, .#, h), sv = smoothstep(.#, .#, h); float grit = fract(sin(dot(floor(vUv / texel * .#), vec#(#, #))) * #); vec# sc = mix(vec#(.#, .#, .#), vec#(.#, .#, #.), thick) * (.# + .# * grit); sc *= clamp(#. + dot(g * #. + G * #., vec#(-.#, .#)), .#, #); sc += step(.#, grit) * thick * .#; // glints off the crystals col = mix(col, sc, snow * sv * mix(.#, .#, thick)); } return vec#(mix(base.rgb, col, glassM), base.a); }
+..x...xx.x..x..x
+./app.js
+./audio.js
+./engine/**/*.ogg
+./i#n/lines.txt?raw
+./music/*.{ogg,mp#,m#a}
+./sfx-local/**/*.{ogg,mp#,wav,m#a}
+./sfx/**/*.{ogg,mp#,wav,m#a}
+.big
+.cbar
+.crow
+.cs-card
+.cs-ft em
+.cs-ft span
+.cs-holes i.on
+.cs-holes i[data-s="{}"]
+.cs-name
+.cs-spot:not(.got)
+.cs-spot[data-s="{}"]
+.cs-tool
+.down
+.fill
+.g-back
+.hints > span
+.ic
+.item img
+.new
+.on
+.pbar i
+.pin
+.plank
+.play
+.plines
+.plv i
+.pnum
+.ptitle
+.ptotal
+.rig
+.rv-art
+.rv-bits
+.rv-card
+.rv-clam
+.rv-dim
+.rv-flash
+.rv-lid
+.rv-open
+.rv-open-lid
+.rv-rays
+.rv-steam
+.scard:not(.slim) .play
+.screen
+.sets
+.shot
+.stampc:has(.new)
+.tb
+.tbase
+.ticket
+.ticket.picked
+.tnub
+.track
+.vslider[data-set="{}"]
+// fire layers: light adds (bloom picks it up), and a share of the alpha blocks what's behind, so flames read as // solid orange in daylight instead of washing out to a pale glow if (additive > .#) gl_FragColor = vec#(gl_FragColor.rgb * c.a, c.a * occ); }
+// rK: bare rock on the rises, dirt in the hollows { if (rK > #) {{} float rJ = gDist < # ? # - smoothstep(#, #, abs(texture#D(grainMap, vGrainW * vec#(#, #) + #).r - #)) : #; // joints diffuseColor.rgb = mix(diffuseColor.rgb, vec#({}, {}, {}) * sC * (# - rJ * #) * (# + (gA - #) * #), rK); } }
+/_blob/
+/batch/
+/ol
+:me
+= -#e# && c[i] <= #e#)) bad = true; } return bad ? vec#(#, #, #, #) : min(c, vec#(#)); }
+= uRipN) break; // only as far as the last live ring: with calm water the loop costs nothing vec# r = uRip[i]; if (r.w
+= uSrcN ) break; vec# a = uSrcA[ i ], b = uSrcB[ i ], c = uSrcC[ i ]; vec# L = a.xyz - P; vec# n = b.w
+> MENU_
+?url
+A place for learning. Not for parking.
+ADAM'S RIB
+AGAIN
+AGES #-# · ADULT SUPERVISION REQUIRED
+AIR COOLED
+ALL ABOARD THE GRAVY TRAIN
+ALL BEEF · ALL DAY · NO QUESTIONS
+ALL EIGHT CANNONS
+ALL OF IT
+ALL VISITORS
+ALL VISITORS SIGN IN
+ALL YOU CAN EAT $# · LUTEFISK BY REQUEST ONLY · PLEASE DO NOT RAM THE TENT
+ALMONDS
+AMMO ×{}
+AND TRY THE CHILI
+ARCADE · SKEE-BALL · PRIZES (SOME)
+ARCHERY RANGE
+ARCTIC-ISH
+ARRIVALS
+ARROWS POINT AT TARGETS
+ASK
+ASK ABOUT THE GARLIC
+ASK ABOUT TODAY'S PIE
+ATTACK OF THE # FT FRY
+ATTORNEYS AT SLAW
+AUDIO {} clock {}s out peak {} voices {} live {} dropped {} budget {}%{} reboots {} resumes {} stalls {} underruns {} ({} ms)
+AUTO SHOP · MR. DELGADO
+All calls are recorded. All calls are upheld.
+And your horn. And your fryer.
+Android
+Armor plate {}{}
+ArrowDown
+ArrowLeft
+ArrowRight
+ArrowUp
+BACK BY SUNDOWN
+BACK IN #
+BACK IN # MIN
+BAGEL & GOLIATH
+BAIT & SWITCH
+BAIT & TACKLE
+BAIT · BEER · BROASTED CHICKEN · WEIGH-IN HERE
+BAIT · ICE · PROPANE · BOILED PEANUTS
+BAIT · NOT FOOD
+BAIT · TACKLE · ICE · LIES
+BANK OF BISCUITS
+BASKETBALL →
+BAY {}
+BBQ
+BE HOPPY
+BE THIS
+BEAR
+BEAR-RESISTANT
+BEARCAT BUCKS
+BEARCATS
+BIG AIR!
+BIG BAGELS · SMALL TALK
+BIG CLAW LOBSTER CO. · EST. # · BAR HARBOR-ISH
+BIG DILL
+BIG DILL ##
+BIG DILL'S FIRST BODY · RIP
+BIG SKY-ISH
+BLUE = SHALLOW · RED = DEEP
+BOARD STIFF
+BOATHOUSE RULES
+BOGO #/# OFF
+BOOST {}
+BOOST · BOTTOMLESS {}s
+BOTANICAL GARDEN
+BOTTOMLESS COFFEE
+BOUNCE HOUSE · NO SHOES · NO TRUCKS
+BRAKES FOR
+BREAKFAST ALL DAY · PIE ALL NIGHT
+BRINE #
+BRINE BROTHERS PICTURES
+BRINED TODAY
+BRING WATER · BEARS LIVE HERE
+BRISKET
+BRISKET (till it's gone)
+BRISKET BILL'S
+BRISKET TILL #
+BROTH OF THE TOWN
+BRR #U
+BRUTAL!
+BRZEZINSKI
+BUCKETS · BUTTER (ASK HOW MUCH)
+BUFFET
+BUG JUICE · ALL FLAVOURS TASTE THE SAME
+BUG SPRAY RECOMMENDED
+BUGLE PRACTICE CANCELLED
+BUMP-O-RAMA
+BURGER ..... #
+BUS
+BUSES ONLY
+BUTTER ON REQUEST
+BY THE SLICE
+Back to
+Backslash
+Banana Puddin'
+Banana Split
+Big Claw Lobster Co.
+Bill Tolliver
+Boston Cream
+Bright
+Brine, gallon
+Brisket Bill's
+Bronze, #.|The artist insists this|is not a pretzel.
+Brunch is dead. Long live brunch.
+Brushed steel, #.|Walk through hungry.|Come out the same.
+Brzezinski Family Brine · Buffalo, N.Y.
+Bungee
+Bungee, Impact
+Bungee, Impact, "Arial Black", sans-serif
+Bungee, Impact, sans-serif
+CABIN OF THE WEEK (WEEK #)
+CABLES CABLES
+CAFECITO
+CAFETERIA
+CALL DALE
+CAMP HOST: LORRAINE (SHE MEANS IT)
+CAMP: ONE SECOND
+CANDLE BARN
+CANDY · STAMPS · BUG SPRAY
+CANTEEN
+CANTEEN: # CANDY BARS A DAY. PER CAMPER. YES, YOU.
+CAPY # LD LMT #
+CAROUSEL ↑
+CART RETURN
+CASCADIA FREIGHT
+CASH
+CASH ONLY
+CASHEWS
+CAUTION
+CAUTION: CONTENTS ARE VERY
+CAUTION: GARLIC SAUCE ON BOARD
+CDX #/# EXT
+CHECK
+CHEDDAR
+CHOW LINE
+CITED {}s
+CLASS OF #
+CLASS OF ’# · DO NOT CLIMB
+CLEAN PLATE CLUB MEETS DAILY
+CLEARANCE
+CLOSED FOR THE SEASON
+CLOSING SALE · EVERYTHING
+COACH BURKE · HEALTH
+COCONUT
+COFFEE · SINCE #AM-ISH
+COL. HORACE P. GRAVY
+COLD BEER $#
+COLD BEER · JERKY · FIREWORKS
+COLD STORAGE · ICE · BAIT
+COLLEGIAN
+COLLINS SCIENCE CENTER
+COLOR TV
+COLOR TV · AIR COOLED
+COME IN
+COMFORT STATION
+CONE
+COOL-O-MATIC
+CORN DOG
+CORN DOG CASTLE
+CORN SYRUP · NON-POTABLE · VERY POTABLE
+COUNCIL RING
+COUNTY DEMO DERBY CHAMPS
+COUNTY DEMOLITION
+COUNTY DEPARTMENT OF HEALTH
+COUNTY · DEPT · OF · HEALTH
+COUNTY · OFFICIAL USE
+COURSE CLOSED
+COURTS # & #
+COURTYARD
+COYOTE
+CREAKY GATE PICTURES
+CREW ONLY · FIRE SAFETY
+CRINKLE
+CRINKLE LTD .. LATE
+CROP CIRCLE CINEMA
+CRUNCH!
+CRUSH IT!
+CURRY FAVOUR
+CURRY UP!
+CUT
+Café Cubano
+Captain Marguerite "Mags" Thibodeaux
+Captain's Mood
+Chase camera
+Cheddar's
+Choco Cone
+Chowda (Cup)
+Chrome
+ChromeOS
+CircleGeometry
+Class of # (approximately)
+Closed Sundays. The smoker is not.
+Comma
+Continue: stop {} of {}
+Crusts Off
+Cuban kitchen · Big Sky country
+Curry Up!
+DAD'S
+DELIVERIES FROM ABOVE ONLY
+DENT HIM!
+DEPARTMENT STORE · EST. # · #% OFF EVERYTHING
+DEPT. OF PARKS & GRAVY · #
+DERBY LEADERS
+DERBY · SAT #PM
+DETENTION # LIFE
+DID YOU SEE THAT?!
+DILL
+DILL BROS.
+DIP
+DO NOT FEED THE BEARS
+DO THE WAVE!
+DOCK RULES
+DOH NUT
+DOH PERMIT #
+DOMContentLoaded
+DONUT WORRY
+DONUTS · COFFEE · BAD DECISIONS
+DOORBUSTER · #AM
+DRIVER'S ED
+DRIVER: CONDUCTOR CARL · ALL ABOARD
+DRIVER: GHERKIN GARY · # HP
+DRIVERS ED: CONES AT OWN RISK
+DRIVING?
+DRY #¢/# MIN
+DUE TO FOOD TRUCKS
+DUST-O-MATIC
+DUSTY SPUR STUDIOS
+Dale "Zeus" Vandersloot
+Dept. of Parks & Gravy, City of Sloppy Junction
+Desmond "Kernel" Achebe
+Dolores "Sprinkles" Pike
+E = MC FRIES
+EARPLUGS $#
+EAT
+EAT HERE · GET GAS · PIE # HRS
+EAT ME
+EATON HALL
+EEZY
+EL JEFE
+EL JEFE IMPORTS
+ELECTRONICS · REPAIRS
+ELK
+EMERGENCY
+EMPIRE STATE
+ENG #
+ENGINE
+ENGINE CO. #
+ERR
+EST. #
+EST. # · ELEV. # FT
+EST. # · NO ENGINES PAST THIS POINT
+EST. # · NO FISHING FROM THE ROLLER COASTER
+EST. # · SINCE BEFORE THE TRUCKS
+EXACT
+EXTRA SHARP
+EXT_disjoint_timer_query_webgl#
+Edge
+EhITFBUXGBkaHB#gIyQoKiwuMDIzMTtEW#xpc#J#c#qXnpqalIV+c#JlEhITFBUXGBkaHB#gIyQoKiwvMTM#MjdBWGhscHBwb#iUlI+JlItyZm#nEhITFBUXGBkaHB#gIiQoKSwuMTM#NDU/UGVfcmtqYXZ#hISAjYttZmJkEhITFBUXGBkaHB#gIyQnKSssMTQ#NDI#T#eamhmWG#EiIN#hoN#dF#jEhITFBUXGBkaGx#gIycoKy#tMDU#NTE#S#tYY#VgXHSLj#R#g#d#dnxkEhITFBUXGBkaGx#gJCkpLC#tMTQ#NTU#S#pQYFVYZneOjIB#fIR#fIBWEhITFBUXGBkaGx#gJCkpLS#vMzQ#NjY#SVVMU#VYa#yQjH#ydIWMgnpjEhITFBUXGBkaGx#hJCksLTAyNDQ#Nzg#QUlFRFRZaYWOjHt#c#ONfoJmEhITFBUXGBkZGx#hJSktLzI#NTc#ODw#REZKRUtiaoWMgoF#bnmLiXJbEhITFBUXGBkZGx#hJSouMTQ#ODk#Oj#BSEpRTFxobIaDfYaBcnh+g#xWEhITFBUXGBkZGx#hJSovMzc#Ozw#PD#FTk#WTmJrcoyDgI#SeXp#eXpYEhITFBUWGBgZHB#iJSsxNTk#Pj#PUFIVVJfXmh#eY#IhpWYhGp/a#xUEhITFBUWFxgZHB#iJiwyODxCQUFAP#BJW#lkZH#DhYiKhI+OhnBuXGBJEhITFBUWFxcZHB#iJy#yOUBGRUVDQ#BKXGJsa#KFiH+HgoOBgXBSTj#OEhITFBUWFxcaHCAjJy#zPUJKSklERUJJWGlteXyGh#iEhYB#cmtfUEUMEhITFBUWFhYZHCAjKC#QEROTU#HR#VKU#RodX#Oj#h#goVwZV#bSy#eEhITFBUVFhYZHSAkKDE#QkhTUVBLSkpJUFlneYiWjH#wdoJlXUlFOA#sEhITFBUVFRYZHSEkKTI#REtUVFNOTExHT#rg#ySjXpqZ#xWQj#qFgwuEhITFBQVFRUZHSElKjU/RU#VVlVNT#JUl#who#Qh#diWl#OPjUPDQxOEhITExQVFBQZHiElKzZDSlFYWVVOUU#LUWN#iI#MhXNZUE#DORsODAxLEhITExQUFBQZHiImLTdGTVVZWlVQVE#OUWWBi#OEgWpLREc#KiIhJg#SERITExQUFBMZHiInLTpKUldXWVRUV#FTVGqBioR/fGBDNT#xMzpCPw#dERITExQUExMZHiInLztPWFlWWFJUWVFXW#qFjIhsaFhHMC#nPk#TVUdfERITExQUExAZHiInMD#UXllUVVNTWlRaZn#JioBeUks#MDAtSmBoaGJZERITExQUExAZHiIoMUFZYFlSUlVUWlhfbIGNe#dWSUg#OT#VG#bGtfERITExMTEhAZHiIoMUBcYFhRUVZUW#xjdImLdFtUTEo+QENFaH#Of#lIERISExMTEhAZHiIoMkReYFZPT#ZVW#Bid#mGbmBQSkU/PkhNc#WhmohiERISExMTERAZHiInNUhgYFVNTlZVXGRnc#N#aFxMQkA+P#dUb#WsrZNyERISExMTERAZHiIpN#xjYVNMTFRVWmZndoBrVVBIOzo#QEdbZoGmpJhwERISExMSEBAZHiIqOVBnYVNKSE#UWmVpfH#mXk#AOTM#S#JcaX+bjodmERISExMSEBAZHSIqO#RqYlRKR#tRWGBsgHxjYUw#MzE#W#da#qSgHlLERISEhISEBAZHSIrO#RtY#VJTVBYW#trfnVZYEY#LTJBZGhkboeLcWNjERESEhISEBAYHSEqPFFuZFZIUFNcX#rfGpPV#I#Ky#ManFoaXyDfnRwERESEhIREBAYHCErPFJsY#VKVFVgYV#re#tHTDsvJS#KbnRmanuHd#BERESEhIREA#YHCAqO#BrXlVIUlhgYV#neWpFRDUlIi#YcHVpcn+Efn#REBEREhIQEBAYHB#pOU#qWVVGTFphYV#idl#BPiwWIjNfc#docYSEfomUEBEREREQEBAYGx#nN#nVlNHTVpiYmFdb#REOCkYJjlqdHdmc#aGh#OMEBEREREQEBAXGx#nN#hUk#ITVdgYmFba#CLx#dLEVrdXlxeY+GkZaPEBARERAQEBAXGx#lOE#aTkpJSFRdYF#hYEk#NA#XK#hkdnV#f#WLjZiNEBARERAQEBAXGh#kNktTSkVFRlJaX#BqV#c#NA#QJUNndG#ipmJj#qQEBAQEBAQEBAWGh#jNEZLRUI#Q#FYXWFsV#UuHQ#UHkZicmpujJmRkpybEBAQEBAQEBAVGhwjMj#EQD#QlBVXWFgUEEmDg#XI#plbWhpfoWJkpeZEBAQEBAQDw#UGRwhLjo#Ojs#P#BUWl#cTTwiDg#OJ#ealhmd#aFiZGYEBAQEBAQDw#SGRsgKjY#NDU#QFBTWF#eQzUQDQ#NIk#Xakpba#d#gJGhEBAQEBAQDw#QGBseJzI#LjA#RFFSVVtTQjAhDQ#NLDxRYmZRWlt+g#bEBAQEBAQDw#QGBodJC#wKyw#RlFSU#NHQjAkDQ#MHihLWGlQRlx#f#KPEBAQEBAQDw#QFhkcISkrKSs#SVFRUE#QTIiEw#MDg#tQ#NREhnaHZ#EBAQEBAQDw#QFBgbHiUmJik#VFFRS#k#PDEmDwwMDA#OP#YSVpqdn#EBAQEBAQDw#PEhYaHCEhIyo#V#RPSkUvNDMdDQwMDAwOR#lTQ#bGh#EBAQEBAQDw#PEBQYGx#dICk#VlFLS#rLSoPDQwLCwwlDyo#JkVlbUZtEBAQEBAQDw#PDxAWGRoXHig#S#tDSkklJQ#NDAsLCwsLDDMNDBBeX#VrEBAQEBAQDw#PDw#SFxgQHigzP#U#QEojFQ#MDAwMDA#MGDENCg#SDBEEBAQEBAQDw#PDw#PFBUTHSErOkA#N#khDgwMDw#MDDIOKQ#LCQoLJg#hEBAQEBAPDw#PDw#PEBEUGRolNjcpJyoNDAwMIQ#MDUA#DQ#KCQkKCgsqEBAQEBAPDw#PDw#PDw#PFA#bKi#UDg#PDQ#NDg#ND#tMDgsKCQkJCQoyEBAQEBAPDw#PDw#PDw#PDw#PDyENDh#oDiEODQ#mJj#UOAsKCQkICQkKEBAQEBAPDw#PDw#PDw#PDw#ODg#YKDUyDigpDw#uQUJXIAwKCQgICAkJEBAQEA#PDw#PDw#PDw#PDw#ODg#sLz#MCkxFCZAWFpNOCgMCgkICAgIEBAQEA#PDw#PDw#PDw#ODg#ODyIxNUM#OzMtFA#AZWdTS#QlDAkICAgIEBAQEA#PDw#PDw#PDg#ODg#OGy#OEM/PzUpJDM/ZWtnVlc#DQsJCAgIEBAQEA#PDw#PDw#ODg#ODg#OISw#PkRFQzgwJzpOZl#uYmNPLAwJCAgIEBAQEA#PDw#PDw#ODg#ODg#QJzA/RklMS#hFLTVMb#ZtZGlgOQwJCAcHEBAQDw#PDw#PDw#ODg#ODg#dMTRGTlFUS#NYQTNUZ#FlZm#ZNg#JBwcHEBAQDw#PDw#PDw#ODg#ODg#iNTdJXlZYT#tfRDpUXmNIXmlWSCQLCAcHEBAQDw#PDw#PDw#ODg#ODg#lOj#IZ#dTV#djPzVEQUZOZm#nTTUMCggHEBAQDw#PDw#PDw#ODg#ODhAnOj#JYlhTWWpiTjg#Rj#ecXFsTDsMCggHEBAQDw#PDw#PDw#ODg#ODhYnNz#KYFhVXWpkWzskTkVqc#htVDwNCggHEBAQDw#PDw#PDw#ODg#ODhgoNj#LXlpWX#gXUApSFJqa#FtWD#WCggHEBAQDw#PDw#PDw#ODg#ODhkoN#FLXFxXYHFUZUcqMVViYVRvYkMdCwkHEBAQDw#PDw#PDw#ODg#ODhspN#NLW#YXnBSZksrL#XVlprZUQPDAkHEBAQDw#PDw#PDw#ODg#ODhwqOERMWl#bXnNWa#ksMDtQSWFmX#QrDQkHEBAQDw#PDw#PDw#ODg#ODhwrOEZNWWBcXnFdc#oxNjlEWGpsWUQ#DQkIEBAQDw#PDw#PDg#ODg#ODh#rOUlNWmFfX#plcl#zNzw/bHJwXU#DQoIEBAQDw#PDw#PDg#ODg#ODh#rOUpPW#NgYWNlbGQ#QD#cXBzYFBEDgoIEBAQDw#PDw#PDg#ODg#ODx#sOktTXGRiY#mcF#RkZFbm#paFNKFAoIEBAQDw#PDw#PDg#ODg#ODyAtO#pVXWVlZ#JndFpCS#JRZW#kcF#UHwoIEBAQDw#PDw#PDg#ODg#ODyAtO#lXXmZoaWRofFNDTmVaVmVhc#pVKAoJEBAQDw#PDw#PDg#ODg#ODyAuO#paX#hqbWFnd#lGXm#zUFlfdXJZLAwLEBAQDw#PDw#PDg#ODg#ODyEuPEtcYmtsbmVsdlhRX#d#V#VocXNeKQ#KEBAQDw#PDw#PDg#ODg#ODyAuPEpeZW#tcGlydGVhY#R#UmZrb#lNLycMEBAQDw#PDw#PDg#ODg#ODx#tPExdZ#vcGt#emlsYW#XWJ#bVZGTj#OEBAQDw#PDw#PDg#ODg#PDx#tPU#ham#xb#g#dtZHJ+W#aFVRZFIWEBAQDw#PDw#PDg#ODg#PDh#sPlJlbG#zb#gVtuZ#d#Ynh#aFhZV#sEBAQDw#PDw#PDg#ODg#PDx#rQFJmbXN#cHR#eGFvcnF#dnt+aVlaXklVEBAQEA#PDw#PDg#ODw#PDxwrPlBmb#V#dHh#g#Vfc#ydXl#aGBhaE#WEBAQEA#PDw#PDg#ODw#PDxwrN#qcnZ#dXx#jX#jbHJzZWx#dW#sc#UEBAQEA#PDw#PDg#ODw#PDxwrK#VrcnJ#d#/j#N#b#pxYG#fnZxemxYEBAQEA#PDw#ODg#PDw#PDxwrEyZobm#d#qBiH#+fnxxXWR+dnV#c#ZUEBAQEA#PDw#ODg#PDw#PDxwrDAxhZmx#c#uCioiHgoR#Y#Edmx#dHBeEBAQEA#PDw#ODg#PDw#PDxsrCwtcX#dzb#t/jJCLfINsb#x+eGx#bH#vEBAQEA#PDw#ODg#PDw#PEBopCQpUXGRvbHqBipGNhXlwcmyAcmllZ#CAEBAQEA#PDw#ODg#PDw#QEBkqCQlNVV#vaneHh#PiXN+a#KBfmpecHZ#EBAQEA#PDw#ODg#PDw#RFBYpCQlITlpqaXiFgYmLhXKCeXCCgnZkYGlvEBAQEA#PDw#ODg#PDw#UFhUkCQhCRVNnY#V+hYeMhXuGhnV#hH#yYmhxEBAQEA#PDw#ODg#PDxAWGBcgCQlCQUxfXW#CiYePi#F+h#Hh#B#cVl#EBAQEA#PDw#ODg#PDxIYGRkPCAlBQ#RYXXKLkoiTlYZze#WIiH#/dVZ#EBAQEA#PDw#ODg#PDxUZGxsOBww#Pz#OXneKlIiXmId#eXSFhH#e#FnEBAQEA#PDw#ODg#PEBYaHBwOCB#SktMXXeLkY+bnIx#c#WDfnJtcVhbEBAQEA#PDw#ODg#PExgbHR#XCiU#VV#fYHOKk#Cfn#zbHOAdmBnYFNrEBAQEA#PDw#ODw#QFhkcHR#PCytGWmJmYHGGlo+fmYVraHOEcFtkXkhlEBAQEA#PDw#ODw#TFxodHh#bDjxLW#mbW+HlpGakYJqZHN#ZlRcVkdeEBAQEA#PDw#ODw#VGBseHyAhJERMXGFwhneAl#aXjX#ydGxxVFhOP#peEBAQEA#PDw#ODxAWGRweHyAkKUJVXWV#lo#/lpuVjoN#d#ZsZmhbTkNYEBAQEA#PDw#ODxAXGh#fICEmLTlZXmyIpKSUlZiTjoB#iIR#aHNvZVBQEBAQEA#PDw#ODxAYGx#gISIoMD#cY#XqrCpnZKHjH#j#x#cXR+eGo#EBAQEA#PDw#ODxAYHB#hISMqMUFdbY#mo#ono#Dg#Z#h#d#PiHk#EBAQEA#PDw#PDxAZHCAiIiQqNkVie#+woZuWjYR#b#twbmVod#aMemg#EBAQEA#PDw#PEBMaHiIjJSgwPUxzjqekkYSCdXBrZmNgXVpXXm#xWlY#EBAQEA#PDw#PERccICMlKCo#RlVykpGHeXV#cGxoZWJeXFhWWGJXWmVZEBAQEA#PDw#PExkdIiUnKzI#VWdhfnh#c#NxbmtoZGFlcGRkYlxramxlEBAQEA#PDw#PFBoeIyYpMD#YG#aHaCdXJwbWtnZmVtfWlwe#WIfnx#EBAQEA#PDw#PFRwfJCcqNT#HWmR#dIqNhHR#cXRrdWx/jYeTlI+NhYB#EBAQEA#PDw#PFhwgJCgrNkFKUFhsfZefjnV+gYiCgHGGmp#boI+Ge#iEBAQEA#PDw#PFx#hJSksNkRRUl#phqasloZ#lqCOln+Ak#eel#yGjIFnEBAQEA#PDw#PGB#hJSktNEJSU#h#qwl#uHnq+kqI#Eh#mQkIV/h#tqEBAQEA#QDw#PGB#hJSovOU#TWWiIl#Oyo#eeq#WzqZWQk#aDgH#tZGBSEBAQEA#QDw#PGB#iJioxO#BZXnCWq#i#tK+ot#qwpKCWj#CQhIOGfGVJEBAQEA#PDw#PFx#iJioyOkdaYnedvbu#vbazvbyyrKibjImAf#iHhXVnEBAQEA#QDw#PFR#iJioxQk#Za#Sqwby+v#euvL#zsLGbjYSAjo+Ac#FnEBAQDw#PDw#PEBwiJikzRFRibpO#wLi#u#SsuMCyrqiYkoSCl#BqS#hIEBAQDw#PDw#PDxohJis#Qldscpq#urC#tbOjr#quqaSijYWKmHxTMw#MEBAQDw#PDw#QEBkeJSs#RVhseKC#tK#rq#OhrLGjoqijjIeKk#FXHgwKEBAQDw#PDw#QExwdIyo#RVNoeZ#xsqyrqLKZq#mam#GZipOEj#tRJAsKEBAQDw#PDw#RFh#fJSs#QlBhd#+vrq#ho#iUq#qUm#mWjJh#g#tRPgsLEBAQDw#PDw#SGR#hJiw#QlZfdqOvq#+cmp#JoqWRnJeZlpl#endFDxkMEBAQDw#PDw#QGh#hJiw#RmJqeaKwqq#bk#iBm#JmpeVn#R#aWJCNgoNEBAQDw#PDw#PGh#iJy#SGZ#fqWwqqqnj#iDj#mFlJSiqZFyUWBaMAgKEBAQDw#PDw#PGh#iJSw#SWR#hKmxqqinlpJ#iJB#ipminohvTV#DQgKEBAQDw#PDw#PGR#hJSw#SWV#iK#rZ#hl#l#eIB#lpahkHxkRm#ECQcKEBAQDw#PDw#PFB#gJS#SWJvhay#saOTkYJrZ#zk#KeimtSPHNUCAcKEBAQDw#PEA#QEhweJi#Rltsfqy#s#mLh#YmF#hIifhVc#NnJWCAcKEBAQEA#PEA#QFxwdJS#Rldoe#uvr#yLfYuNbWB+g#ybh#aM#JMCAcLEBAQEA#PDw#QGx#eJC#RVRrg#utppOAgJmbeGR#eXmdikMRNUwwCQcwERAQEA#PDw#QHB#fJS#RFVwjquso#+Ij#OaeGNub#SIgVdIKA#hCAc/EREQEA#PDw#PHB#fJS#Rl#l#sn#KZlqSagG#lZmp#b#tbTwsOCAgPEREQEA#PDw#PHB#fIy#RWR#lq#xnqGjn#GXfnVdXF#tXkJgSAsMBwgiEREQEA#PDw#PHB#fIi#RWV#lq#xpqujnpuQeXNiU#RcUjRpUgoJBwcLEREQEA#PDw#PGh#fIys#RWd#m#zsK#pnJyJfH#hSUVOQyloUAoIBwcKEREQEA#PDw#OGR#eIyk#RGV#mrK#sauqn#mbgIBgRS#OSRjMgoIBwcJEREQEA#PDxAPEB#eIykyRWh#lrfBr#mooaalgYFbQSkyKh#ZDgoIBwYIEREQEA#PDw#PDxkdIygySWpyj#vDraSknaungYBdLRshDw#uDAkIBwYHEREQEA#PDw#PDhQdHycwSWdrirnDsKWanqKkfoJkNw#ODQwLCgkIBwYHEREQEA#PDw#QDw#cHiYvSGVehbTAtqGYlZyhf#jPAwMDAwJCQgIBwYHEREQEA#PDw#QDw#aHyUtRFpagrS#uJyUkJecgXJdRg#LCwoJCAgIBwYGEREQEA#PDw#RDw#WICUrPk#cira#tZyPjo+TenBaSR#KCgkJCAcHBgYFEREQEA#PDxATDw#WICQpOEZckbe#sZqKioyNdGxmUCMLCQgHBwcGBgYFEREQEA#PDxAUDxAUHyMoMj#gkba#q#mGhYiKdG#oUiYLCAcHBwYGBgUFEREQEA#PDxIVEBQSHiEnLjtii#O#qpaJhYeLeG#lUCELCwkHBwYGBgYFEREQEBAPDxMWFBgWGyImKzpgh#G#p#eOiIOEcmpkTRcPDAsIBwYGBwYFEREQEBAPDxMXFhsaGSIkKzVXhrCvpZuUkXt#a#liTTMmKQ#JBwYGBwYFEREQEBAPDxMYGBwcESEjKjFMhqikpZ#elHZxamhbUkY+QA#KBwcGBwYFEREQEBAPDxMYGh#dFh#jKS#/gaScop#ajXdwZWRbXldLTxQJBwcHBgYFEREQEBAQDxIYGx#dGRwjKC#cZ#ZnJiOg#dyaWpmZmJOTAwJBwgHBgYFEREQEBAQDxIYHB#eHBshJisyZZeWlpeLfXZxaWlrcGtbQh#JCAgHBgYFEREQEBAQDxAYHB#eHRkfJCkxWYqRk#iTfnJucGVxd#fSywJCAgHBwYFEREQEBAQDxAYHR#eHhwcICgvSnmAi#GWgXV#eWV+g#hRg#JCQkHBwYGEREQEBAQDxAYHR#eHh#aGyUtPmFuhImRf#iIfGN#eGtSNAwJCwoIBwYGEREQEBAQDxAXHR#eHx#dHB#qNUpXcoCIfHuHgWV#eV#RNSQKCwoICAcGEREQEBEREA#XHB#eHx#fHx#lMDhDWmp#cnyThW#AiHZcQC#LDQoJCAcGEREREBISEA#WHB#eHyAhIB#iLC#yR#ZjZXmPioSKfmhdRzQPIAsJCAcGEREREBISEA#UHB#dHiAiIiIhKCovPUZRVmmEipCGfGRYSCYfMA#KCQgGEREREBITEA#SGx#dHiAjIyQhJCcuNztAQVhrfox#bmJSRCIeLSILCQgGEREREhITEA#QGR#cHR#jJCQjIictMzg#SVNecJSGal#cQEM#JTYNCQgHEREREhMTERAPFhoaGx#jJCUlIigrMDU#T#dvdJCOdG#wTFRGMTgeCwgHERIREhMUEhAQEBQWFB#jJScnJScqLjMzTmp#e#SFdnWCVltIQjswDAkHERIREhMUExAQEBMQEhkiJSgoJiUpLDA#S#d#goSBfnJ#V#JOR#E#FwoIEhISEhMUFBISFRcXGRYdJSgoJyElKy#SWp#e#x#fXJnaWBUUE#DJwsJEhISEhQUFBQTFxscHBkbJCcpKSciJy#zS#lxdm#eXBkeW#nZVdTPg#LEhISExQVFRUVFxsdHh#hJCQoKisoKC#vSV#ta#t#cWtqgnlzdmdbSygOEhISExQVFhUWGBweHx#jJCMnKywrKyg#RlJdZmd#cnl#jnt#gYNpUU#QEhISExQVFhcXGRwfICEkJSUlKywsLi#Q#VXlt#hI#Gk#CGk#R#bW#nEhISExUWFhcXGR#fICIlJigmKywtLzNFUlZRW#B+ipaSlHqPlpqKiXlgEhISExUWFxgYGh#fISMlJygoKS#uMDdOWVdjaWl#jZeSmoaLmquXiXlaEhISExUWFxgYGh#fISMmKCkpJiwvMjpVXWZwcXF+jIyVm#uDlLKhh#FfEhISExUWGBkZGx#fISMmKCkqKiovMj#fZHN#d#Z#f#akYaSormli#cEhITExUWGBkZGx#fISMnKSorLCkvM#Reanh#fXt#d#CWk#SVs#exiXBhEhITFBUWGBkZGx#fISQnKSosLS#tNkdhcnp#fXpydYmWk#CkqMCxi#N#EhITFBUWGBkaGx#fIiQnKSssLjAsNUtpfX#e#Zzc#WYjJmotL#tmZiPEhITFBUXGBkaHB#gIiQnKistLzEwM#jfnp#e#p#cpydkKCzu#m#paGQEhITFBUXGBkaHB#gIiQnKiwtMDEyMUhUdHF#dnZ#dp#elJespKGklJJ#
+El Jefe
+Elote
+Engine Co. No. # · Retired # · Unretired #
+English
+ErrorAbsolute
+Español
+Eternal Rest (Mimosa)
+Expired Permit
+FACE THE BIG ONE
+FACULTY ONLY
+FALL SCENTS
+FARM DIESEL
+FAST
+FEATHERED HAIR WELCOME
+FEED
+FF
+FIGHTIN' FRYCOOKS HIGH SCHOOL
+FILLING IS HOT.
+FIRE LANE · NO PARKING · NO DERBIES
+FIREWOOD $#
+FISH FRY
+FISH HOUSE #
+FISH · CHIPS · REGRET
+FL
+FLAMMABLE
+FLASH! PORTRAITS
+FLIP YOUR TAG IN · FLIP IT OUT
+FLOAT
+FOIL {}s
+FOIL-TUFF
+FOOD SAFETY
+FOOD TRUCK DISAGREEMENT
+FOOD TRUCKS
+FOR DUNKING ONLY
+FOR LEASE
+FOR THE BREWERIES · DO NOT TASTE
+FORD HALL
+FR
+FRAGILE
+FRAGILE · DO NOT HUMP
+FRANK
+FRANK'S FRANKS
+FREE
+FRESH · HOT · POPPED
+FRESH-ISH
+FRIDAYS · BROASTED CHICKEN
+FRIES (DUH) .. #
+FRIES ....... #
+FROM THE BOAT
+FROZEN FRIES
+FROZEN · KEEP BELOW #°F · DO NOT THAW IN TRANSIT
+FRY
+FRY EXPRESS
+FRY EXPRESS ... LATE
+FRY GULCH FUEL
+FRY GULCH FUEL · LAST GAS # MILES · DIESEL · ICE · JERKY
+FRY-ADE
+FRY-ADE ...... #
+FRY-COLA
+FRY-SLIDE
+FRYCOOK FOOD SERVICE
+FRYCOOK HIGH
+FRYCOOK RECYCLING
+FRYCOOK UNIFIED SCHOOL DISTRICT
+FRYCOOKS
+FRYCOOKS FIELD
+FRYER'S
+FRYER'S DEPT STORE
+FUDGE MOUNTAIN
+FUN-O-RAMA
+Falafel
+Fiberglass and relish, #.|Gift of the Weiner family.|Please do not lick.
+Final Wishes
+Finish
+Fire Sale
+Firefox
+Fish & Chips · An Offer You Can't Refuse
+Foot-Longs · Battered While-U-Wait
+Fudge · Since Whenever · Free Samples (#)
+Fun
+Furniture
+GAME OVER
+GARAGE · BODY WORK · NO QUESTIONS
+GAS INSIDE
+GAS!
+GASOLINE · DOT-# · DO NOT HUMP
+GATE CLOSED DURING FOOD FIGHTS
+GLAZE
+GLAZE & CO
+GLAZE DAZE
+GLAZED STATE
+GO BIG DILL!
+GO CATS
+GO FRYCOOKS
+GOAT'S NEST
+GOLDEN CRISP FILMS
+GOLDEN DROP
+GONE FISHIN
+GOUDY COMMONS
+GOURMET POPCORN · EST. Y#K · NO REFUNDS ON BUGS
+GRADE
+GRADE C
+GRASS SEED
+GRASS SEED CAPITAL OF THE WORLD
+GRAVY # .... ??
+GRAVY SCULPTURE GARDEN
+GRAVY TRAIN
+GRAVY TRAIN RACING
+GRAVY TRAIN · #X CHAMPION
+GRUBCO
+GUEST
+GYM
+GYRO SANDWICH
+Garlic sauce is not optional. We asked.
+Georgia
+Georgia, serif
+Glass
+Glaze Daze
+Glazed
+Gourmet Grilled Cheese
+Grounds closed to food trucks. Yes, all of them.
+Gunther "Wurst Case" Hoffmeyer
+HABANA
+HALL OF FLAME
+HARDER
+HAVE YOU TRIED
+HAZELNUTS
+HBO!
+HEALTH
+HEAVY DUTY · # SQ FT · ARMOR GRADE
+HECHO CON CARIÑO
+HERO OF THE PEOPLE
+HI SCORE
+HIGH NOON BUFFET
+HIGH SCORE: KEV
+HOLE
+HOME
+HOME OF THE BEARCATS
+HOME OF THE FIGHTIN' FRYCOOKS
+HOMECOMING CANCELLED
+HONEY ROASTED · WHILE U WAIT
+HONK
+HONK FOR
+HONK IF
+HONK IF HUNGRY
+HONK IF YOU
+HONK IF YOU'RE
+HONK IF YOU'RE HUNGRY
+HOPS
+HOT DOG
+HOT DOG $# · CHILI FRIES $# · SOMETHING GREY $#
+HOT DOG ...... #
+HOT LINKS
+HOT NOW
+HOT NUTS
+HOT SAUCE
+HOTEL CONDIMENTAL
+HOURS: #-#
+HOW'S MY
+HOW'S MY DRIVING?
+HOWL QUIETLY
+HOY
+HRRY UP
+HTTP
+HUNGRY
+HUNGRY-ISH
+HUSH PUPPIES
+Habana
+Habana #
+Half Sour
+Ham Melt
+Hazelnut everything
+He came from the deep fryer. He wants ketchup.
+He is still out there.
+Hold {} damage report
+Horchata
+Hot Link
+How’s my inspecting? Don’t call.
+Hubcap {}
+I CAME FOR THE NACHOS
+ICE
+ICE DERBY · PARK ON THE SHORE
+ICE MACHINE BROKE
+ICE MACHINE BROKEN
+IF YOU CAN SMELL THIS
+III
+INDIAN · TAKEAWAY
+INSERT COIN
+INTERMISSION
+IS NOT A FLAVOUR
+IT DEPT
+IT IS A WARNING
+IT SMELLS LIKE THAT
+IT'S NOT A BUG, IT'S A FEATURE
+IT'S OLDER THAN YOU
+IX
+In space, nobody can hear you order.
+Intact
+JACKSON PLAZA
+JAPANESE GARDEN
+JCT
+JEFE
+JEFE #
+JERKY · FIREWORKS · SNOW GLOBES (DESERT)
+JOLT JAVA
+Jalapeño Poppin'
+Jump {} of {}
+KANEKO
+KANEKO COMMONS
+KEEP BACK # FT
+KEEP BELOW #°F
+KEEP HANDS, FEET & FRIES INSIDE
+KEEP OFF
+KERNEL
+KETTLE
+KNISH
+KNOCK BEFORE LANDING
+KNOT YOUR AVERAGE
+KOREAN BBQ
+KeyA
+KeyD
+KeyE
+KeyF
+KeyH
+KeyI
+KeyJ
+KeyK
+KeyL
+KeyN
+KeyQ
+KeyR
+KeyS
+KeyV
+KeyW
+Knackwurst
+Knocked out in round {}
+LARD-O-MATIC
+LASER BACKDROPS
+LAST CHANCE FOR FLAT GROUND
+LAST GAS # MI
+LATCH IT. SERIOUSLY.
+LAUSANNE HALL
+LB
+LBSTR #
+LEADERS:
+LEECHES · MINNOWS · WAXIES
+LESTLE J. SPARKS CENTER
+LIBRARY
+LICENSES
+LIFEGUARD
+LIGHTS OUT # · WE MEAN IT
+LITTLE SPORKS
+LIVE BAIT · COLD BEER
+LIVE WORMS
+LOB-O-TRON
+LONE PIT STATE
+LONGEST FIRE · # MIN
+LOOK BOTH WAYS
+LOT FULL
+LOUDER!!
+LOVE BRINE
+LOW · & · SLOW
+LOWNSLO
+LOX POPULI
+LT
+LT WT # NEW #-#
+LUNCH LINE
+Lebanese Shawarma
+Lechón Asado
+Left stick: {} ({}, {}) · gas {} brake {} · {}{} ·
+Lengua
+Level {}, {}
+Light
+Linux
+Lock the barn. Lock the other barn.
+Lv {}
+Lv {} · {}
+M# #L# #h#l-# #zM# #l#-#v#l-#-#zM# #l-# #V#l# #zM# #l-# #-#-# #-#zM# #l# # #-#-#-#z
+M# #L# #v#l#-#zM# #l# #v#l-#-#z
+M# #Q# # # #l# # #-#q# # # #zM# #q# # #-#l-# #-#-#q-# # # #z
+M# #Q# # # #q#-# # #zM# #q#-# #-#-#-#-# #z
+M# #h#v#H#zM# #h#l# #H#z
+M# #h#v#H#zM# #h#l# #v#H#z
+M# #h#v#H#zM# #h#v#H#z
+M# #h#v#H#zM# #h#v#H#zM# #h#v#H#z
+M# #h#v#H#zM# #h#v#h-#zM# #h#v#h-#zM# #h#v#h-#zM# #h#v#h-#z
+M# #h#v#H#zM# #l# #H#z
+M# #h#v#h-#zM# #h#v#h-#z
+M# #l# # # #-# # # #-#-#-# # #-#-#-# #-#zM# #l# # # #-# # # #-#-#-# # #-#-#-# #-#z
+M# #l#-#v#zM# #l#-#v#zM# #l-#-#v#z
+M# #l-# #h#zM# #l# #h-#z
+M# #q#-# # #t-# #zM# #q# # # #t-# #z
+M. Graves & Sons
+MAGIC FINGERS
+MAIN OFFICE
+MAKE SOME NOISE!
+MALL SECURITY
+MALL-RAT REC.
+MALL-RAT RECORDS
+MARIONBERRIES
+MARK O. HATFIELD LIBRARY
+MARLENE
+MARMOT
+MARSHALS
+MAX GROSS # KG
+MEDIC (MAYBE)
+MELTED
+MEN
+MENU
+MENÚ
+MESS HALL
+MI AMOR
+MKT
+MOBILE FOOD
+MOBILE INSPECTION
+MOM I'M ON THE JUMBOTRON
+MOM'S SKILLET
+MONSTER MASH
+MONSTER MASH SUNDAY
+MORE FIRE
+MOST BUSES JUMPED: #
+MOTOR COURT
+MOTOR OIL
+MPH
+MR. PATEL · CHEMISTRY
+MR. SPRINKLES
+MR. TALLOWS
+MRS. LINDQVIST · ENGLISH
+MS. OKAFOR · HISTORY
+MUDLICK
+MUDLICK AG SERVICE · EST #
+MUDLICK CIDER
+MUDLICK FEED & TIRE
+MUDLICK HOLLOW PICNIC GROUND
+MUDLICK HOLLOW RALLY
+MUDLICK PARK
+MUNCH-O-MAT
+MUNICIPAL (FORMER)
+MUSTARD
+MUSTARD MILE
+MYSTERY CASSEROLE (IT IS TUESDAY)
+Marionberry pancakes
+Marlene "Meltdown" Cheddar
+Martha Springer
+Menu
+MeshLambertMaterial
+MeshPhongMaterial
+MeshPhysicalMaterial
+MeshStandardMaterial
+MeshToonMaterial
+Mister
+Mister SPRINKLES
+Mister Sprinkles
+Mortimer Graves
+Mudlick Feed & Tire
+Mystery stir-fry (Tues.)
+Mythically delicious.
+NACHOS ....... #
+NAILS · #D
+NAUTICAL GIFTS
+NEXT EXIT · MOM'S SKILLET
+NEXT TRAIN: ?
+NIGHTCRAWLERS
+NO
+NO BITES
+NO BUDDY, NO SWIM
+NO CANNONBALLS OFF THE PONTOON
+NO CUTTING · NO RAMMING
+NO DOGS · NO GLASS · NO FOOD TRUCKS (WE MEAN IT)
+NO DONUTS IN THE LOT
+NO DONUTS. THE OTHER KIND.
+NO DUBSTEP
+NO DUMPING
+NO DYEING IN MACHINES
+NO FIGHTING
+NO FOOD
+NO FOOD IN CABINS (LOOKING AT YOU, TYLER)
+NO FOOD TRUCKS ON THE DOCK
+NO FOOD TRUCKS ON THE GRASS. WE MEAN IT.
+NO GREASE · NO TIRES · NO MASCOTS
+NO HATS
+NO HORSEPLAY
+NO LIFEGUARD
+NO LIT CANDLES
+NO LOITERING
+NO MARSHMALLOW FIGHTS
+NO PARKING
+NO PARKING · FIRE LANE
+NO PETS
+NO PULLING BEARD
+NO RAMMING IN THE HALLS
+NO REFUNDS
+NO RIDERS
+NO SAMPLES. NO.
+NO SHIRT NO SHOES NO PROBLEM
+NO SMOKING
+NO SMOKING (EXCEPT THE GRILL)
+NO SMOKING · NO FOOD TRUCKS
+NO STOPS · NO REFUNDS
+NO TRUCKS IN THE LINE
+NO TRUCKS. NO TAKESIES.
+NO WATER
+NO, WE DON'T TAKE
+NOISE
+NOISE-O-METER
+NON-POTABLE
+NOODLES · NO REFUNDS
+NOT AT COUNSELORS
+NOT FOUND
+NOT ON THE MAP. NOT ON PURPOSE.
+NOT RESPONSIBLE
+NOT live
+NOW #% MORE LARD
+NOW HIRING
+NOW LEASING!
+NOW POPPING
+NOW SHOWING: ATTACK OF THE # FT FRY (STILL)
+NUT RESERVE
+New driver unlocked: the Health Inspector has retired, and he wants a word with the lot of you.
+New stamp{}:
+Next ? at Lv {}:
+No Hairnet
+No. {}
+Num #
+Numpad#
+OFF AND ON AGAIN?
+OHHHH!
+OIL $#
+OIL CHANGES $# (STUDENT LABOR)
+ON DUTY (ON BREAK)
+ON THE QUAD:
+ONE HOUR LIMIT · NON-MARKING SOLES
+ONLY
+OPA ISH
+OPEN #/# (ASK)
+OR FOOD TRUCKS
+OR THE FOOD TRUCKS
+ORBITAL PLATE PRODUCTIONS
+ORDER HERE
+ORDER HERE ↑
+OREGON STATE CAPITOL
+OREGON'S STATE NUT · HANDLE WITH NUTS
+OSPREY
+OVERDRIVE ARTISTS
+Off
+Oksana "Big Dill" Brzezinski
+One more go, then the road moves on.
+Opera
+Options
+Orbit camera
+PAN-PACIFIC NOODLE
+PANIC
+PANINI
+PARK RULES
+PARKING
+PEANUTS
+PECANS
+PERMIT {}
+PET PHOTOS
+PHO-NOMENAL
+PICKEREL
+PICKLE PETE'S BAIL BONDS
+PICNIC AREA
+PIE
+PIE # HRS
+PIE (ASK) ... ?
+PIE COUNTER
+PIE OF THE DAY
+PINE KNOT CAMPGROUND
+PIT MENU
+PITCH-O-MATIC
+PIZZA MY HEART
+PLAYGROUND
+PLEASE
+PLEASE DO NOT FEED THE MONSTER TRUCKS
+PLEASE DO NOT RAM THE EXHIBIT
+PLEASE FORM ONE (#) LINE. NO CUTTING.
+POOR
+POP QUIZ FRIDAY
+POPCORN
+PORT FRYDAY FIRE DEPT · FIREBOAT No. # “THE DOUSER”
+PORTABLE {}
+POST
+PRESS
+PRESS GENTLY
+PRESS START
+PRETZEL
+PRETZEL LOGIC
+PRETZEL WALK
+PRINCIPAL
+PROPANE
+PROPERTY OF SLOPPY JCT PARKS DEPT
+PROPERTY OF THE SQUIRRELS
+PSYCHIC GULL
+PULLED PORK ........ by the lb
+PUNCH
+PURE FRY OIL
+PUTNAM UNIVERSITY CENTER
+Painted aluminium, #.|Nos. # and # were|"too close to the road."
+Painted steel, #.|"Neither spoon nor fork,|and at peace with it."
+Palms Read $# · He Knew You Would Come
+Period
+Pickle-Back (#+)
+Pickled Egg (#)
+PlaneGeometry
+Play {} match{}
+Play {} match{} ({} of {})
+Player {} of {} ·
+Player {} wins!
+Player {}'s Driver
+Player {}: plug in a controller
+Please do not hug at more than # mph.
+Please do not touch, climb, or ram the art.
+Please keep your voice down.
+Priya "Ghost Pepper" Raman
+Prune
+Pulled Pork Sammy
+P{} WINS
+QTR
+QUAD SHOT · NO LID REFUNDS
+QUIET PLEASE
+Quote
+R-Shift
+RAILROAD
+RAIN WATER
+RAM
+RAMMING THE CARTS
+RATTLESNAKE EGGS INSIDE* (*rocks)
+RB
+REBOOT:
+RECORD
+RED POTATO SALAD
+REEL ESTATE
+REEL LIFE
+REFILLS #¢
+REG · PLUS · LARD
+REPENT
+RESIDENTIAL COLLEGE · #
+RESTOCK
+RETIRED
+RETURN THE PADDLES, OWEN
+RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+RIBS ARE READY
+RIBS · BRISKET · PORK
+RIDES
+RIDGE ROAD
+RIP BRNCH
+RL
+ROAD CLOSED
+ROCKS & JERKY
+ROGERS MUSIC CENTER
+ROOM
+ROOM #
+RR
+RT
+Rafa & Yoli Ferrer
+Ramón "El Jefe" Ibarra
+Reach level {}
+Reach level {} with {}. {} more points.
+RingGeometry
+Round {} of {}: cleared
+Rubik
+Rubik, Arial
+Rubik, Arial, sans-serif
+S'MORES IF CABINS PASS INSPECTION
+SAL'S HOT NUTS
+SALE!
+SALEM HOSPITAL
+SALMON LAKE · MONT. · EST. # · EVERY FISH WAS THIS BIG
+SALOON
+SALT
+SALT & BATTER
+SALTY
+SANITATION
+SANTA (ON BREAK)
+SANTA IS IN
+SANTA IS OUT
+SAUCE BOSS
+SAUCES: SWEET, HOT,
+SAY CHEESE
+SAY CHEESE (STEAK)
+SCENARIO
+SCHMALTZ
+SCHMALTZ LAKE ICE DERBY · #ST ANNUAL
+SCOOP DE VILLE
+SCREEN ONE
+SCREEN TWO
+SECOND CHANCE
+SECTION BY SECTION
+SEE THE CORN DOG
+SENIOR PRANK ’#
+SEOUL FOOD
+SERVING 'TIL THE END
+SHAWARMA · GYROS · FALAFEL · FRIES
+SHELL SHOCKED
+SHHH · LATE FEES APPLY
+SHOES FOR ONE
+SHOES OFF · FISH OUTSIDE
+SHOESTRING
+SIGN IN
+SIGN OUT EVERY CANOE
+SINCE #
+SINCE # · WE FIX FLATS
+SITES #-# · QUIET HOURS #PM-#AM
+SLAW & ORDER
+SLAW · FRIES · BEANS
+SLEEP
+SLICED TO ORDER
+SLOPPY
+SLOPPY & FRY
+SLOPPY & FRY CHEMICAL
+SLOPPY COAL CO.
+SLOPPY JCT
+SLOPPY JOES · BUG JUICE
+SLOPPY LINES
+SLOPPY RIDES
+SLOPPY!
+SLOT {}
+SLOW DOWN
+SLOW · STUDENTS
+SMELL ME
+SMITH AUDITORIUM
+SMOKE HOUSE
+SNACK SHACK
+SO IS THE DRIVER'S
+SODA
+SOFT PRETZELS · SALT EXTRA
+SOFT SERVE · HARD TIMES
+SOFT SERVE · SLUSH · NOVELTIES · REGRET
+SOLE PROPRIETOR
+SONGS NIGHTLY
+SOUP
+SPACE AVAILABLE
+SPACE MUTT
+SPACE MUTT ARCADE
+SPARE
+SPEED LIMIT IS A SUGGESTION
+SPICE
+SPICE STATE
+SPLASH!
+SPORK
+SPRINKLES
+SPUD COUNTY SCHOOLS
+SPUDCO
+SPUDPLEX #
+SPUDSON FREIGHT
+SQUIRRELS
+SQUIRRELS PAY DOUBLE
+SR&F
+SR&F LUMBER
+SRFU #
+SRFU #{}# {}
+SRFX {}
+ST. LOUIS RIBS ........ dry rub
+ST. OLAF'S FRIDAY FISH FRY
+STADIUM
+STAGE # · SPONSORED BY MUDLICK FEED & TIRE
+STAR DINER
+STATE SEMI-FINALISTS # · # · ALMOST #
+STEAK FRIES
+STOP
+STOPS AT ALL
+STORE CLOSING · EVERYTHING MUST GO
+STUDENT PARKING
+SUMMIT
+SUMMIT TRAIL ↑
+SUNDAE
+SUNDAY! SUNDAY! SUNDAY!
+SUNDOWN CIRCLE
+SW# {} · in {}/s ({}) len {} bytes b# {} b# {} (ZR=b# #x#, ZL=b# #x#)
+SWEET & SOUR
+SWEET STATE
+Safari
+Saltwater Taffy · Pulled Fresh Daily
+Samosa x#
+Semicolon
+Share
+Shasta-ish
+ShiftLeft
+ShiftRight
+Slash
+Sloppy Rides
+Some leftovers should stay in the fridge.
+Sound restarted (
+Spare tire! {} back on, +#
+Stainless steel, #.|On loan from the|Meatball Foundation.
+Stonington, ME
+Stop {}
+Stop {} of {}: done
+Stuck? Tap {} to get towed free
+Surf & Skate Rentals · No Lessons
+Sweet Tea
+Switch # link
+Switch # rumble report refused:
+T-Shirts · Shells · Hermit Crabs
+TACOS # FOR $#
+TACOS · BURRITOS · ¡QUE PIQUE!
+TAFFY TINA'S
+TAGG
+TALLOWS
+TALLOWS SUX
+TATER HAUL FREIGHT
+TEAM BIG DILL
+TEMPER.
+TEST LOT
+TEST YOUR
+TESTING TODAY
+THANK YOU FOR NOT
+THE
+THE BIG
+THE BIG ONE · # MI
+THE CODFATHER
+THE DAILY GRIND
+THE DEEP END
+THE FRY SHACK
+THE GRASS
+THE GRAVY BOAT
+THE GRAVY-GO-ROUND · #¢ A RIDE ·
+THE GULLOTINE
+THE HOUSE ON CASSEROLE HILL
+THE LAST LEFT TURN
+THE OFFICE
+THE PEOPLE'S FISH
+THE RAMBLE
+THE STAR TREES
+THE WALLEYE LODGE
+THEY CAME FOR THE COWS
+THIN ICE
+THIS DOOR STICKS
+THIS MEANS YOU, KYLE
+THIS VEHICLE
+THIS VEHICLE BRAKES FOR CUCUMBERS
+THRONE
+THYME SQUARE DELI
+TICKETS
+TIFFIN
+TIMING
+TOASTED!
+TODAY
+TODAY AT GOUDY
+TODAY'S GRUB
+TODAY'S SERVICE
+TODAY'S SMOKE
+TODAY: MYSTERY TACOS · TATER TOTS
+TOKENS # FOR $#
+TOKENS #/$#
+TOMATO
+TONITE · #PM
+TRADING POST
+TRAIN DELAYED
+TRAINS
+TREASURE STATE
+TREES
+TRUCKERS WELCOME
+TRUCKS
+TRUCKS PARK AROUND BACK
+TURNING IT
+TURQUOISE
+TWISTED SINCE #
+TWO
+TWO PADDLES PER BOAT
+TWO SCREENS · ONE GRUDGE
+TZATZIKI
+Tamika "Glaze" Okafor
+The Big Dill
+The Last Brunch
+The bridge is going up. So is the speedometer.
+This summer, check under the inner tube.
+This town ain't big enough for two all-you-can-eats.
+Tournament · Round {} of {} ·
+Tournament · {} lots, one driver, no take-backs
+Tournament, {} lots
+Two hearts. One booth. No refills.
+UNIT #
+UNIVERSITY HALL · #
+UNTIL SHOWTIME
+USE DIPPER AT NIGHT
+VACANCY
+VACANT
+VACATIONLAND
+VCR REPAIR
+VELVET NAPKIN FILMS
+VENDOR
+VI
+VINYL · TAPES
+VINYL · TAPES · POSTERS
+VIOLATIONS
+VISIT THE SNACK SHACK · DO NOT RAM THE SNACK SHACK
+VISITORS · PLEASE BEHAVE
+View
+Vindaloo (sign waiver)
+Vol. LXII · No. {}
+W/ CHEESE
+W/ KRAUT
+W/ ONIONS
+WALK
+WALK · LIFE JACKETS ON
+WALLER HALL
+WALLEYE WORLD
+WARM BEER $#
+WASH $#
+WATCH FOR CHILDREN
+WATER
+WATERFRONT STAFF · KNOCK, THEN WAIT
+WE ARE ALREADY LATE
+WE ARE NOT A BANK
+WE BUY USED
+WE DO NOT BRAKE
+WE FIX IT
+WE FIX PHONES
+WE WANT WRECKS
+WE'LL GET YOU OUT OF A JAM (OR BRINE)
+WEBGL_debug_renderer_info
+WHISTLE IF YOU NEED US
+WIDE SIZES
+WILDCAT
+WILLAMETTE UNIVERSITY
+WINTER FUND: #
+WIRED & TIRED
+WKRP... NO, WSPK #
+WOK THIS WAY
+WOLVERINE
+WOMEN
+WORLD'S LARGEST
+WOW!
+WURST
+WURST CASE
+Wheel {}
+Whoever brings the speed takes the least damage. {} boosts you into them.
+Win a Tournament with {} to read how their story ends.
+Win {} matches ({} of {})
+Win {} match{}
+Wind
+Windows
+Wreck {} trucks
+Wurst Case Scenario
+XII
+XING
+XXX
+YARD CLOSED AT DUSK
+YOU MUST
+YOU WILL NOT BE DISAPPOINTED
+YOU WILL WANT THEM
+YOU'RE TOO CLOSE
+YXZ
+YZX
+You ·
+Your Switch # controller is working through Chrome, which can't make it rumble. Click Switch #: USB-C once for rumble.
+ZL
+ZOOM
+ZR
+[audio] could not load
+[audio] could not load song
+[audio] could not render song
+[audio] no sound
+[audio] rebooting sound:
+[data-key="{}"]
+[data-nav]
+[data-nav]:not([disabled])
+[data-t]
+[data-w="{}"] .new
+aCol
+aDir
+aSW
+aabbNeedsUpdate
+ab#de#be-#fe-#ad-#f-#f#df#fd#
+abandoned
+about:blank
+ac
+acorns
+add
+addBody
+adk
+adreno
+advertisementreceived
+aframe
+afro
+afterend
+agave
+ahorn
+aim
+air
+all
+alloy
+alphaMap
+alphabetic
+alt
+amd
+amd-igpu
+ammo
+ammo, starts with {}, max {}
+app_open
+apple
+apples
+application/json
+application/x-www-form-urlencoded
+approach
+arcade
+arcadeFood
+arch
+archery
+arena
+arena.html
+arenaBtn
+arenaClose
+arenaFrame
+aria-label
+aria-pressed
+aria-valuemax
+aria-valuemin
+aria-valuenow
+armor{}{}
+arrow
+art
+article
+artifact
+asphalt
+assets
+aster
+at
+attach
+attribute float iAlpha; varying float vAlpha;
+attribute vec# aDir; attribute vec# aCol; attribute vec# aSW; varying vec# vCol; varying float vS, vHot; void main(){ vec# mv = modelViewMatrix * vec#(position, #); vec# d = (modelViewMatrix * vec#(aDir, #)).xyz, s = cross(d, mv.xyz); float L = length(s); if (L > #e-#) mv.xyz += s / L * aSW.x * max(aSW.y, -mv.z * .# * step(.#, aSW.y)); // never thinner than a few pixels, however far off vCol = aCol; vS = aSW.x; vHot = aSW.z; gl_Position = projectionMatrix * mv; }
+attribute vec# at; varying vec# q; varying float a; uniform float time; void main() { float l = fract(at.w + time * #); q = position.xy; a = smoothstep(#, #, l) * pow(# - l, #); vec# v = viewMatrix * vec#(at.xyz + vec#(sin(l * # + at.w * #) * # + l * #, l * #, #), #); v.xy += q * (# + l * #); gl_Position = projectionMatrix * v; }
+attribute vec# dentK; varying vec# vDentK; varying vec# vWearV;
+attribute vec# iMark; varying float vMarkA; uniform float uHead; uniform float uMax;
+attribute vec# iOff;
+attribute vec# iPos; attribute vec# iSR; attribute vec# iCol; attribute vec# iVel; uniform float mode, atlas; uniform vec# sunW; uniform vec# trim[#]; uniform vec# pxK; varying vec# vUv, vLoc, vCS; varying vec# vCol; varying float vDepth, vErode, vNear; varying vec# vSun; void main(){ // the corner: on the picture's own outline, or on the plain square once it's so small that the blurrier mip levels spill over the outline vec# mid = modelViewMatrix * vec#(iPos, #); float big = iSR.x * pxK.x / max(.#, pxK.y > .# ? # : -mid.z); vec# pair = trim[int(iSR.z) * # + gl_VertexID / #]; vec# corner = mix(position.xy, (gl_VertexID & #) == # ? pair.xy : pair.zw, smoothstep(#, #, big)), uv = corner + .#; vSun.xyz = normalize((viewMatrix * vec#(sunW, #)).xyz); vSun.w = pow(max(#, -vSun.z), #) * .#; vLoc = uv; vCol = iCol; vErode = iSR.w; vCS = vec#(#, #); vUv = atlas > .# ? (uv + vec#(mod(iSR.z, #), floor(iSR.z * .#))) * .# : uv; vec# mv = mid; vec# sv = (modelViewMatrix * vec#(iVel, #)).xy; float L = length(sv); if (L > #) { // a streak: the quad stretched along the way it's flying (sparks) vec# d = sv / L, n = vec#(d.y, -d.x); // (n, d) keeps the quad's winding, so it isn't culled as a back face mv.xy += n * corner.x * iSR.x + d * corner.y * (iSR.x + L) - d * L * #; } else { float c = cos(iSR.y), s = sin(iSR.y); vCS = vec#(c, s); vec# p = corner * iSR.x; if (mode == #) p.y = p.y * # + iSR.x * .#; // flames stand taller than they're wide mv.xy += vec#(c * p.x - s * p.y, s * p.x + c * p.y); } // big puffs lean toward the camera, so the ground (or a truck) doesn't slice a straight edge through them if (mode > .# && mode != #) mv.z = min(mv.z + iSR.x * .#, -.#); vDepth = -mv.z; // a cloud bigger than its distance would fill the screen: it thins out instead, so a truck going up beside you doesn't blind you. // One that has thinned to nothing isn't drawn at all (screen-filling puffs are the dearest thing here) vNear = mode == # ? smoothstep(.# + iSR.x * .#, # + iSR.x * #, vDepth) : mode == # ? smoothstep(.#, # + iSR.x * .#, vDepth) : mode == # ? smoothstep(.#, # + iSR.x * #, vDepth) : #; if (vNear < .#) { gl_Position = vec#(#, #, #, #); return; } gl_Position = projectionMatrix * mv; }
+attribute vec# iSeed; uniform vec# vel; uniform float k, gy; varying vec# vP; varying float vA, vG; const vec# BOX = vec#(#, #, #); void main(){ vP = position.xy * #; vG = step(.#, iSeed.w); float r = fract(iSeed.w * #); vec# rel = (fract(iSeed.xyz - cameraPosition / BOX + .#) - .#) * BOX; if (vG > .#) rel.y = gy + .# + iSeed.y * iSeed.y * # - cameraPosition.y; vec# smearV = vel * mix(.# + .# * r, .# + .# * r, vG); vec# mv = viewMatrix * vec#(cameraPosition + rel + smearV * position.y, #), mid = viewMatrix * vec#(cameraPosition + rel, #); vec# s = cross((viewMatrix * vec#(smearV, #)).xyz, mid.xyz); float L = length(s), z = -mid.z; if (L > #e-#) mv.xyz += s / L * position.x * max(mix(.#, .#, vG) * (.# + r), z * .#); // never thinner than a pixel or so vec# c = projectionMatrix * mid; float off = length(c.xy / max(c.w, .#) * vec#(#, .#) + vec#(#, .#)); vA = k * smoothstep(#, #, z) * (# - smoothstep(#, #, length(rel.xz))) * mix(smoothstep(.#, .#, off) * .#, smoothstep(.#, .#, off) * .#, vG); gl_Position = vA < .# ? vec#(#, #, #, #) : projectionMatrix * mv; }
+attribute vec# lamp; attribute vec# ink; varying vec# q; varying vec# c, w; void main() { vec# e = cameraPosition; float k = e.y / (e.y + lamp.y); vec# p = mix(e.xz, lamp.xz, k), d = normalize(lamp.xz - e.xz), s = vec#(-d.y, d.x); // where the mirror image touches the ground float far = length(p - e.xz); q = position.xz; w = vec#(p + d * q.y * (# + lamp.y * #) * (# + far * #) + s * q.x * (lamp.w + far * #), far); c = ink; gl_Position = projectionMatrix * viewMatrix * vec#(w.x, #, w.y, #); }
+attribute vec# onFront; varying vec# vF; void main() { vF = onFront; gl_Position = projectionMatrix * modelViewMatrix * vec#(position, #); }
+attribute vec# outlineNormal; uniform float outlinePx;
+audio clock stalled
+autumn
+away
+awn
+bGo
+bHead
+bNote
+bRows
+bStep
+backbtn hit
+backdrop
+backfire
+backwards
+badge
+bail
+bait
+balGlass
+bald
+ballast
+balloon
+balsamroot
+balus
+bamboo
+bandpass
+bang
+bar
+bare
+barn
+barrels
+basil
+basis/
+basket
+batch
+bats
+battle
+beanie
+bear
+bearbox
+beargrass
+bed
+bees
+beforeend
+bell
+belt
+big
+bigleaf
+bike
+bill
+bin
+birch
+blade
+blast
+blast-deep
+blastAt
+blinds
+block
+bluegill
+blur
+blur(#px)
+blurb
+boarded
+boards
+boat
+body
+bog
+boing
+bool inFrustum = shadowCoord.x
+boom
+boot
+boot step
+booth
+bottle
+boxwood
+brake
+brass
+brat
+brick
+bridge
+bridgeBrick
+brightness(#)
+brine
+brittlebush
+brunch
+bt
+buck
+bucket
+buff
+build
+bullbar
+bulletL
+bulletR
+bumper
+bumperF
+bumperR
+bun
+buoysL
+buoysR
+burst
+buses
+bush
+butte
+butter
+button
+buzz
+by {} ·
+cBack
+cSw#
+cSw#Bt
+cab
+cabin
+cabinet
+camBtn
+camp
+campus
+can
+candles
+canteen
+canvas
+cap
+capRung
+capUntil
+capslots
+capwalk
+car
+car-crash
+carcrash
+card
+card_open
+carline
+cartBurst
+cartMenu
+cartSide
+cartUmb
+case
+castle
+castlesign
+catfish
+catmullrom
+cattail
+cc#f#-#-#d-a#-#c#f#b#
+cdList
+cdSum
+center
+centred
+centripetal
+chainlink
+champ
+characteristicvaluechanged
+charms
+chassis
+cheddar
+cheer
+cheese
+childadded
+childremoved
+chillies
+chip
+chips
+cholla
+chrome
+cider
+circle
+city
+clang
+clank
+class="d"
+class="p# p{}"
+class="p#"
+classic
+classroom
+click
+clipboard
+clockwork-orange
+closing
+cloth
+coastal
+coaster
+cola
+collapse
+collide
+color
+color_fragment
+colour
+columnL
+columnR
+compile
+concrete
+condSplat
+cone
+cones
+confirm
+connect
+cont
+containers
+context
+contextmenu
+cooker
+corn
+corndog
+cottonwood
+count
+court
+cowhide
+cows
+crab
+crack
+crackle
+crash
+crash note
+crashes
+crates
+crazygames
+crowd
+crows
+cruise
+cruiser
+crumb
+crunch
+crush
+crust
+cs-ink
+cs-spot got hit
+ctlList
+ctlLive
+ctlPad
+cubic-bezier(.#,.#)
+cubic-bezier(.#,.#,.#)
+curry
+curtain
+curtains
+cut on the diagonal. always.
+cypress
+dGo
+dNext
+dPrev
+dStep
+daisy
+dark
+data-nav
+data:image/svg+xml,
+data=
+db
+dblclick
+dead
+debris
+default
+deflate
+dentK
+desc
+desert
+destination-out
+dev
+devil
+diesel
+diff
+difference
+diffuseColor.a *= vAlpha;
+diffuseColor.a *= vMarkA;
+diffuseColor.rgb *= mix(vec#(#, #, #), vec#(#, #, #), clamp(wA * # - # + (wB - #) * #, #, #)); // the leaves themselves: dark gaps, lit tips (leaves(); one lookup fewer than a wall)
+dill
+dim
+dinein
+diner
+ding
+dirt
+disabled
+disconnect
+dish
+display:flex;flex-direction:column;gap:#px
+display:flex;flex-direction:column;gap:#px;min-height:#
+dispose
+div
+dive
+dmg
+do
+dog
+dogwood
+dome
+done
+donut
+door
+doorL
+doorR
+double
+down
+downfront
+drips
+drivein
+driver
+driving
+dropping sounds: {} live, {} voices
+drum
+drums
+dry
+drygrass
+dual-rumble
+duckBody
+duckHead
+duckHen
+ducks
+dunegrass
+dunk
+dust
+duster
+ease-in
+ease-in-out
+ease-out
+east
+eat
+electronics
+elevator
+elm
+ember
+emissiveMap
+emissivemap_fragment
+empty
+en
+en-US
+end
+end_last
+engine
+error
+es
+es-MX
+escape
+evenodd
+excuses
+exhaust
+exp
+express
+fan
+fanpalm
+fans
+fansigns
+farmhouse
+farpine
+feathergrass
+feature
+fenderL
+fenderR
+fern
+fieldgoal
+file
+filing
+fillText
+finale
+fir
+fire#
+fire-roar
+fireball
+fireboat
+firetower
+fireweed
+firewoodSign
+firework
+fireworks
+first
+first to {}
+fish
+fishing
+fix
+fizz
+fl
+flame
+flapL
+flapR
+flare
+flash
+flat
+flat varying vec# vMud;{} #define mudU vMud
+flat varying vec# vMudI;
+flat varying vec# vMudI; #define MUD_INK vMudI
+flat#
+flee
+float L(vec# c){ return dot(c, vec#(.#, .#, .#)); } vec# grade(vec# src, float k){ vec# c = src, c# = c; c = mix(c, c * c * (#. - #. * c), .#); // gentle S-curve float l = L(c), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); c = mix(vec#(l), c, # + .# * (#. - (mx - mn))); // vibrance: dull colours gain most float sh = #. - smoothstep(.#, .#, l), hi = smoothstep(.#, #., l); c = mix(c, c * vec#(.#, .#, #) + vec#(.#, .#, .#), sh * .#); // shadows go violet-blue c = mix(c, c * vec#(#, #, .#) + vec#(.#, .#, .#), hi * .#); // lights go warm cream float blue = smoothstep(.#, .#, c.b - max(c.r, c.g)); c = mix(c, vec#(c.r * .#, c.g * .#, min(#., c.b * #)), blue * .#); // sky blue -> cobalt float green = smoothstep(.#, .#, c.g - max(c.r, c.b)); c.r *= #. - green * .#; c.b += green * .# * c.g; // grass -> emerald return mix(c#, clamp(c, #., #.), k); }
+float gHard = #; float gSoft = #; vec# gBump = vec#(#);
+float gSpark = #; float iSnow = #; varying vec# vGrainW; uniform sampler#D grainMap; uniform float grainK; uniform float wetK; uniform vec# wetSky; uniform sampler#D detailMap; uniform float detailOn;
+float gUp = smoothstep(#, #, dot(normalize(vNormal), normalize((viewMatrix * vec#(#, #, #, #)).xyz))); float gA = texture#D(grainMap, vGrainW * #).r, gB = texture#D(grainMap, vGrainW * # + #).r, gDist = length(vViewPosition), gC = gDist
+float gooA = #, gooT = #; vec# gooG = vec#(#); // gooG: which way it slopes, on the truck #define GOO(p, r) (gooRich > # ? gooFine(gooMap, p, r, gL) : gooTap(gooMap, p, r, gL)) if (vGooS > #) { vec# gN = normalize(vGooN), gW = pow(abs(gN), vec#(#)); gW /= gW.x + gW.y + gW.z; gW *= step(#, gW); if (gN.y
+float pH = texture#D(pudMap, vPud).r + (sin(vPudW.x * # + sin(vPudW.z * #) * #) + sin(vPudW.z * # + vPudW.x * #)) * #, pW = max(fwidth(pH), #); float pIn = smoothstep(# - pW, # + pW, pH), pDamp = smoothstep(#, #, pH); vec# pV = normalize(cameraPosition - vPudW); float pA = # + pudRip * #; vec# pN = pA * vec#(sin(vPudW.x * # + vPudW.z * # + pudT * #) + sin(vPudW.x * # - vPudW.z * # + pudT * #), cos(vPudW.z * # - vPudW.x * # + pudT * #) + sin(vPudW.z * # + vPudW.x * # - pudT * #)); vec# pR = reflect(-pV, normalize(vec#(pN.x, #, pN.y))); pR.y = max(pR.y, #); vec# pS = mix(pudLow, pudUp, smoothstep(#, #, pR.y)); {} float pF = pudSilt.a * (# + # * pow(# - max(pV.y, #), #)); vec# pC = mix(pudSilt.rgb, pS, pF) + pudSunC * smoothstep(#, #, dot(pR, pudSun)) + vec#(#) * smoothstep(#, #, abs(pH - #)) * pF; outgoingLight = mix(vec#(#, #, #), pC, pIn); diffuseColor.a = mix(# * pDamp, # + # * pF, pIn); if (diffuseColor.a
+float pHole = #; if (vDentK.z > #) { float tE = vDentK.z + (wA - #) * # + (wC - #) * # - #, tW = # + length(vViewPosition) * #; pHole = smoothstep(-tW, tW, tE); float tLip = smoothstep(-# - tW, -#, tE) * (# - pHole); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #) * (# + # * wC), tLip * #); if (pHole > #) { vec# tV = normalize(vWearV); bool tS = wW.x > #, tT = !tS && wW.y > #; float tI = # / max(#, abs(tS ? tV.x : tT ? tV.y : tV.z)); vec# q# = vWearP + tV * # * tI, q# = vWearP + tV * # * tI; float a# = tS ? q#.z : q#.x, b# = tT ? q#.z : q#.y, a# = tS ? q#.z : q#.x, b# = tT ? q#.z : q#.y; float stud = step(abs(fract(a# * #) - #), #), rail = step(abs(fract(b# * # + #) - #), #); float shelf = step(#, fract(b# * #)), box = fract(sin(floor(a# * #) * # + floor(b# * #) * #) * #), tin = step(fract(b# * #), # + # * box) * step(#, fract(a# * #)); vec# tC = mix(vec#(#, #, #), vec#(#, #, #) + vec#(#, #, #) * box, max(shelf, tin * step(#, box))); tC = mix(tC, vec#(#, #, #) * (# + wA), max(stud, rail)); tC *= smoothstep(#, #, tE) * # + #; // the skin's own shadow just inside the edge diffuseColor.rgb = mix(diffuseColor.rgb, tC, pHole); totalEmissiveRadiance *= # - pHole; // a lit window painted on the skin went with it float tHot = max(#, vDentK.z - #); if (tHot > #) totalEmissiveRadiance += vec#(#, #, #) * tHot * pHole * (# + # * wB) * (stud > # ? # : #); // still burning in there } }
+float pNear = richK > # ? # - smoothstep(#, #, length(vViewPosition)) : #, pBare = #, pGloss = # - wDirt * #; if (pNear > # && vDentK.x + vDentK.y > #) { vec# pq = vWearP * #, px = dFdx(pq), py = dFdy(pq); // lines run along the truck; the face picks the plane, so one lookup does bool pSide = wW.x > #, pTop = !pSide && wW.y > #; vec# pU = pSide ? pq.zy : pTop ? pq.zx : pq.xy, pUx = pSide ? px.zy : pTop ? px.zx : px.xy, pUy = pSide ? py.zy : pTop ? py.zx : py.xy; vec# pT = textureGrad(scratchMap, pU, pUx, pUy), pT# = textureGrad(scratchMap, pU + vec#(#, #), pUx, pUy); // and one # mm up, for the lit and shaded lips float pShow = smoothstep(pT.b - #, pT.b + #, vDentK.y * #), pHair = pT.r * pShow, pCut = pT.g * pShow; float pFl = vDentK.x + (pT.a - #) * # - #, pW = max(#, fwidth(vDentK.x) + length(vec#(dFdx(pT.a), dFdy(pT.a))) * #); // how far past flaking this spot is, and a pixel's worth of that float pPrimer = max(smoothstep(-pW, pW, pFl), smoothstep(#, #, pCut)) * pNear; pBare = max(smoothstep(-pW, pW, pFl - #), smoothstep(#, #, pCut)) * pNear; float pLip = ((pT.g - pT#.g) * pShow + clamp(pT.a - pT#.a, -#, #) * # * smoothstep(-#, #, pFl) * (# - smoothstep(#, #, pFl))) * pNear; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * # + #, pHair * # * pNear); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #), pPrimer); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #) * (# + # * wC + # * pT.r), pBare); diffuseColor.rgb *= clamp(# + pLip * #, #, #); pGloss *= # - max(pPrimer, pHair * #); }
+float ph = iA.x, part = floor(color.r * #. + .#), armF = color.g; float dw = abs(atan(sin(iA.y - uWave), cos(iA.y - uWave))); float wave = uWaveOn * smoothstep(.#, .#, dw); float eager = fract(ph * #), stand = clamp(max(smoothstep(.# + eager * .#, .# + eager * .#, uHype), wave), #., #.); float armUp = clamp(max(wave, uHype * step(.#, fract(ph * #)) * #), #., #.); vec# transformed = position; if (armF > .#) { transformed.y = mix(transformed.y, # - transformed.y, armUp); transformed.x *= #. + armUp * .#; transformed.x += sign(transformed.x) * armUp * .# * sin(uTime * #. + ph * #.); } if (part > # && part < #) { float zz = transformed.z; transformed.z = mix(zz, zz * .#, stand); transformed.y = mix(transformed.y, transformed.y - zz * .#, stand); } else transformed.y += stand * .#; transformed.y += uHype * abs(sin(uTime * (#. + fract(ph * #) * #.) + ph * #)) * .# * stand + sin(uTime * .# + ph * #.) * .#; transformed.x += sin(uTime * (# + eager) + ph * #.) * .# * (#. - stand);
+float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI#;
+float rN = texture#D(grainMap, vGrainW * #).r - #, rK = max(smoothstep(#, #, vGrainY + rN * #), # - gUp);
+float sG = #;
+float sG = texture#D(stoneMap, vec#((vStone.x + vStone.z) * #, vStone.y * #)).r - #; float sD = length(vViewPosition); if (sD < #) { float sK = # - smoothstep(#, #, sD), sL = texture#D(stoneMap, vec#((vStone.x + vStone.z) * #, vStone.y * # + sW * #)).r - #, sP = texture#D(stoneMap, vec#((vStone.x - vStone.z) * #, vStone.y * # + vStone.z * #)).r - #; sC *= # + sK * ((# - stU * #) * sL * # + sP * #); }
+float sW = texture#D(NOISE, {} * #).r - #, sA = {} * # + sW * # + ({}.x * # + {}.y * #); float sB = texture#D(NOISE, vec#(# + sW * #, sA * #)).r - #, sF = texture#D(NOISE, vec#(# + {}.x * #, sA * #)).r - #; float sV = texture#D(NOISE, vec#(({}.x * # + {}.y * #) * #, {} * #)).r - #; vec# sC = mix(vec#(#), vec#(#, #, #), smoothstep(#, #, sB)) * (# + sF * #) * (# + sW * #); sC *= # - (# - {}) * smoothstep(#, #, sV) * vec#(#, #, #);
+float wearTri(vec# p, vec# w, vec# k) { float s = #; {} {} {} return s; }
+float wetHere = wetK, wPud = smoothstep(#, #, gB); // how wet this bit is; the low spots where water stands {} if (wetHere > # && vGrainY
+flowers
+flute
+fly
+flying
+flyover
+focus
+foil
+foliage
+food
+foot
+force
+forwards
+founded # · non nobis solum nati sumus
+fountWater
+fox
+foxglove
+fragile
+free
+freeze
+freezer
+freight
+fresh popped · #¢ · butter extra
+fries
+from
+frown
+fry
+fryhard.battle
+fryhard.champs
+fryhard.settings
+fuel
+full
+fuse
+fv
+fw
+g -= swellAt(p).yz * #;
+gHard = max(wHard, (# - smoothstep(#, #, gMx)) * (# - wGrass)) * gUp; gSoft = wGrass; gBump = vec#(dB.g - # + (dC.g - #) * #, dB.a - # + (dC.b - #) * #) * fNear;
+gUp
+gable
+game {} ms draw {} ms gpu {}{}
+gamepadconnected
+gamepaddisconnected
+gameplayStart
+gameplayStop
+garage
+garlic
+gate
+gattserverdisconnected
+gauntlet
+gear
+geese
+geo
+gesturestart
+getPointLightInfo( pointLight, geometryPosition, directLight );
+getSpotLightInfo( spotLight, geometryPosition, directLight );
+gfx
+gift
+ginkgo
+glass
+glaze
+glitch: {} underrun{}, {} ms (live {}, voices {})
+glow
+go
+goal
+gold
+goldenrod
+goo
+good
+got
+goudyGlass
+gradientmap_pars_fragment
+grain#
+grainMap
+grass
+grasscarpet
+gravy
+grayscale(#) contrast(#) blur(#px)
+grayscale(#) contrast(#) blur(.#px)
+graze
+green
+grin
+grit
+ground
+growl
+gulls
+gumball
+gumplate
+gun
+gyro
+hBar
+hBig
+hBuff
+hClick
+hCoach
+hCount
+hDriver
+hFace
+hFade
+hFeed
+hFlash
+hFree
+hGoal
+hHint
+hIntro
+hMeter
+hName
+hNitro
+hNitroBar
+hNitroLbl
+hPct
+hRadar
+hReport
+hRivals
+hScore
+hTimer
+hWpn
+habana
+hall
+hand
+happytime
+harpoon
+hat
+hatch
+hauler
+haultruck
+hay
+headL
+headR
+headframe
+heal
+health
+hearse
+heat
+heavy
+hedge
+hid
+hidden
+hide
+high
+high-performance
+highpass
+hip
+hiss
+hit
+hit-
+hitfx
+home
+honk
+honor system · Lorraine is watching
+hook
+hop
+horses
+horsetail
+hospBand
+hosta
+hotNuts
+hotel
+house
+hp
+hpn
+html,body{margin:#;background:##d#;color:#f#ecd#;font:#px/# system-ui,-apple-system,Segoe UI,sans-serif}main{padding:#px #px} h#{font:# #px system-ui,sans-serif;margin:# # #px;color:#ffc#a}p{margin:#px #}.btns{display:flex;gap:#px;margin:#px # #px} button{font:# #px system-ui,sans-serif;padding:#px #px;border-radius:#px;border:#px solid #f#ecd#;background:#d#b;color:#fff;cursor:pointer;flex:#} button.alt{background:##a#d#}button:hover{border-color:#ffc#a}#status{min-height:#em;color:##be#a;font-weight:#}#status.warn{color:#ff#a#a}small{opacity:.#}
+https://sdk.crazygames.com/crazygames-sdk-v#.js
+https://us.i.posthog.com
+hub
+hud
+hud#
+huge
+hunt
+iA
+iAlpha
+iBlurb
+iCol
+iMark
+iName
+iOS
+iOff
+iPadOS
+iPlace
+iPos
+iSR
+iSeed
+iVel
+ice
+ice cold · extra fizzy
+iceLock
+icebath
+icemachine
+iceplant
+id
+id:
+id="$#{}"
+idle
+if ( directLight.visible )
+if ( pointLight.color != vec#( # ) && ( pointLight.distance <= # || distance( pointLight.position, geometryPosition ) < pointLight.distance ) )
+if ( shadowRadius > # ) { float sMax = shadowRadius * {}; vec# sW = sMax * texelSize, sR[ # ]; float sum = #; sR[ # ] = vec#( # ); sR[ # ] = vec#( #, # ); sR[ # ] = vec#( -#, # ); sR[ # ] = vec#( -#, -# ); sR[ # ] = vec#( #, -# ); sR[ # ] = vec#( #, # ); sR[ # ] = vec#( -#, # ); sR[ # ] = vec#( -#, -# ); sR[ # ] = vec#( #, -# ); for ( int i = #; i
+if ( spotLight.color != vec#( # ) && ( spotLight.distance <= # || distance( spotLight.position, geometryPosition ) < spotLight.distance ) )
+if (gUp < #) { float sP = vGrainW.x * # + vGrainW.y * #; float sB = texture#D(grainMap, vec#(sP * #, vGrainY * # + sP * #)).r - #, sV = texture#D(grainMap, vec#(sP * #, vGrainY * #)).r - #, sM = texture#D(grainMap, vGrainW * # + #).r - #; vec# sR = {} * max(#, # + sB * # + sV * # + (gA - #) * #), sG = {} * max(#, # + (gA - #) * # + (gC - #) * # + sM); diffuseColor.rgb = mix(diffuseColor.rgb, mix(sR, sG, smoothstep(-#, #, sM + sB * # + (gA - #) * #)), (# - gUp) * #); }
+if (gooRich > # && gooA > #) { vec# gV = normalize(vViewPosition); float gF = pow(# - clamp(dot(normal, gV), #, #), #); vec# gS = vec#(#); #if NUM_DIR_LIGHTS > # gS = directLight.color * (pow(clamp(dot(normal, normalize(directLight.direction + gV)), #, #), #) * # + # * gF); #endif outgoingLight += gS * smoothstep(#, #, gooA); }
+if (gooRich > # && vGooS > #) { vec# gPx = dFdx(vViewPosition), gPy = dFdy(vViewPosition); vec# gDh = vec#(dot(gooG, dFdx(vGooP)), dot(gooG, dFdy(vGooP))) * #; vec# gR# = cross(gPy, normal), gR# = cross(normal, gPx); float gDet = dot(gPx, gR#) * (gl_FrontFacing ? # : -#); vec# gGr = sign(gDet) * (gDh.x * gR# + gDh.y * gR#); normal = normalize(mix(normal, normalize(abs(gDet) * normal + gGr), #)); }
+if (pNear > #) { vec# pV = normalize(vViewPosition), pR = inverseTransformDirection(reflect(-pV, normal), viewMatrix); float pF = pow(# - clamp(dot(normal, pV), #, #), #), pSoot = smoothstep(#, #, vColor.g); vec# pE = textureLod(paintEnv, pR, # + length(vViewPosition) * # + pBare * #).rgb; float pK = pGloss * pSoot * pNear; outgoingLight = outgoingLight * (# - # * pF * pK) + pE * (# + # * pF) * pK; // clear coat over the paint outgoingLight = mix(outgoingLight, outgoingLight * # + dot(pE, vec#(#, #, #)) * vec#(#, #, #) * (# + # * pSoot), pBare); // steel #if NUM_DIR_LIGHTS > # float pLit = smoothstep(#, #, dot(reflectedLight.directDiffuse, vec#(#)) * PI / (dot(diffuseColor.rgb * directionalLights[#].color, vec#(#)) + #e-#)); // in the sun, not in shade float pS = max(dot(normal, normalize(pV + directionalLights[#].direction)), #); outgoingLight += directionalLights[#].color * pLit * pNear * pSoot * (pow(pS, #) * # * pGloss + pow(pS, #) * # * pBare); #endif }
+if (pudLot > #) pS = mix(pS, textureLod(paintEnv, pR, #).rgb, #);
+if (rich > # && uSrcN > # && gDist < #) outgoingLight += gUp * wetLights(vSrcW, diffuseColor.rgb, wetHere * (# - # * gSoft) * mix(#, #, wPud), mix(#, #, wPud * wetHere), gBump * mix(#, #, wPud));
+if (rich > #) wetHere = max(wetHere, uDamp * smoothstep(#, #, gHard) * (# + # * smoothstep(#, #, gB + gBump.x * #)));
+if (siteRect.z > #) { vec# sM = texture#D(siteMap, (vGrainW - siteRect.xy) * siteRect.zw).rg; float sLow = # - smoothstep(siteTop, siteTop + #, vGrainY), sW = (sM.g * # - #) * sLow * gUp; diffuseColor.rgb = mix(diffuseColor.rgb, sW < # ? diffuseColor.rgb * siteDark : mix(diffuseColor.rgb, siteLight, #), min(#, abs(sW))); diffuseColor.rgb *= mix(vec#(#, #, #), vec#(#), mix(#, sM.r, sLow)); }
+if (vDentK.x > #) { float lB = smoothstep(-#, #, vDentK.x + (wA - #) * # + (wC - #) * # - #); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #) * (# + # * wC), lB); }
+if (w.{} > #) s += ({}.r - #) * w.{};
+image/jpeg
+image/png
+img
+imp-
+indoor
+inflate
+ink
+inline#
+input
+inspector
+intel
+intel-arc
+inter
+intersectObject
+intersectObjects
+iris
+iron
+is your special. {} fires it, then it recharges.
+italcypress
+italic # #px Georgia
+italic # #px Georgia, serif
+italic # #px Rubik, Arial
+italic #px Georgia
+italic #px Georgia, serif
+itch
+iu
+java
+jaw
+jefe
+jetski
+jmaple
+jmaple.vine
+joshua
+kb
+kb#
+keep back # ft · or come closer, honestly
+kei
+kept
+kernel
+ketchup
+keydown
+keyup
+lGo
+label
+lake
+lamp
+lamps
+land
+landscape
+lang
+last
+launch
+lavender
+leader
+leaf
+lease
+leave
+leaves
+left
+left:{}px;top:{}px;width:{}px;height:{}px
+left:{}px;top:{}px;width:{}px;height:{}px;transform:{}
+let
+level {}, {}
+levelCards
+levels
+lever
+li button
+life
+lifeguard
+lift
+light
+lightbar
+lighter
+lighthouse
+lime
+lin
+lineTo
+list
+lit
+lite
+litter
+live
+lives
+loStep
+loWho
+load
+loading
+loadingStart
+loadingStop
+loadout
+lobster
+local
+locked
+loco
+log
+logEnd
+long
+look
+look:
+looking
+loss
+lost
+lostpointercapture
+lot
+lots#
+louver
+low
+lowpass
+loy
+lr
+lug nuts incl.
+lumber
+lump
+lunchrush
+lupine
+mBack
+mCol /= max(MUD_INK, vec#(#e-#)); // a batched piece is multiplied by its own colour further down: the mud mustn't be
+mHead
+mQuick
+mStory
+mSub
+mTour
+macOS
+madeira
+mag
+magnet
+mali
+mall
+mallow
+many
+map
+maple
+maple.gold
+marble
+marigolds
+marine
+mast
+match
+match_end
+match_start
+mattress
+mattsign
+me
+meatball
+medium
+melt
+menu
+messhall
+metal
+metal-crash
+metal-heavy
+metal-light
+metal-scrape
+metalnessFactor *= # - gooA;
+metalnessmap_fragment
+mh
+mh-
+mh-junk
+mh-prop
+mh-saw
+mh-snap
+mh-truck
+mid
+middle
+milkweed
+mirrorL
+mirrorR
+missed
+mist
+mlBlurb
+mlName
+mlPlace
+mload
+mode
+model needs wheel_FL, wheel_FR, wheel_RL and wheel_RR
+modern
+moo
+moon
+morph
+mortar
+motel
+mousemove
+moveTo
+ms
+mud
+mudT
+mudlickpark
+mullein
+mustard
+mystery
+nails
+napkin
+narrow
+native
+nearest
+need
+needle
+neon
+net
+nets
+news
+next
+nin
+nitro
+no bulk endpoints
+no checks, no
+no config interface
+no peeking
+no-cors
+nofood
+non-finite audio
+none
+normal = normalize(mat#(viewMatrix) * wN);
+normal_fragment_maps
+nose
+nostarter
+note
+note send
+note shot
+note sync
+notes
+notes cloud
+notes feed
+notesToast
+now
+null
+numeric
+nut
+nutCone
+nuts
+nvidia
+oak
+oak.dusk
+ocotillo
+of {} stamps
+off
+office
+oil
+ol
+old
+oldbrick
+omit
+on new
+on {}. {}
+onFront
+ooh
+opacity #s
+order
+organ
+orientationchange
+ornament
+other
+outhouseDoor
+outlineNormal
+over
+overboard
+pCard
+pGloss *= # - gooA; pBare *= # - gooA;
+pGloss *= # - mAmt; pBare *= # - mAmt;
+pGloss *= # - pHole; pBare *= # - pHole;
+pLess
+pList
+pMain
+pMore
+pNotes
+pQuit
+pRestart
+pResume
+pRumble
+pa
+pad
+padName
+paddle
+pagehide
+paint
+paintbrush
+palm
+paloverde
+pampas
+paper
+park
+parm
+parsnip
+parts
+pc
+pcard
+pdeck
+peaking
+pebbles
+perch
+perfHud
+permit
+phc_shAfykz#r#L#kMhhWrNh#edpNCYbhur#MWoex#mr#
+picked
+pickles
+pier
+pigeons
+piled
+pine
+ping
+pipes
+pitch
+pitcher
+pitchplate
+placeholder
+plain
+plane
+plank
+plant
+planting
+plastic
+plate
+play
+play {}
+play_now
+playback
+played
+plaza
+plazaClock
+pointercancel
+pointerdown
+pointermove
+pointerup
+poker
+ponderosa
+pontoon
+pony
+pop
+popSide
+popStripe
+popcorn
+poplar
+popper
+poppy
+popup,width=#,height=#
+portico
+portraits
+position
+position:absolute;left:#;top:#;width:#%;height:#%;pointer-events:none;display:block
+position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+postStep
+postcard
+power
+powervr
+prairie
+pre
+pre-wrap
+precision highp sampler#DArray; uniform sampler#DArray gooMap; uniform float gooRich; varying vec# vGooP; varying vec# vGooN; varying float vGooS;{}
+precision highp sampler#DArray; uniform sampler#DArray gooMap; uniform float layer; uniform float light; varying vec# vF;{} void main() { vec# t = gooTap(gooMap, vF.xy, {}, max(layer, #)); if (layer
+press
+pretzel
+pricklypear
+principal
+prop
+prop batch
+propane
+propaneL
+propaneR
+proud
+ps
+pts
+puddle
+pumper
+pumps
+px
+pyramid
+quad
+queenanne
+quick
+quiet
+quiet hours # pm · this means trucks
+quit
+r.z - # || q.y > r.w - #) return vec#(#); return textureLod(map, vec#((r.xy + q) / vec#({}.#, {}.#), layer), #); } vec# gooFine(sampler#DArray map, vec# p, vec# r, float layer) { // the same, smoothed over #x# pixels (four reads), so blobs stay round up close vec# q = p * {}.# - #, i = floor(q), f = q - i, f# = f * f, f# = f# * f, a = (# - f) * (# - f) * (# - f) / #, b = (# - # * f# + # * f#) / #, d = f# / #, c = # - a - b - d; vec# s# = a + b, s# = c + d, h# = (i - # + b / s#) / {}.#, h# = (i + # + d / s#) / {}.#; vec# A = gooTap(map, h#, r, layer), B = gooTap(map, vec#(h#.x, h#.y), r, layer), C = gooTap(map, vec#(h#.x, h#.y), r, layer), D = gooTap(map, h#, r, layer); vec# w = vec#(s#.x * s#.y, s#.x * s#.y, s#.x * s#.y, s#.x * s#.y); float t = A.a * w.x + B.a * w.y + C.a * w.z + D.a * w.w; return vec#((A.rgb * A.a * w.x + B.rgb * B.a * w.y + C.rgb * C.a * w.z + D.rgb * D.a * w.w) / max(t, #), t); }
+rAgain
+rBody
+rCard
+rHome
+rLine
+rList
+rMenu
+rMore
+rNext
+rPaper
+rPick
+rProg
+rSame
+rStamps
+rStory
+rTitle
+rTour
+rUnlocks
+rack
+radial
+rail
+rails
+railyard
+rain
+rally
+ram
+random
+rank
+raw
+raw view
+read
+readonly
+readwrite
+rearGlass
+recess
+records
+redrock
+redwood
+reed
+reel
+reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ); reflectVec.y = max(abs(reflectVec.y), #);
+reflectedLight.directSpecular = min(reflectedLight.directSpecular * #, vec#(#)); // sun glitter, not a welding arc
+reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, sInd, sheetA);
+reflection
+refused
+regather
+release menus
+removeBody
+report
+resize
+restock
+return
+return envMapColor.rgb * envMapIntensity;
+return min(envMapColor.rgb, vec#(#)) * envMapIntensity;
+reveal
+rgb({})
+rgb({},{},{})
+rgba(#)
+rgba(#,
+rgba(#,.#)
+rgba(#,{})
+rgba(#,{},#,{})
+rgba({},#)
+rgba({},.#)
+rgba({},{})
+rgba({},{},#,.#)
+rgba({},{},#,{})
+rgba({},{},{},.#)
+rgba({},{},{},{})
+rhodo
+ribSiding
+ride
+right
+rind
+rock
+rocket
+rocks
+rocky
+role
+roll
+roofA
+roofB
+rose
+rosterBar
+rosterLocked
+rotate
+rotate(#)
+rotate(#) scale(#)
+rotate(#deg) translateX(#px)
+rotate(-#deg) translateX(-#px)
+rotateX
+rotateZ
+rotate_prompt
+rough
+roughnessFactor = max(roughnessFactor, # * (# - wFade)); // far away, soften the glints so they don't sparkle into noise roughnessFactor = mix(roughnessFactor, #, wFoam);
+roughnessFactor = mix(roughnessFactor, #, gooA);
+roughnessFactor = mix(roughnessFactor, #, iSnow);
+roughnessmap_fragment
+round
+round#
+route
+rubber
+rule
+rumble out {}/s {} · pad# {} of {} · throttle {}
+run
+rung
+rungs
+rustle
+rv-card shown
+rv-card shut
+rv-clam
+rv-clam open
+rv-rib
+rv-wpn
+sCards
+sTest
+sage
+sail
+salsa
+sand
+sandstone
+sandstone-far
+sandwich
+santa
+saw
+sawtooth
+say
+scale {} {} M px {} rung {}/{} gpu {} lod {}
+scale(#)
+scale(#, .#)
+scale(.#)
+scale(.#, #)
+scale({})
+scaleY(#)
+scard
+scard sealed
+school
+scoop
+score · {} wrecked · {} lost
+scrape
+screen
+script
+scrub
+sdk init timeout
+sdk script
+seafood
+seam
+sel
+sequoia
+service
+session_end
+sfx
+shack
+shacks
+shader diet: lights changed, left as they are
+shader diet: {} changed, left as it is
+shadow *= ( # / # );
+shadow = #;
+shadow = #; vec# sP = shadowCoord.xy * shadowMapSize - #, sI = floor( sP ), sF = sP - sI, sA = # - sF, sB = # + sF; vec# sLo = ( sI - # + # / sA ) * texelSize, sHi = ( sI + # + sF / sB ) * texelSize; shadow += texture( shadowMap, vec#( sLo, shadowCoord.z ) ) * sA.x * sA.y + texture( shadowMap, vec#( sHi.x, sLo.y, shadowCoord.z ) ) * sB.x * sA.y; shadow += texture( shadowMap, vec#( sLo.x, sHi.y, shadowCoord.z ) ) * sA.x * sB.y + texture( shadowMap, vec#( sHi, shadowCoord.z ) ) * sB.x * sB.y; shadow *= ( # / # );
+shadow filter patch did not apply: three changed its PCF code
+shadowCoord.z + clamp( dot( sGrad, o ), - #, # )
+shadowmap_pars_fragment
+shakes
+shape
+shatter
+sheet
+shells
+ship
+shoes
+shopSign
+shopfire
+short
+shot upload
+shotgun
+shovel
+show
+shutter
+siding
+sig
+silo
+sine
+siren
+sit
+site
+site map
+skirtL
+skirtR
+skull
+skunkcabbage
+sky
+skyFence
+skyFloor
+skyRail
+skySteel
+skylights
+slam
+slat
+slate
+sleds
+slick
+slickrock
+slider
+slim
+sloop
+slope-
+sloppy-notes
+sloppy-pad
+sloppy-rides
+sloppy-rides-notes-{}.json
+sloppy.cgMigrated
+sloppy.coach
+sloppy.crumb
+sloppy.flown
+sloppy.progress
+sloppy.slow
+sloppy.stamps
+sloppy.stats.id
+sloppy.story
+sloppy.visited
+sloppyHelper
+slot
+slots
+small
+smirk
+smoke
+smoked since '#
+smoker
+smokerBlk
+snack
+snap
+sneeze
+snow
+snowpine
+snowy
+soda
+sodajet
+soft
+soft shadows did not apply: the shadow filter changed
+software
+solid map
+solo
+somebody
+sorrel
+sound can't keep up: budget down to {}%
+soundAsk
+soup
+soup is for dunking
+source-atop
+source-in
+source-over
+spare
+spark
+spent
+spikes
+spin
+splash
+splat
+split
+spray
+spread
+sprinklers
+sprinkles
+sq
+square
+square#
+squawk
+squint
+stU
+stack
+stadium
+stage
+stamp
+standard
+star
+stats
+status
+stay melty
+steam
+steel
+steel deck
+stepvan
+stickRead
+stone
+stoneMap
+store
+storm
+story_press
+straight_in
+striker
+strikertop
+strokeText
+stucco
+style
+sub
+suburb
+sun
+sunflower
+surface sampler
+sw#Ask
+sw#Diag
+sw#Status
+sw#TStatus
+sw#Title
+sweep
+swept {}g {}m
+swish
+syrup
+tCard
+tControls
+tFree
+tMulti
+tPlay
+tSingle
+tStory
+tSw#Bt
+tSw#Usb
+taco
+tailL
+tailR
+tall
+tank
+tankers
+tback
+tennisNet
+tent
+textarea
+texture upload
+texture#D( gradientMap, coord ).r
+texture#D(wearMap, p.{})
+textureGrad(wearMap, p.{}, wearX.{} * k.{}, wearD.{} * k.{})
+textureLod( gradientMap, coord, # ).r
+the
+the Story
+the smell is free
+therm
+thistle
+thorn
+throne
+thud
+thunder
+thunder-roll
+thunk
+ticket
+ticket mystery
+tickets
+tiffin
+timber
+time
+tiny
+tired
+tires
+title_press
+toast
+toastL
+toastR
+toasted
+tock
+tod
+todo
+togo
+tongue
+top
+totalEmissiveRadiance *= # - # * gooA;
+touch
+touchKit
+touchend
+touchstart
+tour
+tower
+townAsph
+townLine
+townWalk
+trading
+transformed.y += swellAt((modelMatrix * vec#(transformed, #)).xz).x;
+translate(-#%,#) scale(.#)
+translate(-#%,-#%) scale(.#)
+translate(calc(-#% + {}px), -#px) scale(#)
+translate(calc(-#% + {}px), calc(-#% + {}px)) rotate({}deg) scale(#)
+translate(calc(-#% + {}px), calc(-#% + {}px)) rotate({}deg) scale(.#)
+translate({}px, {}px) rotate({}deg) scale({})
+translate({}px, {}px) scale({})
+translate({}px,{}px)
+translate({}px,{}px) scale(.#)
+translateX(#px)
+translateX(-#px)
+translateX({}%)
+translateX({}px)
+translateY(#%) scale(.#)
+translateY(#px) rotate(#deg) scale(#, .#)
+translateY(#px) rotate({}deg) scale(.#)
+translateY(#vh) scale(.#)
+translateY(-#%) scale(#)
+translateY(-#px) rotate(#deg)
+translateY(-#px) rotate(-#deg)
+translateY(-#px) rotate({}deg) scale(#)
+translateY(-#vh) rotate(-#deg) scale(.#)
+transparent
+traps
+trash
+tree
+treeFall
+treeHit
+trees
+triangle
+trim
+trio
+tripod
+trunk
+tubeMan
+tubeface
+tubesign
+tvstand
+tyremarks
+ucard open
+ui
+umb
+unclean_exit
+underbody
+uniform float rich; uniform int uSrcN; uniform vec# uSrcA[{}]; uniform vec# uSrcB[{}]; uniform vec# uSrcC[{}]; uniform float uDamp; varying vec# vSrcW; // P: this bit of ground. wet: #..#. rough: the spread of the mirror's slopes. bump: this pixel's own slope vec# wetLights( vec# P, vec# albedo, float wet, float rough, vec# bump ) { vec# V = normalize( cameraPosition - P ), glow = vec#( # ); vec# Rr = vec#( - V.x, max( V.y, # ), - V.z ); float fres = wet * ( # + # * pow( # - clamp( V.y, #, # ), # ) ), m# = rough * rough; for ( int i = #; i
+uniform float uTime, uHype, uWave, uWaveOn; attribute vec# iA; attribute vec# iShirt, iSkin, iPants, iHair;
+uniform float uTime;
+uniform float uTime; uniform float uR; uniform vec# uC[#]; uniform vec# uWind; attribute float rank;
+uniform float uTime; uniform float uSwell; // three long, slow swells from out at sea; returns height in x, slope in yz vec# swellAt(vec# p) { vec# r = vec#(#); vec# D[#]; D[#] = normalize(vec#(-#, -#)); D[#] = normalize(vec#(#, -#)); D[#] = normalize(vec#(-#, -#)); float K[#]; K[#] = #; K[#] = #; K[#] = #; float A[#]; A[#] = #; A[#] = #; A[#] = #; for (int i = #; i < #; i++) { float ph = dot(D[i], p) * K[i] + uTime * sqrt(# * K[i]); r.x += A[i] * sin(ph); r.yz += A[i] * K[i] * cos(ph) * D[i]; } return r * uSwell; }
+uniform mat# gooM[{}]; uniform float gooSlot; varying vec# vGooP; varying vec# vGooN; varying float vGooS;
+uniform sampler#D glowMap; uniform vec# glowRect; uniform float glowK; #define SITE_GLOW(p) (pow(texture#D(glowMap, ((p) - glowRect.xy) * glowRect.zw).rgb, vec#(#)) * glowK)
+uniform sampler#D map; uniform vec# fogColor, sunC, ambC; uniform float fogNear, fogFar, additive, mode, occ, time; varying vec# vUv, vLoc, vCS; varying vec# vCol; varying float vDepth, vErode, vNear; varying vec# vSun; float hash(vec# p) { return fract(sin(dot(p, vec#(#, #))) * #); } float vnoise(vec# p) { vec# i = floor(p), f = fract(p); f = f * f * (# - # * f); return mix(mix(hash(i), hash(i + vec#(#, #)), f.x), mix(hash(i + vec#(#, #)), hash(i + vec#(#, #)), f.x), f.y); } void main(){ vec# uv = vUv; float lick = #; if (mode == #) { lick = vnoise(vec#(vLoc.x * # + vErode * #, vLoc.y * # - time * #)); uv.x += (lick - .#) * .# * vLoc.y; } vec# t = texture#D(map, uv), c; if (t.a * #
+uniform sampler#D sheetMap; float sheetA = #;
+uniform sampler#D siteMap; uniform vec# siteRect; uniform vec# siteDark; uniform vec# siteLight; uniform float siteTop; uniform vec# siteDry; uniform float siteDryTop; varying float vGrainY;
+uniform sampler#D tDiffuse, tGlow; uniform float k; varying vec# vUv; #ifndef saturate #define saturate( a ) clamp( a, #, # ) #endif #include
+uniform sampler#D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec# vUv; {} void main(){ ivec# last = textureSize(tDiffuse, #) - #; vec# p = vUv * vec#(last + #) - #, f = fract(p); ivec# a = ivec#(floor(p)), b = min(a + #, last); a = max(a, ivec#(#)); vec# t = mix(mix(scrub(texelFetch(tDiffuse, a, #)), scrub(texelFetch(tDiffuse, ivec#(b.x, a.y), #)), f.x), mix(scrub(texelFetch(tDiffuse, ivec#(a.x, b.y), #)), scrub(texelFetch(tDiffuse, b, #)), f.x), f.y); gl_FragColor = t * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(t.rgb)); }
+uniform sampler#D wet; uniform vec# texel; uniform float fog; uniform float useQ; uniform vec# q[#]; float H(vec# p){ return texture#D(wet, p).r; } float side(vec# a, vec# b){ vec# d = b - a; return (d.x * (vUv.y - a.y) - d.y * (vUv.x - a.x)) / max(length(d), #e-#); } vec# lens(){ vec# hm = texture#D(wet, vUv).rgb; float h = hm.r, mud = clamp(hm.g / max(h, .#), #., #.), snow = clamp(hm.b / max(h, .#), #., #.); // G/R: how much of it is mud, B/R: snow vec# base = pic(vUv); float glassM = #.; if (useQ > .#) { glassM = smoothstep(#., .#, min(min(side(q[#], q[#]), side(q[#], q[#])), min(side(q[#], q[#]), side(q[#], q[#])))); if (glassM
+uniform samplerCube paintEnv;
+uniform vec# air, grit; varying vec# vP; varying float vA, vG; void main(){ float e = (# - vP.x * vP.x) * (# - vP.y * vP.y); gl_FragColor = vec#(mix(air, grit, vG), vA * e); #include
+uniform vec# mudT[{}]; flat varying vec# vMud;{}
+uniform vec# mudU;
+uniform vec# uCol; uniform float uK; varying vec# vUv; varying vec# vN; varying vec# vV; void main() { float rim = pow(abs(dot(normalize(vN), normalize(vV))), #); // faces seen square-on are thick with haze; the silhouette fades out float along = pow(vUv.y, #) * smoothstep(#, .#, vUv.y); // brightest by the lamp, gone by the far end, no seam at the glass float far = # - smoothstep(#, #, length(vV)); // additive: fade out with distance instead of fogging toward a colour gl_FragColor = vec#(uCol * uK * rim * along * far, #); }
+unknown
+unl
+unsent
+up
+used
+uv
+vAlpha = iAlpha;
+vColor.a - mS * #
+vDentK = dentK;
+vGrainW
+vGrainW = (modelMatrix * vec#(transformed, #)).xz; vGrainY = (modelMatrix * vec#(transformed, #)).y;
+vGrainY
+vMapUv = vMapUv * vec#(.#, #./#.) + iOff;
+vMapUv.x = vMapUv.x * # + iMark.y * #; float mAge = (uHead - iMark.z) / uMax; vMarkA = iMark.x * (# - smoothstep(#, #, mAge));
+vMud = vec#(#);{} #ifdef USE_BATCHING_COLOR { float mS = floor((vColor.a - #) / #); vMud = mudT[int(mS + #)];{} vColor.a = {}; } #endif
+vMudI = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
+vMudI = vec#(#);
+vPud = uv; vPudW = (modelMatrix * vec#(position, #)).xyz;
+vSrcW = (modelMatrix * vec#(transformed, #)).xyz;
+vStone.xz
+vStone.y
+vWPos = (modelMatrix * vec#(transformed, #)).xyz;
+vWearV = transpose(mat#(wearM)) * ((wearM * vec#(transformed, #)).xyz - cameraPosition);
+var(--cut)
+var(--mus)
+var(--ok)
+var(--red)
+varying float vAlpha;
+varying float vMarkA;
+varying float vy; void main() { float h = clamp((vy + #) / #, #, #); vec# e = fract(h * vec#(#, #, #)); e.xy -= e.yz / #; gl_FragColor = vec#(e, #); }
+varying float vy; void main() { vec# wp = vec#(position, #); #ifdef USE_INSTANCING wp = instanceMatrix * wp; #endif wp = modelMatrix * wp; vy = wp.y; gl_Position = projectionMatrix * viewMatrix * wp; }
+varying vec# q; varying float a; void main() { float r = # - dot(q, q); if (r <= #) discard; gl_FragColor = vec#(#, #, #, r * r * a * #); }
+varying vec# q; varying vec# c, w; uniform float time; float h(vec# p) { return fract(sin(dot(p, vec#(#, #))) * #); } float n(vec# p) { vec# i = floor(p), f = fract(p); f *= f * (# - # * f); return mix(mix(h(i), h(i + vec#(#, #)), f.x), mix(h(i + vec#(#, #)), h(i + #), f.x), f.y); } void main() { float a = exp(-q.x * q.x * #) * (# - q.y * q.y) * smoothstep(#, #, n(w.xy * #) * # + n(w.xy * #) * #); // only where it's damp vec# b = w.xy * vec#(#, #); b.x += step(#, mod(b.y, #)) * #; b = abs(fract(b) - #); float joint = # - # * smoothstep(#, #, max(b.x, b.y)) * (# - smoothstep(#, #, w.z)); // broken up by the joints between the bricks gl_FragColor = vec#(c * a * joint * #, #); }
+varying vec# vCol; varying float vS, vHot; void main(){ float e = # - abs(vS), a = smoothstep(#, .#, e); vec# c = mix(vCol.rgb * (# + .# * vHot), vec#(#, #, #), smoothstep(.#, #, e) * .# * vHot); // hot core, coloured edge gl_FragColor = vec#(c, vCol.a * a); if (gl_FragColor.a
+varying vec# vDentK; varying vec# vWearV;
+varying vec# vDentK; varying vec# vWearV; uniform float richK; uniform samplerCube paintEnv; uniform sampler#D scratchMap;
+varying vec# vGrainW; varying float vGrainY;
+varying vec# vHill;
+varying vec# vHill; uniform sampler#D hillMap; uniform float hillBeds;
+varying vec# vPud; varying vec# vPudW;
+varying vec# vPud; varying vec# vPudW; uniform sampler#D pudMap; uniform vec# pudSilt; uniform float pudRip, pudLot, pudT; uniform vec# pudUp, pudLow, pudSun, pudSunC; {}
+varying vec# vSrcW;
+varying vec# vStone; varying float vUp;
+varying vec# vStone; varying float vUp; uniform sampler#D stoneMap;
+varying vec# vUv; varying vec# vN; varying vec# vV; void main() { vUv = uv; vec# mv = modelViewMatrix * vec#(position, #); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }
+varying vec# vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec#(position, #); }
+varying vec# vWPos;
+varying vec# vWPos; {} uniform sampler#D uWave; uniform sampler#D uBed; uniform vec# uBedRect; uniform float uBedMax; uniform float uConstDepth; uniform vec# uShallow; uniform vec# uAlpha; uniform float uScale; uniform float uStr; uniform vec# uFlow; uniform float uFoamW; uniform float uClarity; uniform vec# uRip[{}]; uniform int uRipN; uniform float uRain; vec# wN; float wFoam; float wDepth; float wFade; float wHash(vec# p) { return fract(sin(dot(p, vec#(#, #))) * #); } void waterCalc() { vec# p = vWPos.xz; float t = uTime; float dist = length(cameraPosition - vWPos); wFade = # / (# + dist * #); // wavelets: three scales, three headings, drifting with the flow vec# fl = uFlow * t; vec# a = texture#D(uWave, (p - fl) * # * uScale + vec#(t * #, t * #)); vec# b = texture#D(uWave, mat#(#, -#, #, #) * (p - fl * #) * # * uScale - vec#(t * #, -t * #)); vec# c = texture#D(uWave, mat#(-#, #, -#, -#) * (p - fl * #) * # * uScale + vec#(t * #, t * #)); vec# g = (a.xy * # - #) * # + (b.xy * # - #) * # * (# + # * wFade) + (c.xy * # - #) * #; g *= # * uStr * (# + # * wFade); // real wind ripples: a mean slope of about .# {} // rings: wakes, splashes, things landing float rf = #; for (int i = #; i
+varying vec# vWearP; varying vec# vWearN; varying float vWearY; varying float vWearUp; varying vec# vWearXZ;
+varying vec# vWearP; varying vec# vWearN; varying float vWearY; varying float vWearUp; varying vec# vWearXZ; uniform sampler#D wearMap; uniform float wearK; uniform float dirtK; uniform float wetK; uniform vec# wetSky; {} {} {}uniform vec# siteDry; uniform float siteDryTop; vec# wearX, wearD; // how fast vWearP changes across the screen (wearD: down it) {}
+vault
+vec# gI = vec#(instanceMatrix[#][#], instanceMatrix[#][#], instanceMatrix[#][#]); float gD = min(min(distance(gI.xz, uC[#]), distance(gI.xz, uC[#])), min(distance(gI.xz, uC[#]), distance(gI.xz, uC[#]))); float gCut = uR * (rank < {} ? # : {} + {} * (# - rank) / {}); // where this tuft starts to grow float gF = # - smoothstep(gCut * #, gCut, gD); vColor.rgb = mix(instanceColor, vColor.rgb, # + # * smoothstep(uR * #, uR * #, gD)); transformed *= gF; float gS = sin(uTime * # + gI.x * # + gI.z * #) + # * sin(uTime * # + gI.z * #); transformed.xz += uWind * gS * position.y * #;
+vec# gooTap(sampler#DArray map, vec# p, vec# r, float layer) { // p in metres on a face, r = the face's rectangle on the tile vec# q = p * {}.#; if (q.x
+vec# hN = normalize(cross(dFdx(vHill), dFdy(vHill))); float hS = smoothstep(#, #, # - abs(hN.y)); vec# hP = vec#(vHill.x + vHill.z * #, vHill.z - vHill.x * #); float hA = texture#D(hillMap, vHill.xz * #).r - #, hC = texture#D(hillMap, vHill.xz * # + #).r - #; float hB = texture#D(hillMap, vec#(hP.x * # + hP.y * #, vHill.y * #)).r - #, hG = texture#D(hillMap, vec#(hP.x * # + hP.y * #, vHill.y * #)).r - #; diffuseColor.rgb *= max(#, # + hA * # + hC * # * (# - hS * #) + hS * hillBeds * (hB * # + hG * #));
+vec# hillW = vec#(transformed, #); #ifdef USE_INSTANCING hillW = instanceMatrix * hillW; #endif vHill = (modelMatrix * hillW).xyz;
+vec# sDx = dFdx( shadowCoord.xyz ), sDy = dFdy( shadowCoord.xyz ); float sDet = sDx.x * sDy.y - sDx.y * sDy.x; vec# sGrad = abs( sDet ) > #e-# ? vec#( sDy.y * sDx.z - sDx.y * sDy.z, sDx.x * sDy.z - sDy.x * sDx.z ) / sDet : vec#( # );
+vec# sInd = reflectedLight.indirectDiffuse; #include
+vec# scrub(vec# c){ bool bad = false; for (int i = #; i
+vec# stW = vec#(transformed, #); vec# stN = normal; #ifdef USE_INSTANCING stW = instanceMatrix * stW; stN = mat#(instanceMatrix) * stN; #endif vStone = (modelMatrix * stW).xyz; vUp = normalize(stN).y;
+vec# wW = pow(abs(normalize(vWearN)), vec#(#)); wW /= (wW.x + wW.y + wW.z + #e-#); // scenery's big size is stretched down the walls: rain streaks and faded bands instead of blotches (a truck keeps the blotches) wearX = dFdx(vWearP); wearD = dFdy(vWearP); float wFar = length(vViewPosition); const vec# kB = {}; const float kA = {}; float wA = wearTri(vWearP * kA, wW, vec#(kA)), wB = wearTri(vWearP * kB + #, wW, kB), wC = {}; // the finest grain is less than a pixel out there diffuseColor.rgb *= # + wearK * ((wA - #) * # + (wB - #) * # + (wC - #) * #);{} float wDirt = dirtK * (# - smoothstep(#, # + (wB - #) * #, vWearY)) * (# - smoothstep(#, #, vWearUp)) * step(-#, vWearY); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec#(#, #, #), wDirt * (# + # * wA));{} if (mudU.x > #) { // caked mud: climbs the body from the wheels up as it builds, flecks higher, fresh mud dark, dry mud pale and crusty float mH = vWearY - mudU.y, mN = wearTri(vWearP * # + #, wW, vec#(#)) * # + wC * #, reach = # + # * mudU.x; float mBand = # - smoothstep(reach * #, reach, mH + (mN - #) * #); float mFleck = smoothstep(# - # * mudU.x, # - # * mudU.x, wearTri(vWearP * # + #, wW, vec#(#))) * (# - smoothstep(reach * #, reach * #, mH)); float mAmt = clamp(max(mBand * (# + # * smoothstep(#, #, mN)), mFleck), #, #) * smoothstep(#, #, mudU.x); vec# mCol = mix(vec#(#, #, #), vec#(#, #, #), mudU.z) * (# + # * wA); // linear: pale dry crust to dark wet brown{} diffuseColor.rgb = mix(diffuseColor.rgb, mCol, mAmt);{} }
+vec#(#)
+vec#(#, #, #)
+vec#({})
+vec#({}, {}, {})
+vee
+vend
+vendGlow
+vendSnack
+vendSnackGlow
+verde
+view
+villa
+visibilitychange
+vslider
+vulture
+wFar < # ? mix(wearTri(vWearP * # + #, wW, vec#(#)), #, smoothstep(#, #, wFar)) : #
+wafer
+waffle
+wagon
+wait
+walk
+wall
+wall-{}-{}-{}-{}
+walleye
+wallow
+wander
+warehouse
+warmup
+warn
+washer
+water
+water env
+water shader failed; using plain water
+waterCalc(); float wk = # - exp(-wDepth * uClarity); diffuseColor.rgb = mix(uShallow, diffuseColor.rgb, wk); diffuseColor.a *= mix(uAlpha.x, uAlpha.y, # - exp(-wDepth * #)); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #), wFoam * #); diffuseColor.a = max(diffuseColor.a, wFoam * #);
+watertower
+water{}_{}_{}
+wave
+we won't stop, but we appreciate it
+weapon
+wear
+wear-paint
+wear-tear
+web
+weeds
+west
+western
+wet lights
+wheels
+whine
+whiskey
+whistle
+white
+whoosh
+whump
+wide
+willow
+win
+win {}
+win-
+wind
+window
+windshieldL
+windshieldR
+wins
+winterberry
+wire
+with {}, brake with {}, steer with {}.
+with {}. {}
+wolf
+won
+wood
+wood-heavy
+woodBurst
+world
+would not resume
+write
+wt-{}-{}
+wurst
+x.x..x.xx.x..x..
+x.x.x..xx.x.x...
+x.x.xx..x.x.x...
+x.x.xx.x..x.xx..
+x.x.xx.xx.x.x...
+x.xx.x..x.xx.x..
+x.xx.x.xx.x.x.x.
+x.xx.x.xx.x.xx..
+x.xxx.x.x.xxx.x.
+x.xxx.xxx.xxx.xx
+xb
+xxx.xxx.x.x.xxx.
+xxxxxxxxxxxxxxxx
+xy
+xz
+yacht
+yucca
+yz
+zap
+zh-CN
+{ float fr = pow(# - saturate(dot(normal, normalize(vViewPosition))), #); diffuseColor.a = mix(diffuseColor.a, #, fr * (# - wFoam)); } #include
+{ float pt = floor(color.r * #. + .#); vColor.rgb = pt < .# ? iShirt : pt < # ? iSkin : pt < # ? iPants : iHair; }
+{ float stU = smoothstep(#, #, vUp);{} {} diffuseColor.rgb *= sC * (# + sG * #); }
+{ vec# iV = normalize(cameraPosition - vec#(vGrainW.x, #, vGrainW.y)); vec# iP = iV.xz / max(iV.y, #); float iN = # - smoothstep(#, #, length(vViewPosition)); float c# = # - smoothstep(#, #, texture#D(detailMap, vGrainW * vec#(#, #)).r), c# = # - smoothstep(#, #, texture#D(detailMap, (vGrainW + iP * #) * # + #).r); vec# iD = texture#D(detailMap, (vGrainW + iP * #) * # + #); float iB = smoothstep(#, #, iD.g) * smoothstep(#, #, iD.a); diffuseColor.rgb *= # - c# * # * (# + # * iN); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #), clamp(c# * # + iB * # * iN, #, #)); iSnow = smoothstep(#, #, texture#D(grainMap, vGrainW * vec#(#, #) + #).r + (gA - #) * # + (gB - #) * #); diffuseColor.rgb = mix(diffuseColor.rgb, vec#(#, #, #) * (# + gA * #), iSnow * #); }
+{ vec# sP = texture#D(sheetMap, vAoMapUv); sheetA = sP.a; diffuseColor.rgb = mix(diffuseColor.rgb, sP.rgb, sheetA); }
+{} ({} of {})
+{} Lv {} with {}.
+{} PRESENTS
+{} draws (trucks {} in {}) {} M tris {} shaders {}/{} specks off
+{} flips
+{} fps {} ms (worst {} ms)
+{} if (glowK > #) outgoingLight += diffuseColor.rgb * SITE_GLOW(vWearXZ) * (# - # * smoothstep(#, #, vWearY)) * #; // signs and lamps nearby (sitemap.js) if (wetK > #) { // rain: dark, shiny, and the sky reflected at a glance (a toon ramp has no specular of its own) vec# wUp = normalize((viewMatrix * vec#(#, #, #, #)).xyz); float wU = clamp(dot(normal, wUp), #, #); float wF = pow(# - clamp(dot(normal, normalize(vViewPosition)), #, #), #); float wK = wetK; if (vWearY
+{} leave a note for the developer · {}, {}
+{} lots in a row{}
+{} lots. Nobody left to fight. Read all about it.
+{} more points. Every match with {} counts, win or lose.
+{} notes · {} open
+{} of {}
+{} of {} done
+{} of {} parts gone
+{} of {} sec · hit it faster, or boost
+{} of {} stamps
+{} of {} stops
+{} sec air
+{} short stops
+{} weapons to earn, once this driver is yours.
+{} wreck{}
+{} {} fender flare
+{} {} of {}
+{} {}px {}
+{} {}px {}, sans-serif
+{} · FIRE WITH {}
+{} · Loyalty Card {}%
+{} · Lv {} {} · {} points to level {}
+{} · Stop {} of {}
+{} · Stop {} of {} ·
+{} · {} SEC
+{}'s story is open.
+{}: all {} stops. Read all about it.{}
+{}: {} of {}
+{}: {} wrecked, {} times towed. Story continues on A#.
+{}:{} on the clock
+{}back on the road in {}{}
+{}build {}
+{}{} #ifdef GLOW vec# pic(vec# p){ return scrub(texture#D(tDiffuse, p)) + texture#D(tGlow, p); } #else vec# pic(vec# p){ return scrub(texture#D(tDiffuse, p)); } #endif #ifdef LENS {} #endif void main(){ #ifdef LENS vec# c = lens(); #else vec# c = pic(vUv); #endif c = sRGBTransferOETF(vec#(ACESFilmicToneMapping(c.rgb), c.a)); #ifdef GRADE c.rgb = grade(c.rgb, k); #endif gl_FragColor = c; }
+{}° spin
+· BY
+· MAX GROSS # KG
+· RETIRED · STILL GETTING JUMPED
+· SELF-SERVE
+· TATER DOME ·
+· opens at level {} with {}
+· re-woken {}
+· rumble {}
+· storm
+· {} {} left
+· {} · bolts on the {}
+“We’ll be the judge of that.”
+← SCULPTURE GARDEN
+← THE RAMBLE
+↑ PLAYGROUND
+↑ PRETZEL PLAZA
+→ COMFORT STATION
+→ GREAT LAWN
+♥ SALEM
+中文

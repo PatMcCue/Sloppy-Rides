@@ -9,6 +9,7 @@
 //  - speech bubbles: rivals' taunts pop out of their cabs (Pat's idea; `pops.bubbles = false` turns them off).
 // game.js feeds it (onDamaged / addScore / wrecked / shout); app.js calls draw() once a frame after rendering.
 import * as THREE from 'three';
+import { lang, tr } from './i18n.js';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const HOT = [[0, '#fff3c4', '#000'], [120, '#ffd23a', '#5a2a00'], [300, '#ff8a1e', '#4a1200'], [600, '#ff3b1f', '#2a0000'], [1000, '#ff2a6a', '#22000c']];
@@ -107,7 +108,7 @@ export const pops = {
           const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 8) * (fight ? .6 : 1), dimmed = fight ? .75 : 1, sz = (22 + Math.min(20, p.pts / 12)) * dimmed * u * (1 + p.bump * .4) * Math.max(.75, Math.min(1.15, 20 / s[2]));
           const y = room(s[0], s[1] - (24 + t * 55) * u, sz * Math.max(4, p.what.length * .3), sz * 1.7) + sz * .35;
           this.text(c, `+${(p.pts * p.mult).toLocaleString()}${p.mult > 1 ? ` ×${p.mult}` : ''}`, s[0], y, sz, '#ffe36a', '#3a1d00', a, 0);
-          this.text(c, (p.n > 1 ? `${p.n}× ` : '') + p.what.toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
+          this.text(c, (p.n > 1 ? `${p.n}× ` : '') + tr(p.what).toUpperCase(), s[0], y - sz * .95, sz * .5, '#fff8e8', '#000', a, 0, 'Rubik');
         } else if (p.kind === 'air') this.airStamp(c, p, rx + rw * .5, ry + rh * .72, u * (fight ? .68 : .8));
         else if (p.kind === 'card') { if (p.age >= 0) this.cardStamp(c, p, rx + rw * .5, ry + rh * .3, u * (v.rect[3] < innerHeight * .6 ? .8 : 1)); }
         else if (p.kind === 'stamp') {
@@ -115,7 +116,7 @@ export const pops = {
           const s = proj(W.copy(p.at).setY(p.at.y + 1.5)); if (!s) continue;
           const t = p.age, slam = t < .14 ? 2.4 - t / .14 * 1.4 : 1 + Math.max(0, .08 - (t - .14)) * 2, a = Math.min(1, (p.life - t) / .4);
           const sz = 58 * u * slam; c.save(); c.translate(s[0], s[1] - 30 * u); c.rotate(-.09);
-          this.text(c, p.text, 0, 0, sz, p.color, '#3a0000', a, 0); if (p.sub) this.text(c, p.sub, 0, sz * .78, sz * .36, '#fff8e8', '#000', a * Math.min(1, t * 4), 0, 'Rubik'); c.restore();
+          this.text(c, tr(p.text), 0, 0, sz, p.color, '#3a0000', a, 0); if (p.sub) this.text(c, tr(p.sub), 0, sz * .78, sz * .36, '#fff8e8', '#000', a * Math.min(1, t * 4), 0, 'Rubik'); c.restore();
         }
       }
       c.restore();
@@ -138,7 +139,7 @@ export const pops = {
     c.save(); c.translate(x, y); c.globalAlpha = seen && d < 9 ? .45 : .95;
     if (seen) { c.beginPath(); c.moveTo(0, 0); c.lineTo(-13 * u, -17 * u); c.lineTo(13 * u, -17 * u); c.closePath(); c.lineWidth = 5 * u; c.lineJoin = 'round'; c.strokeStyle = '#000'; c.stroke(); c.fillStyle = col; c.fill(); }
     const hp = m.hp?.(); if (hp != null) { const w = 96 * u, h = 8 * u, by = (seen ? -32 : 14) * u; c.fillStyle = '#000c'; c.fillRect(-w / 2 - 2 * u, by - 2 * u, w + 4 * u, h + 4 * u); c.fillStyle = col; c.fillRect(-w / 2, by, w * Math.max(0, Math.min(1, hp)), h); }
-    c.restore(); this.text(c, `${m.label} · ${d} m`, x, y + (seen ? hp != null ? -46 : -31 : 0) * u, 16 * u, '#fff8e8', '#000', seen && d < 9 ? .6 : 1, 0, 'Rubik'); this.dirty = true;
+    c.restore(); this.text(c, `${tr(m.label)} · ${d} m`, x, y + (seen ? hp != null ? -46 : -31 : 0) * u, 16 * u, '#fff8e8', '#000', seen && d < 9 ? .6 : 1, 0, 'Rubik'); this.dirty = true;
   },
   // where a lobbed shot (meatball, popper) will come down: a small faint crosshair, open in the middle (Pat: keep it subtle).
   // Once a rival is bracketed the shot goes to it, so the brackets do the job alone.
@@ -157,20 +158,20 @@ export const pops = {
   // small notes that show at 85% of the height ("Back in it" comes up after every roof landing)
   airStamp(c, p, x, y, u) {
     const t = p.age, a = Math.min(1, (p.life - t) / .35, t * 14) * .94, slam = t < .11 ? 1.55 - t / .11 * .55 : 1 + Math.max(0, .04 - (t - .11) * .5), col = p.miss ? '#ff8f7a' : AIR_INK[p.tier];
-    const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = p.line.toUpperCase(), pts = p.pts ? `+${p.pts}` : '';
+    const fs = (19 + p.tier * 2.5) * u, ss = Math.max(10, 11.5 * u), line = tr(p.line).toUpperCase(), did = tr(p.did), pts = p.pts ? `+${p.pts}` : '';
     c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.lineJoin = 'round'; c.textBaseline = 'middle'; c.textAlign = 'left';
-    const f1 = `400 ${fs}px Bungee, sans-serif`, f2 = `700 ${ss}px Rubik, sans-serif`; c.font = f1; const wl = c.measureText(line).width, wp = pts ? c.measureText(pts).width + fs * .7 : 0; c.font = f2; const wd = c.measureText(p.did).width;
+    const f1 = `400 ${fs}px Bungee, sans-serif`, f2 = `700 ${ss}px Rubik, sans-serif`; c.font = f1; const wl = c.measureText(line).width, wp = pts ? c.measureText(pts).width + fs * .7 : 0; c.font = f2; const wd = c.measureText(did).width;
     const tw = wl + wp, w = Math.max(tw, wd) + fs * 1.5, h = fs * 1.25 + ss * 1.35 + fs * .55, r = fs * .35;
     c.fillStyle = '#140d18b8'; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, r); c.fill();
     c.strokeStyle = col; c.lineWidth = Math.max(1.6, 2.6 * u); c.stroke();
     c.globalAlpha = a * .6; c.lineWidth = Math.max(1, 1.1 * u); const i = 4.5 * u; c.beginPath(); c.roundRect(-w / 2 + i, -h / 2 + i, w - i * 2, h - i * 2, r * .7); c.stroke(); c.globalAlpha = a;
     const y1 = -h / 2 + fs * .98; c.font = f1; c.fillStyle = col; c.fillText(line, -tw / 2, y1); if (pts) { c.fillStyle = '#fff8e8'; c.fillText(pts, tw / 2 - wp + fs * .7, y1); }
-    c.font = f2; c.textAlign = 'center'; c.fillStyle = '#fff8e8'; c.fillText(p.did, 0, y1 + fs * .62 + ss * .62); c.restore();
+    c.font = f2; c.textAlign = 'center'; c.fillStyle = '#fff8e8'; c.fillText(did, 0, y1 + fs * .62 + ss * .62); c.restore();
   },
   cardStamp(c, p, x, y, u) {
-    const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 12), slam = t < .13 ? 2 - t / .13 : 1 + Math.max(0, .06 - (t - .13) * .5), r = 52 * u, ink = '#ffd23a', name = p.name.toUpperCase();
+    const t = p.age, a = Math.min(1, (p.life - t) / .4, t * 12), slam = t < .13 ? 2 - t / .13 : 1 + Math.max(0, .06 - (t - .13) * .5), r = 52 * u, ink = '#ffd23a', name = tr(p.name).toUpperCase();
     c.save(); c.translate(x, y); c.rotate(p.rot); c.scale(slam, slam); c.globalAlpha = a; c.textBaseline = 'middle'; c.textAlign = 'center';
-    c.font = `700 ${11.5 * u}px Rubik, sans-serif`; const sub = 'New stamp on your Loyalty Card', ws = c.measureText(sub).width; c.font = `400 ${20 * u}px Bungee, sans-serif`; const w = Math.max(c.measureText(name).width, ws) + 28 * u;
+    c.font = `700 ${11.5 * u}px Rubik, sans-serif`; const sub = tr('New stamp on your Loyalty Card'), ws = c.measureText(sub).width; c.font = `400 ${20 * u}px Bungee, sans-serif`; const w = Math.max(c.measureText(name).width, ws) + 28 * u;
     c.fillStyle = '#140d18d8'; c.beginPath(); c.arc(0, -14 * u, r, 0, 7); c.fill(); c.beginPath(); c.roundRect(-w / 2, 22 * u, w, 46 * u, 7 * u); c.fill();
     c.strokeStyle = ink; c.lineWidth = 3.2 * u; c.beginPath(); c.arc(0, -14 * u, r - 4 * u, 0, 7); c.stroke(); c.lineWidth = 1.2 * u; c.beginPath(); c.arc(0, -14 * u, r - 9 * u, 0, 7); c.stroke();
     if (p.img.complete && p.img.naturalWidth) c.drawImage(p.img, -27 * u, -43 * u, 54 * u, 54 * u);
@@ -197,8 +198,8 @@ export const pops = {
     const t = p.age, pop = t < .12 ? .6 + t / .12 * .5 : t < .2 ? 1.1 - (t - .12) / .08 * .1 : 1, a = Math.min(1, (p.life - t) / .35) * dim;
     const fs = Math.round(15 * u), pad = 9 * u, maxW = 250 * u;
     c.save(); c.globalAlpha = a; c.font = `700 ${fs}px Rubik, sans-serif`;
-    const words = ('“' + p.line + '”').split(' '), lines = []; let ln = '';
-    for (const w of words) { const tryL = ln ? ln + ' ' + w : w; if (c.measureText(tryL).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tryL; } lines.push(ln);
+    const zh = lang() === 'zh', words = ('“' + tr(p.line) + '”').split(zh ? /(?=[\u4e00-\u9fff])/ : ' '), lines = []; let ln = ''; // Chinese has no spaces to break at: between any two characters will do
+    for (const w of words) { const tryL = ln ? ln + (zh ? '' : ' ') + w : w; if (c.measureText(tryL).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tryL; } lines.push(ln);
     const bw = Math.max(...lines.map(l => c.measureText(l).width)) + pad * 2, bh = lines.length * fs * 1.22 + pad * 2;
     c.translate(x, y); c.scale(pop, pop); const bx = -bw / 2, by = -bh - 14 * u;
     c.beginPath(); c.roundRect(bx, by, bw, bh, 12 * u); c.moveTo(-8 * u, by + bh - 1); c.lineTo(0, -2 * u); c.lineTo(9 * u, by + bh - 1);
