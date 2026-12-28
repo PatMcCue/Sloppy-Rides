@@ -64,7 +64,7 @@ import { paintCard, cardChip } from './card.js';
 import { reveal, revealing, revealSkip } from './reveal.js';
 import { layCard, stampCard } from './cardstamp.js';
 import { applyAtmosphere, NATIVE_TOD } from './weather.js';
-import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules } from './battle.js';
+import { BATTLE_ROWS, POWER_WEAPONS, loadBattle, saveBattle, cycleBattle, battleOpt, matchRules, fairRules } from './battle.js';
 import { toon, paint, paintCached, paintRest, addOutline, chrome, outlinePx } from './kit.js';
 import { wear, surfaceK, dirtK } from './surface.js';
 import { TENT4, skipDarkLights } from './shaderdiet.js';
@@ -991,7 +991,7 @@ function playNow() {
   if (!st.quick) st.quick = { ...BATTLE };
   Object.assign(BATTLE, {
     time: pick([3, 5]), // the long shifts are for people who chose them
-    weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 5), win: pick(opts('win')), tod: pick(opts('tod')),
+    weather: pick(opts('weather')), rivals: 2 + Math.floor(Math.random() * 3), /* two to four (Pat 2026-12-27: easier); it went to six, and players won 2 of 26 against four or more */ win: pick(opts('win')), tod: pick(opts('tod')),
     weapons: pick(['all', 'all', 'all', 'power', 'power']), // always guns: ramming only stays a Battle Settings choice (Pat got it on Play now and had nothing to shoot)
     diff: st.quick.diff, // difficulty stays yours
   });
@@ -1462,6 +1462,7 @@ function buildMatch() {
   if (st.free) { rules.free = true; rules.storm = BATTLE.weather === 'storm'; }
   else if (st.story) storyRules(rules, storyStop(), c.level);
   else if (starterOn()) starterRules(rules, c.level);
+  else if (!st.tour && c.players.length === 1 && BATTLE.diff !== 'hard') fairRules(rules);
   // a phone known to struggle: three rivals and fewer extras (lighter.js). The named ones come first in a story's list; a Hotline stop has few enough and needs its callers
   if (light.begin(c.players.length === 1 && !st.free) && ownRivals() && !rules.story?.dish) c.rivals = c.rivals.slice(0, LIGHT_RIVALS);
   game = new Game({ level: c.level, players: c.players, rivals: c.rivals, camera: gameCam, skillBoost: c.skillBoost || 0, rules }); game.light = light.on; drawn.scene = game.S; pops.reset();
@@ -1530,7 +1531,7 @@ $('rAgain').onclick = () => { stopAuto(); rAction.again(); }; $('rMenu').onclick
 // one-off matches: everything that isn't the next match sits behind one button (Pat 2026-12-25). Pressing it stops the clock
 function moreList(open) { $('rList').hidden = !open; $('rMore').hidden = open; if (open) stopAuto(); setFocus($(open ? 'rSame' : 'rMore')); }
 $('rMore').onclick = () => { sfx.click(); moreList(true); }; $('rSame').onclick = () => newGame(); $('rPick').onclick = () => quit('levels'); $('rHome').onclick = () => quit('title');
-$('rNext').onclick = () => { const go = nextGo; stopAuto(); nextGo = null; go?.(); };
+$('rNext').onclick = e => { const go = nextGo; stopAuto(); nextGo = null; go?.(!e); }; // no event = the clock pressed it
 let rAction = { again: () => newGame(), menu: () => quit() };
 // Straight into the next match (Pat 2026-12-21; PostHog: players who finished a match and played again stayed 4-8 min).
 // The results card counts AUTO_SECS down on its big button once the points, the unlock boxes and the Loyalty
@@ -1538,9 +1539,9 @@ let rAction = { again: () => newGame(), menu: () => quit() };
 const AUTO_SECS = 8;
 let auto = null; // { left, label, tallied }: the clock on the button
 let nextGo = null; // what the button does. It outlives the clock: with the clock stopped (they moved off it) Next match has to work all the same
-function startAuto(label, go, secs = AUTO_SECS) {
-  nextGo = go; auto = { left: secs, secs, label, tallied: false, tick: Math.ceil(secs) };
-  const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${secs}</b><i style="width:100%"></i>`;
+function startAuto(label, go, secs = AUTO_SECS, note = '') {
+  nextGo = go; auto = { left: secs, secs, label: label + note, tallied: false, tick: Math.ceil(secs) };
+  const b = $('rNext'); b.hidden = false; b.innerHTML = `${label} <b>${secs}</b>${note}<i style="width:100%"></i>`;
 }
 function stopAuto() { if (!auto) return; const b = $('rNext'); b.innerHTML = auto.label; auto = null; }
 function tickAuto(dt) {
@@ -1825,9 +1826,8 @@ function results() {
   { const one = !T && !S; $('rAgain').hidden = $('rMenu').hidden = one; $('rMore').hidden = !one; }
   if (S) storyResults(S, SS, won, sLast);
   else if (!T) {
-    if (!g.player2) offerStory(g, won);
-    if (st.quick) startAuto('Next match', () => playNow());
-    else { const i = nextLot(); startAuto(`Next match: ${LEVELS[i].name}`, () => { st.level = i; startMatch(st.seats); }); }
+    const i = nextLot(), label = st.quick ? 'Next match' : `Next match: ${LEVELS[i].name}`, go_ = st.quick ? () => playNow() : () => { st.level = i; startMatch(st.seats); };
+    if (g.player2 || !offerStory(g, won, label, go_)) startAuto(label, go_);
   } else if (won && !final) { $('rAgain').hidden = true; startAuto(`Next lot: ${LEVELS[TOUR[T.round + 1]].name}`, rAction.again); }
   $('results').classList.toggle('won', !!end);
   if (end) {
@@ -1872,13 +1872,20 @@ function storyResults(S, SS, won, last) {
   $('rLine').textContent = won ? `Next: ${next.line}` : on ? `The road goes on without it. Next: ${next.line}` : `${stop.say}. ${last ? 'He is still out there.' : 'One more go, then the road moves on.'}`;
   if (on) startAuto(`Next stop: ${stopLot(next)}`, go_); else { $('rAgain').hidden = true; startAuto('Try it again', again); }
 }
-// after a drop-in match: one button beside the countdown, nothing else changes. The match you just won with a driver who
-// has a story counts as their first stop; anybody else is pointed at the first story they haven't finished
-function offerStory(g, won) {
-  const mine = storyOf(g.player.char.id), S = mine && storyOpen(mine.id) && !storyAt(mine.id).done ? mine : STORIES.find(x => storyOpen(x.id) && !storyAt(x.id).done); if (!S) return;
+// After a one-off match. The match you just won with a driver who has a story counts as their first stop; anybody else is pointed at the
+// first story they haven't finished. Straight after the warm-up the story is the big button with the clock on it, and the next regular match
+// (label, go) the second one (Pat 2026-12-27: people finish 83% of story matches and 49% of regular ones). Later on it's the other way round:
+// whoever chose regular matches isn't pushed again. Returns true when it took the big button
+function offerStory(g, won, label, go) {
+  const mine = storyOf(g.player.char.id), S = mine && storyOpen(mine.id) && !storyAt(mine.id).done ? mine : STORIES.find(x => storyOpen(x.id) && !storyAt(x.id).done); if (!S) return false;
   if (S === mine && won && !storyAt(S.id).stop) clearStop(S.id, 0, true);
   const at = storyAt(S.id), c = ROSTER[driverIx(S.id)], b = $('rStory'); b.hidden = false;
-  b.innerHTML = `Play ${c.truck}'s story<small>${at.stop ? `${at.stop} of ${S.stops.length} done` : `${S.stops.length} short stops`}</small>`; b.onclick = () => { track('story_press', { driver: S.id, stop: at.stop + 1 }); stopAuto(); endPlayNow(); startStory(S.id); };
+  const main = !!g.rules.starter, name = `Play ${c.truck}'s story`, note = `<small>${at.stop ? `${at.stop} of ${S.stops.length} done` : `${S.stops.length} short stops`}</small>`;
+  const play = clock => { track('story_press', { driver: S.id, stop: at.stop + 1, main: main ? 1 : undefined, auto: clock === true ? 1 : undefined }); stopAuto(); endPlayNow(); startStory(S.id); };
+  b.classList.toggle('alt', main);
+  if (main) { b.textContent = label; b.onclick = () => { stopAuto(); nextGo = null; go(); }; startAuto(name, play, AUTO_SECS, note); }
+  else { b.innerHTML = name + note; b.onclick = play; }
+  return main;
 }
 
 // ---------- the points tally on the results card ----------
