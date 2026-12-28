@@ -24,6 +24,7 @@ function buildKind() {
   if (location.protocol === 'file:') return 'file';
   if (/itch\.zone$|itch\.io$|hwcdn\.net$/.test(h)) return 'itch';
   if (/claude|anthropic/.test(h)) return 'artifact';
+  if (import.meta.env.MODE === 'y8') return 'y8';
   if (/crazygames|1001juegos/.test(h) || /crazygames/.test(document.referrer)) return 'crazygames';
   if (h === 'localhost' || /^(127\.|192\.168\.|10\.)/.test(h) || h === '') return 'dev';
   return 'web';

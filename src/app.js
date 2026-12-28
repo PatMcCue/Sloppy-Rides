@@ -55,7 +55,8 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { Y8, away, startY8, watchAway } from './y8.js';
+import { hush, audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
 import { _missing, LANGS, lang, langTag, onLang, setLang, tr } from './i18n.js';
 import * as PG from './progress.js';
@@ -841,7 +842,7 @@ $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.ch
 // Free drive (Pat, 2026-12-20): every lot with no fight on, to look things over and leave notes. The rivals come
 // along but stay parked, your truck can't be wrecked, there's no clock. Borrows the Battle Settings like Play now;
 // they come back when you leave for the title.
-const NOTES_ON = import.meta.env.MODE !== 'crazygames';
+const NOTES_ON = import.meta.env.MODE !== 'crazygames' && !Y8;
 if (!NOTES_ON) $('tFree').remove();
 $('tFree') && ($('tFree').onclick = () => startFree());
 function startFree() {
@@ -1983,7 +1984,8 @@ const keysLost = { on: false, since: 0,
     this.on = on; $('hClick').hidden = !on; if (on) game.lostKeys = (game.lostKeys || 0) + 1;
   } };
 function frame(ts) {
-  requestAnimationFrame(frame); if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
+  requestAnimationFrame(frame); if (away.on) { clock.update(ts); clock.getDelta(); return; } // Y8 only
+  if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
   // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
@@ -2139,4 +2141,6 @@ const langReady = Promise.race([setLang(SET.lang), new Promise(r => setTimeout(r
   requestAnimationFrame(frame);
 })();
 applySettings();
+startY8(l => { if (!SET.lang && LANGS[l]) setLang(l); }); // picking a language on the Controls page still wins
+watchAway(on => { if (on && game && screen === 'hud' && !paused && !game.over && !intro) pause(true); hush(on); });
 window.__fh = { i18n: { missing: _missing, set: setLang }, trees: { KINDS: TREE_KINDS, plantTree, PLANTS, planting }, stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

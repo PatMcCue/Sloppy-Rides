@@ -247,6 +247,7 @@
 #b#bcc#
 #b#bdbd
 #b#c#cc
+#b#c#f#f#da#fb#e#
 #b#cce#
 #b#cfea
 #b#cff
@@ -2466,6 +2467,7 @@ house
 hp
 hpn
 html,body{margin:#;background:##d#;color:#f#ecd#;font:#px/# system-ui,-apple-system,Segoe UI,sans-serif}main{padding:#px #px} h#{font:# #px system-ui,sans-serif;margin:# # #px;color:#ffc#a}p{margin:#px #}.btns{display:flex;gap:#px;margin:#px # #px} button{font:# #px system-ui,sans-serif;padding:#px #px;border-radius:#px;border:#px solid #f#ecd#;background:#d#b;color:#fff;cursor:pointer;flex:#} button.alt{background:##a#d#}button:hover{border-color:#ffc#a}#status{min-height:#em;color:##be#a;font-weight:#}#status.warn{color:#ff#a#a}small{opacity:.#}
+https://cdn.y#.com/minimal-sdk/#-#/y#.min.js
 https://sdk.crazygames.com/crazygames-sdk-v#.js
 https://us.i.posthog.com
 hub
@@ -3474,6 +3476,7 @@ xxx.xxx.x.x.xxx.
 xxxxxxxxxxxxxxxx
 xy
 xz
+y#sdk.ready
 yacht
 yucca
 yz

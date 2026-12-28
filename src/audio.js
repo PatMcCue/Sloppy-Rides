@@ -70,7 +70,7 @@ function easeOff(n) {
 let gestured = false;
 const mayStart = () => navigator.userActivation ? navigator.userActivation.hasBeenActive : gestured;
 // Sound that's ready but not allowed to play, or that the system took away: app.js asks for a click
-export const audioBlocked = () => !!AC && AC.state !== 'running' && AC.state !== 'closed';
+export const audioBlocked = () => !!AC && !hushed && AC.state !== 'running' && AC.state !== 'closed';
 // At boot: build the graph and load everything while the title is up, so the first click has music and effects right away.
 // They used to start downloading on that click, seconds behind it.
 // song = the one wanted first: it goes ahead of the 190 effects in the queue.
@@ -118,7 +118,9 @@ export function unlockAudio(e) {
 }
 // Browsers suspend or "interrupt" audio (tab hidden, headphones unplugged, another app grabbing the device, the laptop sleeping).
 // Nothing asked it to come back before, so the game went quiet for good. Now we ask whenever the page is in front.
-function tryResume(sure) { if (!AC || AC.state === 'running' || AC.state === 'closed' || (sure !== true && !mayStart())) return; audioHealth.resumes++; note('context ' + AC.state + ', resuming'); try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
+let hushed = false; // the Y8 build goes quiet while nobody is at the wheel
+export function hush(on) { hushed = on; if (!AC) return; if (on) AC.suspend().catch(() => {}); else tryResume(); }
+function tryResume(sure) { if (!AC || hushed || AC.state === 'running' || AC.state === 'closed' || (sure !== true && !mayStart())) return; audioHealth.resumes++; note('context ' + AC.state + ', resuming'); try { AC.resume().catch(() => {}); } catch (e) { /* not allowed yet: the next click or key will do it */ } }
 const finite = an => { const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); for (let i = 0; i < d.length; i++) if (!Number.isFinite(d[i])) return false; return true; };
 function watchdog() {
   if (!AC) return;

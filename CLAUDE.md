@@ -27,6 +27,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. Game events: `loadingStart` at SDK init,
   `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
   not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
+- Y8 upload: `npm run build:y8` → `dist-y8/` + `sloppy-rides-y8.zip` (copy it to `/mnt/project-files/y8/`). `src/y8.js`: their SDK from their server (never waited for, no ads, no accounts, saves stay in localStorage),
+  the Y8 site's language, and their rule that a game without focus stops and goes silent (`away`, `hush()`; a live match goes to the pause menu). No Free drive, notes, test lot or outside links. Stats arrive as build `y8`.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
