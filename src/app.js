@@ -55,9 +55,10 @@ import { stadium } from './levels/stadium.js';
 import { park } from './levels/park.js';
 import { campus } from './levels/campus.js';
 import { sfx, unlockAudio } from './fx.js';
-import { audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
+import { Y8, away, startY8, watchAway } from './y8.js';
+import { hush, audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
-import { _missing, LANGS, lang, langTag, onLang, setLang, tr } from './i18n.js';
+import { _missing, LANGS, dense, lang, langTag, onLang, setLang, tr } from './i18n.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
 import { paintCard, cardChip } from './card.js';
@@ -574,7 +575,7 @@ function parkModel(m) {
 // ---------- postcards for the level select ----------
 function sky(g, w, h, stops) { const gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 function postcardTitle(g, w, h, big, small, fill, stroke) {
-  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (lang() === 'zh' ? .85 : 1.5));
+  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (dense() ? .85 : 1.5));
   if (lang() !== 'en') { g.font = `400 ${size}px Bungee, Impact, sans-serif`; size *= Math.min(1, w * .92 / g.measureText(big).width); } // wide letters like M and A run longer than the count says
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 italic 26px Georgia, serif'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#000a'; g.lineWidth = 5; g.strokeText(small, w / 2, h * .16); g.fillText(small, w / 2, h * .16);
@@ -841,7 +842,7 @@ $('tMulti').onclick = () => { st.tour = null; st.players = BATTLE.players; st.ch
 // Free drive (Pat, 2026-12-20): every lot with no fight on, to look things over and leave notes. The rivals come
 // along but stay parked, your truck can't be wrecked, there's no clock. Borrows the Battle Settings like Play now;
 // they come back when you leave for the title.
-const NOTES_ON = import.meta.env.MODE !== 'crazygames';
+const NOTES_ON = import.meta.env.MODE !== 'crazygames' && !Y8;
 if (!NOTES_ON) $('tFree').remove();
 $('tFree') && ($('tFree').onclick = () => startFree());
 function startFree() {
@@ -875,7 +876,7 @@ $('mStory').onclick = () => go('story');
 if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>five drivers, each a bit harder than the last</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
 // ---------- story mode (story.js): one driver, five short matches, a goal each ----------
 const lotIx = id => LEVELS.findIndex(L => L.id === id), driverIx = id => ROSTER.findIndex(c => c.id === id);
-const first = s => tr(s).split(lang() === 'zh' ? '。' : '. ')[0].replace(/\.$/, '') + (lang() === 'zh' ? '。' : '.'); // a blurb's first sentence, cut after translating it
+const first = s => tr(s).split(dense() ? '。' : '. ')[0].replace(/\.$/, '') + (dense() ? '。' : '.'); // a blurb's first sentence, cut after translating it
 const shortLot = name => name.replace(/^The /, '').split(' ').slice(0, 2).join(' '); // two words: lines.txt has these short forms too
 const stopLot = o => LEVELS[lotIx(o.lot)].name.replace(/^The /, '');
 let storyAll = false; // the test copy's shortcut past the silhouettes
@@ -1951,7 +1952,7 @@ async function tally(res) {
     const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
     const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
     el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
-    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${tr(L.name)}${lang() === 'zh' ? '。' : '. '}${first(L.blurb)}`, art } };
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${tr(L.name)}${dense() ? '。' : '. '}${first(L.blurb)}`, art } };
   }
   function driverCard(id) {
     const c = ROSTER.find(x => x.id === id); if (!c) return null;
@@ -1990,7 +1991,8 @@ const keysLost = { on: false, since: 0,
     this.on = on; $('hClick').hidden = !on; if (on) game.lostKeys = (game.lostKeys || 0) + 1;
   } };
 function frame(ts) {
-  requestAnimationFrame(frame); if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
+  requestAnimationFrame(frame); if (away.on) { clock.update(ts); clock.getDelta(); return; } // Y8 only
+  if (loadCover.clearing) return; // between two matches on a phone: drawing now would bring the garage back
   drawn.now = performance.now(); if (drawn.now > drawn.next) { drawn.next = drawn.now + 5000; try { sweepDrawn(); } catch (e) { console.warn('sweep', e); } }
   // the results card has its sting first, then music again (it used to stay silent for the whole tally and countdown). A phone gets the
   // lot's own song back there: decoding the menu song takes 50 MB, at the very moment iPhones run out
@@ -2146,4 +2148,6 @@ const langReady = Promise.race([setLang(SET.lang), new Promise(r => setTimeout(r
   requestAnimationFrame(frame);
 })();
 applySettings();
+startY8(l => { if (!SET.lang && LANGS[l]) setLang(l); }); // picking a language on the Controls page still wins
+watchAway(on => { if (on && game && screen === 'hud' && !paused && !game.over && !intro) pause(true); hush(on); });
 window.__fh = { i18n: { missing: _missing, set: setLang }, trees: { KINDS: TREE_KINDS, plantTree, PLANTS, planting }, stamps: { STAMPS, hasStamp, resetStamps, completion }, openCard, pops, rushOf, RUSH, resetCoach, get coach() { return coach; }, cloud, parkedCar, CAR_TYPES, progress: PG, batchStats, bareStats, cullStats, applyRung, GPU, cabOn, cabRig, rich, walk, drawn, sweepDrawn, camGuard, camInside, lodStats, metrics: _metrics, photo, gameCam, lens, gameCam2, cams, comp, comp2, get splitOn() { return splitN > 1; }, get splitN() { return splitN; }, get battle() { return BATTLE; }, get intro() { return intro; }, skipIntro, bloom, st, sim, perf, res, R, get screen() { return screen; }, go, startMatch, togglePick, pickDriver, input, rumble, sw2, game: null, meterRead, ambience, music, sfx, audio: { health: audioHealth, poison: _poisonForTest, samples: sampleGroups, buses: busLevels, graph: _graph } };

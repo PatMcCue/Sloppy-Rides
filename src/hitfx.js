@@ -9,7 +9,7 @@
 //  - speech bubbles: rivals' taunts pop out of their cabs (Pat's idea; `pops.bubbles = false` turns them off).
 // game.js feeds it (onDamaged / addScore / wrecked / shout); app.js calls draw() once a frame after rendering.
 import * as THREE from 'three';
-import { lang, tr } from './i18n.js';
+import { dense, tr } from './i18n.js';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const HOT = [[0, '#fff3c4', '#000'], [120, '#ffd23a', '#5a2a00'], [300, '#ff8a1e', '#4a1200'], [600, '#ff3b1f', '#2a0000'], [1000, '#ff2a6a', '#22000c']];
@@ -198,8 +198,8 @@ export const pops = {
     const t = p.age, pop = t < .12 ? .6 + t / .12 * .5 : t < .2 ? 1.1 - (t - .12) / .08 * .1 : 1, a = Math.min(1, (p.life - t) / .35) * dim;
     const fs = Math.round(15 * u), pad = 9 * u, maxW = 250 * u;
     c.save(); c.globalAlpha = a; c.font = `700 ${fs}px Rubik, sans-serif`;
-    const zh = lang() === 'zh', words = ('“' + tr(p.line) + '”').split(zh ? /(?=[\u4e00-\u9fff])/ : ' '), lines = []; let ln = ''; // Chinese has no spaces to break at: between any two characters will do
-    for (const w of words) { const tryL = ln ? ln + (zh ? '' : ' ') + w : w; if (c.measureText(tryL).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tryL; } lines.push(ln);
+    const wide = dense(), words = ('“' + tr(p.line) + '”').split(wide ? /(?=[\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff])(?![ぁぃぅぇぉっゃゅょァィゥェォッャュョ])/ : ' '), lines = []; let ln = ''; // Chinese and Japanese have no spaces to break at: between any two characters will do, short of a small kana
+    for (const w of words) { const tryL = ln ? ln + (wide ? '' : ' ') + w : w; if (c.measureText(tryL).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tryL; } lines.push(ln);
     const bw = Math.max(...lines.map(l => c.measureText(l).width)) + pad * 2, bh = lines.length * fs * 1.22 + pad * 2;
     c.translate(x, y); c.scale(pop, pop); const bx = -bw / 2, by = -bh - 14 * u;
     c.beginPath(); c.roundRect(bx, by, bw, bh, 12 * u); c.moveTo(-8 * u, by + bh - 1); c.lineTo(0, -2 * u); c.lineTo(9 * u, by + bh - 1);

@@ -5,7 +5,7 @@ import { STORIES, storyAt, storyOpen, PRIZES } from './story.js';
 import { portraitURL, silhouetteURL } from './portraits.js';
 import { weaponById } from './weapons.js';
 import * as PG from './progress.js';
-import { lang, tr } from './i18n.js';
+import { dense, lang, tr } from './i18n.js';
 
 const { line, P, cut, C, dot, R, bar } = draw;
 // ---------- weapon pictures: same rules as the stamps' (details of class d vanish in the silhouette) ----------
@@ -40,7 +40,7 @@ function postcard(L, sealed, paintSealed) {
   const html = `<div class="post"><img alt="" src="${c.toDataURL('image/jpeg', .85)}"></div>`; cards.set(key, html); return html;
 }
 // the first sentence or two, enough to say something without filling the card
-function opening(text, room = 125) { text = tr(text); if (lang() === 'zh') room = 60; let out = ''; for (const s of text.split(/(?<=(?<!\bNo)[.!?]["']?\s)|(?<=[。！？]”?)(?!”)/)) { if (out && out.length + s.length > room) break; out += s; } return out.trim(); }
+function opening(text, room = 125) { text = tr(text); if (dense()) room = 60; let out = ''; for (const s of text.split(/(?<=(?<!\bNo)[.!?]["']?\s)|(?<=[。！？]”?)(?!”)/)) { if (out && out.length + s.length > room) break; out += s; } return out.trim(); }
 const tally = s => s.replace(/(\d+) of (\d+)\)/, '$1\u00a0of\u00a0$2)'); // "(9 of 15)" never breaks across lines
 const did = hint => '✓ ' + hint.replace(/ \(.*\)$/, '');
 

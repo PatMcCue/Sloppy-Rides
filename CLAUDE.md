@@ -27,6 +27,8 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   throws `dataModuleDisabled` and the game falls back to localStorage. No ads calls. Game events: `loadingStart` at SDK init,
   `cgLoaded()` (loadingStop) at the title, `cgPlaying(on)` each frame (gameplayStart/Stop on change: live = match on the HUD,
   not paused/over), `cgHappy()` when a player wins. `__fh.cloud` = { on, env, error }.
+- Y8 upload: `npm run build:y8` → `dist-y8/` + `sloppy-rides-y8.zip` (copy it to `/mnt/project-files/y8/`). `src/y8.js`: their SDK from their server (never waited for, no ads, no accounts, saves stay in localStorage),
+  the Y8 site's language, and their rule that a game without focus stops and goes silent (`away`, `hush()`; a live match goes to the pause menu). No Free drive, notes, test lot or outside links. Stats arrive as build `y8`.
 
 ## Testing
 - Headless Chromium via Playwright with `--use-gl=swiftshader --enable-unsafe-swiftshader`; serve `dist/`
@@ -545,11 +547,13 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   the vertices; originals untouched): the court (`court.js`, the nine starter trucks by driver id in `COURT_SPOTS`, never a sealed one) and the garage's workshop set are welded: the title is ~225 draws. The court's shadows are drawn once (`court.fresh` = redraw for that
   many frames; set it if anything in there changes). Its floor light is a painted `lightMap`, the bulbs' reflections one instanced draw. Order matters for speed: trucks, then the block, floor, sky last (`renderOrder`). `menuBoard` shrinks its letters to fit a narrow board.
 
-- Spanish and Chinese (Pat 2026-12-27: "in the same game", "translate everything"; Latin American Spanish, Simplified Chinese). `i18n.js` picks the browser's first language of en / es / zh; Controls -> Language (`SET.lang`, only saved
-  once somebody picks) overrides it. Code stays in English: an observer swaps text on the page as it appears, looked up by its English in `src/i18n/lines.txt` (en / es / zh side by side; `#` = a number, `{}` = a changing piece). English players load none of it and nothing
-  watches the page. A line without a translation shows in English. Canvas text needs `tr()` before drawing (hitfx.js, postcards); anything that cuts a text short translates first (`first()`, `opening()`). Never compare `textContent` with English: remember what you set.
-  After changing or adding English run `npm run i18n`: it lists new lines, reworded ones beside their old text, and leftovers; `-- --ok` files code words as not for translating (`ignore.txt`). Content rules (no innuendo, no religion) hold in all three; a pun that doesn't carry gets
-  a joke of its own. English on purpose: the logo, truck names, signs painted in the world and on trucks, the drive-in's films. `__fh.i18n.missing()` = English shown so far without a translation. Long Spanish has its own small sizes (`:lang(es)` in index.html); Chinese uses the player's own fonts.
+- Languages (Pat 2026-12-27: "in the same game", "translate everything"): Latin American Spanish, Simplified Chinese, and since 2026-12-28 Indonesian, Vietnamese and Japanese (the most common among players). `i18n.js` picks the browser's first language it knows (`LANGS`); Controls -> Language (`SET.lang`, only saved
+  once somebody picks) overrides it. Code stays in English: an observer swaps text on the page as it appears, looked up by its English in `src/i18n/lines.txt` (all languages side by side; `#` = a number, `{}` = a changing piece). English players load none of it and nothing
+  watches the page. Everybody else downloads their own language only: `lines.txt?book=es` is cut out of the file at build time (`scripts/langbook.mjs`, a plugin in both Vite configs).
+  A new language = its code in `CODES` (langbook.mjs), `LANGS` / `TAG` / `DATES` / `BOOKS` (i18n.js), a line under every English one, and a look at the `:lang()` rules in index.html. `dense()` = no spaces between words (Chinese, Japanese).
+  Vietnamese letters aren't in the game's fonts: `i18n/fonts-vi.js` puts other files behind the same font names, for Vietnamese players only. A line without a translation shows in English. Canvas text needs `tr()` before drawing (hitfx.js, postcards); anything that cuts a text short translates first (`first()`, `opening()`). Never compare `textContent` with English: remember what you set.
+  After changing or adding English run `npm run i18n`: it lists new lines, reworded ones beside their old text, and leftovers; `-- --ok` files code words as not for translating (`ignore.txt`). Content rules (no innuendo, no religion) hold in every language; a pun that doesn't carry gets
+  a joke of its own. English on purpose: the logo, truck names, signs painted in the world and on trucks, the drive-in's films. `__fh.i18n.missing()` = English shown so far without a translation. Long Spanish has its own small sizes (`:lang(es)` in index.html); Chinese and Japanese use the player's own fonts.
 
 ## Conventions
 - Lettering on `paint()` canvases is shrunk to fit by itself (`keepIn`, kit.js; Pat 2026-12-27: letters cut off signs in every lot); `c.bleed = true` turns that off. Slanted words aren't caught.

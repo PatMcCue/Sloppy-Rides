@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "i18n": "node scripts/i18n-check.mjs",
     "build:single": "vite build --config vite.single.config.mjs && python3 scripts/inline-single.py dist-single/parts \"dist-single/Sloppy Rides.html\"",
-    "build:crazygames": "vite build --mode crazygames && cd dist-crazygames && rm -f ../sloppy-rides-crazygames.zip && zip -qr ../sloppy-rides-crazygames.zip ."
+    "build:crazygames": "vite build --mode crazygames && cd dist-crazygames && rm -f ../sloppy-rides-crazygames.zip && zip -qr ../sloppy-rides-crazygames.zip .",
+    "build:y8": "vite build --mode y8 && cd dist-y8 && rm -f arena.html ../sloppy-rides-y8.zip && zip -qr ../sloppy-rides-y8.zip ."
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
