@@ -361,6 +361,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
   no title, no fly-over (`sloppy.visited`, once). In a site's frame the fly-over holds on "Click to drive" until the game has the
   keyboard; an upright phone waits for the turn. `?title` = off, `?first` = force; scripted browsers get the title. Stats:
   `straight_in`, `title_press` {button}, `rotate_prompt`, `load_ms` on app_open; session_end last_screen 'boot' = left while loading.
+- First visit, quicker start (2026-12-28; more new players were leaving on the boot loader): the menus' court and the postcards aren't made at boot then, but by `ensureCourt()` the first time a court screen
+  is drawn, and `frame()` draws nothing behind the loading card. Never read `court` or a postcard's canvas on a first visit's way into the match. `load_ms` stops at app_open and misses this part of the start:
+  look at the gap from app_open to the first match_start / screen event. Bench: project files `dev-tools/boot-2026-12-28/`.
 - Can the player drive yet (2026-12-26, a reviewer: "couldnt move in the first 15 seconds"; cause not proven, all of these were real). `keysLost` (app.js): when the page around the game or another
   window has the keyboard and no pad or finger is in use (`input.hears`), the match waits and `#hClick` says "Click to drive". Playwright fakes focus: turn it off with CDP
   `Emulation.setFocusEmulationEnabled` to test this. `coach.js` `DRIVE` = the driving keys on a card from the 3-2-1 until they've driven. The fly-over is 8.5 s the first time on a lot and its last 4 s after that (`sloppy.flown` = lot ids watched for 1.5 s+; Pat 2026-12-26). Any driving or fire key, or a click, ends the fly-over
