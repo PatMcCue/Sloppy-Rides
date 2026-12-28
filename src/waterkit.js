@@ -85,11 +85,11 @@ const ENV_CHUNK = () => _env || (_env = THREE.ShaderChunk.envmap_physical_pars_f
 // the spot it was taken from, so a ray is followed to the shore line (the box) and looked up from there: trees stand on their own
 // reflections from anywhere on the beach. Bands of breeze ruffle it: there the water shows pale sky instead. Phones and Low
 // have no capture and get a tree line worked out from noise.
-const MIRROR_ENV = () => THREE.ShaderChunk.envmap_physical_pars_fragment.replace('textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) )', 'vec4(0.0)'); // MIRROR_LIGHT does this part
+const MIRROR_ENV = () => THREE.ShaderChunk.envmap_physical_pars_fragment.replace('textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) )', 'vec4(0.0)').replace('textureLod( envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD )', 'vec4(0.5)'); // MIRROR_LIGHT does this part
 const MIRROR_LIGHT = `{
           vec3 mV = normalize(cameraPosition - vWPos); vec2 mp = vWPos.xz;
           float mD = length(cameraPosition - vWPos);
-          float br = texture2D(uWave, mp * vec2(0.0011, 0.0062) + vec2(uTime * 0.0006, uTime * 0.0011)).a * 0.65 + texture2D(uWave, mp * vec2(0.0037, 0.021) - vec2(uTime * 0.0013, 0.0)).a * 0.35;
+          float br = texture2D(uWave, mp * vec2(0.0014, 0.008) + vec2(uTime * 0.0006, uTime * 0.0011)).a;
           float ruff = max(smoothstep(0.5, 0.62, br) * smoothstep(6.0, 30.0, mD), uRain * 0.7);
           vec3 mR = reflect(-mV, normalize(vec3(wN.x * 0.6, 1.0, wN.z))); mR.y = max(abs(mR.y), 0.012) + ruff * 0.22; mR = normalize(mR);
           vec2 mT = (mix(uMirBox.xy, uMirBox.zw, step(0.0, mR.xz)) - mp) / (mR.xz + sign(mR.xz) * 1e-4); float mL = max(4.0, min(mT.x, mT.y)); vec3 hit = vWPos + mR * mL;

@@ -522,7 +522,7 @@ export const camp = {
     const depth = bedTexture({ bed: heightFn, y: WY, rect: [-200, -6, 200, 220], res: 512, max: 10 });
     const water = waterSheet(900, 700, waterMaterial({ deep: '#14262b', shallow: '#5c6e58', depth, scale: 1.1, strength: .36, foam: .12, alpha: [.3, .97], clarity: .7,
       mirror: { box: [-270, 8, 270, 180], at: V(22, WY + 2, 62), tree: '#34523e' } }));
-    water.position.set(0, WY, 150); g.add(water); g.waterMesh = water;
+    water.position.set(0, WY, 150); water.receiveShadow = false; g.add(water); g.waterMesh = water; // (a shadow hardly shows on a mirror, and looking it up costs more than the mirror does)
     g.addWater({ mesh: water, y: WY, test: isLake });
 
     // ---------- waterfront ----------

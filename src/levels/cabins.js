@@ -30,11 +30,11 @@ export const cabinMat = () => sheet || (sheet = toon('#fff', { vc: true, map: pa
     for (let i = 0; i < 6; i++) { const x = R(20, w - 220), y = R(10, h - 10), l = R(90, 200); c.strokeStyle = 'rgba(38,14,6,.7)'; c.lineWidth = R(1.4, 3); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + R(-6, 6), x + l, y + R(-3, 3)); c.stroke(); }
     for (let i = 0; i < 9; i++) { const x = R(10, w - 10), y = R(8, h - 8); c.fillStyle = 'rgba(56,20,8,.65)'; c.beginPath(); c.ellipse(x, y, R(5, 9), R(3, 5), 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(80,34,14,.4)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 14, 8, 0, 0, 7); c.stroke(); } });
   cell('cap', (w, h) => { c.fillStyle = '#e8cfa8'; c.fillRect(0, 0, w, h); for (let q = 60; q > 3; q -= R(4, 8)) { c.strokeStyle = `rgba(90,48,22,${R(.3, .6)})`; c.lineWidth = R(1.4, 3); c.beginPath(); c.ellipse(64, 64, q, q * .96, 0, 0, 7); c.stroke(); } c.strokeStyle = 'rgba(40,18,8,.8)'; c.lineWidth = 3; for (const a of [.4, 2.3, 4.4]) { c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52); c.stroke(); } });
-  cell('window', (w, h) => { // four panes: a lamp on inside, a curtain pulled back, the pines in the top of the glass
+  cell('window', (w, h) => { // two sashes: a lamp on inside, a curtain pulled back, the pines in the top of the glass
     c.fillStyle = '#24503f'; c.fillRect(0, 0, w, h); const a = 18; let gr = c.createLinearGradient(0, a, 0, h); gr.addColorStop(0, '#5c7478'); gr.addColorStop(.4, '#8a7048'); gr.addColorStop(1, '#e0a04c'); c.fillStyle = gr; c.fillRect(a, a, w - a * 2, h - a * 2);
     c.fillStyle = 'rgba(20,44,36,.6)'; for (let x = a; x < w - a; x += 22) { const q = R(40, 86); c.beginPath(); c.moveTo(x - 4, a); c.lineTo(x + 26, a); c.lineTo(x + 11, a + q); c.fill(); }
     for (const s of [0, 1]) { c.fillStyle = '#b8382c'; c.beginPath(); const x = s ? w - a : a, d = s ? -1 : 1; c.moveTo(x, a); c.lineTo(x + d * 62, a); c.quadraticCurveTo(x + d * 50, h * .6, x + d * 20, h - a); c.lineTo(x, h - a); c.fill(); c.fillStyle = 'rgba(255,244,226,.4)'; for (let y = a + 10; y < h - a; y += 24) c.fillRect(s ? x - 44 * (1 - y / h * .5) : x, y, 44 * (1 - y / h * .5), 7); }
-    c.fillStyle = '#24503f'; c.fillRect(w / 2 - 6, a, 12, h - a * 2); c.fillRect(a, h / 2 - 5, w - a * 2, 10); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.moveTo(a, h * .46); c.lineTo(w * .42, a); c.lineTo(w * .3, a); c.lineTo(a, h * .3); c.fill(); });
+    c.fillStyle = '#24503f'; c.fillRect(a, h / 2 - 6, w - a * 2, 12); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.moveTo(a, h * .46); c.lineTo(w * .42, a); c.lineTo(w * .3, a); c.lineTo(a, h * .3); c.fill(); });
   cell('door', (w, h) => { c.fillStyle = '#7e4426'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 25.6) { c.fillStyle = 'rgba(24,8,2,.65)'; c.fillRect(x, 0, 3, h); for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(30,12,4,.2)'; c.fillRect(x + R(5, 22), R(0, h), 1.5, R(30, 120)); } } c.fillStyle = '#1e1c1a'; for (const y of [38, 200]) c.fillRect(0, y, 74, 9); c.beginPath(); c.arc(106, 136, 7, 0, 7); c.fill(); });
 }) }));
 
@@ -62,10 +62,10 @@ export class Build {
     const o = a.clone().addScaledVector(S, -.5).addScaledVector(u, -.5), q = (x, y, z) => o.clone().addScaledVector(d, x).addScaledVector(u, y).addScaledVector(S, z);
     this.panel(q(0, 0, 1), d, u); this.panel(q(1, 0, 0), nd, u); this.panel(q(0, 1, 1), d, nS); this.panel(q(0, 0, 0), d, S); this.panel(q(0, 0, 0), S, u); return this.panel(q(1, 0, 1), nS, u);
   }
-  log(a, b, r, { seg = 7, cap = true, r1 = r } = {}) { // a round log from a to b
+  log(a, b, r, { seg = 6, cap = true, r1 = r, out = null } = {}) { // a round log from a to b; out = only the side that faces that way
     const d = b.clone().sub(a), D = d.clone().normalize(), s = Math.abs(D.y) > .9 ? V(1, 0, 0) : D.clone().cross(V(0, 1, 0)).normalize(), u = s.clone().cross(D), l = R(.86, 1.1), v0 = Math.random() * .4, base = this.p.length / 3;
     for (let k = 0; k <= seg; k++) { const A = k / seg * Math.PI * 2, n = s.clone().multiplyScalar(Math.cos(A)).addScaledVector(u, Math.sin(A)), v = v0 + Math.abs(k / seg * 2 - 1) * .6; this.vert(a.clone().addScaledVector(n, r), n, ...this.uv('log', 0, v), l); this.vert(b.clone().addScaledVector(n, r1), n, ...this.uv('log', Math.min(1, d.length() / 5), v), l); }
-    for (let k = 0; k < seg; k++) { const j = base + k * 2; this.i.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+    for (let k = 0; k < seg; k++) { const j = base + k * 2, A = (k + .5) / seg * Math.PI * 2; if (out && Math.cos(A) * s.dot(out) + Math.sin(A) * u.dot(out) < -.1) continue; this.i.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
     if (cap) for (const [at, n, rr] of [[a, D.clone().negate(), r], [b, D, r1]]) { const c0 = this.vert(at, n, ...this.uv('cap', .5, .5), 1.25); for (let k = 0; k <= seg; k++) { const A = k / seg * Math.PI * 2; this.vert(at.clone().addScaledVector(s, Math.cos(A) * rr).addScaledVector(u, Math.sin(A) * rr), n, ...this.uv('cap', .5 + Math.cos(A) * .46, .5 + Math.sin(A) * .46), 1.25); } for (let k = 0; k < seg; k++) n === D ? this.i.push(c0, c0 + k + 2, c0 + k + 1) : this.i.push(c0, c0 + k + 1, c0 + k + 2); }
     return this;
   }
@@ -89,7 +89,7 @@ function logWalls(B, w, d, h, tint) {
 export function logGable(B, span, rise, y, z, tint, ry = 0) {
   const keep = B.m, m = new THREE.Matrix4().makeRotationY(ry); B.m = keep ? keep.clone().multiply(m) : m; const s = Math.sign(z), n = Math.floor(rise / (TH * 2)), a = V(-span / 2 * s, y, z - s * .08), b = V(span / 2 * s, y, z - s * .08);
   B.col('#2c1a12').tri(a, b, V(0, y + rise, z - s * .08)); B.col(tint);
-  for (let k = 0; k < n; k++) { const yy = y + TH + k * TH * 2, hs = span / 2 * (1 - (yy + TH * .6 - y) / rise); if (hs > .3) B.log(V(-hs, yy, z - s * .06), V(hs, yy, z - s * .06), TH * 1.03); }
+  for (let k = 0; k < n; k++) { const yy = y + TH + k * TH * 2, hs = span / 2 * (1 - (yy + TH * .6 - y) / rise); if (hs > .3) B.log(V(-hs, yy, z - s * .06), V(hs, yy, z - s * .06), TH * 1.03, { cap: false, out: V(0, 0, s) }); }
   B.m = keep;
 }
 function windowAt(B, x, y, z, w = 1.3, h = 1.15, ry = 0) {
@@ -106,7 +106,7 @@ export function chimney(B, x, z, top, ry = 0, k = 1) {
   return V(x, top + .4, at).applyAxisAngle(V(0, 1, 0), ry);
 }
 // river stones tucked in along the foot of the walls
-function stones(B, w, d) { for (let i = 0; i < 26; i++) { const a = i % 4, s = a < 2 ? -1 : 1, t = R(-.5, .5), x = a % 2 ? t * w : s * (w / 2 + R(.2, .45)), z = a % 2 ? s * (d / 2 + R(.2, .45)) : t * d; if (z > d / 2) continue; const q = R(.12, .26), v = Math.floor(R(120, 190)); B.col(`rgb(${v},${Math.floor(v * .96)},${Math.floor(v * .9)})`); B.log(V(x - q * .7, q * .3, z), V(x + q * .7, q * .35, z + R(-.1, .1)), q, { seg: 6, r1: q * .75 }); } }
+function stones(B, w, d) { for (let i = 0; i < 16; i++) { const a = i % 4, s = a < 2 ? -1 : 1, t = R(-.5, .5), x = a % 2 ? t * w : s * (w / 2 + R(.2, .45)), z = a % 2 ? s * (d / 2 + R(.2, .45)) : t * d; if (z > d / 2) continue; const q = R(.12, .26), v = Math.floor(R(120, 190)); B.col(`rgb(${v},${Math.floor(v * .96)},${Math.floor(v * .9)})`); B.log(V(x - q * .7, q * .3, z), V(x + q * .7, q * .35, z + R(-.1, .1)), q, { seg: 5, r1: q * .75 }); } }
 
 // ---------- signs: all eight on one sheet ----------
 export function nameSigns(list) { // [[name, small print]...]; returns i -> a sign mesh
