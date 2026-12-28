@@ -1,10 +1,11 @@
-// npm run i18n: which lines of the game have no Spanish or Chinese yet, and which translations have lost their English line.
+// npm run i18n: which lines of the game are missing in one of the languages, and which translations have lost their English line.
 // A reworded English line shows up in both lists, side by side when they look alike: put the new English over the old in src/i18n/lines.txt
-// and redo the two lines under it. `npm run i18n -- --ok` files everything still listed as new under "not for translating" (src/i18n/ignore.txt:
+// and redo the lines under it. `npm run i18n -- --ok` files everything still listed as new under "not for translating" (src/i18n/ignore.txt:
 // colours, debug readouts, painted signs), so read the list first.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { sourceStrings } from './strings.mjs';
-import { parseLines, norm } from '../src/i18n.js';
+import { norm } from '../src/i18n.js';
+import { CODES, parseLines } from './langbook.mjs';
 
 const IGNORE = 'src/i18n/ignore.txt';
 const lines = parseLines(readFileSync('src/i18n/lines.txt', 'utf8')), src = sourceStrings();
@@ -16,7 +17,7 @@ const seen = new Set(), wrong = [];
 for (const l of lines) {
   if (seen.has(l.en)) wrong.push(`twice: ${l.en}`); seen.add(l.en);
   if (norm(l.en) !== l.en) wrong.push(`write numbers as #: ${l.en}`);
-  for (const k of ['es', 'zh']) {
+  for (const k of CODES) {
     if (!l[k]) { wrong.push(`no ${k}: ${l.en}`); continue; }
     for (const [what, re] of [['#', /#/], ['{}', /\{\d?\}/]]) if (!/#\d|\{\d\}/.test(l[k]) && re.test(l[k]) && l.en.split(re).length !== l[k].split(re).length) wrong.push(`${k} has a different number of ${what}: ${l.en}`);
   }
@@ -29,5 +30,5 @@ if (process.argv.includes('--ok')) { writeFileSync(IGNORE, [...ignore, ...fresh.
 say('Mistakes in lines.txt', wrong);
 say('English with no translation yet', fresh.map(s => { const g = near(s.text); return `${s.file}:${s.line}  ${s.text}${g ? `\n      was: ${g}` : ''}`; }));
 say('Translated, but this English is no longer in the game', gone);
-if (!wrong.length && !fresh.length && !gone.length) console.log(`All ${lines.length} lines have Spanish and Chinese.`); else bad = 1;
+if (!wrong.length && !fresh.length && !gone.length) console.log(`All ${lines.length} lines are there in ${CODES.join(', ')}.`); else bad = 1;
 process.exit(bad);

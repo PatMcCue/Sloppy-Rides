@@ -58,7 +58,7 @@ import { sfx, unlockAudio } from './fx.js';
 import { Y8, away, startY8, watchAway } from './y8.js';
 import { hush, audioLoad, audioBlocked, audioOff, audioStats, primeAudio, ENGINE_MIX, toggleAudioPanel, weatherAudio, music, ambience, listen, audioReady, meterRead, setVolume, audioHealth, _graph, _poisonForTest, sampleGroups, busLevels } from './audio.js';
 import { ENDINGS } from './endings.js';
-import { _missing, LANGS, lang, langTag, onLang, setLang, tr } from './i18n.js';
+import { _missing, LANGS, dense, lang, langTag, onLang, setLang, tr } from './i18n.js';
 import * as PG from './progress.js';
 import { StampWatch, STAMPS, iconImage, loadStamps, resetStamps, completion, hasStamp } from './stamps.js';
 import { paintCard, cardChip } from './card.js';
@@ -575,7 +575,7 @@ function parkModel(m) {
 // ---------- postcards for the level select ----------
 function sky(g, w, h, stops) { const gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 function postcardTitle(g, w, h, big, small, fill, stroke) {
-  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (lang() === 'zh' ? .85 : 1.5));
+  big = tr(big); small = tr(small); let size = Math.min(96, w / big.length * (dense() ? .85 : 1.5));
   if (lang() !== 'en') { g.font = `400 ${size}px Bungee, Impact, sans-serif`; size *= Math.min(1, w * .92 / g.measureText(big).width); } // wide letters like M and A run longer than the count says
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 italic 26px Georgia, serif'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#000a'; g.lineWidth = 5; g.strokeText(small, w / 2, h * .16); g.fillText(small, w / 2, h * .16);
@@ -876,7 +876,7 @@ $('mStory').onclick = () => go('story');
 if (STORY_TEST) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.nav = ''; b.id = 'tStory'; b.innerHTML = 'Story mode<small>five drivers, each a bit harder than the last</small>'; b.onclick = () => go('story'); $('tPlay').before(b); }
 // ---------- story mode (story.js): one driver, five short matches, a goal each ----------
 const lotIx = id => LEVELS.findIndex(L => L.id === id), driverIx = id => ROSTER.findIndex(c => c.id === id);
-const first = s => tr(s).split(lang() === 'zh' ? '。' : '. ')[0].replace(/\.$/, '') + (lang() === 'zh' ? '。' : '.'); // a blurb's first sentence, cut after translating it
+const first = s => tr(s).split(dense() ? '。' : '. ')[0].replace(/\.$/, '') + (dense() ? '。' : '.'); // a blurb's first sentence, cut after translating it
 const shortLot = name => name.replace(/^The /, '').split(' ').slice(0, 2).join(' '); // two words: lines.txt has these short forms too
 const stopLot = o => LEVELS[lotIx(o.lot)].name.replace(/^The /, '');
 let storyAll = false; // the test copy's shortcut past the silhouettes
@@ -1952,7 +1952,7 @@ async function tally(res) {
     const art = document.createElement('canvas'); art.width = 600; art.height = 400; L.art(art.getContext('2d'), 600, 400);
     const thumb = `<canvas width="120" height="80"></canvas>`, el = stackCard('lot', '#ffc928', thumb, 'New lot unsealed', L.place, L.name);
     el.querySelector('canvas').getContext('2d').drawImage(art, 0, 0, 120, 80);
-    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${tr(L.name)}${lang() === 'zh' ? '。' : '. '}${first(L.blurb)}`, art } };
+    return { el, item: { kind: 'lot', color: '#ffc928', kicker: 'New lot unsealed', name: L.place, line: `${tr(L.name)}${dense() ? '。' : '. '}${first(L.blurb)}`, art } };
   }
   function driverCard(id) {
     const c = ROSTER.find(x => x.id === id); if (!c) return null;
