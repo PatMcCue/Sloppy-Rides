@@ -408,14 +408,15 @@ export const lake = {
     for (const w of g.wrecks) if (w.truck.sunk) sink(g, w.truck, dt); // its driver is back in a new truck; the old one keeps going down
     for (const t of g.trucks) {
       if (t.sunk) { sink(g, t, dt); continue; }
-      if (t.ghost > 0) continue;
+      if (t.dunk) { dunk(g, t, dt); continue; }
+      if (t.ghost > 0 || t.dryT > g.time) continue;
       const c = t.body.position, h = g.holes.find(h => swallows(h) && inHole(h, c.x, c.z, .84 * openK(h)));
       if (!h || c.y > 2.5) continue;
-      // through the ice: a splash, the truck tips in and goes under
+      // through the ice: a splash, and the truck drops in. One that still runs heaves itself back out (dunk); a wreck goes under
       const at = V(c.x, .2, c.z); sfx.splash(at); sfx.thud(.8, at); g.wetScreen?.(at, 1); g.fx.shake = Math.max(g.fx.shake, t === g.truck ? .6 : .15);
       g.splash(at, 2.2, { sound: false });
-      t.burnT = 0; if (!t.dead) t.damage(999, 'Went through the ice');
-      if (t.dead) { goUnder(t, h); h.t = Math.max(h.t, SCAR + FREEZE + 2); if (t === g.truck) g.say('Through the ice. Bracing!', 3); }
+      t.burnT = 0;
+      if (t.dead) { goUnder(t, h); h.t = Math.max(h.t, SCAR + FREEZE + 2); } else startDunk(g, t, h);
     }
     for (const t of g.trucks) { const p = t.body.position; t.onIce = onIce(p.x, p.z); }
     updateBubbles(g, dt); updateFish(g, dt);
@@ -453,7 +454,60 @@ function thaw(g, h) {
   const M = h.skin.material; h.shut = false; h.skin.visible = false; M.alphaTest = .99; M.transparent = false; M.opacity = 1; h.rim.material.opacity = 1; h.water.material.color.copy(OPEN); h.water.material.roughness = .06;
   h.mask.visible = h.water.visible = true; h.deep.visible = !g.underwater?.(); for (const c of h.chunks) c.visible = true; for (const s of h.slabs) s.position.y = .06;
 }
-// The moment a truck goes through: from here on it only touches other trucks (not the ice, the lake floor or loose junk), and
+// A live truck in a hole (Pat 2026-12-28: "still just too easy to kill yourself ... any time you drive in a hole"): it drops in to
+// the windshield, the water puts out any fire and costs a little health (never the last of it), then it bobs up and lunges
+// out over the rim the way it was going. About a second and a half, and the water by itself never wrecks anybody.
+const DUNK = { hurt: 8, deep: -.9, down: .5, up: .4, apex: 2.3, clear: 3.2, dry: 1.5 };
+function startDunk(g, t, h) {
+  const b = t.body, v = b.velocity, f = b.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), sp = Math.hypot(v.x, v.z);
+  const [dx, dz] = sp > 2.5 ? [v.x, v.z] : [f.x, f.z];
+  t.dunk = { t: 0, hole: h, hold: h.t, dir: wayOut(g, t, h, Math.atan2(dx, dz)), yaw: Math.atan2(f.x, f.z), world: t.vehicle.world, out: 0 };
+  t.righting = null; t.soakT = 1; if (t.mud) t.mud *= .3; b.collisionFilterMask = 4; t.vehicle.world = { rayTest() {} }; b.wakeUp();
+  v.set(v.x * .3, Math.min(v.y, -4), v.z * .3);
+  t.damage(Math.min(DUNK.hurt, (t.integrity - 1) / 2), 'Went through the ice'); // half of what's left at most: armour and difficulty can't turn it into a wreck
+  t.feel?.(.8, .8, 350, 1.4); g.stampEvent('icebath', null, t);
+  if (t.fighter?.human) g.say('Through the ice. Bracing!', 2.4, undefined, 3);
+}
+// how far a truck has to get from the middle of hole h, heading `a`, to stand on ice again
+const rimAt = (h, a) => h.r * h.shp.sh.at(Math.atan2(Math.cos(a), Math.sin(a)) + h.yaw) * HOLE_K + DUNK.clear;
+// the heading nearest to `a` that lands on ice: not in another hole, and nothing solid in the way
+const _ray = new CANNON.RaycastResult(), _A = new CANNON.Vec3(), _B = new CANNON.Vec3();
+function wayOut(g, t, h, a) {
+  for (const o of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI]) {
+    const d = rimAt(h, a + o), sx = Math.sin(a + o), sz = Math.cos(a + o), x = h.x + sx * d, z = h.z + sz * d;
+    if (g.holes.some(q => q !== h && openK(q) > 0 && Math.hypot(q.x - x, q.z - z) < q.r * q.shp.sh.max * HOLE_K + 1)) continue;
+    _ray.reset(); g.W.raycastClosest(_A.set(h.x, 1.2, h.z), _B.set(x + sx * 3, 1.2, z + sz * 3), { collisionFilterMask: 1, skipBackfaces: true }, _ray);
+    if (!_ray.hasHit) return a + o;
+  }
+  return a;
+}
+function endDunk(g, t) { const d = t.dunk; t.dunk = null; t.vehicle.world = d.world; if (!(t.ghost > 0)) t.body.collisionFilterMask = -1; t.dryT = g.time + DUNK.dry; }
+function dunk(g, t, dt) {
+  const d = t.dunk, h = d.hole, b = t.body, p = b.position, v = b.velocity; d.t += dt;
+  if (t.dead && !d.out) { endDunk(g, t); goUnder(t, h); h.t = Math.max(h.t, SCAR + FREEZE + 2); return; } // finished off while it was in there
+  if (t.ghost > 0 || t.dead) return endDunk(g, t); // towed out, or wrecked on its way through the air
+  t.upsideT = t.beachedT = 0; if (t.fighter) t.fighter.stuckT = 0; // nobody needs a tow
+  { // level, along its own heading, nose down going in and up coming out
+    const pitch = d.out ? -.16 : d.t < DUNK.down ? .3 : -.1, k = 1 - Math.exp(-dt * 7), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, d.yaw, 0, 'YXZ'));
+    q.copy(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).slerp(q, k)); b.quaternion.set(q.x, q.y, q.z, q.w); b.angularVelocity.scale(1 - k, b.angularVelocity);
+  }
+  if (!d.out) {
+    h.t = Math.max(h.t, d.hold); // the ice waits for it
+    const k = 1 - Math.exp(-dt * 9), sink = d.t < DUNK.down, y = sink ? DUNK.deep : -.2, lift = -g.W.gravity.y * dt;
+    v.y += (Math.max(-6, Math.min(4, (y - p.y) * 6)) - v.y) * k + lift; v.x += ((h.x - p.x) * .8 - v.x) * k; v.z += ((h.z - p.z) * .8 - v.z) * k;
+    const at = V(p.x, .05, p.z);
+    if (Math.random() < dt * 40) g.fx.emit('water', at.clone().add(V(rnd(-2, 2), 0, rnd(-2, 2))), { vel: V(rnd(-.8, .8), rnd(1.5, 4), rnd(-.8, .8)), size: .22, grow: 1, life: .5 });
+    if (Math.random() < dt * 18) g.fx.emit('smoke', at.setY(.5).add(V(rnd(-1, 1), 0, rnd(-1, 1))), { vel: V(rnd(-.4, .4), rnd(1.2, 2.6), rnd(-.4, .4)), size: .7, grow: 2.6, life: 1.6, shade: 1, opacity: .4 }); // steam off the hot engine
+    if (d.t < DUNK.down + DUNK.up) return;
+    // out: thrown just far enough to come down on the ice past the rim
+    const G = -g.W.gravity.y, up = Math.sqrt(2 * G * (DUNK.apex - p.y)), T = up / G + Math.sqrt(2 * (DUNK.apex - 1.25) / G), R = rimAt(h, d.dir), x = h.x + Math.sin(d.dir) * R - p.x, z = h.z + Math.cos(d.dir) * R - p.z;
+    v.set(x / T, up, z / T); d.out = d.t; g.splash(V(p.x, .2, p.z), 1.6); t.feel?.(.6, .4, 220, 1.5); return;
+  }
+  if (b.collisionFilterMask === 4 && (p.y > 1.5 || v.y < 0)) { b.collisionFilterMask = -1; t.vehicle.world = d.world; } // over the ice: solid again, wheels feel for it
+  if (Math.random() < dt * 30) g.fx.emit('water', V(p.x + rnd(-1, 1), p.y - .6, p.z + rnd(-1.6, 1.6)), { vel: V(v.x * .3, rnd(-1, .5), v.z * .3), size: .16, grow: .8, life: .5 }); // dripping
+  if (v.y < 1 && t.contacts >= 2 || d.t - d.out > 1.6) endDunk(g, t);
+}
+// The moment a wreck goes through: from here on it only touches other trucks (not the ice, the lake floor or loose junk), and
 // its wheels stop feeling for ground, so two trucks in one hole jostle and stack instead of sinking through each other.
 function goUnder(t, h) {
   const b = t.body, v = b.velocity; t.sunk = { d: 0, t: 0, y0: b.position.y, hole: h }; t.righting = null;

@@ -35,7 +35,7 @@ const foot = t => t._foot || (t._foot = t.m.physics.boxes.reduce((e, [hx, , hz, 
 export function glideTrucks(g) {
   const W = g.W, step = W.stepnumber - 1, dt = W.dt || 1 / 60;
   for (const t of g.trucks) {
-    const b = t.body, pre = b.preHit; if (t.dead || t.sunk || t.righting || t.ghost > 0) { t.hop = null; continue; }
+    const b = t.body, pre = b.preHit; if (t.dead || t.sunk || t.dunk || t.righting || t.ghost > 0) { t.hop = null; continue; }
     if (t.hop) { stepHop(g, t, dt); continue; }
     if (!pre || pre.step !== step || t.up().y < .7) continue;
     // the contact it's going into hardest
