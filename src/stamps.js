@@ -47,7 +47,7 @@ export const STAMPS = [
   { id: 'doorbuster', lot: 'mall', name: 'Doorbuster', how: 'Get hit by two runaway shopping carts in one match. Wait by the mall doors for the sale.', on: 'doorbuster', n: 2 },
   { id: 'garage', lot: 'mall', name: 'No jumping', how: 'Drive off the side of the parking garage roof and land on your wheels.', on: 'air', when: (g, d) => d.flat && d.from.y > 5.2 && d.from.x < -42 && d.to.y < 3 },
   { id: 'shacks', lot: 'lake', name: 'Gone fishing', how: 'Flatten five ice shacks in one match.', smash: ['Ice shack'], n: 5 },
-  { id: 'icebath', lot: 'lake', name: 'Ice bath', how: 'Put a rival through the ice.', on: 'wreck', when: rival('Went through the ice') },
+  { id: 'icebath', lot: 'lake', name: 'Ice bath', how: 'Put a rival through the ice.', on: 'icebath' },
   { id: 'icemachine', lot: 'lake', name: 'Off the ice', how: 'Knock over the ice machine that’s lapping the rink.', smash: ['Ice machine'] },
   { id: 'nets', lot: 'lake', name: 'Empty net', how: 'Flatten both hockey nets in one match.', smash: ['Hockey net'], n: 2 },
   { id: 'sleds', lot: 'lake', name: 'Trail closed', how: 'Wreck four snowmobiles in one match.', smash: ['Snowmobile'], n: 4 },

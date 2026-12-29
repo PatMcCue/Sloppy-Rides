@@ -274,7 +274,7 @@ export class Goo {
   // rain rinses all of it, slowly; a creek or a lake whatever is under water, and higher up the faster you hit it; a hydrant everything at once
   rinse(S, dt) {
     const g = this.g, t = S.t, p = t.body.position, sp = Math.hypot(t.body.velocity.x, t.body.velocity.z); let rate = g.storm?.kind === 'rain' && !g.dry?.(p.x, p.y, p.z) ? .035 : 0, top = 99;
-    const wy = t.sunk || t.wet ? p.y + 1 : g.waterAt?.(p.x, p.z), under = wy != null ? wy - p.y - S.o[1] + .25 : -1;
+    const wy = t.sunk || t.dunk || t.wet ? p.y + 1 : g.waterAt?.(p.x, p.z), under = wy != null ? wy - p.y - S.o[1] + .25 : -1;
     if (under > .1) { rate = Math.max(rate, .7); top = g.storm?.kind === 'rain' && under < .2 ? 99 : under + Math.min(2.4, Math.max(0, sp - 2) * .3); /* the faster through it, the higher it throws the water */ }
     else if (g.puddles && sp > 4 && g.inPuddle(p.x, p.z)) { rate = Math.max(rate, .5); top = 1; }
     if (t.soakT > 0) { t.soakT -= dt; rate = 1.2; top = 99; } // hit by a water balloon

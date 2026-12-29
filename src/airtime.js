@@ -37,7 +37,8 @@ const TURN = Math.PI * 2 * .85; // most of the way round counts: the suspension 
 export function airTick(g, f, dt) {
   const t = f.truck; if (!t) return;
   const s = f.air?.truck === t ? f.air : (f.air = { truck: t, wheelsT: -9, fly: null }), b = t.body, p = b.position, v = b.velocity;
-  if (t.dead || g.hold || g.over) { s.fly = null; return; }
+  if (t.dead || t.dunk || g.hold || g.over) { // (a hop out of a hole in the lake is no jump)
+    s.fly = null; return; }
   if (t.contacts >= 2) s.wheelsT = g.time;
   const run = f.human && g.story?.air ? g.story : null, ramp = run?.offRamp(t, s.fly); // a story stop that counts jumps: every try gets an answer, landed or not
   let a = s.fly;

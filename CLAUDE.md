@@ -457,7 +457,9 @@ fighting in small-town locations. Cartoon world, gritty explosions. Browser game
 - Lake holes (`lake.js`): `h.t` counts down through open (3.4 s), `FREEZE` (2.6 s, frost skin by falling alphaTest), `SCAR`
   (6 s, bears weight). `openK(h)` = how open, `swallows(h)` = can still take a truck. A truck through the ice (`goUnder`, `sink`; `t.sunk`)
   stays a moving body that only touches other trucks (mask 4, wheel rays off) and is steered by velocity, never by position, so trucks jostle on the
-  way down; the loop covers `g.wrecks` too (the old truck after its driver respawns). Ice grip is the .72 in truck.js.
+  way down; the loop covers `g.wrecks` too (the old truck after its driver respawns).
+  Only wrecks sink (Pat 2026-12-28: "too easy to kill yourself"): a live truck gets a `dunk` (`DUNK`): in to the windshield, at most 8 health, never the last of it, fire out, then thrown over the rim on the side `wayOut` picks
+  (no other hole, nothing solid). `t.dryT` = can't fall in again for 1.5 s. The stamp "Ice bath" is its own event, `icebath`, not a wreck. Ice grip is the .72 in truck.js.
 
 - Never give `S.fog` another type of fog mid-match (Pat 2026-12-23: 4-5 s of stutter after dying on the lake): `FogExp2` for `Fog` made three build 72 shaders in the frame the
   camera went under. Change the colour and distances of the fog that's there. A level's things that only show up later (holes, fish) go in `g.warmups`: app.js builds their shaders behind the loading card.
